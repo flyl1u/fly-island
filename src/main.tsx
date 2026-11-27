@@ -19,6 +19,7 @@ import { initializeFirstLaunchDefaults } from "./windows/island/initializeDefaul
 import { installAppLogCapture } from "./features/diagnostics/appLogCapture";
 import { logStartupSettings } from "./features/diagnostics/islandSettings";
 import { restoreConfigBeforeMount } from "./features/config-transfer/bootstrap";
+import { initHolidayOverrides } from "./features/todos/calendar-marks/holidayOverrides";
 
 const windowKind = new URLSearchParams(window.location.search).get("window");
 const ScreenshotWindow = React.lazy(() => import("./windows/screenshot/ScreenshotWindow").then((module) => ({ default: module.ScreenshotWindow })));
@@ -51,6 +52,8 @@ class ScreenshotErrorBoundary extends React.Component<{ children: React.ReactNod
 async function mountApp() {
   await restoreConfigBeforeMount();
   await initializeFirstLaunchDefaults(windowKind === null);
+  // After config restore so refreshed holiday data survives an import; before the first paint.
+  initHolidayOverrides();
   // Before the first paint, so no window shows a frame in the wrong colour scheme.
   const settings = loadSettings();
   applyDocumentTheme(settings);

@@ -59,12 +59,27 @@ const PLANS: Readonly<Record<number, YearPlan>> = {
   },
 };
 
-/** Years with data. The maintenance test walks these and expects the six fixed holidays. */
+/** Years with built-in data. The maintenance test walks these and expects the six fixed holidays. */
 export const COVERED_YEARS: readonly number[] = Object.keys(PLANS).map(Number);
+
+// A user can refresh the official data from the network. Overrides replace a whole year and are
+// injected at startup; the built-in table stays the offline fallback.
+let overrides: Readonly<Partial<Record<number, YearPlan>>> = {};
+
+/** Years available now, including any network-refreshed ones. */
+export function coveredYears(): number[] {
+  return [...new Set([...COVERED_YEARS, ...Object.keys(overrides).map(Number)])].sort((a, b) => a - b);
+}
 
 /** The raw plan for a year. The maintenance test reads it to catch overlapping entries. */
 export function yearPlan(year: number): YearPlan | undefined {
-  return PLANS[year];
+  return overrides[year] ?? PLANS[year];
+}
+
+/** Replace network-refreshed years; an empty map restores the built-in table. */
+export function setHolidayOverrides(next: Readonly<Partial<Record<number, YearPlan>>>): void {
+  overrides = next;
+  marks = buildMarks({ ...PLANS, ...next });
 }
 
 /** Every day from `from` to `to` inclusive, both written as YYYY-MM-DD. */
@@ -77,16 +92,22 @@ function datesBetween(from: string, to: string) {
   return days;
 }
 
-const MARKS = new Map<string, HolidayMark>();
-for (const plan of Object.values(PLANS)) {
-  for (const span of plan.breaks) {
-    const days = datesBetween(span.from, span.to ?? span.from);
-    days.forEach((date, index) => MARKS.set(date, { kind: "off", name: index === 0 ? span.name : null }));
+function buildMarks(plans: Readonly<Partial<Record<number, YearPlan>>>): Map<string, HolidayMark> {
+  const result = new Map<string, HolidayMark>();
+  for (const plan of Object.values(plans)) {
+    if (!plan) continue;
+    for (const span of plan.breaks) {
+      const days = datesBetween(span.from, span.to ?? span.from);
+      days.forEach((date, index) => result.set(date, { kind: "off", name: index === 0 ? span.name : null }));
+    }
+    for (const date of plan.workdays) result.set(date, { kind: "work" });
   }
-  for (const date of plan.workdays) MARKS.set(date, { kind: "work" });
+  return result;
 }
+
+let marks = buildMarks(PLANS);
 
 /** The official status for a date, if the notice lists it. */
 export function holidayOn(date: string): HolidayMark | undefined {
-  return MARKS.get(date);
+  return marks.get(date);
 }

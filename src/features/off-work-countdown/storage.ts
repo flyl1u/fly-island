@@ -1,0 +1,71 @@
+import { readJson, writeJson } from "../../lib/storage.ts";
+import type { WorkCountdownSettings, WorkdayMode } from "./types.ts";
+
+export type PaydayAdjust = WorkCountdownSettings["paydayAdjust"];
+
+export const OFF_WORK_COUNTDOWN_KEY = "fly-island-off-work-countdown";
+
+export const DEFAULT_WORK_COUNTDOWN_SETTINGS: WorkCountdownSettings = {
+  workStart: "09:00",
+  workEnd: "18:00",
+  workdayMode: "double",
+  bigWeekAnchor: "2026-01-05",
+  payday: 10,
+  paydayAdjust: "none",
+  showCountdown: true,
+  salaryEnabled: false,
+  monthlySalary: 0,
+  holidayEnabled: true,
+  customHolidays: [],
+  customWorkdays: [],
+};
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MODES: readonly WorkdayMode[] = ["double", "single", "alternate"];
+
+function text(value: unknown, fallback: string): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function dateList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((item): item is string => typeof item === "string" && DATE_PATTERN.test(item)))];
+}
+
+export function normalizeWorkCountdownSettings(value: unknown): WorkCountdownSettings {
+  if (value === null || typeof value !== "object") return { ...DEFAULT_WORK_COUNTDOWN_SETTINGS };
+  const raw = value as Record<string, unknown>;
+  const mode = MODES.find((candidate) => candidate === raw.workdayMode) ?? DEFAULT_WORK_COUNTDOWN_SETTINGS.workdayMode;
+  const payday = typeof raw.payday === "number" && Number.isInteger(raw.payday) && raw.payday >= 1 && raw.payday <= 31
+    ? raw.payday
+    : DEFAULT_WORK_COUNTDOWN_SETTINGS.payday;
+  const salary = typeof raw.monthlySalary === "number" && Number.isFinite(raw.monthlySalary) && raw.monthlySalary >= 0
+    ? raw.monthlySalary
+    : 0;
+  const adjust: PaydayAdjust = raw.paydayAdjust === "previous" || raw.paydayAdjust === "next"
+    ? raw.paydayAdjust
+    : raw.paydayShift === true ? "previous" : "none";
+  return {
+    workStart: TIME_PATTERN.test(text(raw.workStart, "")) ? raw.workStart as string : DEFAULT_WORK_COUNTDOWN_SETTINGS.workStart,
+    workEnd: TIME_PATTERN.test(text(raw.workEnd, "")) ? raw.workEnd as string : DEFAULT_WORK_COUNTDOWN_SETTINGS.workEnd,
+    workdayMode: mode,
+    bigWeekAnchor: DATE_PATTERN.test(text(raw.bigWeekAnchor, "")) ? raw.bigWeekAnchor as string : DEFAULT_WORK_COUNTDOWN_SETTINGS.bigWeekAnchor,
+    payday,
+    paydayAdjust: adjust,
+    showCountdown: raw.showCountdown !== false,
+    salaryEnabled: raw.salaryEnabled === true,
+    monthlySalary: salary,
+    holidayEnabled: raw.holidayEnabled !== false,
+    customHolidays: dateList(raw.customHolidays),
+    customWorkdays: dateList(raw.customWorkdays),
+  };
+}
+
+export function loadWorkCountdownSettings(): WorkCountdownSettings {
+  return normalizeWorkCountdownSettings(readJson(OFF_WORK_COUNTDOWN_KEY));
+}
+
+export function saveWorkCountdownSettings(settings: WorkCountdownSettings): boolean {
+  return writeJson(OFF_WORK_COUNTDOWN_KEY, settings);
+}

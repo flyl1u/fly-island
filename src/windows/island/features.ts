@@ -41,11 +41,13 @@ export type IslandFeatures = {
   /** Translation is on and set to open as an island page rather than its own window. */
   translation: boolean;
   battery?: boolean;
+  /** The off-work countdown plugin is installed and switched on. */
+  offWorkCountdown?: boolean;
   /** Installed, enabled plugins that bring a page of their own. */
   pluginPages?: readonly PluginPageInfo[];
 };
 
-const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "translation", "battery"];
+const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "translation", "battery", "offWorkCountdown"];
 
 /** The page id of a plugin's page; the plugin id is namespaced so it can never meet a built-in. */
 export function pluginPageId(id: string): PluginPage {
