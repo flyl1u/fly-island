@@ -224,7 +224,7 @@ test("ending a keep-visible activity restarts the full idle wait and never revea
 function mountBrowser(overrides = {}) {
   const decisions = [];
   const state = {
-    enabled: true, browserOnIslandMonitor: false, isTucked: false, tuckSource: null,
+    enabled: true, browserOnIslandMonitor: false, mode: "collapsed", collapseOnLeave: true, isTucked: false, tuckSource: null,
     isHovering: false, gameHolds: false, hasMessagePreview: false, isPreviewing: false, ...overrides,
   };
   const tuck = () => Object.assign(state, { isTucked: true, tuckSource: "browser" });
@@ -272,6 +272,21 @@ test("browser retries after previews, waits through hover, and logs only changed
   app.change({ isHovering: false });
   assert.equal(app.state.isTucked, true);
   assert.deepEqual(app.decisions, ["blocked_settings_preview", "blocked_message_preview", "waiting_hover", "tucked", "waiting_hover", "tucked"]);
+});
+
+test("browser-expanded panels re-tuck on leave only when enabled; collapsed browser tuck is unchanged", () => {
+  const off = mountBrowser({ browserOnIslandMonitor: true, mode: "expanded", collapseOnLeave: false, isHovering: true });
+  off.change({ isHovering: false });
+  assert.equal(off.state.isTucked, false);
+  assert.equal(off.decisions.at(-1), "expanded");
+
+  const on = mountBrowser({ browserOnIslandMonitor: true, mode: "expanded", collapseOnLeave: true, isHovering: true });
+  on.change({ isHovering: false });
+  assert.equal(on.state.isTucked, true);
+  assert.equal(on.state.tuckSource, "browser");
+
+  const collapsed = mountBrowser({ browserOnIslandMonitor: true, collapseOnLeave: false });
+  assert.equal(collapsed.state.isTucked, true);
 });
 
 test("browser waits out game mode, releases its own peek on disable, and honors manual takeover", () => {

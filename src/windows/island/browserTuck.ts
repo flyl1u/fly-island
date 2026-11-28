@@ -3,6 +3,8 @@ export type TuckSource = "manual" | "idle" | "game" | "browser";
 export type BrowserTuckState = {
   enabled: boolean;
   browserOnIslandMonitor: boolean;
+  mode: "collapsed" | "expanded";
+  collapseOnLeave: boolean;
   isTucked: boolean;
   tuckSource: TuckSource | null;
   isHovering: boolean;
@@ -24,5 +26,6 @@ export function browserTuckDecision(state: BrowserTuckState) {
     if (ownsTuck) return "tucked";
     return state.tuckSource === "idle" ? "took_over_idle_tuck" : "skipped_already_tucked";
   }
+  if (state.mode === "expanded" && !state.isHovering && !state.collapseOnLeave) return "expanded";
   return state.isHovering ? "waiting_hover" : "tucked";
 }

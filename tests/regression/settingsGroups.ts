@@ -48,11 +48,11 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
     check(!browserSwitch.checked, "General: browser auto-tuck defaults off");
     await act(async () => browserSwitch.click());
     const tuck = rowsOf(panel, "贴边隐藏");
-    check(titles(tuck).join() === "永远不自动贴边,闲置时贴边隐藏,收起后贴边,Agent 运行时不贴边,播放音乐时不贴边,待办计时时不贴边,浏览器打开时自动贴边,鼠标停留后展开,点击贴边岛屿展开"
+    check(titles(tuck).join() === "永远不自动贴边,闲置时贴边隐藏,收起后贴边,Agent 运行时不贴边,播放音乐时不贴边,待办计时时不贴边,浏览器打开时自动贴边,鼠标停留后展开,点击贴边岛屿展开,展开后鼠标移出自动贴边"
       && !tuck[1]?.classList.contains("settings-row--indent")
       && tuck.slice(2, 6).every((row) => row.classList.contains("settings-row--indent"))
       && !tuck[6]?.classList.contains("settings-row--indent")
-      && tuck.slice(7).every((row) => row.classList.contains("settings-row--indent")), "General: never-tuck, idle tuck with its keep-visible rows, then browser tuck with its dwell and click-to-open");
+      && tuck.slice(7).every((row) => row.classList.contains("settings-row--indent")), "General: never-tuck, idle tuck with its keep-visible rows, then browser tuck with its dwell, click-to-open and leave-to-tuck");
     const slider = tuck[7].querySelector<HTMLInputElement>("input[type='range']")!;
     const number = tuck[7].querySelector<HTMLInputElement>("[role='spinbutton']")!;
     check(slider.min === "0" && slider.max === "10" && slider.step === "0.01"
@@ -78,6 +78,15 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
       && JSON.parse(localStorage.getItem("fly-island-settings")!).browserAutoTuckClickToOpen === true,
       "General: click-to-open saves on and disables the dwell controls");
     await act(async () => clickToOpen.click());
+    const collapseOnLeave = tuck[9].querySelector<HTMLInputElement>("[role='switch']")!;
+    check(collapseOnLeave.checked, "General: browser expanded-panel auto-tuck defaults on to preserve existing behavior");
+    const dwellBeforeToggle = JSON.parse(localStorage.getItem("fly-island-settings")!).browserAutoTuckDelaySeconds;
+    await act(async () => collapseOnLeave.click());
+    check(!collapseOnLeave.checked
+      && JSON.parse(localStorage.getItem("fly-island-settings")!).browserAutoTuckCollapseOnLeave === false
+      && JSON.parse(localStorage.getItem("fly-island-settings")!).browserAutoTuckDelaySeconds === dwellBeforeToggle,
+      "General: browser expanded-panel auto-tuck can be switched off and is saved");
+    await act(async () => collapseOnLeave.click());
     check(titles(rowsOf(panel, "位置")).join() === "回到默认位置,锁定小岛位置", "General: the position rows come last");
   } else if (category === "todos") {
     check(titles(rowsOf(panel, "任务")).join() === "自动将未完成任务写入下一天,拖动调整顺序,一次显示几条", "Todos: the list options share a group");
