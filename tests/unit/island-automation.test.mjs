@@ -289,6 +289,18 @@ test("browser-expanded panels re-tuck on leave only when enabled; collapsed brow
   assert.equal(collapsed.state.isTucked, true);
 });
 
+test("browser-collapsed leave fallback respects its setting and manual tucks", () => {
+  const state = {
+    enabled: true, browserOnIslandMonitor: true, mode: "collapsed", collapseOnLeave: true,
+    isTucked: false, tuckSource: null,
+  };
+  assert.equal(browserTuck.browserCollapsedLeaveTuck(state), true);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, collapseOnLeave: false }), false);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, tuckSource: "manual" }), false);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, mode: "expanded" }), false);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, isTucked: true }), false);
+});
+
 test("browser waits out game mode, releases its own peek on disable, and honors manual takeover", () => {
   const app = mountBrowser({ gameHolds: true });
   app.change({ browserOnIslandMonitor: true });

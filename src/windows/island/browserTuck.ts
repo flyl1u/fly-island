@@ -13,6 +13,16 @@ export type BrowserTuckState = {
   isPreviewing: boolean;
 };
 
+type BrowserLeaveState = Pick<
+  BrowserTuckState,
+  "enabled" | "browserOnIslandMonitor" | "mode" | "collapseOnLeave" | "isTucked" | "tuckSource"
+>;
+
+export function browserCollapsedLeaveTuck(state: BrowserLeaveState) {
+  return state.enabled && state.browserOnIslandMonitor && state.collapseOnLeave
+    && state.mode === "collapsed" && !state.isTucked && state.tuckSource !== "manual";
+}
+
 export function browserTuckDecision(state: BrowserTuckState) {
   const active = state.enabled && state.browserOnIslandMonitor;
   const ownsTuck = state.tuckSource === "browser";
