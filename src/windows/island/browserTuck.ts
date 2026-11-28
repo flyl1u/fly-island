@@ -15,12 +15,22 @@ export type BrowserTuckState = {
 
 type BrowserLeaveState = Pick<
   BrowserTuckState,
-  "enabled" | "browserOnIslandMonitor" | "mode" | "collapseOnLeave" | "isTucked" | "tuckSource"
+  | "enabled"
+  | "browserOnIslandMonitor"
+  | "mode"
+  | "collapseOnLeave"
+  | "isTucked"
+  | "tuckSource"
+  | "isHovering"
+  | "gameHolds"
+  | "hasMessagePreview"
+  | "isPreviewing"
 >;
 
 export function browserCollapsedLeaveTuck(state: BrowserLeaveState) {
   return state.enabled && state.browserOnIslandMonitor && state.collapseOnLeave
-    && state.mode === "collapsed" && !state.isTucked && state.tuckSource !== "manual";
+    && state.mode === "collapsed" && !state.isTucked && state.tuckSource !== "manual"
+    && !state.isHovering && !state.gameHolds && !state.hasMessagePreview && !state.isPreviewing;
 }
 
 export function browserTuckDecision(state: BrowserTuckState) {

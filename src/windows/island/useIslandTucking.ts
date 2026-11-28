@@ -33,15 +33,6 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, acti
   const browserActive = browserEnabled && browserOnIslandMonitor === true;
   const browserCollapsedLeaveTuckRef = useRef<() => void>(() => {});
   const browserLeaveTimerRef = useRef<number | undefined>(undefined);
-  browserCollapsedLeaveTuckRef.current = () => {
-    // A browser-tucked island can slide out under the cursor without ever becoming expanded.
-    // The browser decision normally catches this on the next render; use the native leave event
-    // as well so the collapsed bar cannot remain visible after the cursor has gone.
-    if (browserCollapsedLeaveTuck({
-      enabled: browserEnabled, browserOnIslandMonitor: browserActive,
-      mode, collapseOnLeave: settings.browserAutoTuckCollapseOnLeave, isTucked, tuckSource,
-    })) tuckForBrowser();
-  };
   const handleIslandHoverChange = useCallback((inside: boolean) => {
     window.clearTimeout(browserLeaveTimerRef.current);
     if (inside) return;
@@ -53,6 +44,16 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, acti
     );
   }, [settings.hoverCollapseDelayMs]);
   const isHovering = useIslandHovering(handleIslandHoverChange);
+  browserCollapsedLeaveTuckRef.current = () => {
+    // A browser-tucked island can slide out under the cursor without ever becoming expanded.
+    // The browser decision normally catches this on the next render; use the native leave event
+    // as well so the collapsed bar cannot remain visible after the cursor has gone.
+    if (browserCollapsedLeaveTuck({
+      enabled: browserEnabled, browserOnIslandMonitor: browserActive,
+      mode, collapseOnLeave: settings.browserAutoTuckCollapseOnLeave, isTucked, tuckSource,
+      isHovering, gameHolds, hasMessagePreview, isPreviewing: navigation.isPreviewing,
+    })) tuckForBrowser();
+  };
   useEffect(() => () => window.clearTimeout(browserLeaveTimerRef.current), []);
   const pickerOpen = useIslandPickerOpen();
   const holdReason = useKeepVisible(settings, activity);
