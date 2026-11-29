@@ -53,7 +53,7 @@ export function QQNotificationPanel({ controller, navigation }: { controller: QQ
         {displayed.items.length === 0 ? (
           <div className="qq-panel__empty" role="status"><span className="message-empty-icon"><MessageSourceIcon source="qq" size={28} /></span><span>{t.common.noMessages}</span></div>
         ) : displayed.items.map((item) => (
-          <MessageCard key={item.id} source="qq" messageId={item.id} name={item.title} timestamp={item.createdAt} body={item.body}
+          <MessageCard key={item.id} source="qq" messageId={item.id} name={item.title} timestamp={item.createdAt} body={item.body} avatar={item.avatar}
             leaving={displayed.leaving} disabled={busy || displayed.leaving} ariaLabel={t.qq.openNotification(item.title)} onOpen={() => void openQQ(item.title)} />
         ))}
       </div>

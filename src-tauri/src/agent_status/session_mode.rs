@@ -20,9 +20,13 @@ pub(super) fn claude_permission_mode(raw: &str) -> &'static str {
 pub(super) fn codex_permission_mode(payload: &Value) -> Option<&'static str> {
     let approval = payload["approval_policy"].as_str()?;
     let full_access = payload["sandbox_policy"]["type"] == "danger-full-access";
+    // The desktop's auto-approval is `approvals_reviewer: auto_review` even when the approval
+    // policy still says on-request; such sessions need no island card either.
+    let reviewer_auto = payload["approvals_reviewer"].as_str() == Some("auto_review");
     Some(match (approval, full_access) {
         ("never", true) => "bypass",
         ("never", false) => "auto",
+        _ if reviewer_auto => if full_access { "bypass" } else { "auto" },
         _ => "default",
     })
 }

@@ -50,6 +50,10 @@ export function setAgentApprovalEnabled(enabled: boolean) {
   return invoke<void>("set_agent_approval_enabled", { enabled });
 }
 
+export function setAgentApprovalAuto(auto: boolean) {
+  return invoke<void>("set_agent_approval_auto", { auto });
+}
+
 /** `message` goes to the agent with a denial. */
 export function decideAgentApproval(id: number, decision: AgentApprovalDecision, message?: string, answers?: AgentQuestionAnswers) {
   return invoke<void>("agent_approval_decide", { id, decision, message: message ?? null, answers: answers ?? null });

@@ -24,6 +24,7 @@ fn diagnostic_reports_never_include_chat_content() {
             title: "private-sender".into(),
             body: "private-message".into(),
             created_at: 123,
+            avatar: None,
         }],
         ..Default::default()
     };
@@ -251,6 +252,7 @@ fn notice(id: u32, body: &str) -> QQNotification {
         title: "QQ".into(),
         body: body.into(),
         created_at: id as i64,
+        avatar: None,
     }
 }
 #[test]
@@ -318,7 +320,7 @@ fn opening_one_contact_clears_only_that_contacts_notifications() {
         id: id.into(),
         title: title.into(),
         body: "message".into(),
-        created_at,
+        created_at, avatar: None,
     };
     let mut buffer = NotificationBuffer::default();
     buffer.sync(Vec::new());

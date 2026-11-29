@@ -111,7 +111,11 @@ pub(super) fn monitor(service: Arc<NotificationService>, receiver: mpsc::Receive
             }
         };
         if let Some((snapshot, newest)) = change {
+            let intercept = snapshot.intercept && newest.is_some();
             publish(&service, snapshot, newest);
+            if intercept {
+                let _ = crate::win32::notification_access::remove_toasts(&["QQ".to_string()]);
+            }
         }
         if receiver.recv_timeout(Duration::from_secs(1))
             == Err(mpsc::RecvTimeoutError::Disconnected)
@@ -265,6 +269,7 @@ pub(super) fn read_notifications() -> Result<(NotificationStatus, Vec<QQNotifica
     Ok((NotificationStatus::Listening, items))
 }
 
+
 fn read_qq_notification(
     notification: &UserNotification,
 ) -> windows::core::Result<Option<QQNotification>> {
@@ -273,6 +278,7 @@ fn read_qq_notification(
     }
     let id = notification.Id()?;
     let ticks = notification.CreationTime()?.UniversalTime;
+
     let mut parts = Vec::new();
     if let Ok(elements) = notification
         .Notification()?
@@ -311,6 +317,7 @@ fn read_qq_notification(
         id: format!("QQ:{id}:{ticks}"),
         title: title.chars().take(120).collect(),
         body: body.chars().take(1000).collect(),
+        avatar: None,
         created_at: ticks / 10_000 - 11_644_473_600_000,
     }))
 }

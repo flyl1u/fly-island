@@ -434,3 +434,11 @@ pub(super) fn read_tail(path: &Path) -> Option<String> {
     }
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
+
+/// The permission mode a cached session runs with ("auto"/"bypass"/…), for approval routing.
+pub(crate) fn cached_permission_mode(provider: &str, session_id: &str) -> Option<&'static str> {
+    let cache = SESSION_CACHE.lock().ok()?;
+    cache.sessions.as_ref()?.values()
+        .find(|c| c.summary.provider == provider && c.summary.session_id == session_id)
+        .and_then(|c| c.summary.permission_mode)
+}

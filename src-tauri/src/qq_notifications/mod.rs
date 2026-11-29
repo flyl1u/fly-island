@@ -34,6 +34,7 @@ pub struct QQNotification {
     title: String,
     body: String,
     created_at: i64,
+    avatar: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -52,6 +53,7 @@ pub enum NotificationStatus {
 pub struct NotificationSnapshot {
     revision: u64,
     enabled: bool,
+    intercept: bool,
     status: NotificationStatus,
     items: Vec<QQNotification>,
     error: Option<String>,
@@ -62,6 +64,7 @@ impl Default for NotificationSnapshot {
         Self {
             revision: 0,
             enabled: false,
+            intercept: false,
             status: NotificationStatus::Disabled,
             items: Vec::new(),
             error: None,
@@ -168,6 +171,19 @@ pub fn set_qq_notifications_enabled(enabled: bool) -> Result<NotificationSnapsho
 }
 
 #[tauri::command]
+pub fn set_qq_intercept_windows(enabled: bool) -> Result<NotificationSnapshot, String> {
+    let service = service()?;
+    let snapshot = {
+        let mut state = service.state.lock().map_err(|_| "QQ 通知状态不可用。")?;
+        state.snapshot.intercept = enabled;
+        state.snapshot.revision += 1;
+        state.snapshot.clone()
+    };
+    publish(service, snapshot.clone(), None);
+    Ok(snapshot)
+}
+
+#[tauri::command]
 pub fn clear_qq_notifications() -> Result<NotificationSnapshot, String> {
     let service = service()?;
     let snapshot = {
@@ -261,6 +277,7 @@ macro_rules! tauri_commands {
         $next!([$($done)*
             crate::qq_notifications::get_qq_notification_state,
             crate::qq_notifications::set_qq_notifications_enabled,
+            crate::qq_notifications::set_qq_intercept_windows,
             crate::qq_notifications::request_qq_notification_access,
             crate::qq_notifications::open_qq_notification_settings,
             crate::qq_notifications::clear_qq_notifications,

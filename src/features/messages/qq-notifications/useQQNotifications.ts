@@ -1,13 +1,16 @@
 import { useTranslation } from "../../../i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { nextQQPreview, type QQPreviewTiming } from "../qqNotificationTiming";
-import { clearQQNotifications, dismissQQContact, getQQNotificationState, launchQQ, listenQQNotificationsChanged, openQQNotificationSettings, requestQQNotificationAccess, setQQNotificationsEnabled, type QQNotificationSnapshot } from "./api";
-import { hasRequestedQQNotificationAccess, isQQNotificationsEnabled, markQQNotificationAccessRequested, saveQQNotificationsEnabled } from "./storage";
+import { clearQQNotifications, dismissQQContact, getQQNotificationState, launchQQ, listenQQNotificationsChanged, openQQNotificationSettings, requestQQNotificationAccess, setQQNotificationsEnabled, setQQInterceptWindows, type QQNotificationSnapshot } from "./api";
+import { hasRequestedQQNotificationAccess, isQQInterceptEnabled, isQQNotificationsEnabled, markQQNotificationAccessRequested, saveQQIntercept, saveQQNotificationsEnabled } from "./storage";
+import { playCaptureSound } from "../../notification-capture/captureSound";
 
 const EMPTY_SNAPSHOT: QQNotificationSnapshot = {
   revision: 0,
   enabled: false,
+  intercept: false,
   status: "disabled",
   items: [],
   error: null,
@@ -69,6 +72,7 @@ export function useQQNotifications(canPreview: boolean, previewSeconds = 5) {
         isQQNotificationsEnabled(),
       );
       if (!cancelled) acceptSnapshot(next);
+      if (!cancelled && next.enabled) acceptSnapshot(await setQQInterceptWindows(isQQInterceptEnabled()));
       if (!cancelled && next.enabled && !hasRequestedQQNotificationAccess()) {
         // Remember the attempt before invoking so a dismissed prompt never repeats on startup.
         markQQNotificationAccessRequested();
@@ -119,6 +123,11 @@ export function useQQNotifications(canPreview: boolean, previewSeconds = 5) {
     }
   }), [acceptSnapshot, run]);
 
+  const setIntercept = useCallback((enabled: boolean) => run(async () => {
+    acceptSnapshot(await setQQInterceptWindows(enabled));
+    saveQQIntercept(enabled);
+  }), [acceptSnapshot, run]);
+
   const requestAccess = useCallback(() => run(async () => {
     markQQNotificationAccessRequested();
     await requestQQNotificationAccess();
@@ -147,8 +156,15 @@ export function useQQNotifications(canPreview: boolean, previewSeconds = 5) {
     if (contact !== undefined) await dismissQQContact(contact).then(acceptSnapshot).catch(() => undefined);
   }), [acceptSnapshot, run]);
 
+  const soundReady = useRef(false);
+  const lastSoundId = useRef<string | null>(null);
+  useEffect(() => {
+    const id = snapshot.items[0]?.id ?? null;
+    if (!soundReady.current) { soundReady.current = true; lastSoundId.current = id; return; }
+    if (snapshot.enabled && id && id !== lastSoundId.current) { lastSoundId.current = id; if (getCurrentWindow().label === "main") void playCaptureSound("QQ"); }
+  }, [snapshot]);
   return {
-    snapshot, busy, actionError, setEnabled, requestAccess, openSettings, refresh, clear, openQQ,
+    snapshot, busy, actionError, setEnabled, setIntercept, requestAccess, openSettings, refresh, clear, openQQ,
     previewReceivedAt: canPreview ? previewWindow?.receivedAt ?? null : null,
     preview: canPreview && previewWindow
       ? snapshot.items.find((item) => item.id === previewWindow.id) ?? null

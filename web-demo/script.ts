@@ -16,6 +16,7 @@ export const PAGE_BUTTONS: Record<IslandPage, string> = {
   translation: ".dot-button--translation, .island-translate-button",
   agents: ".island__agent-button",
   battery: ".dot-button--battery",
+  history: "通知历史",
   settings: ".island-settings-button",
 };
 

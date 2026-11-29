@@ -163,7 +163,8 @@ fn answer(shared: &Shared, stream: &TcpStream, port: u16) -> Result<Option<Strin
         Kind::Permission => input.is_question(),
         Kind::Question => !input.is_question(),
     };
-    let hand_back = !shared.enabled.load(Ordering::Relaxed) || question_elsewhere || shared.queue().is_shutting_down();
+    let auto_session = matches!(crate::agent_status::session_permission_mode("codex", &input.session_id), Some("auto") | Some("bypass"));
+    let hand_back = !shared.enabled.load(Ordering::Relaxed) || question_elsewhere || shared.queue().is_shutting_down() || auto_session;
     if hand_back {
         return Ok(Some("{}".to_string()));
     }

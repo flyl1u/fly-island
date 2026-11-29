@@ -157,6 +157,7 @@ export function IslandHeader({
     shelf: t.island.shelf,
     translation: t.translator.title,
     battery: t.island.pageNames.battery,
+    history: t.island.pageNames.history,
   };
   const reorderDots = useCallback(
     (next: PageDot[]) => onPageOrderChange([...next, ...pageOrder.filter((dot) => !next.includes(dot))]),

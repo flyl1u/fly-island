@@ -102,3 +102,6 @@ button.message-card__surface:active:not(:disabled) {
   .message-card__surface { transition: none; }
   button.message-card__surface:active:not(:disabled) { transform: none; }
 }
+
+
+.message-card__avatar { width: 18px; height: 18px; border-radius: 50%; flex: none; object-fit: cover; }

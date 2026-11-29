@@ -7,11 +7,13 @@ export type QQNotification = {
   title: string;
   body: string;
   createdAt: number;
+  avatar?: string | null;
 };
 
 export type QQNotificationSnapshot = {
   revision: number;
   enabled: boolean;
+  intercept: boolean;
   status: "disabled" | "waiting" | "listening" | "permissionDenied" | "permissionRequired" | "error";
   items: QQNotification[];
   error: string | null;
@@ -32,6 +34,10 @@ export function getQQNotificationState() {
 
 export function setQQNotificationsEnabled(enabled: boolean) {
   return invoke<QQNotificationSnapshot>("set_qq_notifications_enabled", { enabled });
+}
+
+export function setQQInterceptWindows(enabled: boolean) {
+  return invoke<QQNotificationSnapshot>("set_qq_intercept_windows", { enabled });
 }
 
 export function requestQQNotificationAccess() {

@@ -56,7 +56,7 @@ export type CollapsedItem = "agent" | "lyrics" | "todo" | "centeredClock";
  */
 export type CollapsedSlot = "pulse" | "text" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery";
 /** The page dots in the expanded island's header, which the user can drag into any order. */
-export type PageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery";
+export type PageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "history";
 
 export type IslandSettings = BatteryPreferences & {
   topEdgeLayoutVersion: 1;

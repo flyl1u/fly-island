@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { OfficeImSettingsGroup } from "./OfficeImSettingsGroup";
-import { NotificationCaptureSettings, CaptureKeywords, CaptureIntercept, CaptureSound } from "../../features/notification-capture/NotificationCaptureSettings";
+import { NotificationCaptureSettings, CaptureKeywords, CaptureIntercept, CaptureSound, CaptureSoundMode, CaptureHistory } from "../../features/notification-capture/NotificationCaptureSettings";
 import { TelegramSettingsGroup } from "./TelegramSettingsGroup";
 import { PluginPageGroups } from "./PluginSettingsGroup";
 import { MAIL_OTP_ENABLED } from "../../features/releaseFlags.ts";
@@ -61,6 +61,8 @@ export function MessagesSettingsPage({
           checked={wechat.enabled}
           onChange={(enabled) => void setEnabled(enabled)}
         />
+        {wechat.enabled && <CaptureSoundMode appId="WeChat" />}
+        {wechat.enabled && <CaptureHistory appId="WeChat" />}
         {wechat.enabled && (
           <SettingsToggleRow
             title={t.wechat.showPreview}
@@ -129,6 +131,8 @@ function QQGroup({ controller, title, hint }: { controller: QQNotificationsContr
       <SettingsToggleRow title={t.qq.receive} checked={snapshot.enabled} onChange={(enabled) => void setEnabled(enabled)} />
       {snapshot.enabled && <CaptureIntercept appId="QQ" />}
       {snapshot.enabled && <CaptureSound appId="QQ" />}
+      {snapshot.enabled && <CaptureSoundMode appId="QQ" />}
+      {snapshot.enabled && <CaptureHistory appId="QQ" />}
       {snapshot.enabled && <CaptureKeywords appId="QQ" />}
 
       {needsAccess && (

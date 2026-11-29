@@ -584,3 +584,8 @@ macro_rules! tauri_commands {
     };
 }
 pub(crate) use tauri_commands;
+
+/// Whether a session runs with an auto/bypass permission mode (Codex approval_policy), so approvals need no card.
+pub(crate) fn session_permission_mode(provider: &str, session_id: &str) -> Option<&'static str> {
+    session_scan::cached_permission_mode(provider, session_id)
+}

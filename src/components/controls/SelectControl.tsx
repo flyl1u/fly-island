@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import "./SelectControl.css";
 
@@ -13,6 +13,7 @@ export function SelectControl<T extends string>({
   options,
   ariaLabel,
   disabled = false,
+  centered = false,
   onOpen,
   onChange,
 }: {
@@ -20,6 +21,7 @@ export function SelectControl<T extends string>({
   options: readonly SelectOption<T>[];
   ariaLabel: string;
   disabled?: boolean;
+  centered?: boolean;
   onOpen?: () => void;
   onChange: (value: T) => void;
 }) {
@@ -28,6 +30,25 @@ export function SelectControl<T extends string>({
   const [activeIndex, setActiveIndex] = useState(0);
   const selectedIndex = options.findIndex((option) => option.value === value);
   const optionId = (index: number) => `${listId}-${index}`;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    if (!centered || !isOpen) return;
+    const place = () => {
+      const r = triggerRef.current?.getBoundingClientRect();
+      const m = menuRef.current;
+      if (!r || !m) return;
+      m.style.position = "fixed";
+      m.style.top = `${r.bottom + 6}px`;
+      m.style.left = "50%";
+      m.style.right = "auto";
+      m.style.transform = "translateX(-50%)";
+      m.style.width = "min(280px, calc(100vw - 32px))";
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [centered, isOpen]);
 
   useEffect(() => {
     if (isOpen) document.getElementById(optionId(activeIndex))?.scrollIntoView({ block: "nearest" });
@@ -72,6 +93,7 @@ export function SelectControl<T extends string>({
   return (
     <div className={`select-control${isOpen ? " select-control--open" : ""}`}>
       <button
+        ref={triggerRef}
         type="button"
         className="select-control__trigger"
         role="combobox"
@@ -89,7 +111,7 @@ export function SelectControl<T extends string>({
         <ChevronDown className="select-control__chevron" size={15} strokeWidth={2.2} aria-hidden="true" />
       </button>
       {isOpen && (
-        <ul id={listId} className="select-control__menu" role="listbox" aria-label={ariaLabel}>
+        <ul ref={menuRef} id={listId} className="select-control__menu" role="listbox" aria-label={ariaLabel}>
           {options.map((option, index) => (
             <li
               key={option.value}

@@ -41,11 +41,14 @@ export type IslandFeatures = {
   /** Translation is on and set to open as an island page rather than its own window. */
   translation: boolean;
   battery?: boolean;
+  /** Notification capture is on; shows the history page. */
+  capture?: boolean;
+  history?: boolean;
   /** Installed, enabled plugins that bring a page of their own. */
   pluginPages?: readonly PluginPageInfo[];
 };
 
-const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "translation", "battery"];
+const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "translation", "battery", "history"];
 
 /** The page id of a plugin's page; the plugin id is namespaced so it can never meet a built-in. */
 export function pluginPageId(id: string): PluginPage {
@@ -83,6 +86,7 @@ export function pluginPagesFrom(installed: Record<string, InstalledPlugin>, live
 
 export function isPageEnabled(page: IslandPage, features: IslandFeatures): boolean {
   if (page === "settings") return true;
+  if (page === "history") return features.capture === true;
   if (isPluginPage(page)) return features.pluginPages?.some((info) => info.page === page) ?? false;
   return page === "qq"
     ? features.qq || features.wechat || features.qqMail || features.telegram === true || features.dingtalk === true || features.feishu === true || features.wecom === true

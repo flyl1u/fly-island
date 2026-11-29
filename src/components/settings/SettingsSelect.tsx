@@ -7,6 +7,7 @@ export function SettingsSelect<T extends string>({
   options,
   ariaLabel,
   disabled = false,
+  centered = true,
   onOpen,
   onChange,
 }: {
@@ -14,12 +15,13 @@ export function SettingsSelect<T extends string>({
   options: readonly SelectOption<T>[];
   ariaLabel: string;
   disabled?: boolean;
+  centered?: boolean;
   onOpen?: () => void;
   onChange: (value: T) => void;
 }) {
   return (
     <div className="settings-select">
-      <SelectControl value={value} options={options} ariaLabel={ariaLabel} disabled={disabled} onOpen={onOpen} onChange={onChange} />
+      <SelectControl value={value} options={options} ariaLabel={ariaLabel} disabled={disabled} centered={centered} onOpen={onOpen} onChange={onChange} />
     </div>
   );
 }

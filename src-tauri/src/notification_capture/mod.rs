@@ -11,6 +11,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 const EVENT: &str = "notification-capture-changed";
 const CONFIG_FILE: &str = "notification-capture.json";
+const HISTORY_FILE: &str = "notification-history.json";
 const TOGGLES_SCRIPT: &str = include_str!("set-notification-toggles.ps1");
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -19,7 +20,7 @@ fn default_capture_sound() -> String { "agent".into() }
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
-pub struct AppRule { pub app_id: String, pub capture: bool, pub intercept: bool, #[serde(default = "default_true")] pub sound: bool, pub keywords: Vec<String> }
+pub struct AppRule { pub app_id: String, pub capture: bool, pub intercept: bool, #[serde(default = "default_true")] pub sound: bool, #[serde(default)] pub capture_sound: Option<String>, pub keywords: Vec<String> }
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -36,6 +37,16 @@ static STATE: Mutex<State> = Mutex::new(State { config: Config { enabled: false,
 static APP: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
 
 fn config_path(app: &AppHandle) -> Option<std::path::PathBuf> { app.path().app_data_dir().ok().map(|d| d.join(CONFIG_FILE)) }
+
+fn history_path(app: &AppHandle) -> Option<std::path::PathBuf> { app.path().app_data_dir().ok().map(|d| d.join(HISTORY_FILE)) }
+
+fn load_history(app: &AppHandle) -> Vec<Captured> {
+    history_path(app).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+fn save_history(app: &AppHandle, items: &[Captured]) {
+    if let Some(p) = history_path(app) { let _ = std::fs::write(p, serde_json::to_string(items).unwrap_or_default()); }
+}
 
 fn load_config(app: &AppHandle) -> Config {
     config_path(app).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
@@ -121,7 +132,9 @@ fn poll() {
                 changed = true;
             }
         }
-        if changed { if let Some(app) = APP.get() { let _ = app.emit(EVENT, ()); } }
+        if changed {
+            if let Some(app) = APP.get() { let items = STATE.lock().map(|s| s.items.clone()).unwrap_or_default(); save_history(app, &items); let _ = app.emit(EVENT, ()); }
+        }
     }
 }
 
@@ -184,13 +197,19 @@ pub fn read_capture_sound(app: AppHandle) -> Option<String> {
     None
 }
 
+/// All captured notifications (filtered or not), newest first, persisted across restarts.
+#[tauri::command]
+pub fn get_notification_history() -> Vec<Captured> { STATE.lock().map(|s| s.items.clone()).unwrap_or_default() }
+
+#[tauri::command]
+pub fn clear_notification_history(app: AppHandle) { if let Ok(mut s) = STATE.lock() { s.items.clear(); save_history(&app, &s.items); } }
 #[tauri::command]pub fn get_captured_notifications(filtered: bool) -> Vec<Captured> { STATE.lock().map(|s| s.items.iter().filter(|i| i.filtered == filtered).cloned().collect()).unwrap_or_default() }
 
 #[tauri::command]
 pub fn clear_filtered_notifications() { if let Ok(mut s) = STATE.lock() { s.items.retain(|i| !i.filtered); } }
 
 #[tauri::command]
-pub fn remove_captured_notification(id: String) { if let Ok(mut s) = STATE.lock() { s.items.retain(|i| i.id != id); } }
+pub fn remove_captured_notification(app: AppHandle, id: String) { if let Ok(mut s) = STATE.lock() { s.items.retain(|i| i.id != id); save_history(&app, &s.items); } }
 
 
 /// All apps that have a Windows notification settings entry (richer than current toasts),
@@ -224,6 +243,8 @@ macro_rules! tauri_commands {
             crate::notification_capture::list_notification_app_entries,
             crate::notification_capture::import_capture_sound,
             crate::notification_capture::read_capture_sound,
+            crate::notification_capture::get_notification_history,
+            crate::notification_capture::clear_notification_history,
         ] $($rest)*)
     };
 }

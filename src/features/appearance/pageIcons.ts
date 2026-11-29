@@ -1,4 +1,4 @@
-import { Battery, Clipboard, FolderInput, Languages, ListChecks, Music2, type LucideIcon } from "lucide-react";
+import { Battery, Clipboard, FolderInput, History, Languages, ListChecks, Music2, type LucideIcon } from "lucide-react";
 import type { PageDot } from "./types";
 
 export const PAGE_ICONS: Record<PageDot, LucideIcon> = {
@@ -8,4 +8,5 @@ export const PAGE_ICONS: Record<PageDot, LucideIcon> = {
   shelf: FolderInput,
   translation: Languages,
   battery: Battery,
+  history: History,
 };

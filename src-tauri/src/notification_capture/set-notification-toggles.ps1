@@ -1,4 +1,4 @@
-﻿param([string]$AppName, [int]$Banner = -1, [int]$Sound = -1)
+﻿param([string]$AppName, [int]$Banner = -1, [int]$Sound = -1, [int]$Enabled = -1)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -45,6 +45,7 @@ if (-not $opened) { [NsWin]::Close($h); Write-Output "ERR app-not-found"; exit 1
 Start-Sleep -Milliseconds 1600
 $bannerNames = @("显示通知横幅","Show notification banners")
 $soundNames = @("当通知到达时播放声音","Play a sound when a notification arrives")
+$masterNames = @("通知","Notifications")
 $all = $s.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
 $done = @()
 foreach ($e in $all) {
@@ -52,6 +53,7 @@ foreach ($e in $all) {
   try { $e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern) | Out-Null } catch { continue }
   if ($Banner -ge 0 -and $bannerNames -contains $n) { $r = Set-Toggle $e $Banner; $done += "banner=$r" }
   if ($Sound -ge 0 -and $soundNames -contains $n) { $r = Set-Toggle $e $Sound; $done += "sound=$r" }
+  if ($Enabled -ge 0 -and $masterNames -contains $n) { $r = Set-Toggle $e $Enabled; $done += "enabled=$r" }
 }
 Start-Sleep -Milliseconds 300
 [NsWin]::Close($h)

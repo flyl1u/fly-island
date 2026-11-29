@@ -1,6 +1,7 @@
 import { useTranslation } from "../../../i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { MessagePreview } from "../messagePreview";
 import {
   clearWeChatReminders, dismissWeChatConversation, getWeChatReminderState, launchWeChat, launchWeChatConversation, listenWeChatReminderChanged,
@@ -11,6 +12,7 @@ import {
   saveWeChatMessagePreviewEnabled, saveWeChatMinimizedTaskbarHidden, saveWeChatRemindersEnabled,
 } from "./storage";
 import { weChatOpenErrorText } from "./openError";
+import { playCaptureSound } from "../../notification-capture/captureSound";
 
 const EMPTY_SNAPSHOT: ReminderSnapshot = {
   revision: 0, enabled: false, status: "disabled", pending: false,
@@ -147,6 +149,14 @@ export function useWeChatReminders(canPreview: boolean, { restore = true, previe
     source: "wechat", title: message?.contact ?? "", body: message?.body ?? "", receivedAt: previewWindow.receivedAt,
     wechatMessageId: message?.id,
   } : null;
+  const soundReady = useRef(false);
+  const lastSoundId = useRef<string | null>(null);
+  useEffect(() => {
+    const id = snapshot.messages[0]?.id ?? null;
+    if (!soundReady.current) { soundReady.current = true; lastSoundId.current = id; return; }
+    if (snapshot.enabled && snapshot.pending && id && id !== lastSoundId.current) { lastSoundId.current = id; if (getCurrentWindow().label === "main") void playCaptureSound("WeChat"); }
+  }, [snapshot]);
+
   return { snapshot, busy, actionError, clear, setEnabled, setPreviewEnabled, setHideMinimizedTaskbar, openWeChat, preview };
 }
 
