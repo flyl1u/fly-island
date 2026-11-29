@@ -5,6 +5,7 @@
 use std::os::windows::process::CommandExt;
 use std::sync::Mutex;
 use std::time::Duration;
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -14,6 +15,7 @@ const TOGGLES_SCRIPT: &str = include_str!("set-notification-toggles.ps1");
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 fn default_true() -> bool { true }
+fn default_capture_sound() -> String { "agent".into() }
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -21,7 +23,7 @@ pub struct AppRule { pub app_id: String, pub capture: bool, pub intercept: bool,
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
-pub struct Config { pub enabled: bool, pub apps: Vec<AppRule> }
+pub struct Config { pub enabled: bool, #[serde(default = "default_capture_sound")] pub capture_sound: String, pub apps: Vec<AppRule> }
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,7 +32,7 @@ pub struct Captured { pub id: String, pub app_id: String, pub title: String, pub
 #[derive(Default)]
 struct State { config: Config, items: Vec<Captured>, seen: Vec<u32>, applied: Vec<(String, bool, bool)> }
 
-static STATE: Mutex<State> = Mutex::new(State { config: Config { enabled: false, apps: Vec::new() }, items: Vec::new(), seen: Vec::new(), applied: Vec::new() });
+static STATE: Mutex<State> = Mutex::new(State { config: Config { enabled: false, capture_sound: String::new(), apps: Vec::new() }, items: Vec::new(), seen: Vec::new(), applied: Vec::new() });
 static APP: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
 
 fn config_path(app: &AppHandle) -> Option<std::path::PathBuf> { app.path().app_data_dir().ok().map(|d| d.join(CONFIG_FILE)) }
@@ -41,9 +43,32 @@ fn load_config(app: &AppHandle) -> Config {
 
 /// The display name Windows Settings shows for an app (UI automation matches on it).
 fn display_name(app_id: &str) -> String {
-    if app_id.eq_ignore_ascii_case("qq") { "QQ".into() }
-    else if app_id.eq_ignore_ascii_case("wechat") || app_id.eq_ignore_ascii_case("weixin") { "微信".into() }
-    else { app_id.to_string() }
+    if app_id.eq_ignore_ascii_case("qq") { return "QQ".into(); }
+    if app_id.eq_ignore_ascii_case("wechat") || app_id.eq_ignore_ascii_case("weixin") { return "微信".into(); }
+    // Path-like AUMIDs (classic apps) show in Settings under their exe base name, e.g. D:/maa/MAA.exe -> MAA.
+    if app_id.contains('/') || app_id.contains('\\') || app_id.to_ascii_lowercase().ends_with(".exe") {
+        let base = app_id.rsplit(['/', '\\']).next().unwrap_or(app_id);
+        let lower = base.to_ascii_lowercase();
+        if lower.ends_with(".exe") { return base[..base.len() - 4].to_string(); }
+        return base.to_string();
+    }
+    app_id.to_string()
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppEntry { pub app_id: String, pub name: String }
+
+/// Known notification apps with friendly display names, for the capture picker.
+#[tauri::command]
+pub fn list_notification_app_entries() -> Vec<AppEntry> {
+    let mut v = crate::win32::registry::subkeys(
+        windows::Win32::System::Registry::HKEY_CURRENT_USER,
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings",
+    );
+    v.retain(|s| !s.starts_with("NotifyIconGeneratedAumid"));
+    v.sort(); v.dedup();
+    v.into_iter().map(|app_id| AppEntry { name: display_name(&app_id), app_id }).collect()
 }
 
 /// Drive the real Settings toggles (banner / sound) for the given apps. Runs off the UI thread.
@@ -122,8 +147,44 @@ pub fn set_notification_capture_config(app: AppHandle, config: Config) -> Result
     Ok(())
 }
 
+/// Stores a user-uploaded capture notification sound (raw base64 or data URL).
 #[tauri::command]
-pub fn get_captured_notifications(filtered: bool) -> Vec<Captured> { STATE.lock().map(|s| s.items.iter().filter(|i| i.filtered == filtered).cloned().collect()).unwrap_or_default() }
+pub fn import_capture_sound(app: AppHandle, data: String) -> Result<(), String> {
+    let (mime, b64) = match data.strip_prefix("data:") {
+        Some(rest) => {
+            let (m, b) = rest.split_once(";base64,").ok_or("无效的音频数据")?;
+            (m.to_string(), b.to_string())
+        }
+        None => ("audio/mpeg".to_string(), data),
+    };
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|e| format!("音频解码失败：{e}"))?;
+    if bytes.is_empty() || bytes.len() > 16 * 1024 * 1024 { return Err("音频为空或超过 16MB".into()); }
+    let ext = match mime.as_str() {
+        "audio/wav" | "audio/x-wav" => "wav",
+        "audio/ogg" => "ogg",
+        "audio/mp4" | "audio/x-m4a" => "m4a",
+        "audio/flac" => "flac",
+        _ => "mp3",
+    };
+    let d = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    for old in ["mp3", "wav", "ogg", "m4a", "flac"] { let _ = std::fs::remove_file(d.join(format!("capture-sound.{old}"))); }
+    std::fs::write(d.join(format!("capture-sound.{ext}")), bytes).map_err(|e| e.to_string())
+}
+
+/// The uploaded capture sound as a data URL, if any.
+#[tauri::command]
+pub fn read_capture_sound(app: AppHandle) -> Option<String> {
+    let d = app.path().app_data_dir().ok()?;
+    for (ext, mime) in [("mp3", "audio/mpeg"), ("wav", "audio/wav"), ("ogg", "audio/ogg"), ("m4a", "audio/mp4"), ("flac", "audio/flac")] {
+        if let Ok(bytes) = std::fs::read(d.join(format!("capture-sound.{ext}"))) {
+            return Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)));
+        }
+    }
+    None
+}
+
+#[tauri::command]pub fn get_captured_notifications(filtered: bool) -> Vec<Captured> { STATE.lock().map(|s| s.items.iter().filter(|i| i.filtered == filtered).cloned().collect()).unwrap_or_default() }
 
 #[tauri::command]
 pub fn clear_filtered_notifications() { if let Ok(mut s) = STATE.lock() { s.items.retain(|i| !i.filtered); } }
@@ -160,6 +221,9 @@ macro_rules! tauri_commands {
             crate::notification_capture::remove_captured_notification,
             crate::notification_capture::list_notification_apps,
             crate::notification_capture::list_known_notification_apps,
+            crate::notification_capture::list_notification_app_entries,
+            crate::notification_capture::import_capture_sound,
+            crate::notification_capture::read_capture_sound,
         ] $($rest)*)
     };
 }

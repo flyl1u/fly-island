@@ -250,6 +250,23 @@ pub async fn set_clipboard_storage_directory(directory: String) -> Result<Clipbo
     service()?.move_storage(&directory)
 }
 
+/// Native OLE drag of a history item's real files (image or files), so any target
+/// (Explorer, browser, chat) accepts them instead of a blocked web navigation.
+#[tauri::command]
+pub async fn start_clipboard_item_drag(window: tauri::WebviewWindow, id: String) -> Result<bool, String> {
+    let paths = service()?.drag_paths(&id)?;
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let target = window.clone();
+    window.run_on_main_thread(move || {
+        let result = target.hwnd().map_err(|error| error.to_string())
+            .and_then(|hwnd| crate::win32::ole::drag_files(hwnd, &paths));
+        let _ = sender.send(result);
+    }).map_err(|error| format!("Failed to start the drag: {error}"))?;
+    let outcome = tauri::async_runtime::spawn_blocking(move || receiver.recv())
+        .await.map_err(|error| error.to_string())?
+        .map_err(|_| "The drag ended unexpectedly.".to_string())??;
+    Ok(outcome != crate::win32::ole::DragOutcome::None)
+}
 #[tauri::command]
 pub async fn read_clipboard_file_base64(id: String, path: String) -> Result<String, String> {
     service()?.read_file(&id, &path)
@@ -346,6 +363,7 @@ macro_rules! tauri_commands {
             crate::clipboard_history::delete_clipboard_history_items,
             crate::clipboard_history::read_clipboard_history_image,
             crate::clipboard_history::read_clipboard_file_base64,
+            crate::clipboard_history::start_clipboard_item_drag,
             crate::clipboard_history::get_clipboard_storage_directory,
             crate::clipboard_history::set_clipboard_storage_directory,
             crate::clipboard_history::read_clipboard_history_thumbnail,

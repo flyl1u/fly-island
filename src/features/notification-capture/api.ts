@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 export type AppRule = { appId: string; capture: boolean; intercept: boolean; sound: boolean; keywords: string[] };
-export type CaptureConfig = { enabled: boolean; apps: AppRule[] };
+export type CaptureConfig = { enabled: boolean; captureSound?: string; apps: AppRule[] };
 export type Captured = { id: string; appId: string; title: string; body: string; createdAt: number; filtered: boolean };
 export const NOTIFICATION_CAPTURE_EVENT = "notification-capture-changed";
 export function getCaptureConfig() { return invoke<CaptureConfig>("get_notification_capture_config"); }
@@ -23,3 +23,8 @@ export async function patchAppRule(appId: string, patch: Partial<AppRule>, enabl
   await setCaptureConfig(next);
   return next;
 }
+export function importCaptureSound(data: string) { return invoke<void>("import_capture_sound", { data }); }
+export function readCaptureSound() { return invoke<string | null>("read_capture_sound"); }
+
+export type AppEntry = { appId: string; name: string };
+export function listAppEntries() { return invoke<AppEntry[]>("list_notification_app_entries"); }

@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Check, ClipboardList, Copy, FileText, ImageIcon, Star, Trash2 } from "lucide-react";
 import { clipboardItemKind } from "./kind";
 import { useTranslation } from "../../i18n";
@@ -5,34 +6,8 @@ import type { ClipboardHistoryItem } from "./api";
 import { ClipboardItemNote } from "./ClipboardItemNote";
 import { useClipboardFileIcon } from "./useClipboardFileIcon";
 import { useClipboardThumbnail } from "./useClipboardThumbnail";
-import { readClipboardFile, readClipboardImage } from "./api";
+import { startClipboardItemDrag } from "./api";
 
-const dragFileCache = new Map<string, File[]>();
-function b64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64); const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-function preloadDragFiles(item: ClipboardHistoryItem) {
-  if (dragFileCache.has(item.id)) return;
-  dragFileCache.set(item.id, []);
-  void (async () => {
-    const files: File[] = [];
-    try {
-      if (item.kind === "image") {
-        const b64 = await readClipboardImage(item.id);
-        files.push(new File([b64ToBytes(b64)], "clipboard.png", { type: "image/png" }));
-      } else if (item.files?.length) {
-        for (const path of item.files.slice(0, 5)) {
-          const b64 = await readClipboardFile(item.id, path);
-          const name = path.split(/[\\/]/).pop() ?? "file";
-          files.push(new File([b64ToBytes(b64)], name));
-        }
-      }
-    } catch { /* drag falls back to uri-list */ }
-    dragFileCache.set(item.id, files);
-  })();
-}
 import "./ClipboardHistoryItemRow.css";
 
 export function ClipboardHistoryItemRow({
@@ -79,21 +54,27 @@ export function ClipboardHistoryItemRow({
   onHoverLeave?: () => void;
 }) {
   const t = useTranslation();
+  const dragPress = useRef<{ x: number; y: number } | null>(null);
   const itemKind = clipboardItemKind(item);
   const thumbnail = useClipboardThumbnail(item);
   const fileIcon = useClipboardFileIcon(item);
 
   return (
     <article className={`clipboard-item${selecting ? " clipboard-item--selecting" : ""}${selected ? " clipboard-item--selected" : ""}`}
-      role="listitem" ref={elementRef} data-clipboard-id={item.id} draggable={!selecting}
+      role="listitem" ref={elementRef} data-clipboard-id={item.id} draggable={!selecting && itemKind === "text"}
       onDragStart={(event) => {
-        if (selecting) { event.preventDefault(); return; }
-        const dt = event.dataTransfer;
-        if (itemKind === "text") { dt.setData("text/plain", item.text ?? item.preview); dt.effectAllowed = "copy"; return; }
-        const cached = dragFileCache.get(item.id);
-        if (cached && cached.length) { cached.forEach((f) => dt.items.add(f)); dt.effectAllowed = "copy"; return; }
-        const paths = item.files ?? (item.image ? [item.image.originalPath] : []);
-        if (paths.length) { dt.setData("text/uri-list", paths.map((p) => "file:///" + p.replace(/\\/g, "/")).join("\r\n")); dt.effectAllowed = "copy"; }
+        if (selecting || itemKind !== "text") { event.preventDefault(); return; }
+        event.dataTransfer.setData("text/plain", item.text ?? item.preview);
+        event.dataTransfer.effectAllowed = "copy";
+      }}
+      onPointerDown={(event) => { dragPress.current = event.button === 0 && !selecting && itemKind !== "text" ? { x: event.clientX, y: event.clientY } : null; }}
+      onPointerMove={(event) => {
+        const start = dragPress.current;
+        if (!start) return;
+        if ((event.buttons & 1) === 0) { dragPress.current = null; return; }
+        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return;
+        dragPress.current = null;
+        void startClipboardItemDrag(item.id);
       }}
       onClick={() => { if (selecting) onSelect(item.id); }}>
       <button className="clipboard-item__select" type="button" role="checkbox" aria-checked={selected}
@@ -103,7 +84,7 @@ export function ClipboardHistoryItemRow({
       </button>
       <div className="clipboard-item__content"
         onPointerEnter={(event) => {
-          if (event.pointerType === "mouse" && event.buttons === 0) { preloadDragFiles(item); onHover?.(item.id, event.currentTarget); }
+          if (event.pointerType === "mouse" && event.buttons === 0) { onHover?.(item.id, event.currentTarget); }
         }}
         onPointerLeave={onHoverLeave}>
         {itemKind === "image" ? (

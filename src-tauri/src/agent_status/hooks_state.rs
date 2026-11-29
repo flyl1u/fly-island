@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::claude_hooks::{claude_code_installed_entries, ApprovalHook};
-use super::codex_hooks::build_codex_hook_block;
+use super::codex_hooks::{build_codex_hook_block, strip_codex_hook_state};
 use super::{normalize_windows_line_endings};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -75,7 +75,7 @@ pub(super) fn codex_hooks_state(
         return HookInstallState::NotInstalled;
     };
     // Normalize a managed block written before the rename before comparing it with this build.
-    let config = normalize_windows_line_endings(&legacy_migration::normalize_hook_text(config));
+    let config = normalize_windows_line_endings(&strip_codex_hook_state(&legacy_migration::normalize_hook_text(config)));
     let holds = |async_start: bool| {
         let expected = build_codex_hook_block(running_script_path, status_script_path, async_start);
         config.contains(&normalize_windows_line_endings(&expected))

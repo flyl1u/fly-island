@@ -94,3 +94,13 @@ pub(super) fn read_file_for(items: &[super::ClipboardHistoryItem], id: &str, pat
     if !item.files.as_ref().is_some_and(|files| files.iter().any(|f| f == path)) { return Err("File is not part of this clipboard item.".into()); }
     read_file_capped(path)
 }
+
+/// Real on-disk paths of an item for a native file drag (files first, else the stored image).
+pub(super) fn drag_paths_for(items: &[super::ClipboardHistoryItem], id: &str) -> Result<Vec<String>, String> {
+    let item = items.iter().find(|item| item.id == id).ok_or("Clipboard item was not found.")?;
+    let mut paths = item.files.clone().unwrap_or_default();
+    if paths.is_empty() { if let Some(image) = &item.image { paths.push(image.original_path.clone()); } }
+    paths.retain(|p| Path::new(p).exists());
+    if paths.is_empty() { return Err("This clipboard item has no file to drag.".into()); }
+    Ok(paths)
+}

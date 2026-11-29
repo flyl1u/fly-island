@@ -251,18 +251,20 @@ impl ClipboardHistoryService {
         self.emit_changed();
         Ok(snapshot)
     }
-
     /// Reads a file that belongs to a history item (for drag-out), base64, size-capped.
     pub(super) fn read_file(&self, id: &str, path: &str) -> Result<String, String> {
         let state = self.state.lock().map_err(|error| error.to_string())?;
         super::image_access::read_file_for(&state.items, id, path)
     }
 
+    pub(super) fn drag_paths(&self, id: &str) -> Result<Vec<String>, String> {
+        let state = self.state.lock().map_err(|error| error.to_string())?;
+        super::image_access::drag_paths_for(&state.items, id)
+    }
     pub(super) fn read_image(&self, id: &str) -> Result<String, String> {
         let path = self.image_field(id, |image| image.original_path.clone())?;
         super::image_access::read_image(&self.image_dir(), &path)
     }
-
     /// The list's thumbnail, read on demand; one older history kept inline is returned as is.
     pub(super) fn read_thumbnail(&self, id: &str) -> Result<String, String> {
         let (path, inline) = self.image_field(id, |image| (image.thumbnail_path.clone(), image.thumbnail_data_url.clone()))?;

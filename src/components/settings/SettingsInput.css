@@ -41,3 +41,5 @@
 .settings-input:disabled {
   opacity: 0.5;
 }
+
+.settings-input--area { height: auto; min-height: 64px; padding: 8px 12px; resize: vertical; line-height: 1.5; }

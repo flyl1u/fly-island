@@ -138,3 +138,5 @@ export function listenClipboardHistoryShortcut(handler: () => void) {
 export function listenClipboardShortcutStatus(handler: (error: string | null) => void) {
   return listen<string | null>(CLIPBOARD_SHORTCUT_STATUS_EVENT, (event) => handler(event.payload));
 }
+
+export function startClipboardItemDrag(id: string) { return invoke<boolean>("start_clipboard_item_drag", { id }); }

@@ -11,6 +11,38 @@ use super::{
 pub(super) const FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN: &str = "# BEGIN Fly Island Agent Status Hooks";
 pub(super) const FLY_ISLAND_AGENT_HOOK_BLOCK_END: &str = "# END Fly Island Agent Status Hooks";
 
+
+/// Codex writes `[hooks.state.…]` trust records inside the managed block. They are not part of
+/// what Install/Repair writes, so comparisons must ignore them or every trusted install reads as
+/// outdated.
+pub(super) fn strip_codex_hook_state(text: &str) -> String {
+    let mut out = String::new();
+    let mut skipping = false;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("[hooks.state.") { skipping = true; continue; }
+        if skipping {
+            if trimmed.starts_with('[') || trimmed.starts_with("# END") { skipping = false; } else { continue; }
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
+
+/// The trust records currently inside a managed block, re-appended on repair so Codex keeps
+/// trusting the hooks (a reset would make it prompt in the terminal again).
+pub(super) fn extract_codex_hook_state(block: &str) -> String {
+    let mut out = String::new();
+    let mut grab = false;
+    for line in block.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("[hooks.state.") { grab = true; }
+        else if grab && ((trimmed.starts_with('[') && !trimmed.starts_with("[hooks.state.")) || trimmed.starts_with("# END")) { grab = false; }
+        if grab { out.push_str(line); out.push('\n'); }
+    }
+    out
+}
 pub(super) fn install_codex_status_hooks(
     config_path: &Path,
     running_script_path: &Path,

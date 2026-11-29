@@ -30,6 +30,17 @@ $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.A
 $rows = $s.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
 $opened = $false
 foreach ($e in $rows) { try { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $opened = $true; break } catch {} }
+if (-not $opened) {
+  # Fallback: the Settings row may use a slightly different display name; match loosely.
+  $all0 = $s.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+  foreach ($e in $all0) {
+    $n = $e.Current.Name
+    if (-not $n) { continue }
+    if ($n -like "*$AppName*" -or $AppName -like "*$n*") {
+      try { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $opened = $true; break } catch {}
+    }
+  }
+}
 if (-not $opened) { [NsWin]::Close($h); Write-Output "ERR app-not-found"; exit 1 }
 Start-Sleep -Milliseconds 1600
 $bannerNames = @("显示通知横幅","Show notification banners")
