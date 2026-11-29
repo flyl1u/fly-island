@@ -13,6 +13,11 @@ export function getIslandTopAttachment(): Promise<boolean> {
   return invoke<boolean>("get_island_top_attachment");
 }
 
+/** Lets WebView2 reclaim caches while the island is tucked or hidden. */
+export function setIslandWebviewMemoryLow(low: boolean) {
+  return invoke<void>("set_island_webview_memory_low", { low });
+}
+
 export function listenIslandTopAttachment(
   handler: (attached: boolean) => void,
 ): Promise<UnlistenFn> {
