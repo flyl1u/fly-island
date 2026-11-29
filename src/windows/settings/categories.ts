@@ -38,6 +38,13 @@ export const SETTINGS_GROUPS: readonly { label: SettingsGroup | null; categories
   { label: null, categories: ["plugins", "about"] },
 ];
 
+/** The sidebar groups, with the installed plugin pages at the end of Features. */
+export function settingsGroups(pluginCategories: readonly SettingsCategory[] = []) {
+  return SETTINGS_GROUPS.map((group) => group.label === "features"
+    ? { ...group, categories: [...group.categories, ...pluginCategories] }
+    : group);
+}
+
 export const DEFAULT_SETTINGS_CATEGORY: SettingsCategory = "general";
 
 /** Pages that were merged into another, by their old name: what the island or a link still asks for. */

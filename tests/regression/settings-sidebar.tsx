@@ -5,7 +5,9 @@ import { createRoot } from "react-dom/client";
 import "../../src/styles/tokens.css";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { SettingsSidebar } from "../../src/windows/settings/SettingsSidebar";
+import { SettingsSearchField } from "../../src/windows/settings/SettingsSearchField";
 import { settingsCategoryFor, type SettingsCategory } from "../../src/windows/settings/categories";
+import type { SettingsSearchController } from "../../src/windows/settings/useSettingsSearch";
 
 const savedLocale = localStorage.getItem(LOCALE_STORAGE_KEY);
 localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
@@ -16,11 +18,28 @@ window.addEventListener("beforeunload", () => {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let opened: SettingsCategory[] = [];
+const noop = () => {};
+const search: SettingsSearchController = {
+  query: "",
+  searching: false,
+  loading: false,
+  results: [],
+  activeIndex: 0,
+  inputRef: { current: null },
+  onChange: noop,
+  clear: noop,
+  move: noop,
+  setActiveIndex: noop,
+  open: noop,
+  openActive: noop,
+  titleFor: () => "",
+};
 function Sidebar({ start }: { start: SettingsCategory }) {
   const [category, setCategory] = useState<SettingsCategory>(start);
   return (
     <SettingsSidebar
       category={category}
+      searchField={<SettingsSearchField search={search} />}
       onCategoryChange={(next) => {
         opened.push(next);
         setCategory(next);
@@ -53,7 +72,8 @@ try {
   const groups = () => [...host.querySelectorAll<HTMLElement>(".settings-sidebar__group")].map((group) => group.getAttribute("aria-label")).filter(Boolean);
   check(groups().join("|") === "基础|功能|AI Agent" && !host.querySelector(".settings-sidebar__heading"),
     "Pages sit in three named groups (Plugins and About after them), set apart by space rather than visible headings");
-  check(!host.querySelector("input, button[aria-expanded]"), "No search box and nothing to fold");
+  check(host.querySelector(".settings-search-field__input") && !host.querySelector("button[aria-expanded]"),
+    "The sidebar starts with a search field and has nothing to fold");
   check(listed().join() === "general,appearance,todos,music,translation,clipboard,messages,agents,agentConnect,plugins,about",
     "Every page is listed once, in sidebar order");
   const listGroups = [...host.querySelectorAll<HTMLElement>(".settings-sidebar__list .settings-sidebar__group")];
