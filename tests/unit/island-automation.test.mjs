@@ -274,11 +274,11 @@ test("browser retries after previews, waits through hover, and logs only changed
   assert.deepEqual(app.decisions, ["blocked_settings_preview", "blocked_message_preview", "waiting_hover", "tucked", "waiting_hover", "tucked"]);
 });
 
-test("browser-expanded panels re-tuck on leave only when enabled; collapsed browser tuck is unchanged", () => {
+test("browser re-tucks after interaction only when leave tucking is enabled", () => {
   const off = mountBrowser({ browserOnIslandMonitor: true, mode: "expanded", collapseOnLeave: false, isHovering: true });
   off.change({ isHovering: false });
   assert.equal(off.state.isTucked, false);
-  assert.equal(off.decisions.at(-1), "expanded");
+  assert.equal(off.decisions.at(-1), "stays_visible");
 
   const on = mountBrowser({ browserOnIslandMonitor: true, mode: "expanded", collapseOnLeave: true, isHovering: true });
   on.change({ isHovering: false });
@@ -286,7 +286,11 @@ test("browser-expanded panels re-tuck on leave only when enabled; collapsed brow
   assert.equal(on.state.tuckSource, "browser");
 
   const collapsed = mountBrowser({ browserOnIslandMonitor: true, collapseOnLeave: false });
-  assert.equal(collapsed.state.isTucked, true);
+  assert.equal(collapsed.state.isTucked, true, "the first browser auto-tuck still happens");
+  collapsed.change({ isTucked: false, isHovering: true });
+  collapsed.change({ isHovering: false });
+  assert.equal(collapsed.state.isTucked, false, "a later collapse must not tuck again");
+  assert.equal(collapsed.decisions.at(-1), "stays_visible");
 });
 
 test("browser-collapsed leave fallback respects its setting and manual tucks", () => {
