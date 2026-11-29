@@ -48,7 +48,7 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
     check(!browserSwitch.checked, "General: browser auto-tuck defaults off");
     await act(async () => browserSwitch.click());
     const tuck = rowsOf(panel, "贴边隐藏");
-    check(titles(tuck).join() === "永远不自动贴边,闲置时贴边隐藏,收起后贴边,Agent 运行时不贴边,播放音乐时不贴边,待办计时时不贴边,浏览器打开时自动贴边,鼠标停留后展开,点击贴边岛屿展开,鼠标移开后 折叠/贴边"
+    check(titles(tuck).join() === "永远不自动贴边,闲置时贴边隐藏,收起后贴边,Agent 运行时不贴边,播放音乐时不贴边,待办计时时不贴边,浏览器打开时自动贴边,鼠标停留后展开,点击贴边岛屿展开,鼠标移开后贴边"
       && !tuck[1]?.classList.contains("settings-row--indent")
       && tuck.slice(2, 6).every((row) => row.classList.contains("settings-row--indent"))
       && !tuck[6]?.classList.contains("settings-row--indent")
