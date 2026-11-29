@@ -19,6 +19,7 @@ mod messenger_activation;
 mod notification_diagnostics;
 mod mail;
 mod qq_notifications;
+mod notification_capture;
 mod telegram_notifications;
 mod settings_window;
 mod system;
@@ -108,7 +109,8 @@ pub fn run() {
             if let Err(error) = mail::init(app.handle()) {
                 eprintln!("failed to initialize QQ mail: {error}");
             }
-            if let Err(error) = qq_notifications::init(app.handle()) {
+            notification_capture::init(app.handle());
+    if let Err(error) = qq_notifications::init(app.handle()) {
                 eprintln!("failed to initialize QQ notifications: {error}");
             }
             if let Err(error) = telegram_notifications::init(app.handle()) {
@@ -180,6 +182,7 @@ pub fn run() {
             ; config_transfer
             ; weather
             ; screenshot
+            ; notification_capture
         ))
         .build(context)
         .map(|app| {

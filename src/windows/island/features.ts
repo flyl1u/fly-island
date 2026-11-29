@@ -107,7 +107,7 @@ export function islandPageFor(page: IslandPage, features: IslandFeatures, clipbo
 
 /** `source` when it is on, otherwise the first message source that is (or `source` if none). */
 export function resolveMessageSource(source: MessageSource, features: IslandFeatures): MessageSource {
-  const enabled = (candidate: MessageSource) => (PLUGIN_RUNTIME_ENABLED || candidate !== "plugin") && features[candidate] === true;
+  const enabled = (candidate: MessageSource) => candidate === "capture" ? true : (PLUGIN_RUNTIME_ENABLED || candidate !== "plugin") && features[candidate] === true;
   if (enabled(source)) return source;
   return DEFAULT_SOURCE_ORDER.find(enabled) ?? (source === "plugin" && !PLUGIN_RUNTIME_ENABLED ? "qqMail" : source);
 }

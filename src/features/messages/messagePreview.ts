@@ -2,7 +2,7 @@ import zhCN from "../../i18n/locales/zh-CN.ts";
 import type { Translations } from "../../i18n/types";
 
 export type OfficeSource = "dingtalk" | "feishu" | "wecom";
-export type MessageSource = "qq" | "wechat" | "qqMail" | "telegram" | "plugin" | OfficeSource;
+export type MessageSource = "qq" | "wechat" | "qqMail" | "telegram" | "plugin" | "capture" | OfficeSource;
 export const OFFICE_SOURCES: readonly OfficeSource[] = ["dingtalk", "feishu", "wecom"];
 export function isOfficeSource(source: MessageSource): source is OfficeSource {
   return (OFFICE_SOURCES as readonly string[]).includes(source);

@@ -252,6 +252,12 @@ impl ClipboardHistoryService {
         Ok(snapshot)
     }
 
+    /// Reads a file that belongs to a history item (for drag-out), base64, size-capped.
+    pub(super) fn read_file(&self, id: &str, path: &str) -> Result<String, String> {
+        let state = self.state.lock().map_err(|error| error.to_string())?;
+        super::image_access::read_file_for(&state.items, id, path)
+    }
+
     pub(super) fn read_image(&self, id: &str) -> Result<String, String> {
         let path = self.image_field(id, |image| image.original_path.clone())?;
         super::image_access::read_image(&self.image_dir(), &path)
@@ -304,7 +310,6 @@ impl ClipboardHistoryService {
             eprintln!("failed to store clipboard history item: {error}");
         }
     }
-
     fn insert_capture(&self, capture: ClipboardCapture) -> Result<(), String> {
         let now = current_unix_millis();
         let hash = capture.hash().to_string();
@@ -332,7 +337,7 @@ impl ClipboardHistoryService {
             self.emit_changed();
             return Ok(());
         }
-
+        let mut extra: Vec<ClipboardHistoryItem> = Vec::new();
         let item = match capture {
             ClipboardCapture::Text {
                 hash,
@@ -372,8 +377,10 @@ impl ClipboardHistoryService {
                 rgba,
                 files,
             } => {
-                let image = self.persist_image(&hash, width, height, rgba)?;
-                ClipboardHistoryItem {
+                let image = self.persist_image(&hash, width, height, rgba.clone())?;
+                if state.settings.smart_slice && height > state.settings.smart_slice_max_height as usize {
+                    if let Some(img) = RgbaImage::from_raw(width as u32, height as u32, rgba) { extra = super::smart_slice::slice_items(img, state.settings.smart_slice_max_height, now, |h, w, hh, b| self.persist_image(h, w, hh, b).ok()); }
+                }                ClipboardHistoryItem {
                     id: create_item_id(now, &hash),
                     kind: ClipboardHistoryItemKind::Image,
                     hash,
@@ -381,15 +388,15 @@ impl ClipboardHistoryService {
                     copied_at: now,
                     favorite: false,
                     note: String::new(),
-                    preview: format!("{width} x {height} image"),
+                    preview: format!("{} {}", super::smart_slice::time_label(now), if state.settings.smart_slice && height > state.settings.smart_slice_max_height as usize { "原图" } else { "图片" }),
                     text: None,
                     image: Some(image),
                     files,
                 }
             }
         };
-
         state.items.insert(0, item);
+        for (i, ex) in extra.into_iter().enumerate() { state.items.insert(1 + i, ex); }
         self.enforce_limit_locked(&mut state);
         self.persist_locked(&state)?;
         drop(state);
@@ -397,7 +404,6 @@ impl ClipboardHistoryService {
         self.emit_changed();
         Ok(())
     }
-
     fn persist_image(
         &self,
         hash: &str,

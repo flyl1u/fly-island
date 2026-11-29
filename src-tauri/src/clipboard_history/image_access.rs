@@ -42,6 +42,15 @@ pub(super) fn read_image(directory: &Path, stored_path: &str) -> Result<String, 
     ))
 }
 
+/// Reads a file for drag-out, base64, capped at 32MB.
+pub(super) fn read_file_capped(path: &str) -> Result<String, String> {
+    let meta = std::fs::metadata(path).map_err(|error| error.to_string())?;
+    if meta.len() > 32 * 1024 * 1024 { return Err("文件过大（拖拽上限 32MB）。".into()); }
+    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+    use base64::Engine as _;
+    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,4 +86,11 @@ mod tests {
         drop(oversized);
         fs::remove_dir_all(dir).unwrap();
     }
+}
+
+/// Validates the path belongs to the item and reads it capped (drag-out).
+pub(super) fn read_file_for(items: &[super::ClipboardHistoryItem], id: &str, path: &str) -> Result<String, String> {
+    let item = items.iter().find(|item| item.id == id).ok_or("Clipboard item was not found.")?;
+    if !item.files.as_ref().is_some_and(|files| files.iter().any(|f| f == path)) { return Err("File is not part of this clipboard item.".into()); }
+    read_file_capped(path)
 }

@@ -3,6 +3,7 @@
 pub(crate) mod file_icon;
 mod hotkey;
 mod image_access;
+mod smart_slice;
 mod location;
 mod selection;
 mod service;
@@ -64,6 +65,10 @@ pub struct ClipboardHistorySettings {
     shortcut: String,
     #[serde(default = "default_true")]
     shortcut_enabled: bool,
+    #[serde(default = "default_true")]
+    pub(crate) smart_slice: bool,
+    #[serde(default = "default_smart_slice_height")]
+    pub(crate) smart_slice_max_height: u32,
 }
 
 impl Default for ClipboardHistorySettings {
@@ -74,6 +79,8 @@ impl Default for ClipboardHistorySettings {
             max_items: DEFAULT_MAX_ITEMS,
             shortcut: default_clipboard_shortcut(),
             shortcut_enabled: true,
+            smart_slice: true,
+            smart_slice_max_height: default_smart_slice_height(),
         }
     }
 }
@@ -100,6 +107,8 @@ pub(crate) struct ShortcutBinding {
 fn default_true() -> bool {
     true
 }
+
+fn default_smart_slice_height() -> u32 { 2000 }
 
 fn default_clipboard_shortcut() -> String {
     DEFAULT_SHORTCUT.to_string()
@@ -242,6 +251,11 @@ pub async fn set_clipboard_storage_directory(directory: String) -> Result<Clipbo
 }
 
 #[tauri::command]
+pub async fn read_clipboard_file_base64(id: String, path: String) -> Result<String, String> {
+    service()?.read_file(&id, &path)
+}
+
+#[tauri::command]
 pub async fn read_clipboard_history_image(id: String) -> Result<String, String> {
     service()?.read_image(&id)
 }
@@ -331,6 +345,7 @@ macro_rules! tauri_commands {
             crate::clipboard_history::clear_clipboard_history,
             crate::clipboard_history::delete_clipboard_history_items,
             crate::clipboard_history::read_clipboard_history_image,
+            crate::clipboard_history::read_clipboard_file_base64,
             crate::clipboard_history::get_clipboard_storage_directory,
             crate::clipboard_history::set_clipboard_storage_directory,
             crate::clipboard_history::read_clipboard_history_thumbnail,

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { OfficeImSettingsGroup } from "./OfficeImSettingsGroup";
+import { NotificationCaptureSettings, CaptureKeywords, CaptureIntercept, CaptureSound } from "../../features/notification-capture/NotificationCaptureSettings";
 import { TelegramSettingsGroup } from "./TelegramSettingsGroup";
 import { PluginPageGroups } from "./PluginSettingsGroup";
 import { MAIL_OTP_ENABLED } from "../../features/releaseFlags.ts";
@@ -53,6 +54,7 @@ export function MessagesSettingsPage({
         <NoticeRows settings={settings} onSettingsChange={onSettingsChange} />
       </SettingsGroup>
       <QQGroup controller={qqNotifications} title={labels.qqTitle} hint={labels.qqHint} />
+      <NotificationCaptureSettings />
       <SettingsGroup title={labels.wechatTitle} footer={<Problem error={actionError || wechat.error} hint={wechatHint} />}>
         <SettingsToggleRow
           title={t.wechat.receive}
@@ -125,6 +127,10 @@ function QQGroup({ controller, title, hint }: { controller: QQNotificationsContr
   return (
     <SettingsGroup title={title} footer={<Problem error={error} hint={hint} />}>
       <SettingsToggleRow title={t.qq.receive} checked={snapshot.enabled} onChange={(enabled) => void setEnabled(enabled)} />
+      {snapshot.enabled && <CaptureIntercept appId="QQ" />}
+      {snapshot.enabled && <CaptureSound appId="QQ" />}
+      {snapshot.enabled && <CaptureKeywords appId="QQ" />}
+
       {needsAccess && (
         <SettingsRow
           title={t.qq.allowLabel}

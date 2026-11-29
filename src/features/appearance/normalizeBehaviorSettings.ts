@@ -43,6 +43,7 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
       && typeof settings.enableTodoReorder === "boolean" ? settings.enableTodoReorder : true,
     autoTuck,
     neverAutoTuck: settings?.neverAutoTuck === true,
+  islandPinned: settings?.islandPinned === true,
     browserAutoTuck: typeof settings?.browserAutoTuck === "boolean"
       ? settings.browserAutoTuck : DEFAULT_SETTINGS.browserAutoTuck,
     browserAutoTuckDelaySeconds: steppedSeconds(

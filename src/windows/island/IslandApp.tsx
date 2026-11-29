@@ -301,6 +301,8 @@ export function IslandApp() {
         onMinimize={settings.minimizeAction === "tray" ? minimizeIsland : minimizeToEdge}
         onOpenTranslator={settings.translationEnabled ? openTranslator : null}
         onOpenSettings={openSettings}
+        pinned={settings.islandPinned}
+        onTogglePin={() => setSettings({ ...settings, islandPinned: !settings.islandPinned, neverAutoTuck: !settings.islandPinned })}
         onTuck={tuckIsland}
         onContextTuck={minimizeToEdge}
         onReveal={tuckedHover.hoverTucked}

@@ -23,12 +23,14 @@ export type MessagesText = {
     qqMail: string;
     telegram: string;
     plugin: string;
+    capture: string;
     dingtalk: string;
     feishu: string;
     wecom: string;
   };
   office: {
     receive: (name: string) => string;
+  intercept: string;
     reminders: (name: string) => string;
     open: (name: string) => string;
     noReminders: string;
@@ -72,12 +74,14 @@ export const zhCN: MessagesText = {
     qqMail: "邮箱",
     telegram: "TG",
     plugin: "插件",
+    capture: "通知",
     dingtalk: "钉钉",
     feishu: "飞书",
     wecom: "企业微信",
   },
   office: {
     receive: (name) => `接收${name}提醒`,
+  intercept: "捕获时拦截 Windows 系统通知",
     reminders: (name) => `${name}提醒`,
     open: (name) => `打开${name}`,
     noReminders: "暂无新提醒",
@@ -120,12 +124,14 @@ export const en: MessagesText = {
     qqMail: "Mail",
     telegram: "TG",
     plugin: "Plugin",
+    capture: "Notice",
     dingtalk: "DingTalk",
     feishu: "Feishu",
     wecom: "WeCom",
   },
   office: {
     receive: (name) => `Receive ${name} reminders`,
+  intercept: "Intercept Windows toasts when captured",
     reminders: (name) => `${name} reminders`,
     open: (name) => `Open ${name}`,
     noReminders: "No new reminders",

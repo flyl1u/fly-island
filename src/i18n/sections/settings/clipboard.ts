@@ -2,6 +2,7 @@ export type SettingsClipboardText = {
   title: string;
   displayTitle: string;
   captureImages: string;
+  smartSlice: string; smartSliceHeight: string;
   maxItems: string;
   visibleRows: string;
   hoverPreview: string;
@@ -27,6 +28,7 @@ export const zhCN: SettingsClipboardText = {
   title: "记录内容",
   displayTitle: "显示与窗口",
   captureImages: "记录图片",
+  smartSlice: "超长图片自动智能切图", smartSliceHeight: "切图触发高度(px)",
   maxItems: "最多保存几条",
   visibleRows: "一次显示几条",
   hoverPreview: "悬停时预览完整内容",
@@ -50,6 +52,7 @@ export const en: SettingsClipboardText = {
   title: "What's saved",
   displayTitle: "Display & window",
   captureImages: "Record images",
+  smartSlice: "Auto smart-slice tall images", smartSliceHeight: "Slice trigger height (px)",
   maxItems: "Max entries",
   visibleRows: "Visible rows",
   hoverPreview: "Preview full content on hover",

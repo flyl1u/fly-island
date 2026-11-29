@@ -180,6 +180,7 @@ export type IslandSettings = BatteryPreferences & {
   autoTuck: boolean;
   /** Only the minus button or a right click tucks the island: no automatic tucking of any kind. */
   neverAutoTuck: boolean;
+  islandPinned: boolean;
   /** Tuck to the edge while a browser is foregrounded on the island's monitor. */
   browserAutoTuck: boolean;
   /** Seconds the pointer must stay on the tucked island while a browser is foregrounded. */

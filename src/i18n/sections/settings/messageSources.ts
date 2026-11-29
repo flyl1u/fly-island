@@ -17,6 +17,7 @@ export type SettingsMessageSourcesText = {
   wechatTitle: string;
   wechatHint: string;
   autoCopyOtp: string;
+  captureTitle: string; captureEnable: string; captureIntercept: string; captureSound: string; captureSave: string; captureReset: string; captureKeywords: string; captureAdd: string; filteredTitle: string; filteredClear: string; filteredEmpty: string;
 };
 
 export const zhCN: SettingsMessageSourcesText = {
@@ -31,6 +32,7 @@ export const zhCN: SettingsMessageSourcesText = {
   gameNoticesHint: "全屏游戏时也在岛上显示通知，只做显示：不抢焦点，鼠标点击会穿过岛屿落到游戏里。",
   gameNoticeSeconds: "通知停留时长",
   autoCopyOtp: "自动复制验证码",
+  captureTitle: "任意通知捕获", captureEnable: "启用通知捕获", captureIntercept: "屏蔽该应用的 Windows 通知", captureSound: "通知到达时播放声音", captureSave: "保存", captureReset: "重置", captureKeywords: "过滤关键字(逗号分隔)", captureAdd: "添加应用", filteredTitle: "被过滤的通知", filteredClear: "清空", filteredEmpty: "暂无被过滤的通知",
   qqTitle: "QQ 通知",
   qqHint: "通过 Windows 通知读取 QQ 消息的标题和预览，只保留在本次运行的内存中。需要 QQ 已登录并开启系统通知。",
   telegramReceive: "接收 TG 通知",
@@ -52,6 +54,7 @@ export const en: SettingsMessageSourcesText = {
   gameNoticesHint: "Shows notifications on the island during full-screen games, for display only: it never takes the focus, and clicks pass through to the game.",
   gameNoticeSeconds: "Notification duration",
   autoCopyOtp: "Auto-copy verification codes",
+  captureTitle: "Any-app notification capture", captureEnable: "Enable notification capture", captureIntercept: "Block this app's Windows toast", captureSound: "Play a sound when a notification arrives", captureSave: "Save", captureReset: "Reset", captureKeywords: "Filter keywords (comma-separated)", captureAdd: "Add app", filteredTitle: "Filtered notifications", filteredClear: "Clear", filteredEmpty: "No filtered notifications",
   qqTitle: "QQ notifications",
   qqHint: "Reads the title and preview of QQ messages from Windows notifications and keeps them in memory for this run only. QQ must be signed in with system notifications on.",
   telegramReceive: "Receive TG notifications",

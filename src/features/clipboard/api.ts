@@ -8,6 +8,8 @@ export type ClipboardHistorySettings = {
   maxItems: number;
   shortcut: string;
   shortcutEnabled: boolean;
+  smartSlice?: boolean;
+  smartSliceMaxHeight?: number;
 };
 
 export type ClipboardHistoryImage = {
@@ -98,6 +100,9 @@ export function pickClipboardStorageDirectory(initialDirectory: string, title: s
   return invoke<string | null>("pick_folder", { initialDirectory, title });
 }
 
+export function readClipboardFile(id: string, path: string) {
+  return invoke<string>("read_clipboard_file_base64", { id, path });
+}
 export function readClipboardImage(id: string) {
   return invoke<string>("read_clipboard_history_image", { id });
 }
