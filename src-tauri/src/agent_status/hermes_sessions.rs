@@ -3,7 +3,7 @@
 //! newest rows of `messages` tell a turn still working from one that has answered. Hermes keeps
 //! adding columns, so the query falls back to the oldest known shape before giving up.
 
-use std::{env, path::{Path, PathBuf}};
+use std::{collections::HashMap, env, fs, path::{Path, PathBuf}};
 
 use rusqlite::{params, Connection};
 
@@ -17,8 +17,24 @@ fn homes(home: &Path) -> Vec<PathBuf> {
     let mut homes: Vec<PathBuf> = env::var_os("HERMES_HOME").map(PathBuf::from).into_iter().collect();
     homes.extend(env::var_os("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join("hermes")));
     homes.push(home.join(".hermes"));
-    homes.dedup();
     homes
+}
+
+fn databases(homes: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    for home in homes {
+        paths.push(home.join("state.db"));
+        let profiles = fs::read_dir(home.join("profiles"));
+        paths.extend(profiles.into_iter().flatten().filter_map(|entry| {
+            let entry = entry.ok()?;
+            entry.file_type().ok()?.is_dir().then(|| entry.path().join("state.db"))
+        }));
+    }
+    // HERMES_HOME may already point to one of the profile directories.
+    let mut paths: Vec<_> = paths.into_iter().filter_map(|path| path.canonicalize().ok()).collect();
+    paths.sort_unstable();
+    paths.dedup();
+    paths
 }
 
 struct Row {
@@ -100,11 +116,23 @@ fn summary(row: Row, messages: &[Message], now: i64) -> AgentSessionSummary {
 }
 
 pub(super) fn list_sessions(home: &Path, now: i64, window_ms: i64) -> Vec<AgentSessionSummary> {
-    homes(home).iter().filter_map(|dir| sqlite_read::open(&dir.join("state.db"))).flat_map(|db| {
-        rows(&db, now.saturating_sub(window_ms)).into_iter()
-            .map(|row| { let messages = messages(&db, &row.id); summary(row, &messages, now) })
-            .collect::<Vec<_>>()
-    }).collect()
+    list_from_databases(&databases(homes(home)), now, window_ms)
+}
+
+fn list_from_databases(paths: &[PathBuf], now: i64, window_ms: i64) -> Vec<AgentSessionSummary> {
+    let mut sessions: HashMap<String, AgentSessionSummary> = HashMap::new();
+    for db in paths.iter().filter_map(|path| sqlite_read::open(path)) {
+        for row in rows(&db, now.saturating_sub(window_ms)) {
+            let messages = messages(&db, &row.id);
+            let session = summary(row, &messages, now);
+            if sessions.get(&session.session_id).is_none_or(|previous| previous.updated_at < session.updated_at) {
+                sessions.insert(session.session_id.clone(), session);
+            }
+        }
+    }
+    let mut sessions: Vec<_> = sessions.into_values().collect();
+    sessions.sort_unstable_by(|left, right| right.updated_at.cmp(&left.updated_at).then_with(|| left.session_id.cmp(&right.session_id)));
+    sessions
 }
 
 #[cfg(test)]
@@ -153,5 +181,31 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].active_at, 160_000);
         assert!(working(&messages(&db, "a")));
+    }
+
+    #[test]
+    fn reads_root_and_profile_only_sessions_without_repeating_shared_ids() {
+        let home = std::env::temp_dir().join(format!("fly-island-hermes-profiles-{}", std::process::id()));
+        let profile = home.join("profiles/work");
+        let root_db = home.join("state.db");
+        let profile_db = profile.join("state.db");
+        fs::create_dir_all(&profile).unwrap();
+        let schema = "CREATE TABLE sessions (id TEXT, title TEXT, model TEXT, ended_at REAL, started_at REAL);";
+        Connection::open(&root_db).unwrap().execute_batch(&format!(
+            "{schema} INSERT INTO sessions VALUES ('shared', 'Old copy', NULL, NULL, 100), ('root', 'Default', NULL, NULL, 110);"
+        )).unwrap();
+        Connection::open(&profile_db).unwrap().execute_batch(&format!(
+            "{schema} INSERT INTO sessions VALUES ('shared', 'Current copy', NULL, NULL, 200), ('profile', 'Work', NULL, NULL, 210);"
+        )).unwrap();
+        let paths = databases([home.clone(), profile.clone()]);
+        assert_eq!(paths.len(), 2);
+        let summaries = list_from_databases(&paths, 300_000, 300_000);
+        let titles: Vec<_> = summaries.iter().map(|session| session.title.as_deref()).collect();
+        assert_eq!(titles, [Some("Work"), Some("Current copy"), Some("Default")]);
+        fs::remove_file(profile_db).unwrap();
+        fs::remove_file(root_db).unwrap();
+        fs::remove_dir(&profile).unwrap();
+        fs::remove_dir(home.join("profiles")).unwrap();
+        fs::remove_dir(home).unwrap();
     }
 }
