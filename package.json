@@ -16,6 +16,7 @@
     "check:legacy-name": "node scripts/check-legacy-name.mjs",
     "check:holidays": "node scripts/check-holidays.mjs",
     "test:regression": "node scripts/run-regression.mjs",
+    "verify": "node scripts/verify.mjs",
     "check:tests-types": "tsc -p tsconfig.tests.json",
     "lint": "eslint src",
     "check": "pnpm run check:legacy-name && tsc && pnpm run check:tests-types && pnpm run lint && pnpm run check:size && pnpm run test"

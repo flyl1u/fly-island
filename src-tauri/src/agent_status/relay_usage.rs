@@ -349,8 +349,11 @@ pub(super) fn invalidate_cache() {
 
 /// Saves only after a real balance probe succeeds, as the reference account service does.
 pub(super) async fn probe(account: &mut RelayAccount) -> Result<(), String> {
-    let client = client()?;
-    let balance = fetch_one(&client, account, false).await;
+    probe_with_client(&client()?, account).await
+}
+
+async fn probe_with_client(client: &Client, account: &mut RelayAccount) -> Result<(), String> {
+    let balance = fetch_one(client, account, false).await;
     if balance.problem.is_some() || (balance.remaining.is_none() && balance.used.is_none()) {
         return Err(balance.problem.unwrap_or("format").to_string());
     }
