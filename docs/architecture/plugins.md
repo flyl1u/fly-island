@@ -10,6 +10,8 @@ API v1 已实现为独立进程平台，协议见 [API](../plugins/api.md)。没
 
 前端 `features/plugins/` 提供类型化 IPC、共享快照与 manifest 设置行。额度和会话适配在 `features/agent-status/PluginQuotaRings.tsx`、`pluginSessions.ts`；消息在 `features/messages/PluginMessagesPanel.tsx` 和 `pluginNotifications.ts`。原有渲染组件继续负责视觉、列表和预览仲裁。
 
+独立包在安装时下载，在启用时启动，关闭后由宿主结束进程树。未安装时，宿主仍提供市场清单、安装状态和共享接入逻辑。内置插件的安装是开启随应用发布的能力。设备面板、护眼面板、下班倒计时面板和通用插件面板各自拆成按打开需求加载的前端资源。
+
 默认索引 `https://github.com/flyl1u/fly-island/releases/download/plugins-channel/plugins-index.json`；启用开发发布开关的构建先读取 FLY_ISLAND_PLUGINS_INDEX，再使用开发者模式的自定义索引。插件的可执行文件和 API schema 都经维护者 review；权限是声明，没有把普通进程称为沙箱。
 
 ## 内置时间与天气（2026-11-19）

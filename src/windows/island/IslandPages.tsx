@@ -1,5 +1,5 @@
 import type { SessionRemoval } from "../../features/agent-status/useHiddenSessions";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { MessagesPanel } from "../../features/messages/Messages";
 import type { useQQNotifications } from "../../features/messages/qq-notifications/QQNotifications";
 import type { useWeChatReminders } from "../../features/messages/wechat/WeChatReminders";
@@ -24,10 +24,6 @@ import { ClipboardHistoryPanel } from "../../features/clipboard/ClipboardHistory
 import type { useClipboardHistory } from "../../features/clipboard/useClipboardHistory";
 import { MusicPlayerPanel } from "../../features/media/MusicPlayerPanel";
 import type { useMediaState } from "../../features/media/useMediaState";
-import { DeviceDashboard } from "../../features/device-battery/DeviceDashboard";
-import { EyeCareIslandPanel } from "../../features/eye-care/EyeCareIslandPanel";
-import { OffWorkCountdownPanel } from "../../features/off-work-countdown";
-import { PluginPanel } from "../../features/plugins/PluginPanel";
 import { FileShelfPanel } from "../../features/file-shelf/FileShelfPanel";
 import { NotificationHistoryPanel } from "../../features/notification-capture/NotificationHistoryPanel";
 import type { useFileShelf } from "../../features/file-shelf/useFileShelf";
@@ -37,6 +33,11 @@ import type { useIslandAgentAlerts } from "./useIslandAgentAlerts";
 import type { useIslandFeatures } from "./useIslandFeatures";
 import type { useIslandNavigation } from "./useIslandNavigation";
 import type { useMessageView } from "./useMessageView";
+
+const DeviceDashboard = lazy(() => import("../../features/device-battery/DeviceDashboard").then(({ DeviceDashboard }) => ({ default: DeviceDashboard })));
+const EyeCareIslandPanel = lazy(() => import("../../features/eye-care/EyeCareIslandPanel").then(({ EyeCareIslandPanel }) => ({ default: EyeCareIslandPanel })));
+const OffWorkCountdownPanel = lazy(() => import("../../features/off-work-countdown/OffWorkCountdownPanel").then(({ OffWorkCountdownPanel }) => ({ default: OffWorkCountdownPanel })));
+const PluginPanel = lazy(() => import("../../features/plugins/PluginPanel").then(({ PluginPanel }) => ({ default: PluginPanel })));
 
 type MessageView = ReturnType<typeof useMessageView>;
 type AgentAlerts = ReturnType<typeof useIslandAgentAlerts>;
@@ -115,7 +116,7 @@ export function IslandPages({
     deleteClipboardHistoryItems,
   } = clipboard;
   return (
-    <>
+    <Suspense fallback={null}>
       {page === "history" && <NotificationHistoryPanel />}
       {page === "settings" && (
         <div className="island-settings">
@@ -177,6 +178,6 @@ export function IslandPages({
           scrollStartRows={getTodoScrollStartRows(settings.maxPanelHeight)}
         />
       )}
-    </>
+    </Suspense>
   );
 }
