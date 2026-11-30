@@ -7,10 +7,10 @@ export function useIslandPosition(positionLocked: boolean) {
   const [isPositionDetached, setIsPositionDetached] = useState(() => loadIslandPosition() !== null);
   const islandPositionRef = useRef<IslandPosition | null>(loadIslandPosition());
 
-  const startIslandDrag = useCallback(() => {
+  const startIslandDrag = useCallback((fromHeader = false) => {
     if (positionLocked) return;
     setIsPositionDetached(true);
-    void islandApi.startIslandDrag().catch((error) => {
+    void islandApi.startIslandDrag(fromHeader).catch((error) => {
       setIsPositionDetached(isPositionDetached);
       console.error("Failed to start island drag", error);
     });

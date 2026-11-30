@@ -83,9 +83,6 @@ pub fn release_island_hover_focus(app: AppHandle) -> Result<bool, String> {
         return Ok(true);
     }
     let island = main_window(&app)?.hwnd().map_err(|error| error.to_string())?;
-    let previous = HWND(previous as *mut _);
-    if win32::window::foreground_window() == island && win32::window::is_visible(previous) {
-        win32::window::bring_to_foreground(previous);
-    }
+    win32::window::return_foreground(island, HWND(previous as *mut _));
     Ok(true)
 }

@@ -62,6 +62,11 @@ export function canAutoTuck(settings: AutoTuckSettings, reason: AutoTuckReason):
   }
 }
 
+/** An idle tuck or its temporary peek stops belonging to the timer as soon as it is disabled. */
+export function releasesIdleTuck(settings: AutoTuckSettings, source: string | null): boolean {
+  return source === "idle" && !canAutoTuck(settings, "idle_timer");
+}
+
 /** A right click on the collapsed island, not yet tucked, tucks it like the minus button does. */
 export function rightClickTucks(mode: "collapsed" | "expanded", isTucked: boolean): boolean {
   return mode === "collapsed" && !isTucked;

@@ -109,7 +109,7 @@ type IslandShellProps = {
   quotaAlert?: QuotaAlert | null;
   batteryAlert?: BatteryAlert | null;
   onOpenPage: (page: IslandPage) => void;
-  onWindowDragStart: () => void;
+  onWindowDragStart: (fromHeader?: boolean) => void;
   onCollapse: () => void;
   onResetPosition: () => void;
   minimizesToTray: boolean;
@@ -350,6 +350,7 @@ export function IslandShell({
             inert={!isExpanded}
           >
             <IslandHeader
+              onDragHeader={isExpanded && !positionLocked ? () => onWindowDragStart(true) : undefined}
               isExpanded={isExpanded && !isTucked}
               page={page}
               features={features}

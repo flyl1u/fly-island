@@ -15,7 +15,7 @@ use windows::{
             Shell::{Shell_NotifyIconGetRect, NOTIFYICONIDENTIFIER},
             WindowsAndMessaging::{
                 AllowSetForegroundWindow, BringWindowToTop, EnumWindows, FlashWindowEx, IsGUIThread,
-                FLASHWINFO, FLASHW_ALL, FLASHW_TIMERNOFG, GetClassNameW, GetCursorPos,
+                FLASHWINFO, FLASHWINFO_FLAGS, FLASHW_ALL, FLASHW_STOP, FLASHW_TIMERNOFG, GetClassNameW, GetCursorPos,
                 GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowPlacement,
                 GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, GetAncestor, IsIconic, IsWindowVisible, SendMessageTimeoutW,
                 SetForegroundWindow, ShowWindow, ShowWindowAsync, GA_ROOTOWNER, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, SMTO_ABORTIFHUNG,
@@ -359,10 +359,25 @@ pub(crate) fn force_foreground(window: HWND) -> bool {
 
 /// Flashes `window`'s taskbar button until it is activated, when it cannot be brought to the front.
 pub(crate) fn flash(window: HWND) {
+    set_flashing(window, FLASHW_ALL | FLASHW_TIMERNOFG);
+}
+
+/// Hands the foreground back only if the island still owns it. Windows flashes the target's
+/// taskbar button when it denies the transfer, so immediately clear that attention request.
+pub(crate) fn return_foreground(current: HWND, previous: HWND) {
+    if current != foreground_window() || !is_visible(previous) || is_minimized(previous) {
+        return;
+    }
+    if !bring_to_foreground(previous) {
+        set_flashing(previous, FLASHW_STOP);
+    }
+}
+
+fn set_flashing(window: HWND, flags: FLASHWINFO_FLAGS) {
     let info = FLASHWINFO {
         cbSize: std::mem::size_of::<FLASHWINFO>() as u32,
         hwnd: window,
-        dwFlags: FLASHW_ALL | FLASHW_TIMERNOFG,
+        dwFlags: flags,
         uCount: 0,
         dwTimeout: 0,
     };

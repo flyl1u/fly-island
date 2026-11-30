@@ -4,7 +4,7 @@ import { listenIslandHover } from "./api";
 import { idlePlan } from "./idleCollapse";
 import { keepVisibleReason, keepVisibleChangesAt } from "./keepVisible";
 import { logDiagnostic } from "../../features/diagnostics/api";
-import { canAutoTuck, retractsPeek, revealsForKeepVisible } from "./tuckRules";
+import { canAutoTuck, releasesIdleTuck, retractsPeek, revealsForKeepVisible } from "./tuckRules";
 import { useBrowserAutoTuck, useIdleTuck, useRevealOnMessage } from "./useIslandAutomation";
 import { browserCollapsedLeaveTuck } from "./browserTuck";
 import { isEditingText } from "./useHoverExpand";
@@ -69,9 +69,11 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, acti
     isTucked, isPeeking, tuckedAutomatically: tuckSource === "idle", keepVisible, hasMessagePreview, isPreviewing: navigation.isPreviewing, gameHolds,
   };
   const revealForActivity = !browserActive && revealsForKeepVisible(tuckState);
+  const releaseIdle = !browserActive && !gameHolds && !navigation.isPreviewing && releasesIdleTuck(settings, tuckSource);
   useEffect(() => {
-    if (revealForActivity) revealIsland("keep_visible");
-  }, [revealForActivity, revealIsland]);
+    if (releaseIdle) revealIsland("idle_tuck_disabled");
+    else if (revealForActivity) revealIsland("keep_visible");
+  }, [releaseIdle, revealForActivity, revealIsland]);
   // A showing preview holds the idle timer, which then restarts in full once it ends.
   const tuckWhenIdle = useCallback(
     () => idleTuck(settings.autoTuckRetract ? settings.autoTuckRetractDelayMs : null),
@@ -97,7 +99,10 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, acti
     plan?.action === "collapse" ? collapseWhenIdle : tuckWhenIdle,
   );
   // A preview holds the peek; the island slides back once it has gone and the cursor is away.
-  useTuckPeek(tuckSource !== "browser" && retractsPeek(tuckState), endPeek, peekRetractDelayMs ?? undefined);
+  const retractDelay = mode === "expanded"
+    ? Math.max(settings.hoverCollapseDelayMs + 80, peekRetractDelayMs ?? 300)
+    : peekRetractDelayMs ?? undefined;
+  useTuckPeek(!releaseIdle && tuckSource !== "browser" && retractsPeek(tuckState), endPeek, retractDelay);
 }
 
 /**

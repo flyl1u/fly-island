@@ -11,6 +11,7 @@ import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import type { MessageSource, OfficeSource } from "../../features/messages/messagePreview";
 import { PLUGIN_PANEL_ICONS } from "../../features/plugins/panel";
 import { useLocale, useTranslation } from "../../i18n";
+import { useWindowDragGesture } from "./useWindowDragGesture";
 import { isPageEnabled, type IslandFeatures } from "./features";
 import type { IslandPage } from "./types";
 import "./IslandHeader.css";
@@ -43,6 +44,7 @@ type IslandHeaderProps = {
   /** False when minimizing tucks the island to the top edge instead. */
   minimizesToTray: boolean;
   onMinimize: () => void;
+  onDragHeader?: () => void;
 };
 
 function IslandHeaderAgent({ style, enabled, active, state, statusLabel, onOpen }: {
@@ -119,6 +121,7 @@ export function IslandHeader({
   onResetPosition,
   minimizesToTray,
   onMinimize,
+  onDragHeader,
 }: IslandHeaderProps) {
   const t = useTranslation();
   const { locale } = useLocale();
@@ -151,6 +154,7 @@ export function IslandHeader({
   const { containerRef: dotsRef, itemProps: dotProps, draggingId: draggingDot, wasDragged: wasDotDragged } =
     usePointerReorder(dots, reorderDots, "x", labeled ? "midpoint" : "edge");
   const labelRowProps = usePageButtonLabels(dotsRef, labeled, page);
+  const drag = useWindowDragGesture(!onDragHeader, () => onDragHeader?.());
 
   const agent = (
     <IslandHeaderAgent
@@ -180,7 +184,10 @@ export function IslandHeader({
   );
 
   return (
-    <header className={labeled ? "island__header island__header--icon-label" : "island__header"}>
+    <header className={labeled ? "island__header island__header--icon-label" : "island__header"}
+      onPointerDown={drag.prepareWindowDrag} onPointerMove={drag.handleWindowDragMove}
+      onPointerUp={drag.cancelWindowDrag} onPointerCancel={drag.cancelWindowDrag}
+    >
       {!labeled && title}
       <div
         className={labeled ? "editor-dots editor-dots--icon-label" : "editor-dots"}

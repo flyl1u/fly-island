@@ -156,8 +156,8 @@ export function listenForegroundFullscreen(handler: (state: ForegroundFullscreen
   return listen<ForegroundFullscreen>(FOREGROUND_FULLSCREEN_CHANGED_EVENT, ({ payload }) => handler(payload));
 }
 
-export function startIslandDrag() {
-  return invoke("start_island_drag");
+export function startIslandDrag(fromHeader = false) {
+  return invoke("start_island_drag", fromHeader ? { fromHeader } : {});
 }
 
 export function resetIslandPosition() {

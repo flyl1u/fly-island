@@ -195,9 +195,9 @@ export function useIslandWindow({
 
     void getCurrentWindow()
       .onFocusChanged(({ payload: focused }) => {
-        if (!focused && mode === "expanded" && !isIslandPickerOpen()) {
-          onCollapse("focus_lost");
-        }
+        if (focused || mode !== "expanded" || isIslandPickerOpen()) return;
+        if (settings.expandTrigger === "hover" && document.querySelector(".island:hover")) return;
+        onCollapse("focus_lost");
       })
       .then((nextUnlisten) => {
         if (didCancel) {
@@ -214,7 +214,7 @@ export function useIslandWindow({
       didCancel = true;
       unlisten?.();
     };
-  }, [onCollapse, mode]);
+  }, [onCollapse, mode, settings.expandTrigger]);
 
   return { isPositionDetached, nativeGlassState, minimizeIsland, startIslandDrag, resetIslandPosition };
 }
