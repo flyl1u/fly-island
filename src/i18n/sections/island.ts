@@ -74,7 +74,7 @@ export const en: IslandText = {
   music: "Music",
   clipboardHistory: "Clipboard history",
   shelf: "File shelf",
-  pageNames: { todo: "Todo", music: "Music", clipboard: "Clipboard", shelf: "File shelf", translation: "Translate", battery: "Battery", offWorkCountdown: "Off-work countdown" },
+  pageNames: { todo: "Todo", music: "Music", clipboard: "Clipboard", shelf: "File shelf", translation: "Translate", battery: "Battery", offWorkCountdown: "Countdown" },
   agentPage: "AI Agent",
   collapsedLyricsLabel: "Lyrics",
   calendar: "Calendar",
