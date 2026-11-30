@@ -119,7 +119,7 @@ if (!automated) {
       // Appearance 16 -> 19: the page text colour row and the whole-look presets (empty state + name row); 24 -> 28: idle text, pending display, auto min/max.
       // General: v3.2.6 adds Ctrl + wheel and game mode's "still show notifications"; appearance +3 open and collapsed corners; clipboard +1 storage folder.
       // 2026-11-19: the tucked look (+1) moves from general (16 -> 15) to appearance (22 -> 23). 2026-11-26: agents 13 -> 15, sort and grouping left the island header.
-      const maxRows = category === "agents" ? 15 : category === "general" ? 19 : category === "appearance" ? 28 : category === "clipboard" ? 10 : category === "todos" ? 9 : 8;
+      const maxRows = category === "agents" ? 15 : category === "general" ? 20 : category === "appearance" ? 28 : category === "clipboard" ? 10 : category === "todos" ? 9 : 8;
       if (category === "clipboard") check([...panel.querySelectorAll("label")].some((label) =>
         label.textContent === "悬停时预览完整内容" && label.control?.matches('[role="switch"]:not(:checked)')),
       "Clipboard hover preview defaults off in settings");
@@ -335,20 +335,20 @@ if (!automated) {
     await type(element<HTMLInputElement>(".editor-panel input[placeholder*='模型']"), "demo-model");
     check(storedShortcut() === "Ctrl+Alt+J" && recordButtonText() === "Ctrl+Alt+J",
       "Editing the model afterwards keeps the new translation shortcut");
-    await openPage("clipboard");
+    await openPage("general");
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
     await record({ key: "?", code: "Slash", ctrlKey: true, shiftKey: true });
     const clipboardSaved = commands.lastIndexOf("set_clipboard_history_settings") >= 0;
     check(clipboardSaved && recordButtonText() === "Ctrl+Shift+/",
-      "Recording Ctrl+Shift+/ for clipboard history saves it");
+      "Recording Ctrl+Shift+/ for clipboard history on the General page saves it");
     await record({ key: "J", code: "KeyJ", ctrlKey: true, altKey: true });
     check(element(".shortcut-control__error").textContent?.includes("Ctrl+Alt+J"), "Keys translation already uses are refused for clipboard history");
     // Reopening the pages reads the keys back from where they are kept.
     await openPage("translation");
     check(recordButtonText() === "Ctrl+Alt+J", "The translation page shows the recorded shortcut when opened again");
-    await openPage("clipboard");
+    await openPage("general");
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
-    check(recordButtonText() === "Ctrl+Shift+/", `The clipboard page shows the recorded shortcut when opened again (${recordButtonText()})`);
+    check(recordButtonText() === "Ctrl+Shift+/", `The General page shows the recorded clipboard shortcut when opened again (${recordButtonText()})`);
 
     // About: one group holds the community group (red dots lead to it until it is opened), the star
     // and the tip; no update row, history or issue links (the changelog and the group took them over).

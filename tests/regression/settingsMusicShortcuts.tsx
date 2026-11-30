@@ -35,10 +35,10 @@ export async function checkMusicShortcuts(check: (value: unknown, message: strin
     await openPage("translation");
     await record(0, "P");
     check(document.querySelector(".shortcut-control__error")?.textContent?.includes("播放 / 暂停"), "Translation: music keys are refused in the reverse direction");
-    await openPage("clipboard");
+    await openPage("general");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
     await record(0, "P");
-    check(document.querySelector(".shortcut-control__error")?.textContent?.includes("播放 / 暂停"), "Clipboard: music keys are refused in the reverse direction");
+    check(document.querySelector(".shortcut-control__error")?.textContent?.includes("播放 / 暂停"), "General: music keys are refused by the clipboard shortcut in the reverse direction");
     await openPage("music");
     await act(async () => emit("media-shortcut-status", { playPause: "Already registered by another app" }));
     check(document.querySelector(".shortcut-control__error")?.textContent?.includes("没能设为全局快捷键"), "Music: native registration failures show the existing translated error style");
