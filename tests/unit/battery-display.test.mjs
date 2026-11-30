@@ -65,11 +65,11 @@ test("full charge is a status and charging counts down to full", () => {
   const full = formatBatteryReadout(summarizeBattery({ ...charging, percent: 100 }, estimate), "remaining", "zh-CN", zhCN);
   assert.equal(full.value, "满电");
   assert.equal(full.runtime, null);
-  assert.equal(full.label, "电池，已充满");
+  assert.equal(full.label, "笔记本电池，已充满");
   const filling = formatBatteryReadout(summarizeBattery(charging, estimate), "remaining", "zh-CN", zhCN);
   assert.equal(filling.value, "0:18");
-  assert.equal(filling.runtime, "约 18 分钟充满");
-  assert.equal(filling.label, "电池 71%，充电中");
+  assert.equal(filling.runtime, "约 18 分钟后充满");
+  assert.equal(filling.label, "笔记本电池 71%，充电中");
 });
 
 test("health depends on both capacities and tolerates calibration above design", () => {
