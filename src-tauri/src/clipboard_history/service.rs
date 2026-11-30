@@ -533,7 +533,7 @@ fn read_clipboard_capture(capture_images: bool) -> Result<Option<ClipboardCaptur
     }
 
     if capture_images {
-        if let Ok(image) = clipboard.get_image() {
+        if let Some(image) = clipboard.get_image().ok().or_else(win32::clipboard::read_bitmap) {
             let mut hash_input = Vec::with_capacity(16 + image.bytes.len());
             hash_input.extend_from_slice(&image.width.to_le_bytes());
             hash_input.extend_from_slice(&image.height.to_le_bytes());
