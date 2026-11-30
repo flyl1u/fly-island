@@ -4,6 +4,7 @@ import type { BatteryDisplayMode, BatteryReadoutStyle } from "../../features/bat
 export type BatteryText = {
   name: string;
   displayMode: string;
+  displayModeDescription: string;
   displayOptions: Record<BatteryDisplayMode, string>;
   readoutStyle: string;
   readoutStyleDescription: string;
@@ -41,6 +42,7 @@ const enDuration = (hours: number, minutes: number) => [
 export const zhCN: BatteryText = {
   name: "电池",
   displayMode: "岛上显示",
+  displayModeDescription: "电量一直显示百分比；剩余时间显示还能用多久（如 2:10），读不到估算时回到电量。",
   displayOptions: { percent: "电量", remaining: "剩余时间" },
   readoutStyle: "电池外观",
   readoutStyleDescription: "经典反色在电量分界处变色；半透明底让数字保持同色。",
@@ -78,6 +80,7 @@ export const zhCN: BatteryText = {
 export const en: BatteryText = {
   name: "Battery",
   displayMode: "On the island",
+  displayModeDescription: "Charge always shows the percentage; time left shows how long the battery lasts (e.g. 2:10) and falls back to the charge when there is no estimate.",
   displayOptions: { percent: "Charge", remaining: "Time left" },
   readoutStyle: "Battery appearance",
   readoutStyleDescription: "Inverted text changes color at the fill edge. With a translucent track, the text keeps one color.",

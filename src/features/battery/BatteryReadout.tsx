@@ -14,11 +14,10 @@ export function BatteryReadout({ level, value, readoutStyle }: {
   const { percent, state, low } = level;
   const charging = state === "charging";
   const badge = readoutStyle === "badge";
-  const display = badge && value.endsWith("%") ? value.slice(0, -1).trimEnd() : value;
-  const compact = badge && charging && display.length > 4;
+  const compact = badge && charging && value.length > 4;
   const reading = <>
     {charging && <Zap className="battery-readout__bolt" size={9} fill="currentColor" strokeWidth={1.5} absoluteStrokeWidth />}
-    {display}
+    {value}
   </>;
 
   return (
@@ -37,6 +36,8 @@ export function BatteryReadout({ level, value, readoutStyle }: {
         {readoutStyle === "inverted" && <span className="battery-readout__value battery-readout__value--on-fill">{reading}</span>}
       </span>
       <span className="battery-readout__cap" />
+      {/* The chassis under the cell: a laptop base, so the slot reads as a notebook battery. */}
+      <span className="battery-readout__base" />
     </span>
   );
 }

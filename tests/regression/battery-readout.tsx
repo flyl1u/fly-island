@@ -66,7 +66,7 @@ async function run() {
     const value = values[0];
     const label = `${value.textContent}, ${getComputedStyle(value).fontSize}`;
     check(values.length === 1 && getComputedStyle(value).clipPath === "none", `${label}: reading must not be split`);
-    check(value.textContent === readings[index % readings.length][0].replace(/%$/, ""), `${label}: only percent readings drop the suffix`);
+    check(value.textContent === readings[index % readings.length][0], `${label}: the reading keeps its unit`);
     const range = document.createRange();
     range.selectNodeContents(value);
     const ink = range.getBoundingClientRect();
@@ -75,6 +75,11 @@ async function run() {
       `${label}: text or bolt is clipped (${ink.width} × ${ink.height} in ${box.width} × ${box.height})`);
     const percent = parseFloat(sample.style.getPropertyValue("--battery-fill"));
     check(Math.abs(fill.getBoundingClientRect().width - (box.width - 2) * percent / 100) < 0.1, `${label}: incorrect fill width`);
+    const chassis = sample.querySelector<HTMLElement>(".battery-readout__base")!.getBoundingClientRect();
+    const outer = sample.getBoundingClientRect();
+    check(chassis.width > box.width + 2 && chassis.top >= box.bottom
+      && chassis.left >= outer.left - 0.5 && chassis.right <= outer.right + 0.5,
+    `${label}: the laptop base is wider than the cell and stays inside the readout`);
 
     const foreground = getComputedStyle(value).color;
     const surface = getComputedStyle(body).backgroundColor;

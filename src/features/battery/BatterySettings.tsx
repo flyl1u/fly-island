@@ -22,8 +22,8 @@ export function BatterySettings({ preferences, onChange }: {
   }, []);
 
   return (
-    <SettingsGroup title={t.name} footer={missing ? t.noBattery : undefined}>
-      <SettingsRow title={t.displayMode} control={
+    <SettingsGroup footer={missing ? t.noBattery : undefined}>
+      <SettingsRow title={t.displayMode} description={t.displayModeDescription} control={
         <SettingsChoice ariaLabel={t.displayMode} value={preferences.batteryDisplayMode}
           options={BATTERY_DISPLAY_MODES.map((value) => ({ value, label: t.displayOptions[value] }))}
           onChange={(batteryDisplayMode) => onChange({ batteryDisplayMode })} />

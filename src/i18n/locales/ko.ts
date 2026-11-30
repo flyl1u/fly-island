@@ -296,6 +296,7 @@ const ko: Translations = {
   battery: {
     name: "배터리",
     displayMode: "섬에서",
+    displayModeDescription: "충전량은 항상 백분율을 표시합니다. 남은 시간은 배터리가 버티는 시간(예 2:10)을 표시하고, 추정할 수 없으면 충전량으로 돌아갑니다.",
     displayOptions: {
       percent: "요금",
       remaining: "남은 시간",

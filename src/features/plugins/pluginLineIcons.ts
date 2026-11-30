@@ -1,13 +1,14 @@
 // Line icons for the sidebar entries of plugins with a page of their own, and the tile of a development
 // plugin outside the catalog. Market cards and group titles use the full-colour app icons instead.
-import { Activity, BatteryMedium, CloudSun, Clock3, ScanLine, Eye, Gauge, HeartPulse, Puzzle, Timer, type LucideIcon } from "lucide-react";
+import { Activity, BatteryMedium, CloudSun, Clock3, ScanLine, Eye, Gauge, HeartPulse, Laptop, Puzzle, Timer, type LucideIcon } from "lucide-react";
 import type { PluginPanelIcon } from "./panelTypes";
 
 const PLUGIN_LINE_ICONS: Readonly<Record<string, LucideIcon>> = {
   clockWeather: CloudSun,
   centeredClock: Clock3,
   screenshot: ScanLine,
-  battery: BatteryMedium,
+  // The notebook battery draws a laptop: "设备电量与音频" already owns the battery glyph.
+  battery: Laptop,
   "eye-care": Eye,
   "device-battery": BatteryMedium,
 };

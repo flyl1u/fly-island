@@ -91,8 +91,8 @@ export async function runBatteryTour(
     const wantsTime = query.get("batteryDisplay") === "remaining";
     const badge = query.get("batteryStyle") === "badge";
     const percentValue = full ? t.fullCharge : low ? "12%" : "71%";
-    const badgeValue = percentValue.replace(/%$/, "");
-    const visibleCharge = badge ? badgeValue : percentValue;
+    // The translucent style shows the same reading, unit included.
+    const visibleCharge = percentValue;
     const systemTime = fixture === "normal" ? "2:10" : low ? "0:23" : null;
     const isTime = (value: string) => /^\d+:\d\d$/.test(value);
     const button = slot()!;
@@ -258,10 +258,15 @@ export async function runBatteryTour(
 
     await click(".island-settings-button");
     await click(".settings-sidebar__item[data-category='battery']");
-    const group = () => [...document.querySelectorAll<HTMLElement>(".settings-group")]
-      .find((item) => item.querySelector(".settings-group__title")?.textContent === t.name);
-    check(group() && group()!.querySelectorAll(".settings-row").length === 3 && !group()!.querySelector(".settings-row--indent, [role='spinbutton'], [role='combobox']"),
-      "Installed, the plugin has a settings page of its own for reading, style and history");
+    // The page title already says "电池": the group under it carries no title of its own.
+    const group = () => document.querySelector<HTMLElement>(".editor-panel .settings-group");
+    check(group() && !group()!.querySelector(".settings-group__title") && group()!.querySelectorAll(".settings-row").length === 3
+      && !group()!.querySelector(".settings-row--indent, [role='spinbutton'], [role='combobox']"),
+      "Installed, the plugin has a settings page of its own, without repeating the page title above a group title");
+    const displayRow = group()!.querySelector<HTMLElement>(".settings-row")!;
+    check(displayRow.querySelector(".settings-row__description")?.textContent === t.displayModeDescription
+      && displayRow.querySelector("[role='group']")?.getAttribute("aria-label") === t.displayMode,
+    "The charge reading setting says what each of the two readings shows");
     const description = group()!.querySelector<HTMLElement>(".battery-settings__style-description")!;
     const styleRow = description.closest<HTMLElement>(".settings-row")!;
     const styleChoice = styleRow.querySelector<HTMLElement>("[role='group']")!;
@@ -284,7 +289,7 @@ export async function runBatteryTour(
       "Choosing the time left updates the island at once and is saved");
     await choose(t.readoutStyleOptions.badge);
     check(layers().length === 1 && readout().dataset.style === "badge" && saved().batteryReadoutStyle === "badge"
-      && (canShowTime ? isTime(shown()) : shown() === badgeValue)
+      && (canShowTime ? isTime(shown()) : shown() === visibleCharge)
       && saved().batteryDisplayMode === "remaining" && slot()!.getBoundingClientRect().width === slotWidth,
     "The badge style is saved without changing the reading or the slot width");
     await choose(t.readoutStyleOptions.inverted);
