@@ -5,16 +5,14 @@
 //! other startup app compete for the machine, so the island then shows without taking the
 //! focus and its background services that watch other apps (QQ, WeChat, the NetEase plugin)
 //! wait a little and start one after another ([`hold_after_autostart`]). Values written by
-//! older versions, without the argument, are rewritten once in the background.
-//!
-//! The value is read and written through the registry API (win32/registry.rs). Each read used to
-//! start `reg.exe`, and `get_launch_at_startup` is a synchronous command, so opening the settings
-//! window waited on a child process on the main thread (2026-11-19).
+//! older versions and entries pointing at a removed installation are repaired in the background
+//! when Fly Island is opened by hand.
 
 use std::{
-    sync::OnceLock,
-    thread,
+    io::ErrorKind,
     path::Path,
+    sync::{Mutex, OnceLock},
+    thread,
     time::{Duration, Instant},
 };
 
@@ -29,8 +27,10 @@ const STARTUP_APPROVED_RUN_KEY: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 /// Passed by the Run value; any other launch has no arguments.
 const AUTOSTART_ARG: &str = "--autostart";
+const RUN_COMMAND_LIMIT: usize = 260;
 
 static LAUNCHED_AT: OnceLock<Instant> = OnceLock::new();
+static REGISTRATION: Mutex<()> = Mutex::new(());
 
 /// Notes when the process started; called first thing in `run()`.
 pub(crate) fn note_launch() {
@@ -40,7 +40,11 @@ pub(crate) fn note_launch() {
 /// Started by the Run value at sign-in.
 pub(crate) fn launched_at_startup() -> bool {
     static AT_STARTUP: OnceLock<bool> = OnceLock::new();
-    *AT_STARTUP.get_or_init(|| std::env::args().skip(1).any(|arg| arg == AUTOSTART_ARG))
+    *AT_STARTUP.get_or_init(|| is_startup_command(std::env::args_os().skip(1)))
+}
+
+pub(crate) fn is_startup_command(args: impl IntoIterator<Item = impl AsRef<std::ffi::OsStr>>) -> bool {
+    args.into_iter().any(|arg| arg.as_ref() == AUTOSTART_ARG)
 }
 
 /// Whether this process was started by the Windows Run value.
@@ -62,38 +66,64 @@ pub(crate) fn hold_after_autostart(delay: Duration) {
 }
 
 pub(crate) fn startup_value() -> Result<String, String> {
-    let current_exe = std::env::current_exe()
+    let executable = std::env::current_exe()
         .map_err(|error| format!("Failed to resolve current executable: {error}"))?;
-    Ok(startup_value_for(&current_exe))
+    checked_command(startup_value_for(&executable))
 }
 
 fn startup_value_for(executable: &Path) -> String {
     format!("\"{}\" {AUTOSTART_ARG}", executable.display())
 }
 
-/// The Run value as it is now, `None` when launch at startup is off.
-fn read_value() -> Option<String> {
-    registry::read_string(HKEY_CURRENT_USER, STARTUP_REGISTRY_KEY, STARTUP_REGISTRY_VALUE)
-        .or_else(|| legacy_migration::legacy_startup_value_present().then_some(String::new()))
+fn checked_command(command: String) -> Result<String, String> {
+    if command.encode_utf16().count() > RUN_COMMAND_LIMIT {
+        return Err("The executable path is too long for Windows launch at startup.".into());
+    }
+    Ok(command)
 }
 
-/// Finds an exact command-line argument while ignoring text inside a quoted executable path.
-fn command_has_argument(command_line: &str, expected: &str) -> bool {
-    let mut quoted = false;
-    let mut argument = String::new();
-    for character in command_line.chars() {
-        match character {
-            '"' => quoted = !quoted,
-            ' ' | '\t' if !quoted => {
-                if argument == expected {
-                    return true;
-                }
-                argument.clear();
-            }
-            character => argument.push(character),
-        }
+fn read_value() -> Option<String> {
+    registry::read_string(HKEY_CURRENT_USER, STARTUP_REGISTRY_KEY, STARTUP_REGISTRY_VALUE)
+}
+
+/// Parses the executable and the remaining arguments from a managed Run entry. Older values
+/// without arguments may also be unquoted.
+fn registered_command(command: &str) -> Option<(&Path, &str)> {
+    let command = command.trim();
+    let (path, args) = if let Some(quoted) = command.strip_prefix('"') {
+        quoted.split_once('"')?
+    } else {
+        let end = command.to_ascii_lowercase().match_indices(".exe").find_map(|(index, suffix)| {
+            let end = index + suffix.len();
+            (end == command.len() || command.as_bytes()[end].is_ascii_whitespace()).then_some(end)
+        })?;
+        command.split_at(end)
+    };
+    let path = Path::new(path);
+    (path.is_absolute() && path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("exe")))
+        .then_some((path, args.trim()))
+}
+
+fn repaired_command(command: &str, current: &Path, target_missing: impl FnOnce(&Path) -> bool) -> Option<String> {
+    if command.trim().is_empty() {
+        return Some(startup_value_for(current));
     }
-    argument == expected
+    let (target, args) = registered_command(command)?;
+    if target != current && target_missing(target) {
+        return Some(startup_value_for(current));
+    }
+    // Keep a working installation and any arguments already attached to it.
+    let mut quoted = false;
+    let has_flag = args.split(|character: char| {
+        if character == '"' { quoted = !quoted; }
+        character.is_ascii_whitespace() && !quoted
+    }).any(|arg| arg.trim_matches('"') == AUTOSTART_ARG);
+    if has_flag {
+        return (!command.trim_start().starts_with('"') && target.to_string_lossy().contains(' '))
+            .then(|| format!("\"{}\" {args}", target.display()));
+    }
+    let command = startup_value_for(target);
+    Some(if args.is_empty() { command } else { format!("{command} {args}") })
 }
 
 /// Explorer marks a disabled Run entry with a DWORD state of 3 at the start of its binary blob.
@@ -117,38 +147,55 @@ pub fn is_launch_at_startup_disabled() -> bool {
     read_value().is_some() && disabled_by_windows()
 }
 
-/// A value written before the argument existed is rewritten to the current form (same name,
-/// same executable), a minute after start so it costs nothing at sign-in.
-pub(crate) fn upgrade_legacy_value() {
-    thread::spawn(|| {
-        thread::sleep(Duration::from_secs(60));
-        if read_value().is_some_and(|value| !command_has_argument(&value, AUTOSTART_ARG)) {
-            if let Err(error) = set_launch_at_startup(true) {
-                eprintln!("failed to update the startup entry: {error}");
-            }
+/// Repair from a manual launch, keeping Windows' separate Startup Apps setting intact.
+pub(crate) fn repair_registration() {
+    if launched_at_startup() {
+        return;
+    }
+    tauri::async_runtime::spawn_blocking(|| {
+        if let Err(error) = try_repair_registration() {
+            eprintln!("failed to repair the startup entry: {error}");
         }
     });
 }
 
+fn try_repair_registration() -> Result<(), String> {
+    let Some(previous) = read_value() else { return Ok(()); };
+    let executable = std::env::current_exe().map_err(|error| error.to_string())?;
+    let Some(repaired) = repaired_command(&previous, &executable, |target| {
+        match target.metadata() {
+            Ok(metadata) => !metadata.is_file(),
+            Err(error) => error.kind() == ErrorKind::NotFound,
+        }
+    }) else { return Ok(()); };
+    let _guard = REGISTRATION.lock().map_err(|error| error.to_string())?;
+    if read_value().as_deref() == Some(&previous) {
+        write_value(&checked_command(repaired)?)?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn get_launch_at_startup() -> Result<bool, String> {
-    Ok(read_value().is_some())
+    Ok(read_value().is_some() || legacy_migration::legacy_startup_value_present())
 }
 
 #[tauri::command]
 pub fn set_launch_at_startup(enabled: bool) -> Result<(), String> {
-    let result = if enabled {
-        let result = registry::write_string(HKEY_CURRENT_USER, STARTUP_REGISTRY_KEY, STARTUP_REGISTRY_VALUE, &startup_value()?);
-        if result.is_ok() {
-            legacy_migration::delete_legacy_startup_value();
-        }
-        result
+    let _guard = REGISTRATION.lock().map_err(|error| error.to_string())?;
+    if enabled {
+        write_value(&startup_value()?)?;
     } else {
-        let result = registry::delete_value(HKEY_CURRENT_USER, STARTUP_REGISTRY_KEY, STARTUP_REGISTRY_VALUE);
-        legacy_migration::delete_legacy_startup_value();
-        result
-    };
-    result.map_err(|error| format!("Failed to update startup registry: {error}"))
+        registry::delete_value(HKEY_CURRENT_USER, STARTUP_REGISTRY_KEY, STARTUP_REGISTRY_VALUE)
+            .map_err(|error| format!("Failed to update startup registry: {error}"))?;
+    }
+    legacy_migration::delete_legacy_startup_value();
+    Ok(())
+}
+
+fn write_value(command: &str) -> Result<(), String> {
+    registry::write_string(HKEY_CURRENT_USER, STARTUP_REGISTRY_KEY, STARTUP_REGISTRY_VALUE, command)
+        .map_err(|error| format!("Failed to update startup registry: {error}"))
 }
 
 #[cfg(test)]
@@ -156,19 +203,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn startup_argument_is_matched_outside_the_quoted_executable_path() {
-        assert!(command_has_argument(
-            r#""C:\Program Files\Fly Island.exe" --autostart"#,
-            AUTOSTART_ARG
-        ));
-        assert!(!command_has_argument(
-            r#""C:\Apps\--autostart\Fly Island.exe""#,
-            AUTOSTART_ARG
-        ));
-        assert!(!command_has_argument(
-            r#""C:\Apps\--autostart Folder\Fly Island.exe" --autostart-old"#,
-            AUTOSTART_ARG
-        ));
+    fn repairs_a_removed_installation_even_if_it_already_had_the_startup_argument() {
+        let current = Path::new(r"D:\Apps\Fly Island.exe");
+        let old = r#""C:\Program Files\Fly Island.exe" --autostart"#;
+        assert_eq!(repaired_command(old, current, |_| true), Some(startup_value_for(current)));
+        assert_eq!(repaired_command(old, current, |_| false), None);
+    }
+
+    #[test]
+    fn updates_legacy_working_paths_and_keeps_their_arguments() {
+        let current = Path::new(r"D:\Apps\Fly Island.exe");
+        let repaired = repaired_command(r#"C:\Program Files\小岛\Fly Island.exe --autostart-old"#, current, |_| false);
+        assert_eq!(repaired.as_deref(), Some(r#""C:\Program Files\小岛\Fly Island.exe" --autostart --autostart-old"#));
+        assert_eq!(repaired_command(r#"C:\Program Files\Fly Island.exe --autostart"#, current, |_| false).as_deref(),
+            Some(r#""C:\Program Files\Fly Island.exe" --autostart"#));
+        assert_eq!(repaired_command("shell:AppsFolder", current, |_| false), None);
+        assert!(is_startup_command(["--autostart"]));
+        assert!(!is_startup_command(["--autostart-old"]));
     }
 
     #[test]

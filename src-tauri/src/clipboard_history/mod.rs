@@ -46,7 +46,7 @@ const SHORT_DUPLICATE_WINDOW_MS: i64 = 2_000;
 
 const MAX_NOTE_CHARACTERS: usize = 80;
 
-static CLIPBOARD_HISTORY: OnceLock<ClipboardHistoryService> = OnceLock::new();
+static CLIPBOARD_HISTORY: OnceLock<Result<ClipboardHistoryService, String>> = OnceLock::new();
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -177,8 +177,8 @@ struct ClipboardHistoryService {
 }
 
 #[tauri::command]
-pub fn get_clipboard_history() -> Result<ClipboardHistorySnapshot, String> {
-    service()?.snapshot()
+pub async fn get_clipboard_history() -> Result<ClipboardHistorySnapshot, String> {
+    off_main_thread(ClipboardHistoryService::snapshot).await
 }
 
 /// Why the clipboard shortcut could not be registered, or null when it is fine or off.
@@ -188,19 +188,16 @@ pub fn get_clipboard_shortcut_error() -> Option<String> {
 }
 
 #[tauri::command]
-pub fn set_clipboard_history_settings(
+pub async fn set_clipboard_history_settings(
     settings: ClipboardHistorySettings,
 ) -> Result<ClipboardHistorySnapshot, String> {
-    service()?.set_settings(settings)
+    off_main_thread(move |service| service.set_settings(settings)).await
 }
 
-/// Runs a history change off the main thread. These open the system clipboard (retrying
-/// while another app holds it), decode images and write the history file; as plain commands
-/// they ran on the main thread, and a clipboard or disk slow to answer (just after waking from
-/// sleep) froze every island window with them (#76).
-async fn off_main_thread(
-    work: impl FnOnce(&ClipboardHistoryService) -> Result<ClipboardHistorySnapshot, String> + Send + 'static,
-) -> Result<ClipboardHistorySnapshot, String> {
+/// History I/O and waiting for the initial load both belong on blocking workers.
+async fn off_main_thread<T: Send + 'static>(
+    work: impl FnOnce(&ClipboardHistoryService) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(move || work(service()?))
         .await
         .map_err(|error| format!("Failed to join the clipboard history task: {error}"))?
@@ -236,26 +233,26 @@ pub async fn clear_clipboard_history() -> Result<ClipboardHistorySnapshot, Strin
 
 #[tauri::command]
 pub async fn delete_clipboard_history_items(ids: Vec<String>) -> Result<ClipboardHistorySnapshot, String> {
-    service()?.delete_items(&ids)
+    off_main_thread(move |service| service.delete_items(&ids)).await
 }
 
 /// Where the history is stored, and the default (the app data folder).
 #[tauri::command]
-pub fn get_clipboard_storage_directory() -> Result<ClipboardStorageInfo, String> {
-    service()?.storage_info()
+pub async fn get_clipboard_storage_directory() -> Result<ClipboardStorageInfo, String> {
+    off_main_thread(ClipboardHistoryService::storage_info).await
 }
 
 /// Moves the history and its images to `directory`; empty moves them back to the default.
 #[tauri::command]
 pub async fn set_clipboard_storage_directory(directory: String) -> Result<ClipboardStorageInfo, String> {
-    service()?.move_storage(&directory)
+    off_main_thread(move |service| service.move_storage(&directory)).await
 }
 
 /// Native OLE drag of a history item's real files (image or files), so any target
 /// (Explorer, browser, chat) accepts them instead of a blocked web navigation.
 #[tauri::command]
 pub async fn start_clipboard_item_drag(window: tauri::WebviewWindow, id: String) -> Result<bool, String> {
-    let paths = service()?.drag_paths(&id)?;
+    let paths = off_main_thread(move |service| service.drag_paths(&id)).await?;
     let (sender, receiver) = std::sync::mpsc::channel();
     let target = window.clone();
     window.run_on_main_thread(move || {
@@ -271,12 +268,12 @@ pub async fn start_clipboard_item_drag(window: tauri::WebviewWindow, id: String)
 
 #[tauri::command]
 pub async fn read_clipboard_history_image(id: String) -> Result<String, String> {
-    service()?.read_image(&id)
+    off_main_thread(move |service| service.read_image(&id)).await
 }
 
 #[tauri::command]
 pub async fn read_clipboard_history_thumbnail(id: String) -> Result<String, String> {
-    service()?.read_thumbnail(&id)
+    off_main_thread(move |service| service.read_thumbnail(&id)).await
 }
 
 /// Keeps the shortcut's focus restoration while routing is decided by the main frontend.
@@ -289,11 +286,22 @@ pub async fn show_clipboard_history_island(app: AppHandle) -> Result<(), String>
     Ok(())
 }
 
-pub fn init(app: &AppHandle) -> Result<(), String> {
-    if CLIPBOARD_HISTORY.get().is_some() {
-        return Ok(());
-    }
+pub fn init(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let initialized = load_service(&app);
+        if let Err(error) = &initialized {
+            eprintln!("failed to initialize clipboard history: {error}");
+        }
+        let ready = initialized.is_ok();
+        if CLIPBOARD_HISTORY.set(initialized).is_ok() && ready {
+            start_workers();
+            notify_clipboard_changed();
+        }
+    });
+}
 
+fn load_service(app: &AppHandle) -> Result<ClipboardHistoryService, String> {
     let app_dir = app
         .path()
         .app_data_dir()
@@ -323,16 +331,11 @@ pub fn init(app: &AppHandle) -> Result<(), String> {
             eprintln!("failed to save clipboard history without inline thumbnails: {error}");
         }
     }
-    let _ = CLIPBOARD_HISTORY.set(service);
-    start_workers();
-    notify_clipboard_changed();
-    Ok(())
+    Ok(service)
 }
 
 fn service() -> Result<&'static ClipboardHistoryService, String> {
-    CLIPBOARD_HISTORY
-        .get()
-        .ok_or_else(|| "Clipboard history service is not initialized.".to_string())
+    CLIPBOARD_HISTORY.wait().as_ref().map_err(Clone::clone)
 }
 
 fn current_unix_millis() -> i64 {

@@ -34,7 +34,8 @@ pub(super) async fn collect(app: &tauri::AppHandle, history: bool) -> Result<Tra
         launch_at_startup: crate::system::startup::get_launch_at_startup()?,
         agents: crate::agent_status::transfer::export(app).await?,
         plugins: crate::plugin_host::transfer::export(&root),
-        clipboard: crate::clipboard_history::transfer::export(history)?,
+        clipboard: tauri::async_runtime::spawn_blocking(move || crate::clipboard_history::transfer::export(history))
+            .await.map_err(|error| error.to_string())??,
         data, assets: super::assets::collect(&root)?,
     };
     files.validate()?;

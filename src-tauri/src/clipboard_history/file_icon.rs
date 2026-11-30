@@ -4,7 +4,7 @@
 
 use std::{fs, sync::OnceLock};
 
-use super::{service, ClipboardHistoryService};
+use super::{off_main_thread, ClipboardHistoryService};
 use crate::file_icons::FileIcons;
 
 static ICONS: OnceLock<FileIcons> = OnceLock::new();
@@ -33,10 +33,10 @@ pub(super) fn icon_of(icons: &FileIcons, path: &str) -> Option<String> {
 /// Explorer's icon for a file entry of the history, for its first file.
 #[tauri::command]
 pub async fn read_clipboard_history_file_icon(id: String) -> Result<Option<String>, String> {
-    let Some(path) = service()?.first_file(&id)? else { return Ok(None) };
-    tauri::async_runtime::spawn_blocking(move || icon_of(ICONS.get_or_init(FileIcons::default), &path))
-        .await
-        .map_err(|error| format!("Failed to read the file icon: {error}"))
+    off_main_thread(move |service| {
+        let path = service.first_file(&id)?;
+        Ok(path.and_then(|path| icon_of(ICONS.get_or_init(FileIcons::default), &path)))
+    }).await
 }
 
 #[cfg(test)]

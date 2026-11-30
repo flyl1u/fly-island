@@ -46,6 +46,7 @@ macro_rules! collect_commands {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    system::startup::note_launch();
     let verification_identifier = notification_diagnostics::verification_identifier();
     let isolated = verification_identifier.is_some();
     // Migrate the old app-data roots before Tauri creates its first WebView; if that fails, stop
@@ -54,7 +55,6 @@ pub fn run() {
     if !isolated && !legacy_migration::run() {
         return;
     }
-    system::startup::note_launch();
     media_plugins::handle_startup();
     agent_status::uninstall::handle_startup();
     let mut context = tauri::generate_context!();
@@ -62,8 +62,10 @@ pub fn run() {
         context.config_mut().identifier = identifier;
     }
     let result = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            tray::on_relaunch(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !system::startup::is_startup_command(args.iter().skip(1)) {
+                tray::on_relaunch(app);
+            }
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -96,9 +98,7 @@ pub fn run() {
             // First, so whatever goes wrong while the rest starts is in the log.
             app_log::init(app.handle());
             tray::build_tray(app)?;
-            if let Err(error) = clipboard_history::init(app.handle()) {
-                eprintln!("failed to initialize clipboard history: {error}");
-            }
+            clipboard_history::init(app.handle());
             translation::init(app.handle());
             screenshot::init(app.handle());
             if let Err(error) = file_shelf::init(app.handle()) {
@@ -153,7 +153,7 @@ pub fn run() {
             agent_status::workbuddy_connection::init(app.handle());
             if !isolated {
                 agent_status::hook_migration::repair_legacy_hooks(app.handle());
-                system::startup::upgrade_legacy_value();
+                system::startup::repair_registration();
             }
             Ok(())
         })
