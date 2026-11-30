@@ -205,11 +205,12 @@ fn poll() {
             listener = ToastListener::open().ok();
         }
         let Some(client) = listener.as_mut() else { continue };
-        let Ok(toasts) = read_toasts_for_apps(&client.listener, &apps) else {
+        let Ok(mut toasts) = read_toasts_for_apps(&client.listener, &apps) else {
             listener = None;
             continue;
         };
         client.subscribe(wake.clone());
+        toasts.sort_by_key(|toast| toast.created_at);
         let mut changed = false;
         {
             let Ok(mut s) = STATE.lock() else { continue };
