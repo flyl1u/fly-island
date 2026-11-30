@@ -1,6 +1,6 @@
 [package]
 name = "fly-island"
-version = "3.4.6"
+version = "3.4.7"
 description = "A compact floating island shell for Windows."
 authors = ["you"]
 edition = "2021"
