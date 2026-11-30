@@ -14,6 +14,8 @@ export type SettingsLayoutText = {
   browserAutoTuckDelayHint: string;
   browserAutoTuckClickToOpen: string;
   browserAutoTuckClickToOpenHint: string;
+  browserAutoTuckCollapseOnLeave: string;
+  browserAutoTuckCollapseOnLeaveHint: string;
   /** Game mode: quiet while a full-screen app (usually a game) is in front. */
   gameTitle: string;
   gameQuiet: string;
@@ -37,6 +39,8 @@ export const zhCN: SettingsLayoutText = {
   browserAutoTuckDelayHint: "浏览器在前台时岛屿会立即贴边；可拖动滑块或输入秒数，鼠标停留达到时长后才会露出并展开。",
   browserAutoTuckClickToOpen: "点击贴边岛屿展开",
   browserAutoTuckClickToOpenHint: "开启后，浏览器在前台时需点击贴边岛屿才会展开；上方时长设置会停用。",
+  browserAutoTuckCollapseOnLeave: "鼠标移开后贴边",
+  browserAutoTuckCollapseOnLeaveHint: "浏览器在前台时，鼠标离开岛屿后自动折叠并立即贴边。",
   gameTitle: "游戏模式",
   gameQuiet: "全屏时免打扰",
   gameQuietHint: "全屏游戏、视频或演示在前台时，岛屿不悬停展开、不抢焦点、不弹消息。",
@@ -59,6 +63,8 @@ export const en: SettingsLayoutText = {
   browserAutoTuckDelayHint: "The island tucks as soon as a browser is in front. Drag the slider or enter a time; it reveals and opens after the pointer stays this long.",
   browserAutoTuckClickToOpen: "Click the tucked island to open",
   browserAutoTuckClickToOpenHint: "When enabled, click the tucked island to open it while a browser is in front; the dwell-time setting above is disabled.",
+  browserAutoTuckCollapseOnLeave: "Tuck when the cursor leaves",
+  browserAutoTuckCollapseOnLeaveHint: "While a browser is in front, fold the island and tuck it as soon as the cursor leaves.",
   gameTitle: "Game mode",
   gameQuiet: "Quiet in full screen",
   gameQuietHint: "While a full-screen game, video or slideshow is in front, the island doesn't open on hover, take the focus or pop up messages.",

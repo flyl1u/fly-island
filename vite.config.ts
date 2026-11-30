@@ -41,4 +41,9 @@ export default defineConfig(async ({ command }) => ({
       ignored: ["**/src-tauri/**", "**/artifacts/plugins/**"],
     },
   },
+  // The settings search loads this on first use; pre-bundling it keeps Vite from reloading the
+  // page when that first search happens.
+  optimizeDeps: {
+    include: ["react-dom/server"],
+  },
 }));

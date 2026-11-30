@@ -20,7 +20,10 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Position, Size};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Position, Size,
+    WebviewWindowBuilder,
+};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     UI::WindowsAndMessaging::{WM_APP, WM_HOTKEY},
@@ -65,12 +68,26 @@ pub fn init(app: &AppHandle) {
     }
 }
 
-#[tauri::command]
-pub fn toggle_translation_window(app: AppHandle) -> Result<(), String> {
-    let window = app
-        .get_webview_window(WINDOW_LABEL)
-        .ok_or_else(|| "Translation window was not found.".to_string())?;
+fn toggle(app: &AppHandle) -> Result<(), String> {
+    let window = if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
+        window
+    } else {
+        let config = app
+            .config()
+            .app
+            .windows
+            .iter()
+            .find(|window| window.label == WINDOW_LABEL)
+            .ok_or_else(|| "Translation window config was not found.".to_string())?
+            .clone();
+        WebviewWindowBuilder::from_config(app, &config)
+            .map_err(|error| error.to_string())?
+            .visible(false)
+            .build()
+            .map_err(|error| error.to_string())?
+    };
     if window.is_visible().map_err(|error| error.to_string())? {
+        let _ = win32::webview_memory::set_low(&window, true);
         return window.hide().map_err(|error| error.to_string());
     }
 
@@ -126,6 +143,7 @@ pub fn toggle_translation_window(app: AppHandle) -> Result<(), String> {
     if let Ok(hwnd) = window.hwnd() {
         let _ = win32::window::disable_show_animation(hwnd);
     }
+    let _ = win32::webview_memory::set_low(&window, false);
     window.show().map_err(|error| error.to_string())?;
     crate::system::window_focus::focus_window(&window)?;
     let _ = app.emit("translation-window-opened", ());
@@ -133,11 +151,17 @@ pub fn toggle_translation_window(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn toggle_translation_window(app: AppHandle) -> Result<(), String> {
+    toggle(&app)
+}
+
+#[tauri::command]
 pub fn hide_translation_window(app: AppHandle) -> Result<(), String> {
-    app.get_webview_window(WINDOW_LABEL)
-        .ok_or_else(|| "Translation window was not found.".to_string())?
-        .hide()
-        .map_err(|error| error.to_string())
+    if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
+        let _ = win32::webview_memory::set_low(&window, true);
+        window.hide().map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -401,7 +425,7 @@ impl WindowMessages for TranslationHotkeyWindow {
                     }
                     let _ = app.emit(TRANSLATION_ISLAND_SHORTCUT_EVENT, ());
                 } else {
-                    let _ = toggle_translation_window(app.clone());
+                    let _ = toggle(app);
                 }
             }
             return Some(LRESULT(0));

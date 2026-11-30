@@ -113,6 +113,7 @@ export const PAGES = [
   "settings.html?test=1&clockWeather=1&features=enabled",
   "settings-sidebar.html",
   "settings-sidebar.html?features=enabled",
+  "settings-search.html",
   "settings-sync.html",
   "todo-edit.html",
   "todo-file-sync.html",

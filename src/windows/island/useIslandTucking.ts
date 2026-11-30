@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { IslandSettings } from "../../features/appearance/types";
 import { listenIslandHover } from "./api";
 import { idlePlan } from "./idleCollapse";
@@ -6,6 +6,7 @@ import { keepVisibleReason, keepVisibleChangesAt } from "./keepVisible";
 import { logDiagnostic } from "../../features/diagnostics/api";
 import { canAutoTuck, retractsPeek, revealsForKeepVisible } from "./tuckRules";
 import { useBrowserAutoTuck, useIdleTuck, useRevealOnMessage } from "./useIslandAutomation";
+import { browserCollapsedLeaveTuck } from "./browserTuck";
 import { isEditingText } from "./useHoverExpand";
 import type { useIslandNavigation } from "./useIslandNavigation";
 import { useTuckPeek } from "./useTuckPeek";
@@ -27,17 +28,41 @@ type IslandTuckingOptions = {
  * collapsed island away when idle (B), sliding it out for what needs to be seen, and ending a peek.
  */
 export function useIslandTucking({ settings, navigation, hasMessagePreview, activity, gameHolds, browserOnIslandMonitor }: IslandTuckingOptions) {
-  const { mode, page, isTucked, isPeeking, peekRetractDelayMs, tuckSource, idleTuck, collapseIsland, revealIsland, revealForMessage, endPeek } = navigation;
-  const isHovering = useIslandHovering();
+  const { mode, page, isTucked, isPeeking, peekRetractDelayMs, tuckSource, idleTuck, collapseIsland, tuckForBrowser, revealIsland, revealForMessage, endPeek } = navigation;
+  const browserEnabled = canAutoTuck(settings, "browser");
+  const browserActive = browserEnabled && browserOnIslandMonitor === true;
+  const browserCollapsedLeaveTuckRef = useRef<() => void>(() => {});
+  const browserLeaveTimerRef = useRef<number | undefined>(undefined);
+  const handleIslandHoverChange = useCallback((inside: boolean) => {
+    window.clearTimeout(browserLeaveTimerRef.current);
+    if (inside) return;
+    // The hover hook closes an expanded island in a following render. Check after that
+    // collapse settles, and cancel on re-entry, so this never tucks an island still in use.
+    browserLeaveTimerRef.current = window.setTimeout(
+      () => browserCollapsedLeaveTuckRef.current(),
+      Math.max(100, settings.hoverCollapseDelayMs + 80),
+    );
+  }, [settings.hoverCollapseDelayMs]);
+  const isHovering = useIslandHovering(handleIslandHoverChange);
+  browserCollapsedLeaveTuckRef.current = () => {
+    // A browser-tucked island can slide out under the cursor without ever becoming expanded.
+    // The browser decision normally catches this on the next render; use the native leave event
+    // as well so the collapsed bar cannot remain visible after the cursor has gone.
+    if (browserCollapsedLeaveTuck({
+      enabled: browserEnabled, browserOnIslandMonitor: browserActive,
+      mode, collapseOnLeave: settings.browserAutoTuckCollapseOnLeave, isTucked, tuckSource,
+      isHovering, gameHolds, hasMessagePreview, isPreviewing: navigation.isPreviewing,
+    })) tuckForBrowser();
+  };
+  useEffect(() => () => window.clearTimeout(browserLeaveTimerRef.current), []);
   const pickerOpen = useIslandPickerOpen();
   const holdReason = useKeepVisible(settings, activity);
   const keepVisible = holdReason !== null;
-  const browserEnabled = canAutoTuck(settings, "browser");
-  const browserActive = browserEnabled && browserOnIslandMonitor === true;
   const revealForBrowser = useCallback(() => revealIsland("browser"), [revealIsland]);
   useRevealOnMessage(hasMessagePreview, isTucked, revealForMessage);
   useBrowserAutoTuck({
-    enabled: browserEnabled, browserOnIslandMonitor: browserActive, isTucked, tuckSource,
+    enabled: browserEnabled, browserOnIslandMonitor: browserActive, mode,
+    collapseOnLeave: settings.browserAutoTuckCollapseOnLeave, isTucked, tuckSource,
     isHovering, gameHolds, hasMessagePreview, isPreviewing: navigation.isPreviewing,
   }, navigation.tuckForBrowser, revealForBrowser);
   const tuckState = {
@@ -92,12 +117,17 @@ function useKeepVisible(settings: IslandSettings, activity: IslandTuckingOptions
 }
 
 /** Whether the cursor is over the island, from the native hover events. */
-function useIslandHovering() {
+function useIslandHovering(onChange?: (inside: boolean) => void) {
   const [isHovering, setIsHovering] = useState(false);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
   useEffect(() => {
     let didCancel = false;
     let unlisten: (() => void) | null = null;
-    void listenIslandHover(setIsHovering)
+    void listenIslandHover((inside) => {
+      onChangeRef.current?.(inside);
+      setIsHovering(inside);
+    })
       .then((next) => {
         if (didCancel) next();
         else unlisten = next;

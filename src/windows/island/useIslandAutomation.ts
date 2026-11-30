@@ -90,9 +90,15 @@ export function useBrowserAutoTuck(
   tuck: () => void,
   reveal: () => void,
 ) {
-  const decision = browserTuckDecision(state);
+  const active = state.enabled && state.browserOnIslandMonitor;
+  const tuckedSinceBrowserCameFront = useRef(false);
+  const decision = browserTuckDecision(state, tuckedSinceBrowserCameFront.current);
   const lastDecision = useRef<typeof decision>(null);
   const shouldTuck = decision === "took_over_idle_tuck" || (decision === "tucked" && !state.isTucked);
+
+  useEffect(() => {
+    if (!active) tuckedSinceBrowserCameFront.current = false;
+  }, [active]);
 
   useEffect(() => {
     if (decision !== lastDecision.current) {
@@ -102,7 +108,11 @@ export function useBrowserAutoTuck(
   }, [decision]);
 
   useEffect(() => {
-    if (shouldTuck) tuck();
+    if (decision === "stays_visible") tuckedSinceBrowserCameFront.current = true;
+    if (shouldTuck) {
+      tuckedSinceBrowserCameFront.current = true;
+      tuck();
+    }
     else if (decision === "revealed_browser_left" || decision === "revealed_disabled") reveal();
   }, [decision, reveal, shouldTuck, tuck]);
 }

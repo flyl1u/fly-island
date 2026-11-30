@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowUpRight, ClipboardList, Info, Languages, ListTodo, MessageCircle, MessagesSquare, Music, Palette, Plug, Puzzle, SlidersHorizontal, UserRound, type LucideIcon } from "lucide-react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -8,7 +8,7 @@ import { standalonePages } from "../../features/plugins/placement.ts";
 import { pluginLineIcon } from "../../features/plugins/pluginLineIcons";
 import { usePlacedPlugins } from "../../features/plugins/usePlacedPlugins";
 import { useTranslation } from "../../i18n";
-import { SETTINGS_GROUPS, type SettingsCategory, type StaticSettingsCategory } from "./categories";
+import { settingsGroups, type SettingsCategory, type StaticSettingsCategory } from "./categories";
 import { useCategoryTitle } from "./useCategoryTitle";
 import "./SettingsSidebar.css";
 
@@ -35,18 +35,19 @@ const CATEGORY_ICONS: Record<Exclude<StaticSettingsCategory, "devices" | "clockW
 export function SettingsSidebar({
   category,
   onCategoryChange,
+  searchField,
 }: {
   category: SettingsCategory;
   onCategoryChange: (category: SettingsCategory) => void;
+  /** The search field above the page list, when the host offers settings search. */
+  searchField?: ReactNode;
 }) {
   const t = useTranslation();
   const text = t.settings.categories;
   const categoryTitle = useCategoryTitle();
   // Plugins with a page of their own follow at the end of Features, as their catalog entry declares.
   const pluginPages = standalonePages(usePlacedPlugins());
-  const groups = SETTINGS_GROUPS.map((group) => group.label === "features"
-    ? { ...group, categories: [...group.categories, ...pluginPages.map((plugin) => plugin.category as SettingsCategory)] }
-    : group);
+  const groups = settingsGroups(pluginPages.map((plugin) => plugin.category as SettingsCategory));
   const listRef = useRef<HTMLDivElement>(null);
   // About keeps a red dot until the community group on it has been opened.
   const community = useCommunityInvite();
@@ -83,6 +84,7 @@ export function SettingsSidebar({
 
   return (
     <nav className="settings-sidebar" aria-label={text.label}>
+      {searchField}
       <div className="settings-sidebar__list" ref={listRef}>
         {groups.map((group) => (
           <section

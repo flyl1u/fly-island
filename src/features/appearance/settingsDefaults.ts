@@ -112,6 +112,8 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   browserAutoTuck: false,
   browserAutoTuckDelaySeconds: BROWSER_AUTO_TUCK_DELAY_SECONDS.default,
   browserAutoTuckClickToOpen: false,
+  // On by default to preserve browser auto-tuck's existing collapse-on-leave behavior.
+  browserAutoTuckCollapseOnLeave: true,
   tuckStyle: "line",
   tuckEdgeHeight: TUCK_EDGE_HEIGHT.default,
   tuckDelaySeconds: TUCK_DELAY_SECONDS.default,

@@ -51,6 +51,14 @@ export function BrowserTuckRows({ settings, onSettingsChange }: {
             disabled={off}
             onChange={(browserAutoTuckClickToOpen) => update({ browserAutoTuckClickToOpen })}
           />
+          <SettingsToggleRow
+            title={t.settings.layout.browserAutoTuckCollapseOnLeave}
+            description={t.settings.layout.browserAutoTuckCollapseOnLeaveHint}
+            checked={settings.browserAutoTuckCollapseOnLeave}
+            indent
+            disabled={off}
+            onChange={(browserAutoTuckCollapseOnLeave) => update({ browserAutoTuckCollapseOnLeave })}
+          />
         </>
       ) : null}
     </>

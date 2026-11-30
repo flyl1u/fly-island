@@ -186,6 +186,8 @@ export type IslandSettings = BatteryPreferences & {
   browserAutoTuckDelaySeconds: number;
   /** While a browser is foregrounded, click the tucked island to open it instead of hovering. */
   browserAutoTuckClickToOpen: boolean;
+  /** When expanded over a foreground browser, tuck again as soon as the pointer leaves. */
+  browserAutoTuckCollapseOnLeave: boolean;
   tuckStyle: TuckStyle;
   /** Px of the island left on screen by the "edge" tuck (TUCK_EDGE_HEIGHT). */
   tuckEdgeHeight: number;

@@ -51,6 +51,8 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
       BROWSER_AUTO_TUCK_DELAY_SECONDS.default,
     ),
     browserAutoTuckClickToOpen: settings?.browserAutoTuckClickToOpen === true,
+    browserAutoTuckCollapseOnLeave: typeof settings?.browserAutoTuckCollapseOnLeave === "boolean"
+      ? settings.browserAutoTuckCollapseOnLeave : DEFAULT_SETTINGS.browserAutoTuckCollapseOnLeave,
     tuckStyle: oneOf(["edge", "line", "hidden"] as const, settings?.tuckStyle, DEFAULT_SETTINGS.tuckStyle),
     tuckEdgeHeight: wholeSeconds(settings?.tuckEdgeHeight, TUCK_EDGE_HEIGHT, TUCK_EDGE_HEIGHT.default),
     // Saved before this was a setting: an open panel closed only when the island tucked after

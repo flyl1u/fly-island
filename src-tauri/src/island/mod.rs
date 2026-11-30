@@ -8,6 +8,7 @@ mod diagnostics;
 mod follow;
 mod geometry;
 mod glass;
+pub(crate) mod memory;
 pub(crate) mod outside_click;
 pub(crate) mod passthrough;
 mod state;
@@ -340,6 +341,7 @@ macro_rules! tauri_commands {
             crate::island::start_island_drag,
             crate::island::reset_island_position,
             crate::island::get_island_top_attachment,
+            crate::island::memory::set_island_webview_memory_low,
             crate::island::set_island_game_quiet,
             crate::island::show_ready_island,
             crate::island::minimize_island,

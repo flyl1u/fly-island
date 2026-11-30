@@ -224,7 +224,7 @@ test("ending a keep-visible activity restarts the full idle wait and never revea
 function mountBrowser(overrides = {}) {
   const decisions = [];
   const state = {
-    enabled: true, browserOnIslandMonitor: false, isTucked: false, tuckSource: null,
+    enabled: true, browserOnIslandMonitor: false, mode: "collapsed", collapseOnLeave: true, isTucked: false, tuckSource: null,
     isHovering: false, gameHolds: false, hasMessagePreview: false, isPreviewing: false, ...overrides,
   };
   const tuck = () => Object.assign(state, { isTucked: true, tuckSource: "browser" });
@@ -272,6 +272,42 @@ test("browser retries after previews, waits through hover, and logs only changed
   app.change({ isHovering: false });
   assert.equal(app.state.isTucked, true);
   assert.deepEqual(app.decisions, ["blocked_settings_preview", "blocked_message_preview", "waiting_hover", "tucked", "waiting_hover", "tucked"]);
+});
+
+test("browser re-tucks after interaction only when leave tucking is enabled", () => {
+  const off = mountBrowser({ browserOnIslandMonitor: true, mode: "expanded", collapseOnLeave: false, isHovering: true });
+  off.change({ isHovering: false });
+  assert.equal(off.state.isTucked, false);
+  assert.equal(off.decisions.at(-1), "stays_visible");
+
+  const on = mountBrowser({ browserOnIslandMonitor: true, mode: "expanded", collapseOnLeave: true, isHovering: true });
+  on.change({ isHovering: false });
+  assert.equal(on.state.isTucked, true);
+  assert.equal(on.state.tuckSource, "browser");
+
+  const collapsed = mountBrowser({ browserOnIslandMonitor: true, collapseOnLeave: false });
+  assert.equal(collapsed.state.isTucked, true, "the first browser auto-tuck still happens");
+  collapsed.change({ isTucked: false, isHovering: true });
+  collapsed.change({ isHovering: false });
+  assert.equal(collapsed.state.isTucked, false, "a later collapse must not tuck again");
+  assert.equal(collapsed.decisions.at(-1), "stays_visible");
+});
+
+test("browser-collapsed leave fallback respects its setting and manual tucks", () => {
+  const state = {
+    enabled: true, browserOnIslandMonitor: true, mode: "collapsed", collapseOnLeave: true,
+    isTucked: false, tuckSource: null, isHovering: false,
+    gameHolds: false, hasMessagePreview: false, isPreviewing: false,
+  };
+  assert.equal(browserTuck.browserCollapsedLeaveTuck(state), true);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, collapseOnLeave: false }), false);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, tuckSource: "manual" }), false);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, mode: "expanded" }), false);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, isTucked: true }), false);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, isHovering: true }), false);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, gameHolds: true }), false);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, hasMessagePreview: true }), false);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, isPreviewing: true }), false);
 });
 
 test("browser waits out game mode, releases its own peek on disable, and honors manual takeover", () => {

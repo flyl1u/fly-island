@@ -25,6 +25,7 @@ import type { SettingsSaveText } from "./save";
 import type { SettingsSoundsText } from "./sounds";
 import type { SettingsDiagnosticsText } from "./diagnostics";
 import type { SettingsConfigTransferText } from "./configTransfer";
+import type { SettingsSearchText } from "./search";
 import * as fileShelf from "./fileShelf.ts";
 import * as modules from "./modules.ts";
 import * as messageSources from "./messageSources.ts";
@@ -52,6 +53,7 @@ import * as save from "./save.ts";
 import * as sounds from "./sounds.ts";
 import * as diagnostics from "./diagnostics.ts";
 import * as configTransfer from "./configTransfer.ts";
+import * as search from "./search.ts";
 
 export type SettingsText = {
   configTransfer: SettingsConfigTransferText;
@@ -102,6 +104,7 @@ export type SettingsText = {
   save: SettingsSaveText;
   sounds: SettingsSoundsText;
   diagnostics: SettingsDiagnosticsText;
+  search: SettingsSearchText;
 };
 
 export const zhCN: SettingsText = {
@@ -152,6 +155,7 @@ export const zhCN: SettingsText = {
   save: save.zhCN,
   sounds: sounds.zhCN,
   diagnostics: diagnostics.zhCN,
+  search: search.zhCN,
 };
 
 export const en: SettingsText = {
@@ -202,4 +206,5 @@ export const en: SettingsText = {
   save: save.en,
   sounds: sounds.en,
   diagnostics: diagnostics.en,
+  search: search.en,
 };
