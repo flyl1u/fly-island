@@ -43,7 +43,6 @@ export type AutoTuckReason = "idle_timer" | "game_mode" | "browser";
 
 export type AutoTuckSettings = {
   neverAutoTuck: boolean;
-  islandPinned?: boolean;
   autoTuck: boolean;
   gameAutoTuck: boolean;
   browserAutoTuck?: boolean;
@@ -55,12 +54,17 @@ export type AutoTuckSettings = {
  * its own setting.
  */
 export function canAutoTuck(settings: AutoTuckSettings, reason: AutoTuckReason): boolean {
-  if (settings.neverAutoTuck || settings.islandPinned) return false;
+  if (settings.neverAutoTuck) return false;
   switch (reason) {
     case "idle_timer": return settings.autoTuck;
     case "game_mode": return settings.gameAutoTuck;
     case "browser": return settings.browserAutoTuck === true;
   }
+}
+
+/** An idle tuck or its temporary peek stops belonging to the timer as soon as it is disabled. */
+export function releasesIdleTuck(settings: AutoTuckSettings, source: string | null): boolean {
+  return source === "idle" && !canAutoTuck(settings, "idle_timer");
 }
 
 /** A right click on the collapsed island, not yet tucked, tucks it like the minus button does. */

@@ -1,6 +1,6 @@
 /*
  * How the island looks tucked to the top edge (tuckStyle). "edge" keeps the island's own bottom
- * rim on screen and needs no rule here. For "line" the attached window stays at the work-area
+ * rim on screen. For "line" the attached window stays at the work-area
  * top and only CSS morphs; for "hidden" Rust slides the window up until a 6px strip stays on
  * screen, as before 3.1.0. Both capture the cursor only in a small native hot zone
  * (island/state.rs TuckStyle).
@@ -18,6 +18,12 @@
   --island-tuck-in-duration: 380ms;
   --island-tuck-out-duration: 560ms;
   --island-tuck-fade-out-duration: 280ms;
+}
+
+/* The window slides partly above its monitor. Clip that part even when another display is
+ * above it and would otherwise draw the rest of the capsule on its taskbar. */
+.island.island--tuck-edge {
+  clip-path: inset(max(0px, calc(100% - var(--island-tuck-edge-height, 10px))) -120px -32px);
 }
 
 /*

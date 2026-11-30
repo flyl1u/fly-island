@@ -594,6 +594,8 @@ const es: Translations = {
     clearDate: "Borrar fecha",
     dateToday: "hoy",
     dateTomorrow: "mañana",
+    reminderTime: "Hora del recordatorio (opcional)",
+    reminderDue: (titles: string) => `Recordatorio: ${titles}`,
     upcomingTab: "Próximo",
     showUpcoming: (count) => `Mostrar ${count} programado ${count === 1 ? "tarea" : "tareas"}`,
     scheduledCount: (count) => `${count} programado`,
@@ -1473,6 +1475,8 @@ const es: Translations = {
       tuckLookHint: "El aspecto de la isla escondida se encuentra en Apariencia → Plegar hasta el borde.",
       secondsUnit: "s",
       ctrlWheel: "Ctrl + rueda cambia de página",
+      headerWheel: "Cambiar de página con la rueda en la cabecera",
+      headerWheelHint: "Gira la rueda sobre la cabecera para cambiar de página. El contenido se desplaza como de costumbre.",
       ctrlWheelHint: "En la isla abierta, mantenga presionada la tecla Ctrl y gire la rueda del mouse para ir a la página anterior o siguiente en el orden del encabezado.",
     },
     lyrics: {
@@ -1772,6 +1776,8 @@ const es: Translations = {
       dragToReorderDescription: "Mantenga presionado el controlador a la derecha de una tarea pendiente y arrástrelo hacia arriba o hacia abajo.",
       title: "Tareas",
       carryOverIncomplete: "Llevar las tareas pendientes al día siguiente.",
+      scheduledReminders: "Recordatorios de tareas programadas",
+      scheduledRemindersDescription: "Añade una hora opcional al crear una tarea. La isla suena a esa hora y abre Tareas si está visible.",
       visibleRows: "Filas visibles",
     },
     agent: {

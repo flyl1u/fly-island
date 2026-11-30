@@ -594,6 +594,8 @@ const ja: Translations = {
     clearDate: "クリア日付",
     dateToday: "今日",
     dateTomorrow: "明日",
+    reminderTime: "リマインダー時刻（任意）",
+    reminderDue: (titles: string) => `タスクのリマインダー: ${titles}`,
     upcomingTab: "今後の予定",
     showUpcoming: (count) => `${count} スケジュール済み ${count === 1 ? "タスク" : "タスク"} を表示`,
     scheduledCount: (count) => `${count}予定`,
@@ -1473,6 +1475,8 @@ const ja: Translations = {
       tuckLookHint: "隠れた島の見た目は「外観」→「端に挟む」で確認できます。",
       secondsUnit: "s",
       ctrlWheel: "Ctrl + ホイールでページを切り替えます",
+      headerWheel: "ヘッダーのスクロールでページを切り替える",
+      headerWheelHint: "展開したアイランドのヘッダー上でスクロールするとページを切り替えます。本文では通常どおりスクロールできます。",
       ctrlWheelHint: "開いたアイランドで、Ctrl キーを押しながらマウス ホイールを回すと、ヘッダーの順序で前または次のページに移動します。",
     },
     lyrics: {
@@ -1772,6 +1776,8 @@ const ja: Translations = {
       dragToReorderDescription: "Hold the handle on the right of a todo and drag it up or down",
       title: "タスク",
       carryOverIncomplete: "終わっていないタスクを翌日に持ち越す",
+      scheduledReminders: "予定タスクのリマインダー",
+      scheduledRemindersDescription: "タスクの追加時に時刻を指定できます。時刻になると音が鳴り、アイランドが表示中ならタスクを開きます。",
       visibleRows: "表示可能な行",
     },
     agent: {

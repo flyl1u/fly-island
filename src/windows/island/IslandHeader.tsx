@@ -4,13 +4,14 @@ import { PageButtonContent } from "../../features/appearance/PageButtonContent";
 import { PAGE_ICONS } from "../../features/appearance/pageIcons";
 import { usePageButtonLabels } from "../../features/appearance/usePageButtonLabels";
 import type { PageButtonStyle, PageDot } from "../../features/appearance/types";
-import { Bell, Bot, CircleDot, Minus, Pin, PinOff, RotateCcw, Settings } from "lucide-react";
+import { Bell, Bot, CircleDot, Minus, RotateCcw, Settings } from "lucide-react";
 import type { AgentVisualState } from "../../features/agent-status/status";
 import { useCommunityInvite } from "../../features/updater/useCommunityInvite";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import type { MessageSource, OfficeSource } from "../../features/messages/messagePreview";
 import { PLUGIN_PANEL_ICONS } from "../../features/plugins/panel";
 import { useLocale, useTranslation } from "../../i18n";
+import { useWindowDragGesture } from "./useWindowDragGesture";
 import { isPageEnabled, type IslandFeatures } from "./features";
 import type { IslandPage } from "./types";
 import "./IslandHeader.css";
@@ -43,21 +44,8 @@ type IslandHeaderProps = {
   /** False when minimizing tucks the island to the top edge instead. */
   minimizesToTray: boolean;
   onMinimize: () => void;
-  pinned: boolean;
-  onTogglePin: () => void;
+  onDragHeader?: () => void;
 };
-
-function IslandPinButton({ pinned, onTogglePin }: { pinned: boolean; onTogglePin: () => void }) {
-  const t = useTranslation();
-  const Icon = pinned ? Pin : PinOff;
-  return (
-    <button className={`icon-button island-pin-button${pinned ? " island-pin-button--active" : ""}`} type="button"
-      aria-label={pinned ? t.clipboard.unpinWindow : t.clipboard.pinWindow} aria-pressed={pinned}
-      onClick={(event) => { event.stopPropagation(); onTogglePin(); }}>
-      <Icon size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-    </button>
-  );
-}
 
 function IslandHeaderAgent({ style, enabled, active, state, statusLabel, onOpen }: {
   style: PageButtonStyle;
@@ -133,8 +121,7 @@ export function IslandHeader({
   onResetPosition,
   minimizesToTray,
   onMinimize,
-  pinned,
-  onTogglePin,
+  onDragHeader,
 }: IslandHeaderProps) {
   const t = useTranslation();
   const { locale } = useLocale();
@@ -167,6 +154,7 @@ export function IslandHeader({
   const { containerRef: dotsRef, itemProps: dotProps, draggingId: draggingDot, wasDragged: wasDotDragged } =
     usePointerReorder(dots, reorderDots, "x", labeled ? "midpoint" : "edge");
   const labelRowProps = usePageButtonLabels(dotsRef, labeled, page);
+  const drag = useWindowDragGesture(!onDragHeader, () => onDragHeader?.());
 
   const agent = (
     <IslandHeaderAgent
@@ -196,7 +184,10 @@ export function IslandHeader({
   );
 
   return (
-    <header className={labeled ? "island__header island__header--icon-label" : "island__header"}>
+    <header className={labeled ? "island__header island__header--icon-label" : "island__header"}
+      onPointerDown={drag.prepareWindowDrag} onPointerMove={drag.handleWindowDragMove}
+      onPointerUp={drag.cancelWindowDrag} onPointerCancel={drag.cancelWindowDrag}
+    >
       {!labeled && title}
       <div
         className={labeled ? "editor-dots editor-dots--icon-label" : "editor-dots"}
@@ -301,7 +292,6 @@ export function IslandHeader({
       {!labeled && collapseTarget}
 
       <div className="window-actions">
-        <IslandPinButton pinned={pinned} onTogglePin={onTogglePin} />
         <button
           className={`icon-button island-settings-button${page === "settings" ? " island-settings-button--active" : ""}`}
           type="button"

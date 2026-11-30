@@ -3,6 +3,7 @@ import { getLocalDateString } from "../../utils/date";
 import { sortScheduledTodos, splitDueTodos, toTodoItems } from "./schedule";
 import { createTodoId, loadScheduledTodos, saveScheduledTodos } from "./storage";
 import type { ScheduledTodo, TodoItem } from "./types";
+import { normalizeReminderAt } from "./scheduledReminder";
 
 /**
  * Todos planned for later days. Once the list on screen is today's list, every
@@ -38,8 +39,8 @@ export function useScheduledTodos(
     ]);
   }, [currentTodoDate, scheduledTodos, setTodos]);
 
-  const scheduleTodo = useCallback((title: string, date: string): ScheduledTodo => {
-    const todo = { id: createTodoId(), title, date, createdAt: Date.now() };
+  const scheduleTodo = useCallback((title: string, date: string, remindAt?: number): ScheduledTodo => {
+    const todo = { id: createTodoId(), title, date, createdAt: Date.now(), ...normalizeReminderAt(remindAt) };
     setScheduledTodos((current) => sortScheduledTodos([...current, todo]));
     return todo;
   }, []);

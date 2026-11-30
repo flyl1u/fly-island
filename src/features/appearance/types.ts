@@ -177,10 +177,10 @@ export type IslandSettings = BatteryPreferences & {
   /** Starting a todo timer can also ask for a reminder before it ends; optionally with a sound. */
   todoTimerReminder: boolean;
   todoTimerReminderSound: boolean;
+  scheduledTodoReminders: boolean;
   autoTuck: boolean;
   /** Only the minus button or a right click tucks the island: no automatic tucking of any kind. */
   neverAutoTuck: boolean;
-  islandPinned: boolean;
   /** Tuck to the edge while a browser is foregrounded on the island's monitor. */
   browserAutoTuck: boolean;
   /** Seconds the pointer must stay on the tucked island while a browser is foregrounded. */
@@ -275,6 +275,7 @@ export type IslandSettings = BatteryPreferences & {
   gameAutoTuck: boolean;
   /** Ctrl + mouse wheel over the expanded island switches its page. */
   ctrlWheelPages: boolean;
+  headerWheelPages: boolean;
   /** Clipboard: rows visible in the island before scrolling (3–8). */
   clipboardVisibleRows: number;
   /** Show an entry's full content when the pointer rests over it. */

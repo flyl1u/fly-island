@@ -7,6 +7,7 @@ import { useUpdateTodo } from "./useUpdateTodo";
 import { useTodoTimer } from "./useTodoTimer";
 import type { TodoDuration, TodoTimer } from "./timer";
 import type { TodoItem } from "./types";
+import { normalizeReminderAt } from "./scheduledReminder";
 /** Today's todo items, the input draft and the todo shown on the collapsed island. */
 export function useTodoList(onStartTodo: () => void, onTimerExpired?: () => void, todoTimerEnabled = false, rotateTodos = false, onTimerReminder?: (round: TodoTimer) => void, timerReminder = false) {
   const [todos, setTodos] = useState<TodoItem[]>(loadTodos);
@@ -24,7 +25,7 @@ export function useTodoList(onStartTodo: () => void, onTimerExpired?: () => void
   }, [rotateTodos, timers, validActiveIds]);
   const activeTodoId = activeTodoIds[0] ?? null;
 
-  const addTodo = useCallback(() => {
+  const addTodo = useCallback((remindAt?: number) => {
     const title = draftTodo.trim();
     if (!title) {
       return;
@@ -36,6 +37,7 @@ export function useTodoList(onStartTodo: () => void, onTimerExpired?: () => void
         title,
         completed: false,
         createdAt: Date.now(),
+        ...normalizeReminderAt(remindAt),
       },
       ...currentTodos,
     ]);

@@ -16,22 +16,33 @@ fn state(mode: IslandMode, scale: f64, expanded_height: f64) -> IslandWindowStat
 }
 
 #[test]
-fn window_drag_requires_an_unlocked_collapsed_island() {
+fn window_drag_requires_an_unlocked_island_and_a_header_in_expanded_mode() {
     let mut island = IslandWindowState::default();
-    assert!(island.can_start_drag());
+    assert!(island.can_start_drag(false));
     island.position_locked = true;
-    assert!(!island.can_start_drag());
+    assert!(!island.can_start_drag(false));
     island.mode = IslandMode::Expanded;
-    assert!(!island.can_start_drag());
+    assert!(!island.can_start_drag(true));
     island.position_locked = false;
-    assert!(!island.can_start_drag());
+    assert!(!island.can_start_drag(false));
+    assert!(island.can_start_drag(true));
     island.mode = IslandMode::Collapsed;
-    assert!(island.can_start_drag());
+    assert!(island.can_start_drag(false));
     island.is_tucked = true;
-    assert!(!island.can_start_drag());
+    assert!(!island.can_start_drag(false));
     island.is_tucked = false;
     island.is_dragging = true;
-    assert!(!island.can_start_drag());
+    assert!(!island.can_start_drag(false));
+}
+
+#[test]
+fn an_edge_tuck_only_hits_the_strip_on_the_target_monitor() {
+    let island = IslandWindowState { is_tucked: true, tuck_style: TuckStyle::Edge, ..IslandWindowState::default() };
+    let scale = 1.5;
+    let top = f64::from(-tucked_top_offset(island, scale));
+    let x = STAGE_WINDOW_WIDTH * scale / 2.0;
+    assert!(!point_in_island(island, scale, x, top - 1.0));
+    assert!(point_in_island(island, scale, x, top + 1.0));
 }
 
 #[test]

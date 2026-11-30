@@ -25,6 +25,6 @@ export function useTuckMorph(isTucked: boolean, tuckStyle: TuckStyle): string {
     return () => window.clearTimeout(timer);
   }, [untucking]);
 
-  if (isTucked) return tuckStyle === "edge" ? "" : `island--tuck-${tuckStyle}`;
+  if (isTucked) return `island--tuck-${tuckStyle}`;
   return untucking ? `island--untuck-${untucking}` : "";
 }

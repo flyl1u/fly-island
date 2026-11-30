@@ -175,8 +175,13 @@ fn same_recent_notification(
 }
 
 fn poll() {
+    use crate::win32::notification_access::{read_toasts_for_apps, ToastListener};
+    let (wake, receiver) = std::sync::mpsc::sync_channel(1);
+    let mut listener: Option<ToastListener> = None;
+    let fallback = Duration::from_secs(2);
     loop {
-        std::thread::sleep(Duration::from_secs(2));
+        let wait = listener.as_ref().map_or(fallback, |client| client.reconcile_after(fallback));
+        let _ = receiver.recv_timeout(wait);
         let apps = STATE
             .lock()
             .map(|state| {
@@ -193,12 +198,18 @@ fn poll() {
             })
             .unwrap_or_default();
         if apps.is_empty() {
+            listener = None;
             continue;
         }
-        let Ok(mut toasts) = crate::win32::notification_access::read_toasts_for_apps(&apps) else {
+        if listener.is_none() {
+            listener = ToastListener::open().ok();
+        }
+        let Some(client) = listener.as_mut() else { continue };
+        let Ok(toasts) = read_toasts_for_apps(&client.listener, &apps) else {
+            listener = None;
             continue;
         };
-        toasts.sort_by_key(|toast| toast.created_at);
+        client.subscribe(wake.clone());
         let mut changed = false;
         {
             let Ok(mut s) = STATE.lock() else { continue };

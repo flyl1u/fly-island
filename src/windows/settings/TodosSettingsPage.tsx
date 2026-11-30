@@ -32,6 +32,12 @@ export function TodosSettingsPage({
       />
       <SettingsGroup title={t.settings.todo.title}>
         <SettingsToggleRow
+          title={t.settings.todo.scheduledReminders}
+          description={t.settings.todo.scheduledRemindersDescription}
+          checked={settings.scheduledTodoReminders}
+          onChange={(scheduledTodoReminders) => onSettingsChange({ ...settings, scheduledTodoReminders })}
+        />
+        <SettingsToggleRow
           title={t.settings.todo.carryOverIncomplete}
           checked={settings.carryOverIncompleteTodos}
           onChange={(carryOverIncompleteTodos) => onSettingsChange({ ...settings, carryOverIncompleteTodos })}

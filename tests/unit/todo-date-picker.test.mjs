@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { pendingReminders, reminderAt } from "../../src/features/todos/scheduledReminder.ts";
+import { toTodoItems } from "../../src/features/todos/schedule.ts";
 import { movePickerFocus, pickerMonthGrid, pickerWeekStart, shiftPickerMonth } from "../../src/features/todos/datePickerCalendar.ts";
 import { holdIslandPicker, isIslandPickerOpen } from "../../src/lib/islandPicker.ts";
 
@@ -45,4 +47,14 @@ test("picker close/focus suppression remains held until every open owner release
   assert.equal(isIslandPickerOpen(), true);
   releaseB();
   assert.equal(isIslandPickerOpen(), false);
+});
+test("a scheduled reminder survives promotion into today's list and completed tasks stay quiet", () => {
+  const at = reminderAt("2026-12-02", "09:30");
+  assert.equal(at, new Date(2026, 11, 2, 9, 30).getTime());
+  assert.equal(reminderAt("2026-12-02", "25:00"), undefined);
+  const todo = toTodoItems([{ id: "alarm", title: "Check in", date: "2026-12-02", createdAt: 0, remindAt: at }])[0];
+  assert.equal(todo.remindAt, at);
+  assert.deepEqual(pendingReminders([todo], new Set()), [{ id: "alarm", title: "Check in", at }]);
+  assert.deepEqual(pendingReminders([{ ...todo, completed: true }], new Set()), []);
+  assert.deepEqual(pendingReminders([todo], new Set(["alarm"])), []);
 });

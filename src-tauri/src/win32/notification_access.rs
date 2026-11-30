@@ -1,10 +1,59 @@
 //! Windows notification access helpers for QQ and the general notification capture.
 
-use std::{sync::mpsc, time::Duration};
+use std::{sync::{atomic::{AtomicBool, Ordering}, mpsc, Arc}, time::Duration};
 use tauri::AppHandle;
-use windows::UI::Notifications::Management::{
-    UserNotificationListener, UserNotificationListenerAccessStatus,
+use windows::{
+    Foundation::TypedEventHandler,
+    UI::Notifications::{
+        Management::{UserNotificationListener, UserNotificationListenerAccessStatus},
+        UserNotificationChangedEventArgs,
+    },
 };
+
+use super::com::WinRtApartment;
+
+/// Keeps a single WinRT listener and apartment on the worker until capture stops.
+pub(crate) struct ToastListener {
+    pub(crate) listener: UserNotificationListener,
+    subscription: Option<i64>,
+    received_event: Arc<AtomicBool>,
+    _apartment: WinRtApartment,
+}
+
+impl ToastListener {
+    pub(crate) fn open() -> Result<Self, String> {
+        let apartment = WinRtApartment::multithreaded()
+            .map_err(|error| format!("无法初始化 Windows 通知：{error}"))?;
+        let listener = UserNotificationListener::Current()
+            .map_err(|error| format!("Windows 通知监听不可用：{error}"))?;
+        Ok(Self { listener, subscription: None, received_event: Arc::new(AtomicBool::new(false)), _apartment: apartment })
+    }
+
+    pub(crate) fn subscribe(&mut self, wake: mpsc::SyncSender<()>) {
+        if self.subscription.is_some() { return; }
+        let received = self.received_event.clone();
+        let handler = TypedEventHandler::<UserNotificationListener, UserNotificationChangedEventArgs>::new(move |_, _| {
+            received.store(true, Ordering::Release);
+            let _ = wake.try_send(());
+            Ok(())
+        });
+        self.subscription = self.listener.NotificationChanged(&handler).ok();
+    }
+
+    pub(crate) fn reconcile_after(&self, fallback: Duration) -> Duration {
+        // Some Windows configurations accept registration but never deliver the callback.
+        // Keep the normal polling cadence until at least one event proves the subscription.
+        if self.received_event.load(Ordering::Acquire) { Duration::from_secs(5) } else { fallback }
+    }
+}
+
+impl Drop for ToastListener {
+    fn drop(&mut self) {
+        if let Some(token) = self.subscription {
+            let _ = self.listener.RemoveNotificationChanged(token);
+        }
+    }
+}
 
 pub(crate) async fn request(
     app: &AppHandle,
@@ -50,10 +99,7 @@ pub(crate) struct ToastInfo {
 }
 
 /// Reads current toasts from selected apps after Windows grants notification access.
-pub(crate) fn read_toasts_for_apps(app_ids: &[String]) -> Result<Vec<ToastInfo>, String> {
-    let _apartment = crate::win32::com::WinRtApartment::multithreaded().ok();
-    let listener =
-        UserNotificationListener::Current().map_err(|e| format!("通知监听不可用：{e}"))?;
+pub(crate) fn read_toasts_for_apps(listener: &UserNotificationListener, app_ids: &[String]) -> Result<Vec<ToastInfo>, String> {
     if listener.GetAccessStatus().map_err(|e| e.to_string())?
         != UserNotificationListenerAccessStatus::Allowed
     {

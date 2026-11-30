@@ -13,6 +13,8 @@ use crate::win32;
 
 /// Logical px beside the collapsed bar that still count as on it, before the island scale.
 const COLLAPSED_HIT_SLOP: f64 = 4.0;
+/// Keep hover active for a small movement past the panel or its rounded corners.
+const EXPANDED_HOVER_SLOP: f64 = 8.0;
 
 // Mirrored by ISLAND_HOVER_CHANGED_EVENT in src/windows/island/api.ts. The payload says
 // whether the cursor is over the island shape. The webview's own mouseleave is unreliable
@@ -59,7 +61,9 @@ pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
             // Between the tucked line and the island that slid out from it the cursor still
             // counts as hovering, but clicks keep falling through (corridor.rs).
             let in_corridor = hwnd.is_some_and(|hwnd| corridor_hit(&mut corridor, hwnd, in_shape));
-            let is_inside = in_shape || in_corridor;
+            let in_hover_band = was_inside && !in_shape && !in_corridor
+                && hwnd.is_some_and(cursor_in_expanded_hover_band);
+            let is_inside = in_shape || in_corridor || in_hover_band;
             let should_ignore = !in_shape;
 
             if should_ignore != ignoring_cursor
@@ -82,6 +86,25 @@ pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
             thread::sleep(Duration::from_millis(12));
         }
     });
+}
+
+fn cursor_in_expanded_hover_band(hwnd: HWND) -> bool {
+    let state = read_window_state();
+    if !matches!(state.mode, IslandMode::Expanded) || state.is_tucked || state.click_through {
+        return false;
+    }
+    let (Some(rect), Some(cursor)) = (win32::window::window_rect(hwnd), win32::window::cursor_position()) else {
+        return false;
+    };
+    let width = f64::from(rect.right - rect.left);
+    let scale = width / STAGE_WINDOW_WIDTH;
+    let (logical_width, logical_height) = state.active_size();
+    let left = (width - logical_width * scale) / 2.0;
+    let pad = EXPANDED_HOVER_SLOP * scale;
+    let x = f64::from(cursor.x - rect.left);
+    let y = f64::from(cursor.y - rect.top);
+    x >= left - pad && x <= left + logical_width * scale + pad &&
+        y >= -pad && y <= logical_height * scale + pad
 }
 
 /// Feeds the corridor tracker the window and cursor now; whether the corridor holds the cursor.
@@ -130,6 +153,9 @@ pub(super) fn point_in_island(state: IslandWindowState, physical_scale: f64, loc
     let window_width = STAGE_WINDOW_WIDTH * physical_scale;
     // A game-mode message preview is only shown: the cursor goes on to the game.
     if state.click_through {
+        return false;
+    }
+    if state.is_tucked && local_y < -f64::from(tucked_top_offset(state, physical_scale)) {
         return false;
     }
     if let Some((width, height)) = state.tuck_style.hot_zone_size().filter(|_| state.is_tucked) {

@@ -67,11 +67,6 @@
   }
 }
 
-.island__header .island-pin-button--active {
-  color: var(--color-fg-strong);
-  background: var(--color-white-a16);
-}
-
 .island__title {
   display: inline-flex;
   align-items: center;

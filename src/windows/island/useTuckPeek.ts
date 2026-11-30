@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { listenIslandHover } from "./api";
 import { isEditingText } from "./useHoverExpand";
+import { isIslandPickerOpen } from "../../lib/islandPicker";
+import { isIslandHeld } from "./islandHold";
 
 // Grace period before a peeking island slides back, so brushing past the edge or a
 // cursor that slips off for a moment does not make it bounce.
@@ -52,7 +54,7 @@ export function useTuckPeek(isPeeking: boolean, onRetract: () => void, delayMs: 
     if (!isPeeking || isHovering || isPressing) return;
     let timer: number | undefined;
     const retract = () => {
-      if (isEditingText()) {
+      if (isEditingText() || isIslandPickerOpen() || isIslandHeld()) {
         timer = window.setTimeout(retract, Math.max(delayMs, 200));
         return;
       }

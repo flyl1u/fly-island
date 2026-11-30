@@ -35,7 +35,9 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
   const shown = [...panel.querySelectorAll<HTMLElement>(".settings-group__title")].map((title) => title.textContent);
   check(shown.join("|") === expected.join("|"), `${category}: groups in order (${shown.join(" / ")})`);
   if (category === "general") {
-    check(titles(rowsOf(panel, "展开与收起")).join() === "展开方式,展开后自动收起,Ctrl + 滚轮切换页面", "General: opening, auto-collapse and Ctrl + wheel share a group");
+    const expandRows = rowsOf(panel, "展开与收起");
+    check(titles(expandRows).join() === "展开方式,展开后自动收起,Ctrl + 滚轮切换页面,在顶栏滚动切换页面", "General: opening and both wheel options share a group");
+    check(expandRows[3]?.querySelector<HTMLInputElement>("input[role='switch']")?.checked === false, "General: plain wheel navigation is opt-in");
     const game = () => rowsOf(panel, "游戏模式");
     check(titles(game()).join() === "全屏时免打扰,仍显示通知", "General: game mode has its own group, its notifications indented under it");
     check(game()[1]?.classList.contains("settings-row--indent"), "General: game-mode notifications hang indented under game mode");
@@ -89,7 +91,13 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
     await act(async () => collapseOnLeave.click());
     check(titles(rowsOf(panel, "位置")).join() === "回到默认位置,锁定小岛位置", "General: the position rows come last");
   } else if (category === "todos") {
-    check(titles(rowsOf(panel, "任务")).join() === "自动将未完成任务写入下一天,拖动调整顺序,一次显示几条", "Todos: the list options share a group");
+    const taskRows = rowsOf(panel, "任务");
+    check(titles(taskRows).join() === "计划待办提醒,自动将未完成任务写入下一天,拖动调整顺序,一次显示几条", "Todos: the list options and scheduled reminders share a group");
+    const toggle = taskRows[0]?.querySelector<HTMLInputElement>("input[role='switch']");
+    check(toggle?.checked === false, "Todos: scheduled reminders are opt-in");
+    await act(async () => toggle!.click());
+    check(JSON.parse(localStorage.getItem("fly-island-settings")!).scheduledTodoReminders === true, "Todos: opt-in is saved");
+    await act(async () => toggle!.click());
     check(titles(rowsOf(panel, "番茄钟")).join() === "启用番茄钟", "Todos: the focus timer has its own group (reminders hidden while it is off)");
   } else if (category === "clipboard") {
     check(titles(rowsOf(panel, "记录内容")).join() === "记录图片,超长图片自动智能切图,切图触发高度(px),最多保存几条", "Clipboard: what is recorded comes first");

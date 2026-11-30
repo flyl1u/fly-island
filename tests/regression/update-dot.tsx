@@ -64,9 +64,7 @@ function Fixture() {
       pageButtonStyle={style} onPageOrderChange={changeOrder} showTitle={false} isDetached={false} agentVisualState="idle"
       agentStatusLabel="Agent" qqNotificationCount={2} wechatPending={false} officePending={null} onPageChange={changePage} onCollapse={() => changeExpanded(false)}
       onOpenSettings={() => {}} onOpenMessages={() => changePage("qq")} onOpenTranslator={() => changePage("translation")} onResetPosition={() => {}}
-      minimizesToTray={false} onMinimize={() => {}}
-        pinned={false}
-        onTogglePin={() => {}} />
+      minimizesToTray={false} onMinimize={() => {}} />
     {page === "todo" && visibleTodo && <div className="todo-item"><span /><span>检测到新版本</span><UpdateTodoAction /></div>}
   </>;
 }
@@ -145,7 +143,7 @@ async function checkPageButtonLabels() {
   await settleLabels();
   check(visiblePages() === "qq" && fits(), "The message entry can be the current labeled page");
 
-  await resize(244);
+  await resize(220);
   check(row().dataset.pageLabelMode === "icons" && visible().length === 0 && fits()
     && buttons().every((button) => button.querySelector("svg") && button.getAttribute("aria-label") && button.dataset.tip),
     `The narrowest header fits all the icons and keeps their accessible names and tooltips (${row().dataset.pageLabelMode}, ${visible().length} labels, fit=${fits()})`);
@@ -163,6 +161,9 @@ try {
   await update({});
   check(dot(), "A pending update shows the header red dot");
   await act(async () => { setPage("music"); setExpanded(true); });
+  const windowButtons = [...fixture.querySelectorAll(".window-actions button")];
+  check(windowButtons.length === 2 && windowButtons.some((button) => button.matches(".island-settings-button")),
+    "The expanded header shows settings and minimize actions");
   for (const style of ["icon", "capsule"] as const) {
     await act(async () => setStyle(style));
     const badge = dot()!;

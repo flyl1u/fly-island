@@ -40,6 +40,14 @@ export function useIslandTodos({ settings, navigation, quiet }: IslandTodosOptio
     }).catch((error: unknown) => console.error("Failed to check island visibility for a todo timer", error));
   }, [openIslandPage, quiet, settings.todoEnabled]);
 
+  const onScheduledReminder = useCallback(() => {
+    if (latest.current.quiet) return;
+    playSound(reminderSound, "scheduled todo reminder");
+    void isIslandVisible().then((visible) => {
+      if (visible && !latest.current.quiet) openIslandPage("todo");
+    }).catch((error: unknown) => console.error("Failed to check island visibility for a scheduled reminder", error));
+  }, [openIslandPage]);
+
   // A round reaching its reminder before the end: the todo's text flashes and its time turns red
   // (TodoListItem, the collapsed bar); with the sound asked for (Settings → Todos), three chimes.
   // Nothing in game mode.
@@ -61,6 +69,8 @@ export function useIslandTodos({ settings, navigation, quiet }: IslandTodosOptio
     onTimerExpired,
     timerReminder: reminderOn,
     onTimerReminder,
+    scheduledReminders: settings.todoEnabled && settings.scheduledTodoReminders,
+    onScheduledReminder,
     onMissingSaveDirectory: openSavePathSettings,
   });
   return { todos, activeTodoId, activeTodoIds, timer, timers, todoPageMode, todoListHeight,

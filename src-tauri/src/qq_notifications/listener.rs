@@ -13,7 +13,7 @@ use windows::{
     core::{HRESULT, HSTRING},
     UI::Notifications::{
         KnownNotificationBindings,
-        Management::{UserNotificationListener, UserNotificationListenerAccessStatus},
+        Management::UserNotificationListenerAccessStatus,
         NotificationKinds, NotificationSetting, ToastNotificationManager, UserNotification,
     },
 };
@@ -21,6 +21,7 @@ use windows::{
 use super::history::NotificationBuffer;
 use super::{publish, NotificationService, NotificationStatus, QQNotification};
 use crate::win32;
+use crate::win32::notification_access::ToastListener;
 
 const QQ_APP_ID: &str = "QQ";
 
@@ -39,9 +40,7 @@ pub(super) fn monitor(service: Arc<NotificationService>, receiver: mpsc::Receive
     // Started at sign-in: wait for the desktop to settle first (the listener may repair QQ's
     // registration through PowerShell).
     crate::system::startup::hold_after_autostart(std::time::Duration::from_secs(30));
-    // Held for the life of the thread: each read entered and left the Windows Runtime on its own,
-    // and the last leave tore it down, so it was set up from scratch every second.
-    let _apartment = win32::com::WinRtApartment::multithreaded().ok();
+    let mut listener = None;
     let mut repair_generation = None;
     let mut repair_error = None;
     // When QQ's setting was last looked at, for which generation, and what was wrong then.
@@ -52,12 +51,26 @@ pub(super) fn monitor(service: Arc<NotificationService>, receiver: mpsc::Receive
             Err(_) => return,
         };
         if !enabled {
+            listener = None;
             if receiver.recv().is_err() {
                 return;
             }
             continue;
         }
-        let poll = read_notifications();
+        let poll = match listener.as_mut() {
+            Some(client) => read_from(client),
+            None => ToastListener::open().and_then(|client| {
+                let result = read_from(&client);
+                listener = Some(client);
+                result
+            }),
+        };
+        if let Some(client) = listener.as_mut().filter(|_| matches!(&poll, Ok((NotificationStatus::Listening, _)))) {
+            client.subscribe(service.wake.clone());
+        } else if poll.is_err() {
+            // Windows can replace its notification service after a session or power transition.
+            listener = None;
+        }
         let channel_error = if matches!(&poll, Ok((NotificationStatus::Listening, _))) {
             let due = channel_check.as_ref().is_none_or(|(checked_for, at, error)| {
                 *checked_for != generation
@@ -113,7 +126,9 @@ pub(super) fn monitor(service: Arc<NotificationService>, receiver: mpsc::Receive
         if let Some((snapshot, newest)) = change {
             publish(&service, snapshot, newest);
         }
-        if receiver.recv_timeout(Duration::from_secs(1))
+        let fallback = Duration::from_secs(1);
+        let wait = listener.as_ref().map_or(fallback, |client| client.reconcile_after(fallback));
+        if receiver.recv_timeout(wait)
             == Err(mpsc::RecvTimeoutError::Disconnected)
         {
             return;
@@ -128,15 +143,15 @@ fn check_channel(
     repair_generation: &mut Option<u64>,
     repair_error: &mut Option<String>,
 ) -> Option<String> {
-    let setting = qq_notification_setting();
+    let mut setting = qq_notification_setting();
     if *repair_generation != Some(generation) {
         *repair_error = None;
         if should_repair_registration(&setting) {
             *repair_generation = Some(generation);
             *repair_error = repair_registration(service, generation).err();
+            setting = qq_notification_setting();
         }
     }
-    let setting = qq_notification_setting();
     if matches!(setting, Ok(NotificationSetting::Enabled)) {
         *repair_error = None;
         None
@@ -233,11 +248,13 @@ fn repair_registration(service: &NotificationService, generation: u64) -> Result
     }
 }
 
+#[cfg(test)]
 pub(super) fn read_notifications() -> Result<(NotificationStatus, Vec<QQNotification>), String> {
-    let _apartment = win32::com::WinRtApartment::multithreaded()
-        .map_err(|error| format!("无法初始化 Windows 通知：{error}"))?;
-    let listener = UserNotificationListener::Current()
-        .map_err(|error| format!("Windows 通知监听不可用：{error}"))?;
+    read_from(&ToastListener::open()?)
+}
+
+fn read_from(client: &ToastListener) -> Result<(NotificationStatus, Vec<QQNotification>), String> {
+    let listener = &client.listener;
     let access = listener
         .GetAccessStatus()
         .map_err(|error| format!("无法检查通知权限：{error}"))?;
@@ -268,7 +285,7 @@ pub(super) fn read_notifications() -> Result<(NotificationStatus, Vec<QQNotifica
 fn read_qq_notification(
     notification: &UserNotification,
 ) -> windows::core::Result<Option<QQNotification>> {
-    if notification.AppInfo()?.AppUserModelId()? != QQ_APP_ID {
+    if !notification.AppInfo()?.AppUserModelId()?.to_string_lossy().eq_ignore_ascii_case(QQ_APP_ID) {
         return Ok(None);
     }
     let id = notification.Id()?;

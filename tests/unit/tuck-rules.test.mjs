@@ -2,10 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DEFAULT_SETTINGS } from "../../src/features/appearance/settings.ts";
 import { keepIslandVisible, keepVisibleChangesAt } from "../../src/windows/island/keepVisible.ts";
-import { retractsPeek, revealsForKeepVisible } from "../../src/windows/island/tuckRules.ts";
+import { releasesIdleTuck, retractsPeek, revealsForKeepVisible } from "../../src/windows/island/tuckRules.ts";
 
 const base = { isTucked: true, isPeeking: false, tuckedAutomatically: true, keepVisible: true,
   hasMessagePreview: false, isPreviewing: false, gameHolds: false };
+
+test("turning off idle tucking releases only a tuck owned by the idle timer", () => {
+  const settings = { neverAutoTuck: false, autoTuck: true, gameAutoTuck: true };
+  assert.equal(releasesIdleTuck(settings, "idle"), false);
+  assert.equal(releasesIdleTuck({ ...settings, autoTuck: false }, "idle"), true);
+  assert.equal(releasesIdleTuck({ ...settings, neverAutoTuck: true }, "idle"), true);
+  for (const source of [null, "manual", "browser", "game"]) {
+    assert.equal(releasesIdleTuck({ ...settings, autoTuck: false }, source), false);
+  }
+});
 
 test("an island that tucked itself comes back out when a keep-visible activity starts", () => {
   assert.equal(revealsForKeepVisible(base), true);

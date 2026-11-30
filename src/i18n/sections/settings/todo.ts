@@ -17,6 +17,8 @@ export type SettingsTodoText = {
   dragToReorderDescription: string;
   title: string;
   carryOverIncomplete: string;
+  scheduledReminders: string;
+  scheduledRemindersDescription: string;
   visibleRows: string;
 };
 
@@ -39,6 +41,8 @@ export const zhCN: SettingsTodoText = {
   dragToReorderDescription: "按住待办右侧的手柄上下拖动",
   title: "任务",
   carryOverIncomplete: "自动将未完成任务写入下一天",
+  scheduledReminders: "计划待办提醒",
+  scheduledRemindersDescription: "添加待办时可选提醒时间。到点响一声，并在岛屿可见时打开待办。",
   visibleRows: "一次显示几条",
 };
 
@@ -61,5 +65,7 @@ export const en: SettingsTodoText = {
   dragToReorderDescription: "Hold the handle on the right of a todo and drag it up or down",
   title: "Tasks",
   carryOverIncomplete: "Carry unfinished tasks to next day",
+  scheduledReminders: "Scheduled task reminders",
+  scheduledRemindersDescription: "Set an optional time when adding a task. It chimes when due and opens Todos if the island is visible.",
   visibleRows: "Visible rows",
 };
