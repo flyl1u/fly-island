@@ -79,9 +79,12 @@ impl Drop for Plugin {
 fn initialize_publishes_a_valid_panel_and_shutdown_or_eof_exits() {
     for eof in [false, true] {
         let mut plugin = Plugin::start();
+        // An unattended runner sees no keyboard or mouse input at all, which reads as idle after a
+        // few minutes: the threshold goes to the setting's upper bound, so only the working state
+        // reaches this test (the idle headline has its own case in panel_tests).
         plugin.send(
             json!({"jsonrpc":"2.0","id":0,"method":"initialize","params":{
-                "apiVersion":1,"settings":{"period":"20","rest-minutes":"1","idle":"5","language":"en","_host-eye-care-windows":true}
+                "apiVersion":1,"settings":{"period":"20","rest-minutes":"1","idle":"120","language":"en","_host-eye-care-windows":true}
             }}),
         );
         assert_eq!(plugin.response(0)["result"]["apiVersion"], 1);
