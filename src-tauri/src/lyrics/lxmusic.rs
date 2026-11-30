@@ -27,6 +27,7 @@ fn local_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(2))
         .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|error| format!("Could not create the LX Music client: {error}"))
 }
@@ -63,6 +64,7 @@ pub(super) async fn fetch(playing: &Playing<'_>, port: u16) -> Result<Option<(Fo
         .get(format!("{base}/status"))
         .send()
         .await
+        .and_then(reqwest::Response::error_for_status)
         .map_err(|error| format!("Could not reach LX Music: {error}"))?
         .json()
         .await

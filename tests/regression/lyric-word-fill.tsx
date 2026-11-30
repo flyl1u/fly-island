@@ -5,13 +5,14 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { CollapsedLyric } from "../../src/features/media/CollapsedLyric";
 import type { MediaState } from "../../src/features/media/api";
 import { DEFAULT_MEDIA_STATE } from "../../src/features/media/mediaState";
-import { I18nProvider } from "../../src/i18n";
+import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { LyricsSettingsSection } from "../../src/features/media/lyrics/LyricsSettingsSection";
 import { LyricsView } from "../../src/features/media/lyrics/LyricsView";
 import { parseLrc } from "../../src/features/media/lyrics/lrc";
 import { DEFAULT_SETTINGS, normalizeSettings } from "../../src/features/appearance/settings";
 
 const preview = new URLSearchParams(location.search).has("preview");
+if (!preview) localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: !preview });
 const root = createRoot(document.getElementById("fixture")!);
 const results = document.getElementById("results")!;
@@ -86,7 +87,7 @@ if (preview) {
     "旧存档默认关闭，明确开启后保持开启");
   let saved = DEFAULT_SETTINGS;
   await act(async () => root.render(<I18nProvider><LyricsSettingsSection settings={saved} onSettingsChange={(value) => { saved = value; }} /></I18nProvider>));
-  const row = [...document.querySelectorAll<HTMLElement>(".settings-row")].find((r) => r.textContent?.includes("逐字歌词填充"));
+  const row = [...document.querySelectorAll<HTMLElement>(".settings-row")].find((r) => r.querySelector("label")?.textContent === "逐字歌词填充");
   const toggle = row?.querySelector<HTMLInputElement>("[role='switch']");
   check(toggle?.checked === false, "音乐设置复用现有开关行，默认关闭");
   await act(async () => toggle?.click());

@@ -19,7 +19,7 @@ fn fetch_one(year: i32) -> Result<String, String> {
     }
     let url = format!("https://raw.githubusercontent.com/NateScarlet/holiday-cn/master/{year}.json");
     let output = Command::new(curl_path())
-        .args(["-fsSL", "--max-time", "20", "--connect-timeout", "8", &url])
+        .args(["-q", "-fsS", "--max-time", "20", "--connect-timeout", "8", "--max-filesize", "524288", &url])
         .output()
         .map_err(|error| format!("无法发起网络请求：{error}"))?;
     if !output.status.success() {
@@ -34,7 +34,12 @@ fn fetch_one(year: i32) -> Result<String, String> {
 
 /// Download raw holiday JSON keyed by year. The caller decides whether to apply it.
 #[tauri::command]
-pub fn fetch_holiday_json(years: Vec<i32>) -> Result<HashMap<String, String>, String> {
+pub async fn fetch_holiday_json(years: Vec<i32>) -> Result<HashMap<String, String>, String> {
+    let result = tauri::async_runtime::spawn_blocking(move || fetch_years(years)).await;
+    result.map_err(|error| error.to_string())?
+}
+
+fn fetch_years(years: Vec<i32>) -> Result<HashMap<String, String>, String> {
     if years.is_empty() || years.len() > 4 {
         return Err("年份数量无效".to_string());
     }
