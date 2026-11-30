@@ -6,7 +6,7 @@ import { canAutoTuck } from "./tuckRules.ts";
 export type IdleAction = "tuck" | "collapse";
 export type IdlePlan = { seconds: number; action: IdleAction };
 
-type IdleSettings = Pick<IslandSettings, "autoTuck" | "neverAutoTuck" | "islandPinned" | "gameAutoTuck" | "tuckDelaySeconds" | "autoCollapseSeconds">;
+type IdleSettings = Pick<IslandSettings, "autoTuck" | "neverAutoTuck" | "gameAutoTuck" | "tuckDelaySeconds" | "autoCollapseSeconds">;
 
 /**
  * The idle timer for the island as it is now, or null when it has none. Two separate timers:
@@ -21,7 +21,6 @@ export function idlePlan(
   isHovering = false,
   keepVisible = false,
 ): IdlePlan | null {
-  if (settings.islandPinned) return null;
   if (mode === "expanded") {
     const seconds = settings.autoCollapseSeconds;
     if (seconds <= 0 || isHovering) return null;

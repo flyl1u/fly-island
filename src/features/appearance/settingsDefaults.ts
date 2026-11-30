@@ -108,7 +108,6 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   todoTimerReminderSound: false,
   autoTuck: true,
   neverAutoTuck: false,
-  islandPinned: false,
   // Off until chosen: the contributor's version defaulted on, which would tuck every user's island.
   browserAutoTuck: false,
   browserAutoTuckDelaySeconds: BROWSER_AUTO_TUCK_DELAY_SECONDS.default,

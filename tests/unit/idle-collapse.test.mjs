@@ -12,6 +12,13 @@ test("defaults: the open island collapses 30 s after the cursor leaves, the coll
   assert.deepEqual(idlePlan("collapsed", DEFAULT_SETTINGS, false), { seconds: 30, action: "tuck" });
 });
 
+test("saved panel pins do not override collapse or tuck after upgrading", () => {
+  const upgraded = normalizeSettings({ islandPinned: true, autoTuck: true, autoCollapseSeconds: 10 });
+  assert.equal("islandPinned" in upgraded, false);
+  assert.deepEqual(idlePlan("expanded", upgraded, false), { seconds: 10, action: "collapse" });
+  assert.deepEqual(idlePlan("collapsed", upgraded, false), { seconds: 30, action: "tuck" });
+});
+
 test("(A) only ever collapses the open island, whatever (B) is", () => {
   assert.deepEqual(idlePlan("expanded", settings({ autoCollapseSeconds: 45, tuckDelaySeconds: 10 }), false), { seconds: 45, action: "collapse" });
   assert.deepEqual(idlePlan("expanded", settings({ autoCollapseSeconds: 7 }), false), { seconds: 7, action: "collapse" });

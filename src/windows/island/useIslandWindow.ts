@@ -195,7 +195,7 @@ export function useIslandWindow({
 
     void getCurrentWindow()
       .onFocusChanged(({ payload: focused }) => {
-        if (!focused && mode === "expanded" && !isIslandPickerOpen() && !settings.islandPinned) {
+        if (!focused && mode === "expanded" && !isIslandPickerOpen()) {
           onCollapse("focus_lost");
         }
       })
@@ -214,7 +214,7 @@ export function useIslandWindow({
       didCancel = true;
       unlisten?.();
     };
-  }, [onCollapse, mode, settings.islandPinned]);
+  }, [onCollapse, mode]);
 
   return { isPositionDetached, nativeGlassState, minimizeIsland, startIslandDrag, resetIslandPosition };
 }
