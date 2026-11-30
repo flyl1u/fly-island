@@ -15,9 +15,14 @@ if ([...groups].some((name) => !allowed.includes(name))) {
 const selected = (name) => groups.size === 0 || groups.has(name);
 const jobs = String(Math.max(1, Math.floor(availableParallelism() / 4)));
 const cargoEnv = { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? jobs };
-const desktopEnv = { ...cargoEnv, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? path.join(root, "src-tauri", "target", "verify-build") };
-const testsEnv = { ...cargoEnv, CARGO_TARGET_DIR: path.join(root, "src-tauri", "target") };
-const pluginsEnv = { ...cargoEnv, CARGO_TARGET_DIR: path.join(root, "plugins", "target") };
+const sharedTargetRoot = process.env.FLY_ISLAND_VERIFY_TARGET_ROOT;
+const targetDirectory = (group, ...local) => sharedTargetRoot
+  ? path.resolve(root, sharedTargetRoot, group)
+  : path.join(root, ...local);
+// Separate target directories let native tests and release compilation use Cargo simultaneously.
+const desktopEnv = { ...cargoEnv, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? targetDirectory("desktop", "src-tauri", "target", "verify-build") };
+const testsEnv = { ...cargoEnv, CARGO_TARGET_DIR: targetDirectory("native", "src-tauri", "target") };
+const pluginsEnv = { ...cargoEnv, CARGO_TARGET_DIR: targetDirectory("plugins", "plugins", "target") };
 
 function run(label, command, args, env = process.env) {
   return new Promise((resolve) => {
