@@ -11,6 +11,7 @@ import {
   saveWeChatMessagePreviewEnabled, saveWeChatMinimizedTaskbarHidden, saveWeChatRemindersEnabled,
 } from "./storage";
 import { weChatOpenErrorText } from "./openError";
+import { isCaptureBlocked } from "../../notification-capture/captureSound";
 
 const EMPTY_SNAPSHOT: ReminderSnapshot = {
   revision: 0, enabled: false, status: "disabled", pending: false,
@@ -58,9 +59,13 @@ export function useWeChatReminders(canPreview: boolean, { restore = true, previe
           || payload.snapshot.status !== "listening" || !payload.windowVisible || !canPreviewRef.current) {
           setPreviewWindow(null);
         } else if (newlyPending) {
-          setPreviewWindow((previous) => {
-            const receivedAt = Math.max(Date.now(), (previous?.receivedAt ?? 0) + 1);
-            return { receivedAt, expiresAt: receivedAt + previewSecondsRef.current * 1_000 };
+          const item = payload.snapshot.messages[0];
+          void isCaptureBlocked("WeChat", item?.contact ?? "", item?.body ?? "").then((blocked) => {
+            if (blocked) { setPreviewWindow(null); return; }
+            setPreviewWindow((previous) => {
+              const receivedAt = Math.max(Date.now(), (previous?.receivedAt ?? 0) + 1);
+              return { receivedAt, expiresAt: receivedAt + previewSecondsRef.current * 1_000 };
+            });
           });
         }
       });
