@@ -87,7 +87,7 @@ const click = async (selector: string) => {
   await act(async () => { element.click(); });
 };
 // The language row's dropdown is named by its row title in whichever language is showing.
-const LANGUAGE_TRIGGER = [TRANSLATIONS["zh-CN"], TRANSLATIONS.en]
+const LANGUAGE_TRIGGER = Object.values(TRANSLATIONS)
   .map((text) => `.settings-select .select-control__trigger[aria-label='${text.settings.language.label}']`)
   .join(", ");
 const switchTo = async (locale: string) => {
@@ -133,6 +133,11 @@ else {
     check(document.querySelector(".qq-mail-list")?.textContent?.includes("保留邮件主题"), "Mail subjects stay as written");
     await click("button[data-mail-id='mail:1']");
     check(document.querySelector(".qq-mail-body")?.textContent?.includes("No text to display"), "Sanitized empty HTML mail has a translated fallback");
+    for (const locale of ["es", "ja", "ko"] as const) {
+      await switchTo(locale);
+      check(document.documentElement.lang === TRANSLATIONS[locale].localeTag
+        && localStorage.getItem(LOCALE_STORAGE_KEY) === locale, `Settings switches to ${locale} and saves the selection`);
+    }
     await switchTo("zh-CN");
     check(document.documentElement.lang === "zh-CN" && reads === 1, "Switching back keeps mail requests stable");
     await act(async () => { localStorage.setItem(LOCALE_STORAGE_KEY, "en"); window.dispatchEvent(new StorageEvent("storage", { key: LOCALE_STORAGE_KEY, newValue: "en", storageArea: localStorage })); });
@@ -142,6 +147,9 @@ else {
     const translationRoot = createRoot(document.getElementById("root")!);
     await act(async () => { translationRoot.render(<I18nProvider><TranslationWindow /></I18nProvider>); });
     check(document.querySelector("h1")?.textContent === "Quick translation", "A fresh translation window loads the persisted language");
+    const directions = document.querySelector<HTMLSelectElement>("#translation-direction");
+    check(["en-es", "es-en", "en-ja", "ja-en", "en-ko", "ko-en"].every((pair) =>
+      [...(directions?.options ?? [])].some((option) => option.value === pair)), "Translation window exposes all new language pairs");
     await click(".translation-window__translate");
     check(document.querySelector("[role='alert']")?.textContent?.includes("Enter source text"), "Translation validation follows the interface language");
     await act(async () => { translationRoot.unmount(); });

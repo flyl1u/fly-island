@@ -1,3 +1,4 @@
+import { DirectionOptions } from "../../features/translation/DirectionOptions";
 import { useTranslation } from "../../i18n";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { ArrowRight, Check, Clipboard, Copy, Grip, Languages, LoaderCircle, Settings2, X } from "lucide-react";
@@ -33,11 +34,6 @@ export function TranslationWindow() {
   const skipAutoSource = useRef<string | null>(null);
   pasteOnOpenRef.current = settings.pasteClipboardOnOpen;
   const inputLength = Array.from(input).length;
-  const targetLanguage = settings.direction === "zh-en"
-    ? t.translator.english
-    : settings.direction === "en-zh"
-      ? t.translator.chinese
-      : t.translator.bilingual;
 
   // Keys are stored per service, so the saved state follows the selected one.
   useEffect(() => {
@@ -168,10 +164,8 @@ export function TranslationWindow() {
         <div className="translation-window__toolbar">
           <div className="translation-window__languages">
             <select id="translation-direction" aria-label={t.translator.direction} value={settings.direction} disabled={isLoading} onChange={(event) => setSettings({ ...settings, direction: event.target.value as Direction })}>
-              <option value="auto">{t.translator.auto}</option><option value="zh-en">{t.translator.chinese}</option><option value="en-zh">{t.translator.english}</option>
+              <DirectionOptions />
             </select>
-            <ArrowRight size={15} aria-hidden="true" />
-            <span>{targetLanguage}</span>
           </div>
           <span className="translation-window__provider">{providerLabel}</span>
         </div>

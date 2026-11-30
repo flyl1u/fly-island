@@ -235,16 +235,11 @@ pub async fn translate_text(
     if text.chars().count() > MAX_CHARACTERS {
         return Err("单次最多翻译 5000 个字符。".to_string());
     }
-    let target = match direction.as_str() {
-        "zh-en" => "en",
-        "en-zh" => "zh",
-        // By the language most of the text is in, not by any Chinese at all.
-        "auto" => direction::auto_target(text),
-        _ => return Err("不支持的翻译方向。".to_string()),
-    };
+    let (source, target) = direction::languages(&direction, text)
+        .ok_or("不支持的翻译方向。")?;
     let provider = find_provider(provider.as_deref())?;
     if provider.kind != ProviderKind::Chat {
-        return free::translate(provider, text, target).await;
+        return free::translate(provider, text, source, target, direction == "auto").await;
     }
     let endpoint = completions_url(provider, base_url.as_deref())?;
     let model = resolve_model(provider, model.as_deref())?;
@@ -256,11 +251,7 @@ pub async fn translate_text(
         .build()
         .map_err(|error| format!("无法创建翻译请求：{error}"))?;
 
-    let language = if target == "en" {
-        "English"
-    } else {
-        "Simplified Chinese"
-    };
+    let language = direction::language_name(target);
     let response = client
         .post(endpoint)
         .bearer_auth(&secret)

@@ -9,6 +9,9 @@ test("locale detection respects language preference order and regional tags", ()
   assert.equal(detectLocale(["zh-Hant-TW", "en-GB"]), "zh-CN");
   assert.equal(detectLocale(["fr-FR", "EN-gb"]), "en");
   assert.equal(detectLocale(["ZH-cn"]), "zh-CN");
+  assert.equal(detectLocale(["es-CR", "en-US"]), "es");
+  assert.equal(detectLocale(["ja-JP"]), "ja");
+  assert.equal(detectLocale(["ko-KR"]), "ko");
   assert.equal(detectLocale(["de-DE"]), "zh-CN");
   assert.equal(detectLocale([]), "zh-CN");
 });
@@ -44,7 +47,7 @@ test("saved preferences override the system while unavailable storage falls back
   }
 });
 
-test("both dictionaries have complete, nonempty copy including new panels", () => {
+test("all dictionaries have complete, nonempty copy including new panels", () => {
   function entries(value, prefix = "") {
     return Object.entries(value).flatMap(([key, item]) => typeof item === "object"
       ? entries(item, `${prefix}${key}.`)
@@ -53,8 +56,14 @@ test("both dictionaries have complete, nonempty copy including new panels", () =
   const zh = entries(TRANSLATIONS["zh-CN"]);
   const en = entries(TRANSLATIONS.en);
   assert.deepEqual(zh.map(([key]) => key), en.map(([key]) => key));
-  for (const [key, value] of [...zh, ...en]) {
-    assert.ok(typeof value === "function" || typeof value === "string" && value.trim(), key);
+  for (const [locale, dictionary] of Object.entries(TRANSLATIONS)) {
+    const rows = entries(dictionary);
+    assert.deepEqual(rows.map(([key]) => key), en.map(([key]) => key), locale);
+    for (const [key, value] of rows) {
+      assert.ok(typeof value === "function" || typeof value === "string" && value.trim(), key);
+      if (typeof value === "string") assert.doesNotMatch(value, /ZXQ\s*\d+\s*QXZ/i, key);
+    }
+    assert.ok(dictionary.translator.clipboard("⟨user content⟩").includes("⟨user content⟩"), locale);
   }
   assert.equal(TRANSLATIONS.en.island.pendingTodos(1), "1 todo left");
   assert.equal(TRANSLATIONS.en.island.pendingTodos(2), "2 todos left");

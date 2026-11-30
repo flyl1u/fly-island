@@ -18,7 +18,7 @@ function Inline({ text }: { text: string }) {
 export function ChangelogSection() {
   const text = useTranslation().settings.project;
   const { locale } = useLocale();
-  const entries = useMemo(() => buildChangelog(RELEASE_NOTES, locale === "en" ? "en" : "zh-CN"), [locale]);
+  const entries = useMemo(() => buildChangelog(RELEASE_NOTES, locale === "zh-CN" ? "zh-CN" : "en"), [locale]);
   const [expanded, setExpanded] = useState(false);
   if (!entries.length) return null;
   const shown = expanded ? entries : entries.slice(0, COLLAPSED_VERSIONS);

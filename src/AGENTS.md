@@ -110,7 +110,7 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 ## 多语言
 
 - 所有用户可见文案，包括 `aria-label` 和 `title`，都通过 `useTranslation()` 取得，不硬编码。
-- 新增文案只改对应分区文件 `i18n/sections/<分区>.ts`（设置页文案在 `i18n/sections/settings/<子分区>.ts`）：同一个文件里有类型、`zhCN` 和 `en` 三处，由类型检查保证没有遗漏。只有新增整个分区时才需要改 `i18n/types.ts` 和 `locales/*.ts` 这几个汇总文件。
+- 新增文案改对应分区文件 `i18n/sections/<分区>.ts`（设置页文案在 `i18n/sections/settings/<子分区>.ts`）：同一个文件里有类型、`zhCN` 和 `en`，同时更新 `i18n/locales/es.ts`、`ja.ts` 和 `ko.ts`，由类型检查保证没有遗漏。只有新增整个分区时才需要改 `i18n/types.ts` 和 `locales/*.ts` 这几个汇总文件。
 - 用户输入的内容（待办、笔记、预设名、消息原文）保持原样，不翻译。原生服务返回的错误信息原样显示。
 
 ## 测试

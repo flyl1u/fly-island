@@ -24,5 +24,6 @@ export function usePlacedPlugins() {
 export function usePluginName() {
   const market: Readonly<Record<string, { name: string } | undefined>> = useTranslation().settings.plugins.market.items;
   const { locale } = useLocale();
-  return (plugin: PlacedPlugin) => market[plugin.id]?.name ?? plugin.external?.manifest.name[locale] ?? plugin.id;
+  const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
+  return (plugin: PlacedPlugin) => market[plugin.id]?.name ?? plugin.external?.manifest.name[pluginLocale] ?? plugin.id;
 }

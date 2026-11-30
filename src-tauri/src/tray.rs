@@ -22,11 +22,17 @@ const CHECK_UPDATES_EVENT: &str = "tray-check-updates";
 const SYNC_TIMEOUT: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy)]
-enum Language { Chinese, English }
+enum Language { Chinese, English, Spanish, Japanese, Korean }
 
 impl Language {
     fn from_locale(locale: &str) -> Self {
-        if locale == "en" { Self::English } else { Self::Chinese }
+        match locale {
+            "en" => Self::English,
+            "es" => Self::Spanish,
+            "ja" => Self::Japanese,
+            "ko" => Self::Korean,
+            _ => Self::Chinese,
+        }
     }
 }
 
@@ -45,6 +51,18 @@ fn labels(language: Language, island_visible: bool) -> Labels {
         Language::Chinese => Labels {
             toggle: if island_visible { "隐藏岛屿" } else { "显示岛屿" },
             settings: "设置", updates: "检查更新", hide_icon: "隐藏托盘图标", quit: "退出",
+        },
+        Language::Spanish => Labels {
+            toggle: if island_visible { "Ocultar isla" } else { "Mostrar isla" },
+            settings: "Ajustes", updates: "Buscar actualizaciones", hide_icon: "Ocultar icono de la bandeja", quit: "Salir",
+        },
+        Language::Japanese => Labels {
+            toggle: if island_visible { "アイランドを隠す" } else { "アイランドを表示" },
+            settings: "設定", updates: "更新を確認", hide_icon: "トレイアイコンを隠す", quit: "終了",
+        },
+        Language::Korean => Labels {
+            toggle: if island_visible { "아일랜드 숨기기" } else { "아일랜드 표시" },
+            settings: "설정", updates: "업데이트 확인", hide_icon: "트레이 아이콘 숨기기", quit: "종료",
         },
         Language::English => Labels {
             toggle: if island_visible { "Hide Island" } else { "Show Island" },

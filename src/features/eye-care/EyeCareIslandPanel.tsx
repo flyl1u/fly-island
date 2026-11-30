@@ -66,6 +66,7 @@ export function EyeCareIslandPanel() {
   const t = useTranslation();
   const text = t.pluginPanel;
   const { locale } = useLocale();
+  const manifestLocale = locale === "zh-CN" ? "zh-CN" : "en";
   const { registry, live } = usePlugins();
   const installed = registry.installed["eye-care"];
   const status = live["eye-care"]?.status;
@@ -95,13 +96,13 @@ export function EyeCareIslandPanel() {
 
   const head = (
     <div className="eye-care-island__head">
-      <h2 className="eye-care-island__headline">{panel?.headline ?? installed.manifest.name[locale]}</h2>
+      <h2 className="eye-care-island__headline">{panel?.headline ?? installed.manifest.name[manifestLocale]}</h2>
       {panel?.note && <p className="eye-care-island__note">{panel.note}</p>}
     </div>
   );
 
   return (
-    <section className="eye-care-island" lang={contentLanguage} aria-label={installed.manifest.name[contentLanguage]}>
+    <section className="eye-care-island" lang={contentLanguage} aria-label={installed.manifest.name[contentLanguage === "zh-CN" ? "zh-CN" : "en"]}>
       {panel && panel.rows.length > 0 ? (
         <div className="eye-care-island__card">
           {head}
@@ -109,7 +110,7 @@ export function EyeCareIslandPanel() {
             {panel.rows.map((row) => <EyeCareRow key={row.id} row={row} />)}
           </ul>
           {actions.length > 0 && (
-            <div className="eye-care-island__actions" lang={locale}>
+            <div className="eye-care-island__actions" lang={manifestLocale}>
               {actions.map((action, index) => (
                 <button
                   key={action.id}
@@ -123,7 +124,7 @@ export function EyeCareIslandPanel() {
                     void run(action.id);
                   }}
                 >
-                  {action.label[locale]}
+                  {action.label[manifestLocale]}
                 </button>
               ))}
             </div>

@@ -6,7 +6,6 @@ export const FIRST_LAUNCH_STORAGE: Readonly<Record<string, string>> = {
   // Retired one-off refreshes must not overwrite a newly seeded profile.
   "fly-island-color-refresh-v1": "1",
   "fly-island-collapsed-text-default-v1": "1",
-  "fly-island-locale": "zh-CN",
   "fly-island-detached-settings": "true",
   "fly-island-tray-visible": "true",
   "fly-island-auto-update": "true",

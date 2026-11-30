@@ -3,7 +3,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Languages, Pin, X } from "lucide-react";
 import { copyScreenshotText, destroyPinnedImage, pinnedImageSrc, revealPinnedImage } from "../../features/screenshot/api";
-import type { Direction } from "../../features/translation";
+import { DirectionOptions, type Direction } from "../../features/translation";
 import { useTranslation } from "../../i18n";
 import { useDocumentTheme, useStoredTheme } from "../../features/appearance/useDocumentTheme";
 import { ScreenshotTextLine } from "../screenshot/ScreenshotTextLine";
@@ -65,7 +65,7 @@ export function ScreenshotTranslationWindow() {
     <nav className="shot-translation-controls" aria-label={tr.direction}>
       <select aria-label={tr.direction} value={result.direction} disabled={result.busy}
         onChange={(event) => { result.setDirection(event.target.value as Direction); setCopied(null); }}>
-        <option value="auto">{tr.auto}</option><option value="zh-en">{tr.zhEn}</option><option value="en-zh">{tr.enZh}</option>
+        <DirectionOptions />
       </select>
       <select aria-label={t.resultView} value={view} onChange={(event) => setView(event.target.value)}>
         <option value="both">{t.textAndImage}</option><option value="image">{t.imageOnly}</option><option value="text">{t.textOnly}</option>

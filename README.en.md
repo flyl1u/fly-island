@@ -100,7 +100,7 @@ Drop files on the island, switch windows, then drag them out where you need them
 
 ## Quick translation
 
-Press `Ctrl+Shift+F` to translate between Chinese and English automatically. Works out of the box, no sign-up or API key needed.
+Open the translator with your configured global shortcut. It detects Chinese or English automatically, and you can select Spanish, Japanese, or Korean for two-way translation with English. Keyless services are available. Change the interface language in Settings → General.
 
 <p align="center"><img src="docs/assets/screenshots/translation.webp" alt="Quick translation on the island" width="620"></p>
 

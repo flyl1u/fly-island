@@ -14,11 +14,12 @@ export function PluginPanel({ pluginId }: { pluginId: string }) {
   const t = useTranslation();
   const text = t.pluginPanel;
   const { locale } = useLocale();
+  const pluginLocale = locale === "zh-CN" ? "zh-CN" : "en";
   const { registry, live } = usePlugins();
   const installed = registry.installed[pluginId];
   const status = live[pluginId]?.status;
   const panel = live[pluginId]?.panel ?? null;
-  const note = panel?.note ?? installed?.manifest.description[locale];
+  const note = panel?.note ?? installed?.manifest.description[pluginLocale];
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   if (!installed) return null;
@@ -41,10 +42,10 @@ export function PluginPanel({ pluginId }: { pluginId: string }) {
   };
 
   return (
-    <section className="plugin-panel" aria-label={installed.manifest.name[locale]}>
+    <section className="plugin-panel" aria-label={installed.manifest.name[pluginLocale]}>
       <header className="plugin-panel__head">
         <div className="plugin-panel__heading">
-          <h2 className="plugin-panel__headline">{panel?.headline ?? installed.manifest.name[locale]}</h2>
+          <h2 className="plugin-panel__headline">{panel?.headline ?? installed.manifest.name[pluginLocale]}</h2>
           {note && <p className="plugin-panel__note">{note}</p>}
         </div>
       </header>
@@ -85,7 +86,7 @@ export function PluginPanel({ pluginId }: { pluginId: string }) {
                 void run(action.id);
               }}
             >
-              {action.label[locale]}
+              {action.label[pluginLocale]}
             </button>
           ))}
         </div>
