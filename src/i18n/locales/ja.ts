@@ -295,6 +295,7 @@ const ja: Translations = {
   },
   battery: {
     name: "バッテリー",
+    groupTitle: "表示と外観",
     displayMode: "島で",
     displayModeDescription: "充電量は常にパーセントを表示します。残り時間はバッテリーがもつ時間（例 2:10）を表示し、推定できないときは充電量に戻ります。",
     displayOptions: {

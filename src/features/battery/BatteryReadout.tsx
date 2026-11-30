@@ -36,8 +36,6 @@ export function BatteryReadout({ level, value, readoutStyle }: {
         {readoutStyle === "inverted" && <span className="battery-readout__value battery-readout__value--on-fill">{reading}</span>}
       </span>
       <span className="battery-readout__cap" />
-      {/* The chassis under the cell: a laptop base, so the slot reads as a notebook battery. */}
-      <span className="battery-readout__base" />
     </span>
   );
 }

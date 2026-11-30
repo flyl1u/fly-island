@@ -258,11 +258,12 @@ export async function runBatteryTour(
 
     await click(".island-settings-button");
     await click(".settings-sidebar__item[data-category='battery']");
-    // The page title already says "电池": the group under it carries no title of its own.
-    const group = () => document.querySelector<HTMLElement>(".editor-panel .settings-group");
-    check(group() && !group()!.querySelector(".settings-group__title") && group()!.querySelectorAll(".settings-row").length === 3
+    // The page title already says "电池": the group names what it holds instead of repeating it.
+    const group = () => [...document.querySelectorAll<HTMLElement>(".settings-group")]
+      .find((item) => item.querySelector(".settings-group__title")?.textContent === t.groupTitle);
+    check(group() && t.groupTitle !== t.name && group()!.querySelectorAll(".settings-row").length === 3
       && !group()!.querySelector(".settings-row--indent, [role='spinbutton'], [role='combobox']"),
-      "Installed, the plugin has a settings page of its own, without repeating the page title above a group title");
+      "Installed, the plugin has a settings page of its own, whose group names its contents instead of repeating the page title");
     const displayRow = group()!.querySelector<HTMLElement>(".settings-row")!;
     check(displayRow.querySelector(".settings-row__description")?.textContent === t.displayModeDescription
       && displayRow.querySelector("[role='group']")?.getAttribute("aria-label") === t.displayMode,

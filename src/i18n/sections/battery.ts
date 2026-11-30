@@ -3,6 +3,8 @@ import type { BatteryDisplayMode, BatteryReadoutStyle } from "../../features/bat
 
 export type BatteryText = {
   name: string;
+  /** The page's one group: the page title already says "电池", so this names what it holds. */
+  groupTitle: string;
   displayMode: string;
   displayModeDescription: string;
   displayOptions: Record<BatteryDisplayMode, string>;
@@ -41,6 +43,7 @@ const enDuration = (hours: number, minutes: number) => [
 
 export const zhCN: BatteryText = {
   name: "电池",
+  groupTitle: "显示与外观",
   displayMode: "岛上显示",
   displayModeDescription: "电量一直显示百分比；剩余时间显示还能用多久（如 2:10），读不到估算时回到电量。",
   displayOptions: { percent: "电量", remaining: "剩余时间" },
@@ -79,6 +82,7 @@ export const zhCN: BatteryText = {
 
 export const en: BatteryText = {
   name: "Battery",
+  groupTitle: "Display & appearance",
   displayMode: "On the island",
   displayModeDescription: "Charge always shows the percentage; time left shows how long the battery lasts (e.g. 2:10) and falls back to the charge when there is no estimate.",
   displayOptions: { percent: "Charge", remaining: "Time left" },

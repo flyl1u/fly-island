@@ -1,11 +1,8 @@
 .battery-readout {
-  display: inline-grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  column-gap: 1.5px;
-  /* Room for the chassis line, which is wider than the cell (see --battery-base-overhang). */
-  padding-inline: calc(3px * var(--island-font-scale, 1));
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: 1.5px;
   font-size: calc(11px * var(--island-font-scale, 1));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -32,7 +29,6 @@
   --battery-outline: var(--battery-badge-rim);
   --battery-charge: var(--battery-badge-fill, var(--battery-badge-neutral));
   --battery-badge-surface: var(--battery-badge-state-track, var(--battery-badge-track));
-  --battery-chassis: color-mix(in srgb, var(--battery-badge-ink) 55%, transparent);
 }
 
 .battery-readout[data-style="badge"]:is([data-low], [data-charging]) {
@@ -53,7 +49,6 @@
 
 /* A fixed width: 100%, 2:10 and a charging 99% all fit, so no reading moves its neighbours. */
 .battery-readout__body {
-  grid-area: 1 / 1;
   position: relative;
   display: grid;
   box-sizing: border-box;
@@ -105,31 +100,13 @@
 }
 
 .battery-readout__cap {
-  grid-area: 1 / 2;
   inline-size: 2px;
   block-size: calc(6px * var(--island-font-scale, 1));
   border-radius: 0 1px 1px 0;
   background: var(--battery-outline);
 }
 
-/* The chassis under the cell: a base wider than the cell, so the slot reads as a notebook battery
-   and not as the "设备电量与音频" plugin's battery mark. */
-.battery-readout__base {
-  grid-area: 2 / 1 / 3 / 3;
-  /* The overhang, matching the readout's inline padding so the line stays inside its own box. */
-  margin-inline: calc(-3px * var(--island-font-scale, 1));
-  margin-block-start: calc(1px * var(--island-font-scale, 1));
-  block-size: calc(2px * var(--island-font-scale, 1));
-  border-radius: 0 0 2px 2px;
-  background: var(--battery-chassis, var(--battery-outline));
-}
-
 @media (forced-colors: active) {
-  .battery-readout__base {
-    forced-color-adjust: none;
-    background: CanvasText;
-  }
-
   .battery-readout[data-style="badge"] {
     forced-color-adjust: none;
     color: CanvasText;

@@ -22,7 +22,8 @@ export function BatterySettings({ preferences, onChange }: {
   }, []);
 
   return (
-    <SettingsGroup footer={missing ? t.noBattery : undefined}>
+    // The page title already says "电池", so the group names what it holds (docs/design/settings.md).
+    <SettingsGroup title={t.groupTitle} footer={missing ? t.noBattery : undefined}>
       <SettingsRow title={t.displayMode} description={t.displayModeDescription} control={
         <SettingsChoice ariaLabel={t.displayMode} value={preferences.batteryDisplayMode}
           options={BATTERY_DISPLAY_MODES.map((value) => ({ value, label: t.displayOptions[value] }))}

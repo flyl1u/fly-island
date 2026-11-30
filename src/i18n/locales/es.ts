@@ -295,6 +295,7 @@ const es: Translations = {
   },
   battery: {
     name: "Batería",
+    groupTitle: "Pantalla y aspecto",
     displayMode: "en la isla",
     displayModeDescription: "Cargar siempre muestra el porcentaje; el tiempo restante muestra cuánto dura la batería (p. ej. 2:10) y vuelve a la carga cuando no hay estimación.",
     displayOptions: {
