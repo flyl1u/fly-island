@@ -59,13 +59,14 @@ export function useQQNotifications(canPreview: boolean, previewSeconds = 5) {
           return;
         }
         if (payload.newestId) {
+          const newestId = payload.newestId;
           const item = payload.snapshot.items.find((i) => i.id === payload.newestId);
           void isCaptureBlocked("QQ", item?.title ?? "", item?.body ?? "").then((blocked) => {
             if (blocked) { setPreviewWindow(null); return; }
             const receivedAt = Date.now();
             const { timing, expiresAt } = nextQQPreview(timingRef.current, receivedAt, previewSecondsRef.current);
             timingRef.current = timing;
-            setPreviewWindow(expiresAt === null ? null : { id: payload.newestId, expiresAt, receivedAt });
+            setPreviewWindow(expiresAt === null ? null : { id: newestId, expiresAt, receivedAt });
           });
         }
       });
