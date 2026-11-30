@@ -5,7 +5,8 @@ import {
   type TranslationProvider,
 } from "./providers.ts";
 
-export type Direction = "auto" | "zh-en" | "en-zh";
+export type Direction = "auto" | "es-en" | "en-es" | "zh-en" | "en-zh";
+const DIRECTIONS: readonly string[] = ["auto", "es-en", "en-es", "zh-en", "en-zh"];
 export type TranslationSettings = {
   shortcut: string;
   /** Off releases the global shortcut while translation itself stays on. */
@@ -54,7 +55,7 @@ export function normalizeTranslationSettings(stored: unknown): TranslationSettin
     shortcut: LEGACY_DEFAULT_SHORTCUTS.has(shortcut) ? DEFAULT_SETTINGS.shortcut : shortcut,
     // Saved before the switch existed: the shortcut was always on.
     shortcutEnabled: value.shortcutEnabled !== false,
-    direction: value.direction === "zh-en" || value.direction === "en-zh" ? value.direction : "auto",
+    direction: typeof value.direction === "string" && DIRECTIONS.includes(value.direction) ? value.direction as Direction : "auto",
     provider: isTranslationProvider(value.provider) ? value.provider : LEGACY_TRANSLATION_PROVIDER,
     customBaseUrl: typeof value.customBaseUrl === "string" ? value.customBaseUrl : "",
     models: normalizeModels(value.models),

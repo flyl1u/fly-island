@@ -2,14 +2,18 @@ import { createContext, createElement, useCallback, useContext, useEffect, useMe
 import type { LocaleCode, Translations } from "./types";
 import zhCN from "./locales/zh-CN.ts";
 import en from "./locales/en.ts";
+import es from "./locales/es.ts";
 
 export type { LocaleCode, Translations };
 
 export const LOCALE_STORAGE_KEY = "fly-island-locale";
+/** Set once a profile saved before Spanish existed has been moved to it on a Spanish system. */
+const SPANISH_SWITCH_KEY = "fly-island-locale-es-v1";
 
 export const TRANSLATIONS: Record<LocaleCode, Translations> = {
   "zh-CN": zhCN,
   en,
+  es,
 };
 
 export const LOCALE_CODES = Object.keys(TRANSLATIONS) as LocaleCode[];
@@ -45,13 +49,21 @@ export function detectLocale(languages: readonly string[]): LocaleCode {
 }
 
 export function loadLocale(): LocaleCode {
+  const detected = detectLocale([...(navigator.languages ?? []), navigator.language]);
   try {
     const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    if (detected === "es" && window.localStorage.getItem(SPANISH_SWITCH_KEY) === null) {
+      window.localStorage.setItem(SPANISH_SWITCH_KEY, "1");
+      if (stored !== "es") {
+        window.localStorage.setItem(LOCALE_STORAGE_KEY, "es");
+        return "es";
+      }
+    }
     if (isLocaleCode(stored)) return stored;
   } catch {
     // A blocked storage area must not prevent the interface from opening.
   }
-  return detectLocale([...(navigator.languages ?? []), navigator.language]);
+  return detected;
 }
 
 export function saveLocale(locale: LocaleCode) {

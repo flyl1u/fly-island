@@ -1,8 +1,8 @@
 import type { MarketPluginId } from "../../../features/plugins/native/catalog";
 import type { PluginFailure } from "../../../features/plugins/errors";
 
-import { zhCN as clockWeatherZh, en as clockWeatherEn, type ClockWeatherText } from "./clockWeather.ts";
-import { zhCN as centeredClockZh, en as centeredClockEn, type CenteredClockText } from "./centeredClock.ts";
+import { zhCN as clockWeatherZh, en as clockWeatherEn, es as clockWeatherEs, type ClockWeatherText } from "./clockWeather.ts";
+import { zhCN as centeredClockZh, en as centeredClockEn, es as centeredClockEs, type CenteredClockText } from "./centeredClock.ts";
 
 export type SettingsPluginsText = {
   clockWeather: ClockWeatherText;
@@ -154,6 +154,70 @@ export const en: SettingsPluginsText = {
       zcode: { name: "Z Code", description: "Show how much of your Z Code plan is left and when it resets." },
       relay: { name: "Third-party relays", description: "Read balances and spend from New API, Sub2API or custom relays and show them as amount rings on the Agent page." },
       hermes: { name: "Hermes", description: "Show local sessions of Nous Research's Hermes Agent." },
+    },
+  },
+};
+
+export const es: SettingsPluginsText = {
+  clockWeather: clockWeatherEs,
+  centeredClock: centeredClockEs,
+  checkUpdate: "Buscar actualizaciones", runAction: "Ejecutar", openSettings: "Abrir ajustes", guide: "Guía para crear complementos", guideHint: "Qué es un complemento, cómo cambiar el código de la isla, la demo y los datos que necesita un PR, y cómo funcionan la revisión y la publicación.",
+  readGuide: "Leer la guía", openGuideFailed: "No se pudo abrir la guía. Intentalo de nuevo.",
+  empty: "Todavía no hay complementos", installed: "Instalados", available: "Disponibles", install: "Instalar", update: "Actualizar",
+  uninstall: "Desinstalar", enabled: "Activar", permissions: "Permisos", retry: "Actualizar lista", save: "Guardar",
+  developer: "Desarrollo", developerMode: "Modo de desarrollo", develop: "Crear complementos", unavailable: "No hay complementos disponibles", index: "Índice de complementos", directory: "Carpeta local de complementos", load: "Cargar", secret: "Escribí para reemplazar la credencial",
+  status: { starting: "Iniciando", running: "En marcha", restarting: "Reiniciando", stopped: "Desactivado", failed: "No pudo iniciar" },
+  permission: { network: "Red", "read-home-files": "Leer archivos locales", "write-home-files": "Configurar hooks locales", notifications: "Mensajes", quota: "Cuota", sessions: "Sesiones", panel: "Página en la isla", "system-devices": "Dispositivos y salida de audio", "desktop-windows": "Ventanas del escritorio", "private-browser": "Inicio de sesión privado" },
+  market: {
+    title: "Tienda de complementos", officeHint: (name) => `Recibí un aviso cuando ${name} parpadea en la barra de tareas; no se lee el texto de los mensajes. Tocá el aviso para cambiar a la app.`,
+    hint: "Los complementos instalados aparecen donde los usás en la isla. Usá el interruptor de una tarjeta para apagar su complemento y conservar sus ajustes.",
+    install: "Obtener", uninstall: "Quitar", installed: "Instalado", inDevelopment: "En desarrollo",
+    installNamed: (name) => `Instalar ${name}`, uninstallNamed: (name) => `Quitar ${name}`, enableNamed: (name) => `Activar ${name}`,
+    cancel: "Cancelar", cancelNamed: (name) => `Cancelar la instalación de ${name}`,
+    authors: "Autores", operationFailed: (name) => `No se pudo completar la acción de ${name}. Intentalo de nuevo.`,
+    installing: "Instalando…", uninstalling: "Quitando…", retry: "Reintentar", connecting: "Preparando…", verifying: "Verificando…", unpacking: "Instalando…",
+    downloaded: (done, total) => `${done} / ${total} MB`, progressNamed: (name) => `Avance de la instalación de ${name}`,
+    openSettingsNamed: (name) => `Abrir los ajustes de ${name}`, updateAvailable: (version) => `Versión ${version}`, updateNamed: (name) => `Actualizar ${name}`,
+    upToDate: "Todo al día",
+    failure: {
+      plugin_index_unavailable: "El catálogo de complementos no está publicado o no se puede alcanzar por ahora. Intentalo más tarde.",
+      plugin_index_incompatible: "El formato del catálogo no es compatible, o el complemento necesita una versión más nueva de Fly Island.",
+      plugin_not_listed: "Este complemento todavía no está en el catálogo. Intentalo más tarde.",
+      plugin_package_download_failed: "La descarga falló. Revisá tu conexión e intentalo de nuevo.",
+      plugin_package_integrity_failed: "La descarga no pasó la revisión de tamaño o de suma de verificación.",
+      plugin_package_invalid: "No se pudo descomprimir el paquete, o su manifiesto no coincide.",
+      plugin_install_failed: "No se pudieron guardar los archivos del complemento. Revisá el espacio en disco y los permisos de escritura.",
+      plugin_start_failed: "El complemento no pudo iniciar. Probá activarlo o instalarlo de nuevo.",
+      plugin_download_timeout: "Se agotó el tiempo de descarga: no llegaron datos por un buen rato. Revisá tu conexión.",
+      plugin_download_interrupted: "La conexión se cortó durante la descarga. Intentalo de nuevo.",
+      plugin_download_http_client: "El servidor rechazó la descarga (HTTP 4xx). Puede que el paquete ya no exista.",
+      plugin_download_http_server: "El servidor de descarga falló (HTTP 5xx). Intentalo más tarde.",
+      plugin_disk_full: "No hay suficiente espacio en disco. Liberá un poco e intentalo de nuevo.",
+      plugin_install_in_progress: "Este complemento ya se está instalando o quitando.",
+      plugin_uninstall_failed: "No se pudo quitar el complemento. Intentalo de nuevo.",
+      plugin_install_cancelled: "Instalación cancelada.",
+    },
+    items: {
+      appleMusicLyrics: { name: "Letras de Apple Music", description: "Muestra las letras oficiales sincronizadas palabra por palabra y sus traducciones para Apple Music." },
+      screenshot: { name: "Captura", description: "Capturá, anotá, reconocé texto, traducí y fijá imágenes, con un atajo a tu gusto." },
+      minimax: { name: "MiniMax Code", description: "Mirá la cuota, el avance de las sesiones y las aprobaciones pendientes en la isla." },
+      "eye-care": { name: "Cuidado de la vista", description: "Llevá el tiempo frente a la pantalla en la isla y recibí recordatorios de descanso en cada monitor." },
+      "device-battery": { name: "Batería y audio de dispositivos", description: "Revisá la batería de los dispositivos inalámbricos compatibles y cambiá la salida de audio." },
+      calendarMarks: { name: "Marcas de calendario", description: "Agrega feriados de China continental, días laborales de reposición, términos solares, conmemoraciones y fechas lunares cuando la app está en chino." },
+      clockWeather: { name: "Reloj y clima", description: "Muestra la hora y el clima de tu ciudad en la isla cerrada, con interruptores y posiciones separados." },
+      centeredClock: { name: "Reloj centrado", description: "Muestra la hora y la fecha en el centro de la isla cerrada." },
+      battery: { name: "Batería", description: "Muestra la carga de la laptop en la isla cerrada; abrila para ver el tiempo restante, la salud y un gráfico." },
+      dingtalk: { name: "DingTalk", description: "Recibí un aviso en la isla con cada mensaje nuevo de DingTalk, con una pestaña de DingTalk en Mensajes." },
+      feishu: { name: "Feishu", description: "Recibí un aviso en la isla con cada mensaje nuevo de Feishu, con una pestaña de Feishu en Mensajes." },
+      wecom: { name: "WeCom", description: "Recibí un aviso en la isla con cada mensaje nuevo de WeCom, con una pestaña de WeCom en Mensajes." },
+      telegram: { name: "Telegram", description: "Muestra las notificaciones de Windows de Telegram Desktop en la isla, con una pestaña TG en Mensajes. Tocá una para abrir su chat." },
+      cursor: { name: "Cursor", description: "Muestra las sesiones de Cursor Agent en curso, en espera o terminadas en Sesiones de IA." },
+      kimiCode: { name: "Kimi Code", description: "Muestra las sesiones de Kimi Code y cuánto te queda del plan." },
+      codebuddy: { name: "CodeBuddy", description: "Muestra las sesiones de CodeBuddy CLI, en curso o terminadas, y abre la terminal donde corre cada una." },
+      antigravity: { name: "Antigravity", description: "Muestra las sesiones de Google Antigravity, en curso o terminadas, y cuánta cuota le queda a cada modelo." },
+      zcode: { name: "Z Code", description: "Muestra cuánto te queda del plan de Z Code y cuándo se reinicia." },
+      relay: { name: "Relés de terceros", description: "Lee saldos y gastos de New API, Sub2API o relés propios y los muestra como anillos de monto en la página de Agent." },
+      hermes: { name: "Hermes", description: "Muestra las sesiones locales de Hermes Agent de Nous Research." },
     },
   },
 };

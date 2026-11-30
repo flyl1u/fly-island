@@ -11,6 +11,27 @@ test("locale detection respects language preference order and regional tags", ()
   assert.equal(detectLocale(["ZH-cn"]), "zh-CN");
   assert.equal(detectLocale(["de-DE"]), "zh-CN");
   assert.equal(detectLocale([]), "zh-CN");
+  assert.equal(detectLocale(["es-CR", "en-US"]), "es");
+  assert.equal(detectLocale(["es-MX"]), "es");
+});
+
+test("a Spanish system moves an older profile to Spanish once, then keeps the choice", () => {
+  const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const values = new Map([[LOCALE_STORAGE_KEY, "zh-CN"]]);
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { localStorage: storage } });
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { languages: ["es-MX"], language: "es-MX" } });
+  try {
+    assert.equal(loadLocale(), "es");
+    assert.equal(values.get(LOCALE_STORAGE_KEY), "es");
+    saveLocale("en");
+    assert.equal(loadLocale(), "en");
+  } finally {
+    if (windowDescriptor) Object.defineProperty(globalThis, "window", windowDescriptor);
+    else delete globalThis.window;
+    Object.defineProperty(globalThis, "navigator", navigatorDescriptor);
+  }
 });
 
 test("stored locale validation rejects prototype keys and malformed values", () => {
@@ -19,6 +40,7 @@ test("stored locale validation rejects prototype keys and malformed values", () 
   }
   assert.equal(isLocaleCode("en"), true);
   assert.equal(isLocaleCode("zh-CN"), true);
+  assert.equal(isLocaleCode("es"), true);
 });
 
 test("saved preferences override the system while unavailable storage falls back safely", () => {
@@ -52,8 +74,10 @@ test("both dictionaries have complete, nonempty copy including new panels", () =
   }
   const zh = entries(TRANSLATIONS["zh-CN"]);
   const en = entries(TRANSLATIONS.en);
+  const es = entries(TRANSLATIONS.es);
   assert.deepEqual(zh.map(([key]) => key), en.map(([key]) => key));
-  for (const [key, value] of [...zh, ...en]) {
+  assert.deepEqual(es.map(([key]) => key), en.map(([key]) => key));
+  for (const [key, value] of [...zh, ...en, ...es]) {
     assert.ok(typeof value === "function" || typeof value === "string" && value.trim(), key);
   }
   assert.equal(TRANSLATIONS.en.island.pendingTodos(1), "1 todo left");

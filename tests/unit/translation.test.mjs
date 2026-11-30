@@ -46,6 +46,13 @@ test("provider, custom base URL and per-provider models are kept when valid", ()
   assert.deepEqual(normalizeTranslationSettings({ models: "x" }).models, {});
 });
 
+test("Spanish directions are kept and unknown ones fall back to auto", () => {
+  assert.equal(normalizeTranslationSettings({ direction: "es-en" }).direction, "es-en");
+  assert.equal(normalizeTranslationSettings({ direction: "en-es" }).direction, "en-es");
+  assert.equal(normalizeTranslationSettings({ direction: "zh-en" }).direction, "zh-en");
+  assert.equal(normalizeTranslationSettings({ direction: "fr-en" }).direction, "auto");
+});
+
 test("clipboard fill stays on and auto-translate off: they are no longer settings", () => {
   const settings = normalizeTranslationSettings({ pasteClipboardOnOpen: false, autoTranslate: true });
   assert.equal(settings.pasteClipboardOnOpen, true);

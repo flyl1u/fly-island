@@ -15,3 +15,9 @@ export const en: ArchiveText = {
   eyebrow: "TODAY",
   noTasks: "No tasks",
 };
+
+export const es: ArchiveText = {
+  noSavedLists: "Todavía no hay listas guardadas",
+  eyebrow: "HOY",
+  noTasks: "Sin tareas",
+};

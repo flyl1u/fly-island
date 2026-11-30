@@ -98,3 +98,40 @@ export const en: WechatText = {
     error: "Connection failed, retrying",
   },
 };
+
+export const es: WechatText = {
+  desktopOnly: "Usá la app de escritorio para Windows para recibir avisos de WeChat.",
+  receive: "Recibir avisos de WeChat",
+  pause: "Pausar avisos de WeChat",
+  open: "Abrir WeChat",
+  clickToOpen: "Hacé clic para abrir WeChat",
+  noReminders: "Sin avisos",
+  messageList: "Vista previa de mensajes de WeChat",
+  openFrom: (contact) => `Abrir la conversación con ${contact} en WeChat`,
+  jumpUnavailable: "WeChat se abrió. Buscá la conversación en su lista de chats.",
+  openErrors: {
+    "not-installed": "No se encontró WeChat para Windows. Instalá y abrí WeChat primero.",
+    "no-main-window": "WeChat está abierto, pero no se encontró su ventana principal. Abrí WeChat desde la bandeja del sistema.",
+    "restore-failed": "No se pudo traer de vuelta WeChat. Hacé doble clic en el ícono de WeChat en la bandeja del sistema.",
+    "launch-failed": "No se pudo iniciar WeChat. Abrilo vos manualmente.",
+  },
+  showPreview: "Mostrar contactos y contenido de los mensajes",
+  previewHint: "Dejá WeChat en Chats. La vista previa muestra solo contactos, chats de grupo y File Transfer Assistant; las cuentas públicas y de servicio se filtran. Sigue disponible después de hacer clic en Cerrar (×) y se guarda solo en la memoria de este dispositivo.",
+  previewRisk: "Esta función no oficial cambia por un momento una marca de accesibilidad en el proceso de WeChat. Puede afectar la estabilidad del cliente, dejar de funcionar después de una actualización o provocar restricciones en tu cuenta de WeChat.",
+  hideMinimizedTaskbar: "Ocultar el botón de WeChat en la barra de tareas al minimizar",
+  hideMinimizedTaskbarHint: "Hacé clic en Minimizar (−) en WeChat para ocultar su botón en la barra de tareas y mantener la vista previa de mensajes.",
+  previewStatus: {
+    off: "La vista previa de mensajes está desactivada.",
+    waiting: "Esperando la ventana de WeChat con sesión iniciada.",
+    ready: "Conectado a la lista de chats de WeChat.",
+    tray: "WeChat está en la bandeja del sistema. Abrí WeChat una vez para reanudar la vista previa.",
+    unsupported: "Esta versión de WeChat no permite la vista previa. Los avisos básicos siguen disponibles.",
+    unavailable: "La lista de chats no está disponible. Cambiá WeChat a Chats y luego minimizalo. Los avisos básicos siguen disponibles.",
+  },
+  status: {
+    disabled: "En pausa",
+    waiting: "Conectando",
+    listening: "Conectado",
+    error: "Falló la conexión, reintentando",
+  },
+};

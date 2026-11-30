@@ -12,3 +12,8 @@ export const en: SettingsLanguageText = {
   title: "Language",
   label: "Interface language",
 };
+
+export const es: SettingsLanguageText = {
+  title: "Idioma",
+  label: "Idioma de la interfaz",
+};

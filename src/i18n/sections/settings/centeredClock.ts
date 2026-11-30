@@ -19,3 +19,11 @@ export const en: CenteredClockText = {
   footer: "The clock stays centered while idle. Message previews, Agent sessions, lyrics and timed todos take priority. Preferences and order are kept if uninstalled.",
   timeLabel: (value) => `Current time ${value}`,
 };
+
+export const es: CenteredClockText = {
+  showTime: "Mostrar hora", showDate: "Mostrar fecha", showSeconds: "Mostrar segundos", hourCycle: "Formato de hora", hour24: "24 horas", hour12: "12 horas",
+  showWeekday: "Mostrar día de la semana", dateFormat: "Formato de fecha", dateTokens: "Códigos: YYYY año, MM mes, DD día, ddd día de la semana corto. Los separadores se mantienen tal como los escribís.",
+  dateFirst: "Mostrar la fecha antes de la hora", preview: "Vista previa",
+  footer: "El reloj queda centrado mientras no pasa nada. Las vistas previas de mensajes, las sesiones de Agent, la letra y los pendientes con temporizador tienen prioridad. Si lo desinstalás, se conservan las preferencias y el orden.",
+  timeLabel: (value) => `Hora actual ${value}`,
+};

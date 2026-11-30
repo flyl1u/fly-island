@@ -64,3 +64,25 @@ export const en: SettingsLayoutText = {
   gameQuietHint: "While a full-screen game, video or slideshow is in front, the island doesn't open on hover, take the focus or pop up messages.",
   resetToDefault: "Reset to default",
 };
+
+export const es: SettingsLayoutText = {
+  title: "Tamaño y posición",
+  opacity: "Opacidad",
+  launchAtStartup: "Abrir al iniciar Windows",
+  launchAtStartupDisabledHint: "Las aplicaciones de inicio de Windows desactivaron Fly Island. Volvé a activarla en el Administrador de tareas.",
+  autoTuck: "Esconder en el borde sin uso",
+  autoTuckHint: "Después de un rato sin uso, la isla contraída sube al borde superior de la pantalla y solo se ve una orilla.",
+  neverAutoTuck: "Nunca esconder automáticamente",
+  neverAutoTuckHint: "La isla solo se esconde cuando tocás el botón de menos o hacés clic derecho sobre la isla contraída. El tiempo sin uso, el modo juego y los navegadores nunca la esconden.",
+  neverAutoTuckOverrides: "«Nunca esconder automáticamente» está activado, así que esto no tiene efecto.",
+  browserAutoTuck: "Esconder en el borde al abrir un navegador",
+  browserAutoTuckHint: "Esconde la isla mientras un navegador está al frente en su pantalla.",
+  browserAutoTuckDelay: "Pasar el cursor antes de mostrar",
+  browserAutoTuckDelayHint: "La isla se esconde apenas un navegador queda al frente. Mové el control o escribí un tiempo: se muestra y se abre cuando el puntero se queda ese tiempo.",
+  browserAutoTuckClickToOpen: "Tocar la isla escondida para abrirla",
+  browserAutoTuckClickToOpenHint: "Si está activado, tocá la isla escondida para abrirla mientras un navegador está al frente. El tiempo de espera de arriba se desactiva.",
+  gameTitle: "Modo juego",
+  gameQuiet: "Silencio en pantalla completa",
+  gameQuietHint: "Mientras un juego, video o presentación en pantalla completa está al frente, la isla no se abre al pasar el cursor, no toma el foco ni muestra mensajes.",
+  resetToDefault: "Volver a lo predeterminado",
+};

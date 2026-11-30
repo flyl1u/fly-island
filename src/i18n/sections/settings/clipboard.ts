@@ -68,3 +68,26 @@ export const en: SettingsClipboardText = {
   shortcutEnabled: "Enable expand shortcut",
   pressKeys: "Press keys",
 };
+
+export const es: SettingsClipboardText = {
+  title: "Qué se guarda",
+  displayTitle: "Vista y ventana",
+  captureImages: "Guardar imágenes",
+  maxItems: "Máximo de entradas",
+  visibleRows: "Filas visibles",
+  hoverPreview: "Ver el contenido completo al pasar el cursor",
+  detached: "Abrir en una ventana aparte",
+  closeOnBlur: "Cerrar al tocar en otro lado",
+  closeOnBlurHint: "Solo mientras la ventana no esté fijada",
+  storageTitle: "Almacenamiento",
+  storageFolder: "Carpeta de datos del portapapeles",
+  storageHint: "Al cambiar la carpeta se mueven el historial y las imágenes. Los archivos viejos se borran solo cuando todo ya se copió",
+  storageMove: "Mover acá",
+  storageMoving: "Moviendo…",
+  storageMoved: "Movido",
+  storageReset: "Usar la carpeta predeterminada",
+  storageChoose: "Elegí la carpeta de datos del portapapeles",
+  shortcut: "Atajo para abrir",
+  shortcutEnabled: "Activar el atajo para abrir",
+  pressKeys: "Presioná las teclas",
+};

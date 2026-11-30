@@ -46,3 +46,19 @@ export const en: SettingsColorsText = {
   confirmDeletePreset: "Click again to delete",
   paletteLabel: (background, task, pulse, page) => `background ${background}, collapsed text ${task}, status light ${pulse}${page === undefined ? "" : `, open page text ${page || "Follow background"}`}`,
 };
+
+export const es: SettingsColorsText = {
+  title: "Colores",
+  taskText: "Texto contraído",
+  pulse: "Luz de estado",
+  islandBackground: "Fondo de la isla",
+  pageText: "Texto de la página abierta",
+  pageTextAuto: "Seguir el fondo",
+  restore: "Volver a los colores anteriores",
+  presets: "Combinaciones",
+  savePreset: "Guardar los colores actuales como combinación",
+  applyPreset: "Aplicar combinación de colores",
+  deletePreset: "Eliminar combinación de colores",
+  confirmDeletePreset: "Tocá de nuevo para eliminar",
+  paletteLabel: (background, task, pulse, page) => `fondo ${background}, texto contraído ${task}, luz de estado ${pulse}${page === undefined ? "" : `, texto de la página abierta ${page || "Seguir el fondo"}`}`,
+};

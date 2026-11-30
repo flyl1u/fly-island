@@ -33,3 +33,15 @@ export const en: CommonText = {
   connecting: "Connecting",
   noMessages: "No messages",
 };
+
+export const es: CommonText = {
+  decrease: "Disminuir",
+  increase: "Aumentar",
+  close: "Cerrar",
+  retry: "Reintentar",
+  refresh: "Actualizar",
+  clear: "Borrar",
+  saved: "Guardado",
+  connecting: "Conectando",
+  noMessages: "Sin mensajes",
+};

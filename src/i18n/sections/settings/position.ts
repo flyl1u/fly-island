@@ -25,3 +25,12 @@ export const en: SettingsPositionText = {
   resetRow: "Back to the default position",
   reset: "Reset",
 };
+
+export const es: SettingsPositionText = {
+  title: "Posición",
+  lock: "Bloquear la posición de la isla",
+  lockHint: "Evita mover la isla al arrastrarla. Restablecer sigue disponible.",
+  moveHint: "Arrastrá la isla contraída para moverla. Si está abierta, mantené Ctrl mientras arrastrás. Soltala cerca del borde superior para que quede pegada.",
+  resetRow: "Volver a la posición predeterminada",
+  reset: "Restablecer",
+};

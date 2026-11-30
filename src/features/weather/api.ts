@@ -2,14 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 import type { WeatherLocation, WeatherReading } from "./model";
 
 // Rust: weather/mod.rs WeatherCity and CurrentWeather (camelCase; timestamps are Unix milliseconds).
-export function searchWeatherCities(name: string, language: "zh-CN" | "en"): Promise<WeatherLocation[]> {
+export function searchWeatherCities(name: string, language: string): Promise<WeatherLocation[]> {
   return invoke("search_weather_cities", { name, language: language === "zh-CN" ? "zh" : "en" });
 }
 
 export type WeatherLocationSource = "windows" | "ip";
 export type LocatedWeather = { location: WeatherLocation; source: WeatherLocationSource };
 
-export function locateWeather(language: "zh-CN" | "en"): Promise<LocatedWeather> {
+export function locateWeather(language: string): Promise<LocatedWeather> {
   return invoke("locate_weather", { language: language === "zh-CN" ? "zh" : "en" });
 }
 export function getCurrentWeather(latitude: number, longitude: number): Promise<WeatherReading> {

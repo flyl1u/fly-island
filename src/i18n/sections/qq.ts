@@ -81,3 +81,31 @@ export const en: QqText = {
   },
   openNotification: (title) => `Open QQ: ${title}`,
 };
+
+export const es: QqText = {
+  desktopOnly: "Usá la app de escritorio para Windows para recibir notificaciones de QQ.",
+  receive: "Recibir mensajes de QQ",
+  title: "Mensajes de QQ",
+  pause: "Pausar notificaciones de QQ",
+  resume: "Recibir notificaciones de QQ",
+  allow: "Permitir acceso a notificaciones",
+  allowLabel: "Permitir acceso a las notificaciones de QQ",
+  grant: "Permitir",
+  settings: "Abrir ajustes de notificaciones de Windows",
+  retry: "Reintentar autorización",
+  retryLabel: "Reintentar la autorización de notificaciones de QQ",
+  recent: "Notificaciones recientes de QQ",
+  open: "Abrir QQ",
+  refresh: "Actualizar notificaciones de QQ",
+  clear: "Borrar las notificaciones de QQ de la isla",
+  list: "Notificaciones de QQ recibidas hace poco",
+  status: {
+    disabled: "En pausa",
+    waiting: "Conectando",
+    listening: "Conectado",
+    permissionDenied: "Acceso a notificaciones denegado",
+    permissionRequired: "Se necesita acceso a notificaciones",
+    error: "Falló la conexión",
+  },
+  openNotification: (title) => `Abrir QQ: ${title}`,
+};

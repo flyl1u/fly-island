@@ -45,3 +45,18 @@ export const en: SettingsMusicSourcesText = {
   archivedTitle: "Archived",
   archivedHint: "Archived players leave the order above and the island no longer follows them. Restore one to put it back at the end.",
 };
+
+export const es: SettingsMusicSourcesText = {
+  title: "Orden de reproductores",
+  footer: "Si varios reproductores están sonando, la isla muestra el primero. Si ninguno suena, muestra el primero que esté abierto. Arrastrá para reordenar.",
+  coverHint: "¿No aparece la portada? Activá SMTC (System Media Transport Controls) en los ajustes del reproductor.",
+  empty: "Todavía no hay reproductores. Poné una canción y va a aparecer acá.",
+  playing: "Sonando",
+  open: "Abierto",
+  notOpen: "Cerrado",
+  moveLabel: (name) => `Reordenar "${name}": arrastrá o usá las flechas arriba y abajo`,
+  archive: "Archivar",
+  restore: "Restaurar",
+  archivedTitle: "Archivados",
+  archivedHint: "Los reproductores archivados salen del orden de arriba y la isla deja de seguirlos. Restaurá uno para ponerlo de último.",
+};

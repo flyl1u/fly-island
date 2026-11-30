@@ -28,3 +28,13 @@ export const en: SettingsBehaviorText = {
   traySaveFailed: "Could not save this preference; the icon may reappear next time",
   trayUpdateFailed: (reason) => `Could not change the tray icon: ${reason}`,
 };
+
+export const es: SettingsBehaviorText = {
+  title: "Inicio e idioma",
+  detachedSettings: "Ajustes en una ventana aparte",
+  detachedSettingsHint: "Si está apagado, los ajustes se abren como una página de la isla",
+  trayVisible: "Mostrar el ícono en el área de notificaciones",
+  trayVisibleHint: "Volvé a activarlo acá, o abrí Fly Island de nuevo para ver los ajustes",
+  traySaveFailed: "No se pudo guardar esta preferencia. El ícono podría volver a aparecer la próxima vez",
+  trayUpdateFailed: (reason) => `No se pudo cambiar el ícono de la bandeja: ${reason}`,
+};

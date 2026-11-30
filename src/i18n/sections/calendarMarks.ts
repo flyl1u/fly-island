@@ -83,3 +83,31 @@ export const en: CalendarMarksText = {
   workLabel: "Make-up workday",
   separator: ", ",
 };
+
+export const es: CalendarMarksText = {
+  holidayNames: {
+    newYear: "Año Nuevo", springFestival: "Fiesta de la Primavera", qingming: "Qingming",
+    labour: "Día del Trabajo", dragonBoat: "Fiesta del Bote del Dragón", midAutumn: "Fiesta del Medio Otoño",
+    nationalDay: "Día Nacional",
+  },
+  memorialNames: {
+    policeDay: "Día de la Policía", leiFengDay: "Día de Lei Feng", womensDay: "Día de la Mujer",
+    arborDay: "Día del Árbol", consumerDay: "Día del Consumidor", earthDay: "Día de la Tierra",
+    youthDay: "Día de la Juventud", disasterDay: "Día de Prevención de Desastres", childrensDay: "Día del Niño",
+    environmentDay: "Día del Ambiente", partyDay: "Fundación del PCCh", armyDay: "Día del Ejército",
+    victoryDay: "Día de la Victoria", teachersDay: "Día del Maestro", constitutionDay: "Día de la Constitución",
+    memorialDay: "Día Nacional de Conmemoración",
+  },
+  solarTermNames: [
+    "Frío Menor", "Frío Mayor", "Inicio de la Primavera", "Agua de Lluvia", "Despertar de los Insectos", "Equinoccio de Primavera",
+    "Claridad Pura", "Lluvia de Granos", "Inicio del Verano", "Granos Llenos", "Granos en Espiga", "Solsticio de Verano",
+    "Calor Menor", "Calor Mayor", "Inicio del Otoño", "Fin del Calor", "Rocío Blanco", "Equinoccio de Otoño",
+    "Rocío Frío", "Descenso de la Escarcha", "Inicio del Invierno", "Nieve Menor", "Nieve Mayor", "Solsticio de Invierno",
+  ],
+  lunar: (day) => `Día lunar ${day}`,
+  off: "L",
+  work: "T",
+  offLabel: "Día libre",
+  workLabel: "Día laboral de reposición",
+  separator: ", ",
+};

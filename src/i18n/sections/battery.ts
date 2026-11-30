@@ -111,3 +111,45 @@ export const en: BatteryText = {
   full: "Full charge",
   design: "Design",
 };
+
+const esDuration = (hours: number, minutes: number) => [
+  hours ? hours + " h" : "",
+  minutes || !hours ? minutes + " min" : "",
+].filter(Boolean).join(" ");
+
+export const es: BatteryText = {
+  name: "Batería",
+  displayMode: "En la isla",
+  displayOptions: { percent: "Carga", remaining: "Tiempo restante" },
+  readoutStyle: "Apariencia de la batería",
+  readoutStyleDescription: "El texto invertido cambia de color en el borde del nivel. Con fondo translúcido, el texto mantiene un solo color.",
+  readoutStyleOptions: { inverted: "Invertido", badge: "Translúcido" },
+  historyTitle: "Historial de carga",
+  historyDescription: "Grafica las últimas 24 horas en la página de Batería. Solo se guarda en memoria.",
+  noBattery: "No se detectó una batería interna, así que no aparece nada en la isla.",
+  historyInspect: "Usá Izquierda o Derecha para revisar las muestras",
+  historyNotCharging: "Sin cargar",
+  historyDischarging: "Descargando",
+  historyEmpty: "Registrando la carga…",
+  historySummary: (from, to) => `Carga de ${from} a ${to}`,
+  now: "Ahora",
+  fullCharge: "Llena",
+  state: {
+    charging: "Cargando",
+    full: "Carga completa",
+    plugged: "Conectada",
+    idle: "Conectada, sin cargar",
+    pluggedDischarging: "Conectada, descargando",
+    onBattery: "Con batería",
+    unknown: "Estado de la batería no disponible",
+  },
+  buttonLabel: (percent, status) => "Batería" + (percent ? " " + percent : "") + ", " + status,
+  detailsUnavailable: "Detalles de la batería no disponibles",
+  remaining: (duration) => `Quedan unos ${duration}`,
+  untilFull: (duration) => `Unos ${duration} para cargarse`,
+  duration: esDuration,
+  health: "Salud",
+  current: "Actual",
+  full: "Carga completa",
+  design: "De fábrica",
+};

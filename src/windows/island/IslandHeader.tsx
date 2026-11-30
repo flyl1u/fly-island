@@ -10,6 +10,7 @@ import { useCommunityInvite } from "../../features/updater/useCommunityInvite";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import type { MessageSource, OfficeSource } from "../../features/messages/messagePreview";
 import { PLUGIN_PANEL_ICONS } from "../../features/plugins/panel";
+import { localizedKey } from "../../features/plugins/api";
 import { useLocale, useTranslation } from "../../i18n";
 import { isPageEnabled, type IslandFeatures } from "./features";
 import type { IslandPage } from "./types";
@@ -227,7 +228,7 @@ export function IslandHeader({
             since the plugin list itself is the order. */}
         {(features.pluginPages ?? []).map((info) => {
           const Icon = PLUGIN_PANEL_ICONS[info.icon];
-          const label = info.name[locale];
+          const label = info.name[localizedKey(locale)];
           return (
             <button
               key={info.page}

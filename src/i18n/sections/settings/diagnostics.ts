@@ -45,3 +45,19 @@ export const en: SettingsDiagnosticsText = {
   exportSaved: (path) => "Diagnostic bundle saved to: " + path,
   exportFailed: "Could not save the diagnostic bundle. Choose a writable folder and try again.",
 };
+
+export const es: SettingsDiagnosticsText = {
+  title: "Solución de problemas",
+  enable: "Guardar un registro",
+  enableHint: "Guarda eventos de diagnóstico en este equipo. Si está apagado, los eventos recientes quedan en memoria hasta que cerrés la app.",
+  file: "Archivo de registro",
+  fileHint: (size) => `${size} ahora, unos 10 MB como máximo`,
+  open: "Abrir carpeta",
+  clear: "Borrar",
+  exportTitle: "Paquete de diagnóstico",
+  exportButton: "Exportar paquete de diagnóstico…",
+  exportHint: "Exporta los eventos recientes aunque el registro esté apagado. No se sube nada de forma automática.",
+  exporting: "Exportando el paquete de diagnóstico…",
+  exportSaved: (path) => "Paquete de diagnóstico guardado en: " + path,
+  exportFailed: "No se pudo guardar el paquete de diagnóstico. Elegí una carpeta donde se pueda escribir e intentá de nuevo.",
+};

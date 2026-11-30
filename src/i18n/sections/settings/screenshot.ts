@@ -34,3 +34,17 @@ export const en: ScreenshotPluginText = {
   performance: "Capture windows are created on demand, reused briefly, and released after 30 idle seconds. OCR models load on demand and are released after 60 idle seconds.",
   saveFailed: "Could not save screenshot preferences. Please try again.",
 };
+export const es: ScreenshotPluginText = {
+  ocrModel: "Reconocimiento de texto mejorado", ocrDownloadHint: "Por defecto usa el OCR sin conexión de Windows. Si querés, descargá unos 30 MB de modelos de chino e inglés para usarlos sin conexión.",
+  ocrInstalled: "Los modelos mejorados están listos y se usan al reconocer texto.", ocrDownload: "Descargar modelos", ocrDownloading: "Descargando…",
+  ocrInstalledAction: "Descargados", ocrFailed: "La descarga no terminó. El OCR del sistema sigue disponible. Intentalo de nuevo.",
+  installedNeedsShortcut: "Captura instalada. Elegí un atajo", actionFailed: "No se pudo completar la acción",
+  shortcutIssueHint: (shortcut) => `No se pudo registrar ${shortcut}, así que Captura todavía no está activa. Elegí otras teclas para activarla, o usá Capturar ahora sin atajo global.`,
+  changeShortcut: "Cambiar atajo", useWithoutShortcut: "Activar sin atajo global",
+  title: "Ajustes de captura", back: "Volver a complementos", enabled: "Activar el complemento de captura", disabledHint: "Al desactivarlo se cierran las ventanas de captura y las imágenes fijadas, y se guardan tus preferencias.",
+  shortcut: "Atajo de captura", shortcutEnabled: "Activar atajo global", captureNow: "Capturar ahora", captureHint: "Alt+A por defecto. Grabá otra combinación; si choca con otra, se mantiene el atajo anterior.",
+  tools: "Ayudas de captura", magnifier: "Mostrar lupa de píxeles", snapping: "Seleccionar la ventana bajo el puntero", hints: "Mostrar indicaciones de uso",
+  extensions: "Extensiones", longCapture: "Captura con desplazamiento", recording: "Grabación de pantalla", developing: "En desarrollo",
+  performance: "Las ventanas de captura se crean cuando hacen falta, se reutilizan un rato y se liberan tras 30 segundos sin uso. Los modelos de OCR se cargan cuando hacen falta y se liberan tras 60 segundos sin uso.",
+  saveFailed: "No se pudieron guardar las preferencias de captura. Intentalo de nuevo.",
+};

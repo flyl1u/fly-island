@@ -62,3 +62,22 @@ export const en: SettingsExpandText = {
   ctrlWheel: "Ctrl + wheel switches pages",
   ctrlWheelHint: "On the open island, hold Ctrl and turn the mouse wheel to go to the previous or next page in the header's order.",
 };
+
+export const es: SettingsExpandText = {
+  title: "Abrir y cerrar",
+  tuckTitle: "Esconder en el borde",
+  trigger: "Abrir la isla al",
+  click: "Tocar",
+  hover: "Pasar el cursor",
+  autoCollapse: "Contraer la isla abierta",
+  autoCollapseHint: "Segundos después de que el cursor sale de la isla abierta antes de contraerse. Con 0 se queda abierta.",
+  tuckDelay: "Esconder la isla contraída",
+  tuckDelayHint: "Segundos que la isla contraída espera sin uso antes de subir al borde superior.",
+  tuckStyle: "Aspecto escondida",
+  tuckStyles: { edge: "Borde", line: "Línea", hidden: "Oculta" },
+  tuckEdgeHeight: "Borde visible",
+  tuckLookHint: "El aspecto de la isla escondida está en Apariencia → Esconder en el borde.",
+  secondsUnit: "s",
+  ctrlWheel: "Ctrl + rueda cambia de página",
+  ctrlWheelHint: "Con la isla abierta, mantené Ctrl y girá la rueda del mouse para ir a la página anterior o siguiente, en el orden del encabezado.",
+};

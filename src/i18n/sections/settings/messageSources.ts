@@ -60,3 +60,24 @@ export const en: SettingsMessageSourcesText = {
   wechatTitle: "WeChat reminders",
   wechatHint: "Watches WeChat desktop taskbar reminders; with message previews on, it reads only contacts, group chats and File Transfer Assistant and hides official accounts such as public and service accounts. WeChat must stay signed in.",
 };
+
+export const es: SettingsMessageSourcesText = {
+  previewTitle: "Notificaciones en la isla",
+  previewSeconds: "Tiempo en pantalla",
+  autoExpand: "Expandir mensajes largos",
+  autoExpandHint: "Una notificación más larga agranda la isla con su texto, para que la leás y copiés ahí mismo. Si pasa del límite, se desplaza.",
+  expandMaxWidth: "Ancho máximo",
+  expandMaxHeight: "Alto máximo",
+  expandSeconds: "Tiempo expandida",
+  gameNotices: "Mostrar notificaciones igual",
+  gameNoticesHint: "Muestra notificaciones en la isla durante juegos en pantalla completa, solo para ver: nunca toma el foco y los clics pasan al juego.",
+  gameNoticeSeconds: "Tiempo de la notificación",
+  autoCopyOtp: "Copiar códigos de verificación automáticamente",
+  qqTitle: "Notificaciones de QQ",
+  qqHint: "Lee el título y la vista previa de los mensajes de QQ desde las notificaciones de Windows y los guarda en memoria solo mientras la app está abierta. QQ tiene que tener la sesión iniciada y las notificaciones del sistema activadas.",
+  telegramReceive: "Recibir notificaciones de TG",
+  telegramHint: "En Telegram Desktop, en Notificaciones y sonidos, activá las notificaciones de escritorio y usá las notificaciones de Windows. Tocá una notificación en la isla para abrir su chat. Las vistas previas se guardan en memoria.",
+  telegramAccess: "Acceso a notificaciones de Windows",
+  wechatTitle: "Avisos de WeChat",
+  wechatHint: "Vigila los avisos de WeChat de escritorio en la barra de tareas. Con las vistas previas activadas, solo lee contactos, chats de grupo y File Transfer Assistant, y oculta cuentas oficiales como las públicas y de servicio. WeChat tiene que seguir con la sesión iniciada.",
+};

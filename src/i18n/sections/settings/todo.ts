@@ -63,3 +63,25 @@ export const en: SettingsTodoText = {
   carryOverIncomplete: "Carry unfinished tasks to next day",
   visibleRows: "Visible rows",
 };
+
+export const es: SettingsTodoText = {
+  collapsedTitle: "Isla contraída",
+  rotateTodos: "Rotar pendientes",
+  rotationMode: "Modo de rotación",
+  switchMode: "Cambiar",
+  scrollMode: "Desplazar",
+  rotationSeconds: "Tiempo por pendiente",
+  scrollSpeed: "Velocidad de desplazamiento",
+  scrollSpeedValue: (value) => `${value} px/s`,
+  timerTitle: "Temporizador de enfoque",
+  focusTimer: "Usar el temporizador de enfoque",
+  focusTimerDescription: "Usá el reloj al lado de un pendiente para iniciar una cuenta regresiva. Cada pendiente puede tener su propio temporizador y aviso.",
+  timerReminder: "Avisar antes del final",
+  timerReminderDescription: "Al iniciar un temporizador, elegí cuántos minutos antes del final querés el aviso: la isla contraída muestra una alerta, el pendiente parpadea y su tiempo se pone rojo.",
+  timerReminderSound: "Sonar con el aviso",
+  dragToReorder: "Arrastrar para reordenar",
+  dragToReorderDescription: "Mantené presionada la agarradera a la derecha de un pendiente y arrastralo hacia arriba o abajo",
+  title: "Tareas",
+  carryOverIncomplete: "Pasar las tareas sin terminar al día siguiente",
+  visibleRows: "Filas visibles",
+};

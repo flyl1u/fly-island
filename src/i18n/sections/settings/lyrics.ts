@@ -63,3 +63,25 @@ export const en: SettingsLyricsText = {
   appleMusicTokenMissing: "No token saved yet.",
   appleMusicTokenFailed: "Could not access the local credential manager. Please retry.",
 };
+
+export const es: SettingsLyricsText = {
+  wordFill: "Letra que se llena palabra por palabra",
+  title: "Letras",
+  hint: "Cuando se encuentra una letra sincronizada, la página de música la va moviendo con la canción. Si una canción se desfasa, podés ajustarla por aparte en la página de música.",
+  online: "Buscar letras en línea",
+  onlineHint: "Consulta LRCLIB (lrclib.net, una biblioteca de letras libre y abierta) y envía el título, artista, álbum y duración. Cada canción se consulta una sola vez y la respuesta se guarda en esta computadora.",
+  chinese: "Consultar también QQ Music, Kugou y NetEase",
+  chineseHint: "Prefiere el reproductor actual, con tiempos por palabra y traducciones. Las interfaces en línea no oficiales reciben el título, artista y duración. Las cachés locales de letras de Kugou y Soda se leen sin modificarlas.",
+  appleMusic: "Letras oficiales de Apple Music",
+  appleMusicHint: "También necesita las letras en línea. Pide a Apple las letras con tiempos por palabra para las canciones que suenan en Apple Music, y le envía la información de la canción y tu token de medios.",
+  appleMusicEnable: "Activar letras de Apple Music",
+  appleMusicToken: "Token de usuario de medios (media-user-token)",
+  appleMusicTokenHint: "El token sale del reproductor web de Apple Music: iniciá sesión en music.apple.com en un navegador, presioná F12 para abrir las herramientas de desarrollo, pasá al panel Network y recargá la página, poné el filtro en JS y abrí el archivo llamado p-*.js con estado 304. En su cookie, buscá media-user-token, copiá el texto entre el primer = y el primer punto y coma, y pegalo en la casilla de arriba. El token lo guarda el administrador de credenciales de Windows, nunca los ajustes de la isla.",
+  appleMusicTokenPlaceholder: "media-user-token",
+  appleMusicSave: "Guardar",
+  appleMusicClearTitle: "El token guardado",
+  appleMusicClear: "Borrar token",
+  appleMusicTokenSaved: "El token está guardado en el administrador de credenciales de esta computadora.",
+  appleMusicTokenMissing: "Todavía no hay un token guardado.",
+  appleMusicTokenFailed: "No se pudo acceder al administrador de credenciales local. Intentá de nuevo.",
+};

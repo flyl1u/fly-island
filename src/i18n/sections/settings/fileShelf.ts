@@ -18,3 +18,10 @@ export const en: SettingsFileShelfText = {
   cleanupDays: (days) => (days === 1 ? "After 1 day" : `After ${days} days`),
   cleanupHint: "Cleaning up only changes the list; your files are never deleted.",
 };
+
+export const es: SettingsFileShelfText = {
+  autoCleanup: "Limpieza automática",
+  cleanupNever: "Nunca",
+  cleanupDays: (days) => (days === 1 ? "Después de 1 día" : `Después de ${days} días`),
+  cleanupHint: "La limpieza solo cambia la lista. Tus archivos nunca se borran.",
+};

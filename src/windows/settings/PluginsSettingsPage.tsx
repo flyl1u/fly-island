@@ -12,7 +12,7 @@ import { usePlacedPlugins } from "../../features/plugins/usePlacedPlugins";
 import { usePlugins, refreshPlugins } from "../../features/plugins/usePlugins";
 import { PLUGINS_ENABLED } from "../../features/plugins";
 import { PLUGIN_MARKET_ENABLED } from "../../features/releaseFlags.ts";
-import { configurePlugins, getPluginsIndex, installPlugin, loadDevelopmentPlugin, setPluginEnabled, uninstallPlugin, type PluginIndexEntry } from "../../features/plugins/api";
+import { configurePlugins, getPluginsIndex, localizedKey, installPlugin, loadDevelopmentPlugin, setPluginEnabled, uninstallPlugin, type PluginIndexEntry } from "../../features/plugins/api";
 import { pluginFailureCode, type PluginFailure } from "../../features/plugins/errors";
 import { useLocale, useTranslation } from "../../i18n";
 import { PluginDevelopmentPage } from "./PluginDevelopmentPage";
@@ -85,8 +85,8 @@ function EnabledPluginsSettingsPage({ onOpenSettings }: { onOpenSettings: OpenSe
       {installed.map((p) => {
         const target = placed.find((plugin) => plugin.id === p.manifest.id);
         return <div key={p.manifest.id}>
-          <SettingsRow title={p.manifest.name[locale]} description={`${p.manifest.version} · ${t.status[live[p.manifest.id]?.status ?? "stopped"] ?? ""}`} control={<span className="plugins-settings__actions">
-            {target && <SettingsLinkButton ariaLabel={t.market.openSettingsNamed(p.manifest.name[locale])} onClick={() => onOpenSettings(target)}>{t.openSettings}</SettingsLinkButton>}
+          <SettingsRow title={p.manifest.name[localizedKey(locale)]} description={`${p.manifest.version} · ${t.status[live[p.manifest.id]?.status ?? "stopped"] ?? ""}`} control={<span className="plugins-settings__actions">
+            {target && <SettingsLinkButton ariaLabel={t.market.openSettingsNamed(p.manifest.name[localizedKey(locale)])} onClick={() => onOpenSettings(target)}>{t.openSettings}</SettingsLinkButton>}
             {catalog.some((e) => e.id === p.manifest.id && e.version !== p.manifest.version) && <SettingsLinkButton disabled={disabled} onClick={() => { void perform(() => installPlugin(p.manifest.id)); }}>{t.update}</SettingsLinkButton>}
             {PLUGINS_ENABLED && <SettingsLinkButton disabled={disabled} onClick={() => { void perform(() => uninstallPlugin(p.manifest.id)); }}>{t.uninstall}</SettingsLinkButton>}
           </span>} />
@@ -98,7 +98,7 @@ function EnabledPluginsSettingsPage({ onOpenSettings }: { onOpenSettings: OpenSe
       })}
     </SettingsGroup>
     {PLUGINS_ENABLED && catalog.some((e) => !registry.installed[e.id]) && <SettingsGroup title={t.available}>
-      {catalog.filter((e) => !registry.installed[e.id]).map((entry) => <SettingsRow key={entry.id} title={entry.name[locale]} description={entry.description[locale]} control={<SettingsLinkButton disabled={disabled} onClick={() => { void perform(() => installPlugin(entry.id)); }}>{t.install}</SettingsLinkButton>} />)}
+      {catalog.filter((e) => !registry.installed[e.id]).map((entry) => <SettingsRow key={entry.id} title={entry.name[localizedKey(locale)]} description={entry.description[localizedKey(locale)]} control={<SettingsLinkButton disabled={disabled} onClick={() => { void perform(() => installPlugin(entry.id)); }}>{t.install}</SettingsLinkButton>} />)}
     </SettingsGroup>}
     {catalogFailure && <SettingsGroup><SettingsRow title={t.market.failure[catalogFailure]} control={<SettingsLinkButton disabled={disabled} onClick={() => { void refreshCatalog(); }}>{t.retry}</SettingsLinkButton>} /></SettingsGroup>}
     {error && <p className="plugins-settings__error" role="alert">{error}</p>}

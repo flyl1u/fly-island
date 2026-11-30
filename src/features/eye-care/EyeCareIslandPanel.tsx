@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Countdown } from "../../components/countdown/Countdown";
 import { useLocale, useTranslation } from "../../i18n";
-import { runPluginAction } from "../plugins/api";
+import { localizedKey, runPluginAction } from "../plugins/api";
 import { refreshPlugins, usePlugins } from "../plugins/usePlugins";
 import { islandPanelActions } from "../plugins/panelActions";
 import "./EyeCareIslandPanel.css";
@@ -43,13 +43,13 @@ export function EyeCareIslandPanel() {
 
   const head = (
     <div className="eye-care-island__head">
-      <h2 className="eye-care-island__headline">{panel?.headline ?? installed.manifest.name[locale]}</h2>
+      <h2 className="eye-care-island__headline">{panel?.headline ?? installed.manifest.name[localizedKey(locale)]}</h2>
       {panel?.note && <p className="eye-care-island__note">{panel.note}</p>}
     </div>
   );
 
   return (
-    <section className="eye-care-island" aria-label={installed.manifest.name[locale]}>
+    <section className="eye-care-island" aria-label={installed.manifest.name[localizedKey(locale)]}>
       {panel && panel.rows.length > 0 ? (
         <div className="eye-care-island__card">
           {head}
@@ -86,7 +86,7 @@ export function EyeCareIslandPanel() {
                     void run(action.id);
                   }}
                 >
-                  {action.label[locale]}
+                  {action.label[localizedKey(locale)]}
                 </button>
               ))}
             </div>

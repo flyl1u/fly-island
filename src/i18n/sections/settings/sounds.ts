@@ -13,3 +13,8 @@ export const en: SettingsSoundsText = {
   enabled: "AI agent sounds",
   enabledHint: "Plays a sound when an agent starts, finishes, fails or needs you.",
 };
+
+export const es: SettingsSoundsText = {
+  enabled: "Sonidos del agente de IA",
+  enabledHint: "Suena cuando un agente empieza, termina, falla o te necesita.",
+};

@@ -4,6 +4,7 @@ import { ArrowRight, Check, Clipboard, Copy, Grip, Languages, LoaderCircle, Sett
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { hasTranslationSecret, hideTranslationWindow, listenTranslationWindowOpened, readTranslationClipboard, setTranslationShortcut } from "../../features/translation/api";
 import type { Direction } from "../../features/translation/storage";
+import { DirectionOptions } from "../../features/translation/DirectionOptions";
 import { DEFAULT_PROVIDER_MODELS } from "../../features/translation/providers";
 import { useTranslationSettings } from "../../features/translation/useTranslationSettings";
 import { openSettingsWindow } from "../settings/api";
@@ -33,11 +34,6 @@ export function TranslationWindow() {
   const skipAutoSource = useRef<string | null>(null);
   pasteOnOpenRef.current = settings.pasteClipboardOnOpen;
   const inputLength = Array.from(input).length;
-  const targetLanguage = settings.direction === "zh-en"
-    ? t.translator.english
-    : settings.direction === "en-zh"
-      ? t.translator.chinese
-      : t.translator.bilingual;
 
   // Keys are stored per service, so the saved state follows the selected one.
   useEffect(() => {
@@ -168,10 +164,9 @@ export function TranslationWindow() {
         <div className="translation-window__toolbar">
           <div className="translation-window__languages">
             <select id="translation-direction" aria-label={t.translator.direction} value={settings.direction} disabled={isLoading} onChange={(event) => setSettings({ ...settings, direction: event.target.value as Direction })}>
-              <option value="auto">{t.translator.auto}</option><option value="zh-en">{t.translator.chinese}</option><option value="en-zh">{t.translator.english}</option>
+              <DirectionOptions t={t.translator} />
             </select>
-            <ArrowRight size={15} aria-hidden="true" />
-            <span>{targetLanguage}</span>
+            {settings.direction === "auto" && <><ArrowRight size={15} aria-hidden="true" /><span>{t.translator.bilingual}</span></>}
           </div>
           <span className="translation-window__provider">{providerLabel}</span>
         </div>

@@ -1,4 +1,4 @@
-import { en as calendarMarksEn, zhCN as calendarMarksZh, type CalendarMarksText } from "./calendarMarks.ts";
+import { en as calendarMarksEn, es as calendarMarksEs, zhCN as calendarMarksZh, type CalendarMarksText } from "./calendarMarks.ts";
 
 export type NotebookText = {
   calendarMarks: CalendarMarksText;
@@ -125,4 +125,47 @@ export const en: NotebookText = {
   calendarGoToToday: "Back to today",
   dayTodos: (date, count) => (count > 0 ? `${date}, ${enTaskCount(count)}` : date),
   noTodosOnDay: "No tasks on this day",
+};
+
+const esTaskCount = (count: number) => `${count} ${count === 1 ? "tarea" : "tareas"}`;
+
+export const es: NotebookText = {
+  calendarMarks: calendarMarksEs,
+  sectionLabel: "Tareas",
+  backToToday: "Volver a las tareas de hoy",
+  saveTodayMarkdown: "Guardar las tareas de hoy como markdown",
+  reviewSaved: "Revisar las listas guardadas",
+  tasksTab: "Tareas",
+  dailyTab: "Notas",
+  openDailyNote: "Abrir la nota del día",
+  backToTasks: "Volver a las tareas",
+  progress: "Avance de tareas",
+  addTaskFor: (date) => `Agregar una tarea para ${date}`,
+  addTaskHint: "Agregá una tarea y tocá Enter para guardar",
+  dailyPlaceholder: "Escribí las notas de hoy...",
+  dailyNoteLabel: "Nota del día",
+  pickDate: "Elegir fecha",
+  clearDate: "Quitar fecha",
+  dateToday: "Hoy",
+  dateTomorrow: "Mañana",
+  upcomingTab: "Próximas",
+  showUpcoming: (count) => `Mostrar ${count} ${count === 1 ? "tarea programada" : "tareas programadas"}`,
+  scheduledCount: (count) => `${count} ${count === 1 ? "programada" : "programadas"}`,
+  noScheduled: "No hay nada programado para después",
+  deleteScheduled: (title) => `Eliminar tarea programada: ${title}`,
+  dayToday: "Hoy",
+  dayYesterday: "Ayer",
+  dayTomorrow: "Mañana",
+  formatDay: (date) => new Intl.DateTimeFormat("es-CR", { weekday: "short", month: "short", day: "numeric" }).format(date),
+  moveToToday: "Pasar a hoy",
+  addTodo: "Agregar tarea",
+  doneOf: (done, total) => `${done}/${total} hechas`,
+  restoreTodo: (title) => `Agregar "${title}" a hoy`,
+  alreadyToday: "Ya está en la lista de hoy",
+  calendarTab: "Calendario",
+  previousMonth: "Mes anterior",
+  nextMonth: "Mes siguiente",
+  calendarGoToToday: "Volver a hoy",
+  dayTodos: (date, count) => (count > 0 ? `${date}, ${esTaskCount(count)}` : date),
+  noTodosOnDay: "No hay tareas este día",
 };

@@ -1,12 +1,17 @@
 import { FIRST_LAUNCH_SETTINGS } from "../appearance/index.ts";
 
+function firstLaunchLocale(): string {
+  const languages = typeof navigator === "undefined" ? [] : [...(navigator.languages ?? []), navigator.language];
+  return languages.some((language) => language?.toLowerCase().startsWith("es")) ? "es" : "zh-CN";
+}
+
 /** Only preferences: no accounts, secrets, histories, machine paths or runtime state. */
 export const FIRST_LAUNCH_STORAGE: Readonly<Record<string, string>> = {
   "fly-island-settings": JSON.stringify(FIRST_LAUNCH_SETTINGS),
   // Retired one-off refreshes must not overwrite a newly seeded profile.
   "fly-island-color-refresh-v1": "1",
   "fly-island-collapsed-text-default-v1": "1",
-  "fly-island-locale": "zh-CN",
+  "fly-island-locale": firstLaunchLocale(),
   "fly-island-detached-settings": "true",
   "fly-island-tray-visible": "true",
   "fly-island-auto-update": "true",

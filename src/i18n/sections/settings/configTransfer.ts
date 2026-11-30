@@ -49,3 +49,24 @@ export const en: SettingsConfigTransferText = {
   clipboardExcluded: "This backup excludes clipboard history. This computer's history will remain; clipboard preferences will be updated.",
   startupFailed: "Configuration recovery could not finish. Restart Fly Island and try again.",
 };
+
+export const es: SettingsConfigTransferText = {
+  title: "Respaldo y traslado", hint: "Llevá los ajustes, pendientes, notas y preferencias de complementos a otra computadora. Las llaves y las posiciones de ventanas no se incluyen.",
+  export: "Exportar configuración…", import: "Importar configuración…", includeHistory: "Incluir el historial del portapapeles",
+  exportHint: "Por defecto se incluyen todos los ajustes y datos. El historial del portapapeles puede tener información privada. Incluilo solo si lo necesitás.",
+  continue: "Elegir dónde guardar…", cancel: "Cancelar", exported: "Configuración exportada.", busy: "Trabajando…",
+  confirm: "Esto va a reemplazar todos los ajustes y pendientes actuales. Exportá primero un respaldo de esta computadora.",
+  confirmAgain: "Confirmá de nuevo: Fly Island se va a reiniciar y va a reemplazar tus ajustes, pendientes, notas y preferencias de complementos con este respaldo.",
+  confirmAction: "Seguir con la importación", restartAction: "Reemplazar y reiniciar",
+  success: "La importación de la configuración terminó.", credentials: "Si los usabas, volvé a escribir los códigos de autorización del correo, las llaves de API de traducción y los secretos de complementos, y reconectá cuentas como WorkBuddy / Doubao.",
+  missingPlugins: "Reinstalá estas versiones de complementos desde la tienda de complementos. Sus preferencias no secretas se conservaron:",
+  warnings: "Revisá lo siguiente:", dismiss: "Entendido",
+  invalidJson: "Esto no es un JSON válido. Elegí un respaldo de configuración exportado por Fly Island.",
+  wrongApp: "Esto no es un respaldo de configuración de Fly Island.", unsupportedVersion: "Esta versión de respaldo o el formato de tema antiguo no es compatible. Actualizá Fly Island o exportá un respaldo nuevo.",
+  invalidStructure: "El respaldo está incompleto o tiene datos no válidos. No se importó nada.", tooLarge: "El respaldo pasa de 256 MB. Exportalo de nuevo sin el historial del portapapeles.",
+  storageUnavailable: "No se pudieron escribir los ajustes locales. Se intentó restaurar la configuración original. Revisá el espacio libre e intentá de nuevo.",
+  storageRollbackFailed: "El almacenamiento local no está disponible y la configuración original no se pudo restaurar por completo. Guardá tu respaldo e importalo de nuevo cuando el almacenamiento se recupere.",
+  failed: "Falló el traslado de la configuración: ", clipboardIncluded: "Este respaldo incluye el historial del portapapeles y va a reemplazar el historial actual.",
+  clipboardExcluded: "Este respaldo no incluye el historial del portapapeles. El historial de esta computadora se queda y se actualizan las preferencias del portapapeles.",
+  startupFailed: "No se pudo terminar de recuperar la configuración. Reiniciá Fly Island e intentá de nuevo.",
+};

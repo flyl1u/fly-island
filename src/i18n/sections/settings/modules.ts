@@ -33,3 +33,15 @@ export const en: SettingsModulesText = {
   translation: "Enable quick translation",
   clipboard: "Enable clipboard history",
 };
+
+export const es: SettingsModulesText = {
+  title: "Módulo",
+  hint: "Si está apagado, la isla oculta este módulo y detiene su trabajo en segundo plano. Tus datos se conservan.",
+  todo: "Activar pendientes",
+  music: "Activar controles de música",
+  agents: "Activar la luz de estado del agente de IA",
+  mail: "Activar correo",
+  shelf: "Activar el estante de archivos",
+  translation: "Activar traducción rápida",
+  clipboard: "Activar historial del portapapeles",
+};

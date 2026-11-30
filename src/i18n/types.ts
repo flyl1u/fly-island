@@ -19,7 +19,7 @@ import type { PluginPanelText } from "./sections/pluginPanel";
 import type { SettingsText } from "./sections/settings/index";
 import type { ScreenshotText } from "./sections/screenshot";
 
-export type LocaleCode = "zh-CN" | "en";
+export type LocaleCode = "zh-CN" | "en" | "es";
 
 export type Translations = {
   /** Native language name shown in the locale picker. */

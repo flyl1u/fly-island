@@ -3,6 +3,10 @@ import { listen } from "@tauri-apps/api/event";
 
 // Mirrors plugin_host/{manifest,protocol,storage,service,packages}.rs.
 export type Localized = { "zh-CN": string; en: string };
+/** Plugins describe themselves in Chinese and English; other interface languages read the English. */
+export function localizedKey(locale: string): keyof Localized {
+  return locale === "zh-CN" ? "zh-CN" : "en";
+}
 export type PluginSetting = { key: string; label: Localized; description?: Localized; type: "toggle" | "text" | "secret" | "select" | "number"; default: boolean | string; options: { value: string; label: Localized }[]; min?: number; max?: number };
 import type { PluginPanelIcon } from "./panelTypes";
 export type { PluginPanelIcon } from "./panelTypes";

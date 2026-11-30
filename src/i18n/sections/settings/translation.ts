@@ -9,3 +9,7 @@ export const zhCN: SettingsTranslationText = {
 export const en: SettingsTranslationText = {
   serviceTitle: "Translation service",
 };
+
+export const es: SettingsTranslationText = {
+  serviceTitle: "Servicio de traducción",
+};

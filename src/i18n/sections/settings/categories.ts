@@ -70,3 +70,26 @@ export const en: SettingsCategoriesText = {
   plugins: "Plugins",
   about: "About",
 };
+
+export const es: SettingsCategoriesText = {
+  label: "Categorías de ajustes",
+  groups: {
+    basics: "Básico",
+    features: "Funciones",
+    agents: "Agente de IA",
+  },
+  general: "General",
+  appearance: "Apariencia",
+  shortcuts: "Atajos",
+  messages: "Mensajes",
+  mail: "Correo",
+  todos: "Pendientes",
+  music: "Música",
+  clipboard: "Portapapeles y archivos",
+  translation: "Traducción",
+  shelf: "Estante de archivos",
+  agents: "Sesiones de IA",
+  agentConnect: "Conectar herramientas de IA",
+  plugins: "Complementos",
+  about: "Acerca de",
+};

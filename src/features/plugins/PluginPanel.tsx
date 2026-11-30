@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Countdown } from "../../components/countdown/Countdown";
 import { useLocale, useTranslation } from "../../i18n";
-import { runPluginAction } from "./api";
+import { localizedKey, runPluginAction } from "./api";
 import { refreshPlugins, usePlugins } from "./usePlugins";
 import { islandPanelActions } from "./panelActions";
 import "./PluginPanel.css";
@@ -18,7 +18,7 @@ export function PluginPanel({ pluginId }: { pluginId: string }) {
   const installed = registry.installed[pluginId];
   const status = live[pluginId]?.status;
   const panel = live[pluginId]?.panel ?? null;
-  const note = panel?.note ?? installed?.manifest.description[locale];
+  const note = panel?.note ?? installed?.manifest.description[localizedKey(locale)];
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   if (!installed) return null;
@@ -41,10 +41,10 @@ export function PluginPanel({ pluginId }: { pluginId: string }) {
   };
 
   return (
-    <section className="plugin-panel" aria-label={installed.manifest.name[locale]}>
+    <section className="plugin-panel" aria-label={installed.manifest.name[localizedKey(locale)]}>
       <header className="plugin-panel__head">
         <div className="plugin-panel__heading">
-          <h2 className="plugin-panel__headline">{panel?.headline ?? installed.manifest.name[locale]}</h2>
+          <h2 className="plugin-panel__headline">{panel?.headline ?? installed.manifest.name[localizedKey(locale)]}</h2>
           {note && <p className="plugin-panel__note">{note}</p>}
         </div>
       </header>
@@ -85,7 +85,7 @@ export function PluginPanel({ pluginId }: { pluginId: string }) {
                 void run(action.id);
               }}
             >
-              {action.label[locale]}
+              {action.label[localizedKey(locale)]}
             </button>
           ))}
         </div>

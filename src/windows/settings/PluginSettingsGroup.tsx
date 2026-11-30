@@ -5,7 +5,7 @@ import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { PluginIcon } from "../../features/plugins/PluginIcon";
 import { PluginSettingRow } from "../../features/plugins/PluginSettingRow";
-import { runPluginAction, setPluginSetting, type InstalledPlugin } from "../../features/plugins/api";
+import { localizedKey, runPluginAction, setPluginSetting, type InstalledPlugin } from "../../features/plugins/api";
 import { pluginFailureCode } from "../../features/plugins/errors";
 import type { NativePluginId } from "../../features/plugins/native/catalog";
 import { pluginsOnPage, type PlacedPlugin, type PluginPageCategory } from "../../features/plugins/placement.ts";
@@ -51,8 +51,8 @@ export function ExternalPluginGroup({ plugin, external, page }: { plugin: Placed
       key={`${plugin.id}/${setting.key}/${setting.type === "number" ? "number" : JSON.stringify(external.settings[setting.key])}`}
       setting={setting} value={external.settings[setting.key] ?? setting.default} disabled={busy}
       onSave={(value) => { void perform(() => setPluginSetting(plugin.id, setting.key, value), setting.type !== "number"); }} />)}
-    {actions.map((action) => <SettingsRow key={action.id} title={action.label[locale]} control={
-      <SettingsLinkButton disabled={busy} ariaLabel={action.label[locale]}
+    {actions.map((action) => <SettingsRow key={action.id} title={action.label[localizedKey(locale)]} control={
+      <SettingsLinkButton disabled={busy} ariaLabel={action.label[localizedKey(locale)]}
         onClick={() => { void perform(() => runPluginAction(plugin.id, action.id), true); }}>{t.runAction}</SettingsLinkButton>} />)}
     {home && <SettingsRow description={`${manifest.version} · ${t.status[live[plugin.id]?.status ?? "stopped"] ?? ""}`}
       title={<span className="plugin-group__permissions"><ShieldCheck size={14} aria-hidden="true" />{t.permissions}</span>}>

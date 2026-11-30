@@ -33,3 +33,15 @@ export const en: SettingsAppearancePresetsText = {
   save: "Save",
   full: (max) => `You can save up to ${max} appearance presets. Delete one first.`,
 };
+
+export const es: SettingsAppearancePresetsText = {
+  title: "Ajustes de apariencia guardados",
+  hint: "Guardá toda la apariencia (material, colores, tamaños, fuente, esquinas y demás) como un ajuste, aplicalo con un toque y seguí ajustando.",
+  empty: "Todavía no hay ajustes de apariencia guardados.",
+  apply: "Aplicar",
+  delete: "Eliminar",
+  nameLabel: "Nombre del ajuste",
+  namePlaceholder: "Por ejemplo: Vidrio oscuro",
+  save: "Guardar",
+  full: (max) => `Podés guardar hasta ${max} ajustes de apariencia. Eliminá uno primero.`,
+};

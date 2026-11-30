@@ -43,3 +43,18 @@ export const en: SettingsShortcutsText = {
   reset: (shortcut) => `Reset to default (${shortcut})`,
   takenElsewhere: "That combination belongs to another program (pressing it switched to another window, such as a music player or chat app), so it was not recorded. Choose another.",
 };
+
+export const es: SettingsShortcutsText = {
+  music: { playPause: "Reproducir / pausar", previous: "Canción anterior", next: "Canción siguiente" },
+  approval: "Aprobación del agente",
+  clear: "Quitar atajo",
+  unassigned: "Sin asignar",
+  globalHint: "Funcionan en cualquier programa. Tocá un botón y presioná una combinación nueva. Esc cancela.",
+  openTranslation: "Abrir traducción rápida",
+  translationShortcutEnabled: "Activar el atajo de traducción",
+  taken: (shortcut, owner) => `${shortcut} ya lo usa "${owner}". Elegí otro.`,
+  registerFailed: (shortcut, kept) =>
+    `${shortcut} no se pudo asignar como atajo global. Puede que otro programa lo esté usando. Elegí otro.${kept ? ` Se sigue usando ${kept}.` : ""}`,
+  reset: (shortcut) => `Volver al predeterminado (${shortcut})`,
+  takenElsewhere: "Esa combinación es de otro programa (al presionarla se pasó a otra ventana, como un reproductor de música o un chat), así que no se guardó. Elegí otra.",
+};

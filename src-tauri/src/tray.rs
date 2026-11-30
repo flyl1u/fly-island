@@ -22,11 +22,15 @@ const CHECK_UPDATES_EVENT: &str = "tray-check-updates";
 const SYNC_TIMEOUT: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy)]
-enum Language { Chinese, English }
+enum Language { Chinese, English, Spanish }
 
 impl Language {
     fn from_locale(locale: &str) -> Self {
-        if locale == "en" { Self::English } else { Self::Chinese }
+        match locale {
+            "en" => Self::English,
+            "es" => Self::Spanish,
+            _ => Self::Chinese,
+        }
     }
 }
 
@@ -49,6 +53,10 @@ fn labels(language: Language, island_visible: bool) -> Labels {
         Language::English => Labels {
             toggle: if island_visible { "Hide Island" } else { "Show Island" },
             settings: "Settings", updates: "Check for updates", hide_icon: "Hide tray icon", quit: "Quit",
+        },
+        Language::Spanish => Labels {
+            toggle: if island_visible { "Ocultar la isla" } else { "Mostrar la isla" },
+            settings: "Ajustes", updates: "Buscar actualizaciones", hide_icon: "Ocultar el ícono de la bandeja", quit: "Salir",
         },
     }
 }

@@ -22,3 +22,12 @@ export const en: EyeCareText = {
   failed: "The action did not complete. Try again or check the plugin on the island.",
   minutes: (minutes) => `${minutes} min`, postponeBy: (minutes) => `Postpone ${minutes} minutes`,
 };
+
+export const es: EyeCareText = {
+  title: "Tomá un descanso",
+  remaining: "Tiempo de descanso restante",
+  postpone: "Posponer este descanso", postponeOnce: "Podés posponerlo una vez; la próxima completá el descanso",
+  alreadyPostponed: "Ya lo pospusiste; completá este descanso", skip: "Saltar descanso",
+  failed: "La acción no se completó. Intentá de nuevo o revisá el plugin en la isla.",
+  minutes: (minutes) => `${minutes} min`, postponeBy: (minutes) => `Posponer ${minutes} ${minutes === 1 ? "minuto" : "minutos"}`,
+};

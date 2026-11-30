@@ -17,3 +17,9 @@ export const en: PluginPanelText = {
   empty: "Nothing here yet.",
   failed: "The action failed",
 };
+
+export const es: PluginPanelText = {
+  waiting: "El plugin todavía no ha enviado nada.",
+  empty: "Todavía no hay nada aquí.",
+  failed: "La acción falló",
+};

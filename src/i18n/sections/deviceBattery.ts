@@ -28,3 +28,15 @@ export const en: DeviceBatteryText = {
   trust: "Switching changes system and media output while preserving communications output and microphones.",
   lowAlert: (device, percent) => `${device} at ${percent}% — time to charge`,
 };
+
+export const es: DeviceBatteryText = {
+  title: "Batería y audio de dispositivos",
+  deviceSettings: "Ajustes de dispositivos",
+  receiverOnly: "Se detectó el receptor. No se pudo leer la batería.",
+  automatic: "Los dispositivos elegidos se guardan y se actualizan solos.",
+  saveFailed: "No se pudieron guardar los ajustes. Revisá el espacio disponible.", refresh: "Actualizar", refreshing: "Leyendo…",
+  speaker: "Parlantes", headset: "Audífonos", bind: "Elegí una salida activa", current: "Salida actual", switchOutput: "Cambiar salida", empty: "No hay dispositivos inalámbricos que se puedan leer",
+  batteries: "Batería de dispositivos", unknown: "Desconocido", cached: "Lectura anterior", charging: "Cargando", checked: "Última confirmación", unconfirmed: "Sin confirmar",
+  trust: "Al cambiar, se cambia la salida del sistema y de medios, y se mantienen la salida de comunicaciones y los micrófonos.",
+  lowAlert: (device, percent) => `${device} al ${percent}%, es hora de cargarlo`,
+};

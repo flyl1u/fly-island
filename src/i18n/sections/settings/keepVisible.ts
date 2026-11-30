@@ -21,3 +21,11 @@ export const en: SettingsKeepVisibleText = {
   keepVisibleWhileLyrics: "Stay out while music plays",
   keepVisibleWhileTodoRunning: "Stay out while a to-do is timed",
 };
+
+export const es: SettingsKeepVisibleText = {
+  title: "Mantener visible mientras",
+  hint: "La isla se mantiene visible durante estas actividades y después espera el tiempo elegido antes de esconderse arriba.",
+  keepVisibleWhileAgentRunning: "Visible mientras un agente trabaja",
+  keepVisibleWhileLyrics: "Visible mientras suena música",
+  keepVisibleWhileTodoRunning: "Visible mientras corre el tiempo de una tarea",
+};

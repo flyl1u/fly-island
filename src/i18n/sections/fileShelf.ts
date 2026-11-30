@@ -103,3 +103,39 @@ Remove this note from the shelf once you have read it; it will not come back.
   removeSelected: "Remove selected from shelf (files are kept)",
   clearSelection: "Clear selection",
 };
+
+export const es: FileShelfText = {
+  title: "Estante de archivos",
+  welcomeFileName: "Bienvenida al estante de archivos",
+  welcomeContent: `¡Hola! Este es el estante de archivos.
+
+Soltá archivos o carpetas sobre la isla para dejarlos acá, y después arrastralos a otra ventana, un chat o una carpeta cuando los necesités.
+
+El estante solo recuerda dónde están los archivos. Nunca los copia ni los mueve.
+Quitá esta nota del estante cuando la hayás leído. No va a volver.
+`,
+  clear: "Vaciar estante",
+  confirmClear: "Confirmar, los archivos se conservan",
+  empty: "Soltá archivos sobre la isla para guardarlos acá",
+  emptyNote: "Solo se guarda la ubicación, nunca una copia. Quitarlo no toca el archivo",
+  dropHint: "Soltá para agregar al estante",
+  moreSlot: "Hay espacio para más",
+  folder: "Carpeta",
+  missing: "No encontrado",
+  copyItem: "Copiar el archivo para pegarlo en otro lado",
+  copied: "Copiado",
+  reveal: "Mostrar en la carpeta",
+  removeItem: "Quitar del estante, el archivo se conserva",
+  alreadyOnShelf: "Ya está en el estante",
+  unreachable: "No disponible",
+  pin: "Fijar, la limpieza automática lo conserva",
+  unpin: "Desfijar",
+  searchPlaceholder: "Buscar por nombre o ruta",
+  searchLabel: "Buscar en el estante de archivos",
+  clearSearch: "Borrar búsqueda",
+  emptySearch: "No hay archivos que coincidan",
+  selectedCount: (count) => `${count} ${count === 1 ? "seleccionado" : "seleccionados"}`,
+  copySelected: "Copiar los archivos seleccionados",
+  removeSelected: "Quitar los seleccionados del estante, los archivos se conservan",
+  clearSelection: "Quitar selección",
+};

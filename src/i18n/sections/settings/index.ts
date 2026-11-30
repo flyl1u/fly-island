@@ -203,3 +203,53 @@ export const en: SettingsText = {
   sounds: sounds.en,
   diagnostics: diagnostics.en,
 };
+
+export const es: SettingsText = {
+  configTransfer: configTransfer.es,
+  fileShelf: fileShelf.es,
+  messageSources: messageSources.es,
+
+  modules: modules.es,
+  title: "Ajustes",
+  resetAppearance: resetAppearance.es,
+
+  categories: categories.es,
+  plugins: plugins.es,
+
+  behavior: behavior.es,
+  keepVisible: keepVisible.es,
+
+  translation: translation.es,
+
+  position: position.es,
+
+  expand: expand.es,
+
+  lyrics: lyrics.es,
+  musicSources: musicSources.es,
+
+  shortcuts: shortcuts.es,
+
+
+  project: project.es,
+
+  language: language.es,
+
+  appearance: appearance.es,
+
+  layout: layout.es,
+
+  todo: todo.es,
+
+  agent: agent.es,
+
+  clipboard: clipboard.es,
+
+  colors: colors.es,
+  appearancePresets: appearancePresets.es,
+
+
+  save: save.es,
+  sounds: sounds.es,
+  diagnostics: diagnostics.es,
+};

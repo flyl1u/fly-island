@@ -4,6 +4,7 @@ import { useNativePluginStates } from "./native";
 import { useScreenshotSettings } from "../screenshot/useScreenshotSettings";
 import { placedPlugins, type PlacedPlugin } from "./placement.ts";
 import { usePlugins } from "./usePlugins";
+import { localizedKey } from "./api";
 
 /** The installed, switched-on plugins and the settings pages they declared. */
 export function usePlacedPlugins() {
@@ -24,5 +25,5 @@ export function usePlacedPlugins() {
 export function usePluginName() {
   const market: Readonly<Record<string, { name: string } | undefined>> = useTranslation().settings.plugins.market.items;
   const { locale } = useLocale();
-  return (plugin: PlacedPlugin) => market[plugin.id]?.name ?? plugin.external?.manifest.name[locale] ?? plugin.id;
+  return (plugin: PlacedPlugin) => market[plugin.id]?.name ?? plugin.external?.manifest.name[localizedKey(locale)] ?? plugin.id;
 }

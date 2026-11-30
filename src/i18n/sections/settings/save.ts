@@ -42,3 +42,18 @@ export const en: SettingsSaveText = {
   fileSyncDescription: "When on, editing today's Markdown file updates the island's todos and daily note.",
   fileSyncNeedsPath: "Save a folder path first to enable file sync.",
 };
+
+export const es: SettingsSaveText = {
+  title: "Dónde guardar",
+  folder: "Carpeta",
+  folderLabel: "Carpeta de Markdown para la lista de tareas",
+  folderPlaceholder: "D:/Todos",
+  saved: "Guardado",
+  save: "Guardar",
+  browse: "Elegir carpeta",
+  browseTitle: "Elegí una carpeta para la lista de tareas",
+  browseFailed: "No se pudo abrir el selector de carpetas",
+  fileSync: "Pasar los cambios del archivo a la isla",
+  fileSyncDescription: "Si está activado, al editar el archivo Markdown de hoy se actualizan los pendientes y la nota del día en la isla.",
+  fileSyncNeedsPath: "Guardá primero la ruta de una carpeta para activar la sincronización.",
+};

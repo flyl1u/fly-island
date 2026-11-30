@@ -18,3 +18,10 @@ export const en: SettingsResetAppearanceText = {
   confirm: "Reset",
   cancel: "Cancel",
 };
+
+export const es: SettingsResetAppearanceText = {
+  label: "Restablecer apariencia",
+  hint: "El tema, los colores, el texto, los tamaños, la muesca y la vista vuelven a lo predeterminado. Se conservan las opciones de pendientes, el escondido automático y los ajustes guardados.",
+  confirm: "Restablecer",
+  cancel: "Cancelar",
+};

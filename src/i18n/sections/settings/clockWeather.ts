@@ -42,3 +42,20 @@ export const en: ClockWeatherText = {
   conditions: { clear: "Clear", partlyCloudy: "Partly cloudy", cloudy: "Overcast", fog: "Fog", drizzle: "Drizzle",
     rain: "Rain", freezingRain: "Freezing rain", snow: "Snow", showers: "Rain showers", snowShowers: "Snow showers", thunderstorm: "Thunderstorm", unknown: "Weather" },
 };
+export const es: ClockWeatherText = {
+  showClock: "Mostrar la hora en la isla", showWeather: "Mostrar el clima en la isla", city: "Ciudad",
+  currentCity: (name) => `Actual: ${name}`, noCity: "Ninguna ciudad elegida", cityPlaceholder: "Buscar una ciudad", otherCityPlaceholder: "Buscar otra ciudad",
+  search: "Buscar", searching: "Buscando ciudades…",
+  noCities: "No se encontraron ciudades. Probá con otro nombre.", searchFailed: "La búsqueda de ciudades no está disponible. Intentalo más tarde.",
+  saveFailed: "No se pudo guardar la ciudad. Intentalo de nuevo.",
+  locate: "Ubicar", locating: "Ubicando…", locatedByIp: "Tu ciudad se ubicó por tu red. Si no es la correcta, por ejemplo si usás una VPN, buscá tu ciudad arriba.",
+  locationFailed: "No se pudo ubicar. Activá la ubicación de Windows en Configuración e intentalo de nuevo.", openLocationSettings: "Abrir ajustes de ubicación",
+  privacy: "Clima de Open-Meteo, se actualiza cada 30 minutos. La ubicación solo se lee cuando tocás Ubicar; la ubicación por red es aproximada.",
+  clockReplaced: "Reloj centrado se encarga de mostrar la hora; el clima sigue funcionando.",
+  weatherChecking: "Obteniendo el clima…", weatherOk: (temperature) => `Clima recibido: ${temperature}C`, weatherFailed: (reason) => `No se pudo obtener el clima; la isla vuelve a intentarlo pronto: ${reason}`,
+  locationDetail: (reason) => `Motivo: ${reason}`,
+  timeLabel: (time) => `Hora actual ${time}`,
+  weatherLabel: (city, condition, temperature) => `${city} · ${condition} · ${temperature}C`,
+  conditions: { clear: "Despejado", partlyCloudy: "Parcialmente nublado", cloudy: "Nublado", fog: "Niebla", drizzle: "Llovizna",
+    rain: "Lluvia", freezingRain: "Lluvia helada", snow: "Nieve", showers: "Chubascos", snowShowers: "Chubascos de nieve", thunderstorm: "Tormenta eléctrica", unknown: "Clima" },
+};
