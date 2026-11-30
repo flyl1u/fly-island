@@ -13,12 +13,14 @@ import "./calendar-marks/calendar-marks.css";
 export function TodoCalendar({
   today,
   dayTodos,
+  scheduledReminders = false,
   onAddTodoForDay,
   onDeleteScheduled,
 }: {
   today: string;
   dayTodos: Map<string, CalendarTodo[]>;
-  onAddTodoForDay: (title: string, date: string) => void;
+  scheduledReminders?: boolean;
+  onAddTodoForDay: (title: string, date: string, time?: string) => void;
   onDeleteScheduled: (id: string) => void;
 }) {
   const t = useTranslation();
@@ -26,6 +28,7 @@ export function TodoCalendar({
   const [month, setMonth] = useState(() => monthOf(today));
   const [selected, setSelected] = useState(today);
   const [draft, setDraft] = useState("");
+  const [time, setTime] = useState("");
   const grid = useMemo(() => getMonthGrid(month), [month]);
   const formats = useMemo(() => ({
     month: new Intl.DateTimeFormat(t.localeTag, { year: "numeric", month: "short" }),
@@ -45,11 +48,13 @@ export function TodoCalendar({
     if (date === selected) return;
     setSelected(date);
     setDraft("");
+    setTime("");
   };
   const add = () => {
     if (!draft.trim()) return;
-    onAddTodoForDay(draft, selected);
+    onAddTodoForDay(draft, selected, scheduledReminders ? time : undefined);
     setDraft("");
+    setTime("");
   };
 
   return (
@@ -127,8 +132,10 @@ export function TodoCalendar({
           selectedTodos.filter((todo) => todo.completed).length, selectedTodos.length,
         ) : undefined}
         composer={canAdd && (
-          <label className="todo-calendar__add">
-            <Plus size={13} strokeWidth={2.4} aria-hidden="true" />
+          <form className="todo-calendar__add" onSubmit={(event) => { event.preventDefault(); add(); }}>
+            <button type="submit" className="todo-form__submit" aria-label={t.notebook.addTodo}>
+              <Plus size={13} strokeWidth={2.4} aria-hidden="true" />
+            </button>
             <input
               value={draft}
               placeholder={t.notebook.addTodo}
@@ -142,7 +149,10 @@ export function TodoCalendar({
                 }
               }}
             />
-          </label>
+            {scheduledReminders && <input type="time" className="todo-reminder-time"
+              aria-label={t.notebook.reminderTime} title={t.notebook.reminderTime}
+              value={time} onChange={(event) => setTime(event.currentTarget.value)} />}
+          </form>
         )}
       >
         {selectedTodos.map((todo) => {

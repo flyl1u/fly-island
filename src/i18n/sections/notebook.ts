@@ -19,6 +19,8 @@ export type NotebookText = {
   clearDate: string;
   dateToday: string;
   dateTomorrow: string;
+  reminderTime: string;
+  reminderDue: (titles: string) => string;
   upcomingTab: string;
   showUpcoming: (count: number) => string;
   scheduledCount: (count: number) => string;
@@ -64,6 +66,8 @@ export const zhCN: NotebookText = {
   clearDate: "清除日期",
   dateToday: "今天",
   dateTomorrow: "明天",
+  reminderTime: "提醒时间（可选）",
+  reminderDue: (titles) => `待办提醒：${titles}`,
   upcomingTab: "已安排",
   showUpcoming: (count) => `查看 ${count} 项已安排的待办`,
   scheduledCount: (count) => `${count} 项已安排`,
@@ -105,6 +109,8 @@ export const en: NotebookText = {
   clearDate: "Clear date",
   dateToday: "Today",
   dateTomorrow: "Tomorrow",
+  reminderTime: "Reminder time (optional)",
+  reminderDue: (titles) => `Task reminder: ${titles}`,
   upcomingTab: "Upcoming",
   showUpcoming: (count) => `Show ${count} scheduled ${count === 1 ? "task" : "tasks"}`,
   scheduledCount: (count) => `${count} scheduled`,

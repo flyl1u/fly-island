@@ -1,6 +1,7 @@
 import type { ScheduledTodo, TodoArchive, TodoItem } from "./types";
 import { getLocalDateString } from "../../utils/date.ts";
 import { normalizeScheduledTodo, sortScheduledTodos } from "./schedule.ts";
+import { normalizeReminderAt } from "./scheduledReminder.ts";
 
 /**
  * Reads the stored text of each todo key into the current format. Pure: no
@@ -21,6 +22,7 @@ export function normalizeTodo(todo: Partial<TodoItem>): TodoItem {
     id: typeof todo.id === "string" && todo.id ? todo.id : createTodoId(),
     title: todo.title?.trim() ?? "",
     completed: Boolean(todo.completed),
+    ...normalizeReminderAt(todo.remindAt),
     createdAt: typeof todo.createdAt === "number" ? todo.createdAt : Date.now(),
   };
 }

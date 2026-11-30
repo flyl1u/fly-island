@@ -106,6 +106,7 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   gameNoticeSeconds: GAME_NOTICE_SECONDS.default,
   todoTimerReminder: false,
   todoTimerReminderSound: false,
+  scheduledTodoReminders: false,
   autoTuck: true,
   neverAutoTuck: false,
   // Off until chosen: the contributor's version defaulted on, which would tuck every user's island.
@@ -156,6 +157,7 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   gameDoNotDisturb: true,
   gameAutoTuck: false,
   ctrlWheelPages: false,
+  headerWheelPages: false,
   // Clipboard: keep the original four-row island height on first launch.
   clipboardVisibleRows: DEFAULT_CLIPBOARD_VISIBLE_ROWS,
   clipboardHoverPreview: false,

@@ -121,6 +121,34 @@
   grid-template-columns: 20px minmax(0, 1fr) auto;
 }
 
+.todo-form--dated:has(> .todo-reminder-time) {
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+}
+
+.todo-form__submit {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.todo-form input.todo-reminder-time,
+.todo-calendar__add input.todo-reminder-time {
+  width: auto;
+  max-width: 124px;
+  flex: 0 1 auto;
+  font-size: 12px;
+}
+
+.todo-reminder-banner {
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
 .todo-form input {
   width: 100%;
   min-width: 0;

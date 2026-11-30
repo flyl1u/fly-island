@@ -228,6 +228,7 @@ export function IslandApp() {
 
   useCtrlWheelPages({
     enabled: settings.ctrlWheelPages,
+    headerEnabled: settings.headerWheelPages,
     mode,
     page,
     pages: wheelPageOrder(settings.pageOrder, features, settings.clipboardDetached),

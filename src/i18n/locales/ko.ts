@@ -594,6 +594,8 @@ const ko: Translations = {
     clearDate: "날짜 지우기",
     dateToday: "오늘",
     dateTomorrow: "내일",
+    reminderTime: "알림 시간(선택 사항)",
+    reminderDue: (titles: string) => `할 일 알림: ${titles}`,
     upcomingTab: "예정",
     showUpcoming: (count) => `${count} 예정된 ${count === 1 ? "작업" : "작업"} 표시`,
     scheduledCount: (count) => `${count} 예정`,
@@ -1473,6 +1475,8 @@ const ko: Translations = {
       tuckLookHint: "자리잡은 섬의 모양은 모양 → 가장자리까지 밀어넣기 아래에 있습니다.",
       secondsUnit: "s",
       ctrlWheel: "Ctrl + 휠 페이지 전환",
+      headerWheel: "헤더에서 휠로 페이지 전환",
+      headerWheelHint: "열린 아일랜드의 헤더 위에서 휠을 돌려 페이지를 전환합니다. 콘텐츠 영역은 평소처럼 스크롤됩니다.",
       ctrlWheelHint: "열린 아일랜드에서 Ctrl을 누른 상태에서 마우스 휠을 돌리면 헤더 순서에 따라 이전 또는 다음 페이지로 이동합니다.",
     },
     lyrics: {
@@ -1772,6 +1776,8 @@ const ko: Translations = {
       dragToReorderDescription: "할 일 오른쪽 핸들을 잡고 위나 아래로 드래그하세요.",
       title: "작업",
       carryOverIncomplete: "끝나지 않은 작업을 다음 날로 가져가세요",
+      scheduledReminders: "예약한 할 일 알림",
+      scheduledRemindersDescription: "할 일을 추가할 때 알림 시간을 지정할 수 있습니다. 시간이 되면 소리가 나고 아일랜드가 보이면 할 일을 엽니다.",
       visibleRows: "보이는 행",
     },
     agent: {

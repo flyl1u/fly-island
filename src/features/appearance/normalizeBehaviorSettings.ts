@@ -31,6 +31,7 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
     gameNoticeSeconds: wholeSeconds(settings?.gameNoticeSeconds, GAME_NOTICE_SECONDS, GAME_NOTICE_SECONDS.default),
     todoTimerReminder: settings?.todoTimerReminder === true,
     todoTimerReminderSound: settings?.todoTimerReminderSound === true,
+    scheduledTodoReminders: settings?.scheduledTodoReminders === true,
     carryOverIncompleteTodos:
       typeof settings?.carryOverIncompleteTodos === "boolean"
         ? settings.carryOverIncompleteTodos
@@ -63,6 +64,7 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
     gameDoNotDisturb: settings?.gameDoNotDisturb !== false,
     // New in 3.2.6 and off unless switched on.
     ctrlWheelPages: settings?.ctrlWheelPages === true,
+    headerWheelPages: settings?.headerWheelPages === true,
     expandTrigger: settings?.expandTrigger === "hover" ? "hover" : "click",
     // Module switches: anything but an explicit false keeps the module on.
     todoEnabled: settings?.todoEnabled !== false,

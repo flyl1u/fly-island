@@ -49,6 +49,12 @@ export function ExpandRows({ settings, onSettingsChange }: RowsProps) {
         checked={settings.ctrlWheelPages}
         onChange={(ctrlWheelPages) => update({ ctrlWheelPages })}
       />
+      <SettingsToggleRow
+        title={expand.headerWheel}
+        description={expand.headerWheelHint}
+        checked={settings.headerWheelPages}
+        onChange={(headerWheelPages) => update({ headerWheelPages })}
+      />
     </>
   );
 }

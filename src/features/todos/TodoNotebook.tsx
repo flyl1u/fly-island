@@ -22,6 +22,8 @@ export function TodoNotebook({
   onDurationChange,
   todoTimerEnabled = false,
   timerReminder = false,
+  scheduledReminders = false,
+  reminderTitles = [],
   onListHeightChange,
   currentDate,
   pageMode,
@@ -58,6 +60,8 @@ export function TodoNotebook({
   todoTimerEnabled?: boolean;
   /** The setter also asks how long before the end to remind (todoTimerReminder). */
   timerReminder?: boolean;
+  scheduledReminders?: boolean;
+  reminderTitles?: string[];
   onListHeightChange?: (height: number) => void;
   currentDate: string;
   pageMode: TodoPageMode;
@@ -70,11 +74,11 @@ export function TodoNotebook({
   scheduledTodos: ScheduledTodo[];
   onDraftChange: (value: string) => void;
   onDraftDateChange: (date: string | null) => void;
-  onAddTodo: () => void;
+  onAddTodo: (time?: string) => void;
   onShowUpcoming: () => void;
   onShowCalendar: () => void;
   /** Adds to today's list, or schedules for a later day. */
-  onAddTodoForDay: (title: string, date: string) => void;
+  onAddTodoForDay: (title: string, date: string, time?: string) => void;
   onDeleteScheduledTodo: (id: string) => void;
   onToggleTodo: (id: string) => void;
   onUpdateTodo: (id: string, title: string) => void;
@@ -119,6 +123,8 @@ export function TodoNotebook({
           onDurationChange={onDurationChange}
           todoTimerEnabled={todoTimerEnabled}
           timerReminder={timerReminder}
+          scheduledReminders={scheduledReminders}
+          reminderTitles={reminderTitles}
           onListHeightChange={onListHeightChange}
           enableTodoReorder={enableTodoReorder}
           scrollStartRows={scrollStartRows}
@@ -143,11 +149,12 @@ export function TodoNotebook({
           onChange={(event) => onDailyNoteChange(event.currentTarget.value)}
         />
       ) : pageMode === "upcoming" ? (
-        <ScheduledTodoList todos={scheduledTodos} onDelete={onDeleteScheduledTodo} />
+        <ScheduledTodoList todos={scheduledTodos} onDelete={onDeleteScheduledTodo} showReminders={scheduledReminders} />
       ) : calendarTodos ? (
         <TodoCalendar
           today={currentDate}
           dayTodos={calendarTodos}
+          scheduledReminders={scheduledReminders}
           onAddTodoForDay={onAddTodoForDay}
           onDeleteScheduled={onDeleteScheduledTodo}
         />

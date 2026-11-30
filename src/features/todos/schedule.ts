@@ -1,5 +1,6 @@
 import { getLocalDateString } from "../../utils/date.ts";
 import type { ScheduledTodo, TodoItem } from "./types";
+import { normalizeReminderAt } from "./scheduledReminder.ts";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -33,7 +34,7 @@ export function splitDueTodos(todos: ScheduledTodo[], date: string) {
 
 /** Due scheduled todos as list items, earliest first at the top of the list. */
 export function toTodoItems(todos: ScheduledTodo[]): TodoItem[] {
-  return todos.map(({ id, title, createdAt }) => ({ id, title, completed: false, createdAt }));
+  return todos.map(({ id, title, createdAt, remindAt }) => ({ id, title, completed: false, createdAt, ...normalizeReminderAt(remindAt) }));
 }
 
 export function normalizeScheduledTodo(value: Partial<ScheduledTodo>): ScheduledTodo | null {
@@ -43,6 +44,7 @@ export function normalizeScheduledTodo(value: Partial<ScheduledTodo>): Scheduled
     id: value.id,
     title,
     date: value.date,
+    ...normalizeReminderAt(value.remindAt),
     createdAt: typeof value.createdAt === "number" ? value.createdAt : 0,
   };
 }

@@ -4,6 +4,7 @@ export type TodoItem = {
   id: string;
   title: string;
   completed: boolean;
+  remindAt?: number;
   createdAt: number;
   /** The update reminder, derived from the updater state and never stored. */
   kind?: "update";
@@ -16,6 +17,7 @@ export type ScheduledTodo = {
   /** Local date, YYYY-MM-DD. */
   date: string;
   createdAt: number;
+  remindAt?: number;
 };
 
 export type TodoArchive = {
