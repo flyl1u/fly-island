@@ -1,6 +1,6 @@
 import { useTranslation } from "../../i18n";
 import type { AgentProvider, AgentUsage } from "./api";
-import { isStale, percentLeft, quotaRings, usageLineCount, windowLabel, windowSummary, type AgentUsages } from "./usage";
+import { isStale, percentLeft, quotaRings, untilReset, usageLineCount, windowLabel, windowSummary, type AgentUsages } from "./usage";
 import { useAgentUsages } from "./useAgentUsages";
 import { DshProblemNote, DshQuotaRing } from "./DshQuotaRing";
 import { QuotaRings } from "./QuotaRings";
@@ -40,8 +40,13 @@ function AgentQuota({ provider, usage, now }: { provider: AgentProvider; usage: 
   const label = provider === "claudeCode" ? text.label : provider === "codex" ? text.codexLabel : AGENT_PROVIDER_LABELS[provider];
   const stale = isStale(usage, now);
   const ringWindows = [rings.outer, rings.inner].flatMap((window) => (window ? [windowSummary(windowLabel(usage, window, text), window, now, text)] : []));
-  const hint = (window: typeof rings.outer, fallback: string) => window
-    ? text.ringHint(window === usage.sevenDay ? text.weekly : windowLabel(usage, window, text), percentLeft(window)) : text.ringUnknown(fallback);
+  const hint = (window: typeof rings.outer, fallback: string) => {
+    if (!window) return text.ringUnknown(fallback);
+    const label = window === usage.sevenDay ? text.weekly : windowLabel(usage, window, text);
+    const remaining = text.ringHint(label, percentLeft(window));
+    const reset = untilReset(window.resetsAt, now);
+    return reset ? `${remaining} · ${text.resetsIn(reset)}` : remaining;
+  };
   return (
       <QuotaRingPair
         provider={provider}
@@ -55,7 +60,7 @@ function AgentQuota({ provider, usage, now }: { provider: AgentProvider; usage: 
 }
 
 /**
- * One agent's arcs and logo, in its colour. Each half is a keyboard-accessible hover target.
+ * One agent's arcs and logo, with a single keyboard-accessible hover target.
  */
 export function QuotaRingPair({
   provider,
