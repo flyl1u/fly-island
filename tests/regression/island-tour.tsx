@@ -106,9 +106,7 @@ mockIPC((command, payload) => {
     case "start_island_drag": windowDrags++; return null;
     case "get_island_top_attachment": return !query.has("detached");
     case "get_notification_capture_config": return { enabled: false, captureSound: "off", apps: [] };
-    case "get_captured_notifications":
-    case "get_notification_history":
-    case "list_notification_app_entries": return [];
+    case "get_captured_notifications": case "get_notification_history": case "list_notification_app_entries": return [];
     case "set_qq_notifications_enabled":
     case "get_qq_notification_state": return { revision: ++revision, enabled: true, status: "listening", items: empty ? [] : TOUR_QQ_ITEMS, error: null };
     case "set_wechat_reminders_enabled": return { revision: ++revision, enabled: true, status: "listening", pending: false, lastAttentionAt: null, error: null, previewEnabled: false, previewStatus: "off", hideMinimizedTaskbar: false, messages: [] };
