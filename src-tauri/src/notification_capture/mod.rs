@@ -288,8 +288,9 @@ pub async fn set_notification_capture_config(
         state.seen.clear();
     }
     state.config = config;
+    let apps = state.config.apps.clone();
     for item in state.items.iter_mut() {
-        if let Some(rule) = state.config.apps.iter().find(|a| a.app_id.eq_ignore_ascii_case(&item.app_id)) {
+        if let Some(rule) = apps.iter().find(|a| a.app_id.eq_ignore_ascii_case(&item.app_id)) {
             let text = format!("{} {}", item.title, item.body).to_lowercase();
             item.filtered = rule.keywords.iter().any(|k| !k.trim().is_empty() && text.contains(&k.to_lowercase()));
         }
