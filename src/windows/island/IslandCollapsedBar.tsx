@@ -32,6 +32,7 @@ import { CollapsedClock, CollapsedWeather, useClockWeather, useCurrentWeather } 
 import { CollapsedCenteredClock, useCenteredClock } from "../../features/centered-clock";
 import { useTranslation } from "../../i18n";
 import { TodoCountdown } from "../../features/todos/TodoCountdown";
+import { CollapsedCountdown, useWorkCountdown } from "../../features/off-work-countdown";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import { isTodoTimerEndingSoon, type TodoTimer } from "../../features/todos/timer";
 import { CollapsedTodoContent, type TodoRotationDisplay } from "./CollapsedTodoContent";
@@ -144,6 +145,7 @@ export function IslandCollapsedBar({
   onTuck,
 }: IslandCollapsedBarProps) {
   const t = useTranslation();
+  const offWork = useWorkCountdown();
   const clockWeather = useClockWeather();
   const centeredClock = useCenteredClock();
   const centeredClockVisible = centeredClock.installed && collapsedItem === "centeredClock" && !preview && !quotaAlert && !batteryAlert;
@@ -247,6 +249,9 @@ export function IslandCollapsedBar({
             {quotaAlert ? (
               <QuotaAlertPopup alert={quotaAlert} />
             ) : batteryAlert ? <BatteryAlertPopup alert={batteryAlert} /> : <>
+            {contentKey === "idle" && offWork.installed && (
+              <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />
+            )}
             {showCollapsedText && brandText !== null && collapsedItem !== "centeredClock" && (
               <span className="island__brand">{brandText}</span>
             )}

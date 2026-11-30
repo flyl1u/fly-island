@@ -26,6 +26,7 @@ import { MusicPlayerPanel } from "../../features/media/MusicPlayerPanel";
 import type { useMediaState } from "../../features/media/useMediaState";
 import { DeviceDashboard } from "../../features/device-battery/DeviceDashboard";
 import { EyeCareIslandPanel } from "../../features/eye-care/EyeCareIslandPanel";
+import { OffWorkCountdownPanel } from "../../features/off-work-countdown";
 import { PluginPanel } from "../../features/plugins/PluginPanel";
 import { FileShelfPanel } from "../../features/file-shelf/FileShelfPanel";
 import type { useFileShelf } from "../../features/file-shelf/useFileShelf";
@@ -166,6 +167,7 @@ export function IslandPages({
         : page === "plugin:eye-care"
           ? isPageEnabled(page, features) && <EyeCareIslandPanel />
           : isPluginPage(page) && <PluginPanel key={page} pluginId={pluginIdOfPage(page)} />}
+      {page === "offWorkCountdown" && <OffWorkCountdownPanel />}
       {page === "todo" && (
         <TodoNotebook
           {...notebookProps}

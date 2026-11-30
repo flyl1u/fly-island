@@ -1,0 +1,15 @@
+.off-work-countdown-settings__dates {
+  width: 100%;
+  min-height: 56px;
+  resize: vertical;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.off-work-countdown-settings__status {
+  margin: 4px 0 0;
+  color: var(--text-3);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  line-height: 15px;
+  overflow-wrap: anywhere;
+}

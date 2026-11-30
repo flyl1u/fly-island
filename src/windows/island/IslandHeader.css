@@ -188,6 +188,11 @@
   --dot-glow: rgba(143, 217, 168, 0.46);
 }
 
+.dot-button--offWorkCountdown {
+  --dot-color: #f0a35e;
+  --dot-glow: rgba(240, 163, 94, 0.46);
+}
+
 .dot-button--messages {
   --dot-color: #e58ee2;
   --dot-glow: rgba(229, 142, 226, 0.44);

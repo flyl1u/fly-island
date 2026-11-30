@@ -6,6 +6,7 @@ mod clipboard_window;
 mod config_transfer;
 mod file_icons;
 mod file_shelf;
+mod holidays;
 mod island;
 mod lyrics;
 mod media_control;
@@ -180,6 +181,7 @@ pub fn run() {
             ; config_transfer
             ; weather
             ; screenshot
+            ; holidays
         ))
         .build(context)
         .map(|app| {

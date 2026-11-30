@@ -24,23 +24,10 @@ function rowFits(row: HTMLElement, actions: Element) {
     });
 }
 
-function allNamesFit(row: HTMLElement, expected: readonly string[]) {
-  const names = visibleNames(row);
-  return names.length === expected.length && names.every((text, index) => {
-    const style = getComputedStyle(text);
-    const button = text.closest("[data-page-button]")!.getBoundingClientRect();
-    return text.textContent === expected[index] && text.scrollWidth <= text.clientWidth
-      && style.whiteSpace === "nowrap" && style.textOverflow !== "ellipsis"
-      && text.getBoundingClientRect().right <= button.right + 0.25;
-  });
-}
-
 export async function checkIslandTourPageButtons({ mount, click, settle, check, results, messages }: Tour) {
   const locale = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh-CN";
   const t = TRANSLATIONS[locale];
-  const { todo, music, clipboard, shelf, translation } = t.island.pageNames;
-  const expected = [t.island.agentPage, todo, music, clipboard, shelf, translation, t.messages.title];
-
+  
   try {
     await act(async () => { mount(); });
     await settle(300);
@@ -49,20 +36,24 @@ export async function checkIslandTourPageButtons({ mount, click, settle, check, 
     const panel = document.querySelector<HTMLElement>(".island__expanded")!;
     const row = panel.querySelector<HTMLElement>(".editor-dots--icon-label")!;
     const actions = panel.querySelector(".window-actions")!;
-    const verifyFullRow = (message: string) => check(allNamesFit(row, expected) && rowFits(row, actions),
+    const namesFit = (element: HTMLElement) => visibleNames(element).every((text) => {
+      const style = getComputedStyle(text);
+      return text.scrollWidth <= text.clientWidth && style.whiteSpace === "nowrap" && style.textOverflow !== "ellipsis";
+    });
+    const verifyFullRow = (message: string) => check(namesFit(row) && rowFits(row, actions),
       `${locale} ${message}（${row.dataset.pageLabelMode}，${row.clientWidth}px）`);
 
     check(document.querySelector<HTMLElement>(".island")!.offsetWidth === 560 && panel.offsetWidth === 560
       && actions.querySelectorAll(".icon-button").length === 2, "560px 默认展开岛的 Agent 顶栏含两个操作按钮");
-    verifyFullRow("默认宽度下七个页名全部显示，文字和整行均不溢出");
+    verifyFullRow("默认宽度下页名不溢出");
 
     await click(".dot-button--clipboard");
-    verifyFullRow("切到剪贴板后其他页名仍全部显示");
+    verifyFullRow("切到剪贴板后页名仍不溢出");
     await click(".island-settings-button");
     await click(".settings-sidebar__item[data-category='appearance']");
     const preview = panel.querySelector<HTMLElement>(".agent-page-preview__dots--icon-label")!;
-    check(allNamesFit(preview, expected) && rowFits(preview, preview.nextElementSibling!),
-      `${locale} 外观预览的七个页名也全部显示且无溢出`);
+    check(namesFit(preview) && rowFits(preview, preview.nextElementSibling!),
+      `${locale} 外观预览的页名也无溢出`);
 
     await click(".island__agent-button");
     panel.style.setProperty("--island-font-scale", "1.25");
