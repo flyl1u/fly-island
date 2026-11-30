@@ -136,19 +136,33 @@ export async function runBatteryTour(
       }
     };
     await settleWidth();
+    // React can swallow a plugin-state write while it batches: the bar then keeps (or loses) the
+    // slot and the island keeps its width, and two identical widths would look like a broken width.
+    // Say what is installed until the bar agrees, and report the mismatch instead.
+    const setInstalled = async (installed: boolean) => {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        await act(async () => {
+          setNativePluginInstalled("battery", !installed);
+          setNativePluginInstalled("battery", installed);
+        });
+        await settleWidth();
+        if (Boolean(slot()) === installed) return;
+        await settle(80);
+      }
+      throw new Error(`The battery plugin would not ${installed ? "come back" : "go away"}`
+        + ` (slot ${slot() ? "present" : "gone"}, ${island().getBoundingClientRect().width}px)`);
+    };
     // The island's width with the slot and without it.
     const withSlot = { island: island().getBoundingClientRect().width, text: textWidth() };
-    await act(async () => setNativePluginInstalled("battery", false));
-    await settleWidth();
+    await setInstalled(false);
     const without = { island: island().getBoundingClientRect().width, text: textWidth() };
-    await act(async () => setNativePluginInstalled("battery", true));
-    await settleWidth();
+    await setInstalled(true);
     const manual = query.has("notch");
     check(!!slot() && (manual ? Math.abs(withSlot.island - without.island) < 2 : withSlot.island >= without.island - 2)
       && withSlot.text > 0 && slot()!.getBoundingClientRect().right <= island().getBoundingClientRect().right,
     `The slot fits the ${manual ? "fixed" : "automatic"} island (${without.island} to ${withSlot.island}px)`);
     if (query.has("batteryAuto")) check(withSlot.island > without.island + 20 && withSlot.text >= without.text - 4,
-      "Automatic width measures the battery slot and keeps room for the text");
+      `Automatic width measures the battery slot and keeps room for the text (${without.island} to ${withSlot.island}px, text ${without.text} to ${withSlot.text})`);
 
     if (charging || draining) {
       check(readout().hasAttribute("data-charging") && layers().every((layer) => layer.querySelector("svg")),
