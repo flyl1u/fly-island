@@ -1,0 +1,10 @@
+.nh-panel { display: grid; gap: 8px; padding: 12px 14px; min-width: 0; }
+.nh-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nh-panel__title { color: var(--color-text); font-size: calc(13px * var(--island-font-scale, 1)); font-weight: 600; }
+.nh-panel__empty { margin: 0; padding: 12px 0; color: var(--color-text-subtle); font-size: calc(12px * var(--island-font-scale, 1)); }
+.nh-panel__list { display: grid; gap: 6px; overflow-y: auto; max-height: 320px; min-width: 0; }
+.nh-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 8px 10px; background: var(--color-white-a04); border-radius: var(--corner-md); }
+.nh-row__text { display: grid; gap: 2px; min-width: 0; }
+.nh-row__title { color: var(--color-text); font-size: calc(13px * var(--island-font-scale, 1)); overflow-wrap: anywhere; }
+.nh-row__meta { color: var(--color-text-subtle); font-size: calc(11px * var(--island-font-scale, 1)); }
+.nh-row__body { color: var(--color-text-muted); font-size: calc(12px * var(--island-font-scale, 1)); overflow-wrap: anywhere; }

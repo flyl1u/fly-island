@@ -27,7 +27,7 @@ function rowFits(row: HTMLElement, actions: Element) {
 export async function checkIslandTourPageButtons({ mount, click, settle, check, results, messages }: Tour) {
   const locale = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh-CN";
   const t = TRANSLATIONS[locale];
-  
+
   try {
     await act(async () => { mount(); });
     await settle(300);
@@ -44,7 +44,7 @@ export async function checkIslandTourPageButtons({ mount, click, settle, check, 
       `${locale} ${message}（${row.dataset.pageLabelMode}，${row.clientWidth}px）`);
 
     check(document.querySelector<HTMLElement>(".island")!.offsetWidth === 560 && panel.offsetWidth === 560
-      && actions.querySelectorAll(".icon-button").length === 2, "560px 默认展开岛的 Agent 顶栏含两个操作按钮");
+      && actions.querySelectorAll(".icon-button").length === 3, "560px 默认展开岛的 Agent 顶栏含三个操作按钮");
     verifyFullRow("默认宽度下页名不溢出");
 
     await click(".dot-button--clipboard");

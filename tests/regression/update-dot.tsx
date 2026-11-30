@@ -64,7 +64,9 @@ function Fixture() {
       pageButtonStyle={style} onPageOrderChange={changeOrder} showTitle={false} isDetached={false} agentVisualState="idle"
       agentStatusLabel="Agent" qqNotificationCount={2} wechatPending={false} officePending={null} onPageChange={changePage} onCollapse={() => changeExpanded(false)}
       onOpenSettings={() => {}} onOpenMessages={() => changePage("qq")} onOpenTranslator={() => changePage("translation")} onResetPosition={() => {}}
-      minimizesToTray={false} onMinimize={() => {}} />
+      minimizesToTray={false} onMinimize={() => {}}
+        pinned={false}
+        onTogglePin={() => {}} />
     {page === "todo" && visibleTodo && <div className="todo-item"><span /><span>检测到新版本</span><UpdateTodoAction /></div>}
   </>;
 }
@@ -146,7 +148,7 @@ async function checkPageButtonLabels() {
   await resize(244);
   check(row().dataset.pageLabelMode === "icons" && visible().length === 0 && fits()
     && buttons().every((button) => button.querySelector("svg") && button.getAttribute("aria-label") && button.dataset.tip),
-    "The narrowest header fits all the icons and keeps their accessible names and tooltips");
+    `The narrowest header fits all the icons and keeps their accessible names and tooltips (${row().dataset.pageLabelMode}, ${visible().length} labels, fit=${fits()})`);
   await resize(800);
   check(row().dataset.pageLabelMode === "all" && visible().length === 7 && fits(),
     "Widening the header restores all page names");

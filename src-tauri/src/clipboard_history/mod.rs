@@ -3,6 +3,7 @@
 pub(crate) mod file_icon;
 mod hotkey;
 mod image_access;
+mod smart_slice;
 mod location;
 mod selection;
 mod service;
@@ -64,6 +65,10 @@ pub struct ClipboardHistorySettings {
     shortcut: String,
     #[serde(default = "default_true")]
     shortcut_enabled: bool,
+    #[serde(default = "default_true")]
+    pub(crate) smart_slice: bool,
+    #[serde(default = "default_smart_slice_height")]
+    pub(crate) smart_slice_max_height: u32,
 }
 
 impl Default for ClipboardHistorySettings {
@@ -74,12 +79,15 @@ impl Default for ClipboardHistorySettings {
             max_items: DEFAULT_MAX_ITEMS,
             shortcut: default_clipboard_shortcut(),
             shortcut_enabled: true,
+            smart_slice: true,
+            smart_slice_max_height: default_smart_slice_height(),
         }
     }
 }
 
 impl ClipboardHistorySettings {
     fn normalized(mut self) -> Self {
+        self.smart_slice_max_height = self.smart_slice_max_height.clamp(200, 20_000);
         self.max_items = self.max_items.clamp(MIN_MAX_ITEMS, MAX_MAX_ITEMS);
         // The default parses to its own label (see hotkey tests), so falling back
         // to the constant matches falling back to its parsed binding.
@@ -100,6 +108,8 @@ pub(crate) struct ShortcutBinding {
 fn default_true() -> bool {
     true
 }
+
+fn default_smart_slice_height() -> u32 { 2000 }
 
 fn default_clipboard_shortcut() -> String {
     DEFAULT_SHORTCUT.to_string()
@@ -241,6 +251,24 @@ pub async fn set_clipboard_storage_directory(directory: String) -> Result<Clipbo
     service()?.move_storage(&directory)
 }
 
+/// Native OLE drag of a history item's real files (image or files), so any target
+/// (Explorer, browser, chat) accepts them instead of a blocked web navigation.
+#[tauri::command]
+pub async fn start_clipboard_item_drag(window: tauri::WebviewWindow, id: String) -> Result<bool, String> {
+    let paths = service()?.drag_paths(&id)?;
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let target = window.clone();
+    window.run_on_main_thread(move || {
+        let result = target.hwnd().map_err(|error| error.to_string())
+            .and_then(|hwnd| crate::win32::ole::drag_files(hwnd, &paths));
+        let _ = sender.send(result);
+    }).map_err(|error| format!("Failed to start the drag: {error}"))?;
+    let outcome = tauri::async_runtime::spawn_blocking(move || receiver.recv())
+        .await.map_err(|error| error.to_string())?
+        .map_err(|_| "The drag ended unexpectedly.".to_string())??;
+    Ok(outcome != crate::win32::ole::DragOutcome::None)
+}
+
 #[tauri::command]
 pub async fn read_clipboard_history_image(id: String) -> Result<String, String> {
     service()?.read_image(&id)
@@ -331,6 +359,7 @@ macro_rules! tauri_commands {
             crate::clipboard_history::clear_clipboard_history,
             crate::clipboard_history::delete_clipboard_history_items,
             crate::clipboard_history::read_clipboard_history_image,
+            crate::clipboard_history::start_clipboard_item_drag,
             crate::clipboard_history::get_clipboard_storage_directory,
             crate::clipboard_history::set_clipboard_storage_directory,
             crate::clipboard_history::read_clipboard_history_thumbnail,

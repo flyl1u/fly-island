@@ -162,6 +162,10 @@ export function installDemoMocks(data: DemoContent) {
       case "get_foreground_fullscreen": return { active: false, onIslandMonitor: false };
       case "set_island_interaction": return "disabled";
       case "get_island_top_attachment": return true;
+      case "get_notification_capture_config": return { enabled: false, captureSound: "off", apps: [] };
+      case "get_captured_notifications":
+      case "get_notification_history":
+      case "list_notification_app_entries": return [];
       case "get_qq_notification_state":
       case "set_qq_notifications_enabled":
       case "request_qq_notification_access": return command === "request_qq_notification_access" ? "allowed" : qq();

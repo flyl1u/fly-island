@@ -56,7 +56,7 @@ export type CollapsedItem = "agent" | "lyrics" | "todo" | "centeredClock";
  */
 export type CollapsedSlot = "pulse" | "text" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery";
 /** The page dots in the expanded island's header, which the user can drag into any order. */
-export type PageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown";
+export type PageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history";
 
 export type IslandSettings = BatteryPreferences & {
   topEdgeLayoutVersion: 1;
@@ -180,6 +180,7 @@ export type IslandSettings = BatteryPreferences & {
   autoTuck: boolean;
   /** Only the minus button or a right click tucks the island: no automatic tucking of any kind. */
   neverAutoTuck: boolean;
+  islandPinned: boolean;
   /** Tuck to the edge while a browser is foregrounded on the island's monitor. */
   browserAutoTuck: boolean;
   /** Seconds the pointer must stay on the tucked island while a browser is foregrounded. */

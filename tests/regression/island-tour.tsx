@@ -105,6 +105,10 @@ mockIPC((command, payload) => {
     case "set_island_interaction": interaction = args; return "disabled";
     case "start_island_drag": windowDrags++; return null;
     case "get_island_top_attachment": return !query.has("detached");
+    case "get_notification_capture_config": return { enabled: false, captureSound: "off", apps: [] };
+    case "get_captured_notifications":
+    case "get_notification_history":
+    case "list_notification_app_entries": return [];
     case "set_qq_notifications_enabled":
     case "get_qq_notification_state": return { revision: ++revision, enabled: true, status: "listening", items: empty ? [] : TOUR_QQ_ITEMS, error: null };
     case "set_wechat_reminders_enabled": return { revision: ++revision, enabled: true, status: "listening", pending: false, lastAttentionAt: null, error: null, previewEnabled: false, previewStatus: "off", hideMinimizedTaskbar: false, messages: [] };
@@ -247,7 +251,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     };
     await drag(".dot-button--todo", ".dot-button--clipboard");
     const savedOrder = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").pageOrder as string[] | undefined;
-    check(dotOrder().join() === "music,clipboard,todo,shelf,translation" && savedOrder?.join() === "music,clipboard,todo,shelf,translation,battery,offWorkCountdown" && island().className === pageBefore,
+    check(dotOrder().join() === "music,clipboard,todo,shelf,translation" && savedOrder?.join() === "music,clipboard,todo,shelf,translation,battery,offWorkCountdown,history" && island().className === pageBefore,
       `拖动页面圆点可以调整顺序并保存，拖完不切页（${dotOrder().join()}）`);
     await drag(".dot-button--todo", ".dot-button--music");
     check(dotOrder()[0] === "todo", "圆点可以拖回原来的位置");
@@ -338,7 +342,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     await click('[aria-label="页面按钮"] button:nth-child(2)');
     const savedStyle = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").pageButtonStyle;
     check(document.querySelectorAll(".dot-button--icon svg, .island__agent-button svg.lucide-bot").length === 7 &&
-      document.querySelectorAll(".agent-page-preview__dots svg").length === 6 && savedStyle === "icon", "七个入口切换为图标，外观预览和保存同步");
+      document.querySelectorAll(".agent-page-preview__dots svg").length === 7 && savedStyle === "icon", "七个入口切换为图标，外观预览和保存同步");
     await click('[aria-label="页面按钮"] button:first-child');
     const priority = () => [...document.querySelectorAll<HTMLElement>(".reorder-list__item")].map((item) => item.dataset.reorderId);
     check(priority().join() === (query.has("centeredClock") ? "centeredClock,agent,lyrics,todo" : "agent,lyrics,todo"), `外观页列出优先级（${priority().join()}；安装=${localStorage.getItem("fly-island-native-plugins")}）`);

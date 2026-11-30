@@ -42,6 +42,28 @@ pub(super) fn read_image(directory: &Path, stored_path: &str) -> Result<String, 
     ))
 }
 
+/// Real on-disk paths of an item for a native file drag (files first, else the stored image).
+pub(super) fn drag_paths_for(
+    directory: &Path,
+    items: &[super::ClipboardHistoryItem],
+    id: &str,
+) -> Result<Vec<String>, String> {
+    let item = items
+        .iter()
+        .find(|item| item.id == id)
+        .ok_or("Clipboard item was not found.")?;
+    let mut paths = item.files.clone().unwrap_or_default();
+    if let Some(image) = &item.image {
+        let path = managed_path(directory, &image.original_path)?;
+        return Ok(vec![path.to_string_lossy().into_owned()]);
+    }
+    paths.retain(|p| Path::new(p).exists());
+    if paths.is_empty() {
+        return Err("This clipboard item has no file to drag.".into());
+    }
+    Ok(paths)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

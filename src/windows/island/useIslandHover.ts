@@ -32,7 +32,9 @@ export function useIslandHover({ settings, navigation, quiet, browserOnIslandMon
     () => openEnabledPage(namesAgent ? "agents" : page, "hover"),
     [namesAgent, openEnabledPage, page],
   );
-  const collapseOnHoverLeave = useCallback(() => collapseIsland("hover_leave"), [collapseIsland]);
+  const collapseOnHoverLeave = useCallback(() => {
+    if (!settings.islandPinned) collapseIsland("hover_leave");
+  }, [collapseIsland, settings.islandPinned]);
   useHoverExpand({
     enabled: settings.expandTrigger === "hover" && !quiet,
     delayMs: settings.hoverExpandDelayMs,

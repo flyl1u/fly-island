@@ -251,12 +251,14 @@ impl ClipboardHistoryService {
         self.emit_changed();
         Ok(snapshot)
     }
-
+    pub(super) fn drag_paths(&self, id: &str) -> Result<Vec<String>, String> {
+        let state = self.state.lock().map_err(|error| error.to_string())?;
+        super::image_access::drag_paths_for(&self.image_dir(), &state.items, id)
+    }
     pub(super) fn read_image(&self, id: &str) -> Result<String, String> {
         let path = self.image_field(id, |image| image.original_path.clone())?;
         super::image_access::read_image(&self.image_dir(), &path)
     }
-
     /// The list's thumbnail, read on demand; one older history kept inline is returned as is.
     pub(super) fn read_thumbnail(&self, id: &str) -> Result<String, String> {
         let (path, inline) = self.image_field(id, |image| (image.thumbnail_path.clone(), image.thumbnail_data_url.clone()))?;
@@ -304,7 +306,6 @@ impl ClipboardHistoryService {
             eprintln!("failed to store clipboard history item: {error}");
         }
     }
-
     fn insert_capture(&self, capture: ClipboardCapture) -> Result<(), String> {
         let now = current_unix_millis();
         let hash = capture.hash().to_string();
@@ -332,7 +333,7 @@ impl ClipboardHistoryService {
             self.emit_changed();
             return Ok(());
         }
-
+        let mut extra: Vec<ClipboardHistoryItem> = Vec::new();
         let item = match capture {
             ClipboardCapture::Text {
                 hash,
@@ -372,7 +373,18 @@ impl ClipboardHistoryService {
                 rgba,
                 files,
             } => {
-                let image = self.persist_image(&hash, width, height, rgba)?;
+                let pixels = RgbaImage::from_raw(width as u32, height as u32, rgba)
+                    .ok_or_else(|| "Clipboard image data is invalid.".to_string())?;
+                let image = self.persist_image(&hash, &pixels)?;
+                if state.settings.smart_slice && height > state.settings.smart_slice_max_height as usize {
+                    let slices = super::smart_slice::SliceLimits {
+                        max_height: state.settings.smart_slice_max_height,
+                        max_items: state.settings.max_items.saturating_sub(1),
+                    };
+                    extra = super::smart_slice::slice_items(&pixels, &hash, slices, now, |key, segment| {
+                        self.persist_image(key, segment).ok()
+                    });
+                }
                 ClipboardHistoryItem {
                     id: create_item_id(now, &hash),
                     kind: ClipboardHistoryItemKind::Image,
@@ -381,15 +393,15 @@ impl ClipboardHistoryService {
                     copied_at: now,
                     favorite: false,
                     note: String::new(),
-                    preview: format!("{width} x {height} image"),
+                    preview: format!("{width} × {height}"),
                     text: None,
                     image: Some(image),
                     files,
                 }
             }
         };
-
         state.items.insert(0, item);
+        for (i, ex) in extra.into_iter().enumerate() { state.items.insert(1 + i, ex); }
         self.enforce_limit_locked(&mut state);
         self.persist_locked(&state)?;
         drop(state);
@@ -397,23 +409,18 @@ impl ClipboardHistoryService {
         self.emit_changed();
         Ok(())
     }
-
     fn persist_image(
         &self,
         hash: &str,
-        width: usize,
-        height: usize,
-        rgba: Vec<u8>,
+        pixels: &RgbaImage,
     ) -> Result<ClipboardHistoryImage, String> {
-        let rgba_image = RgbaImage::from_raw(width as u32, height as u32, rgba)
-            .ok_or_else(|| "Clipboard image data is invalid.".to_string())?;
-        let original_bytes = encode_png(&rgba_image)?;
+        let original_bytes = encode_png(pixels)?;
 
         if original_bytes.len() > MAX_IMAGE_PNG_BYTES {
             return Err("Clipboard image is larger than the history limit.".to_string());
         }
 
-        let thumbnail = make_thumbnail(&rgba_image);
+        let thumbnail = make_thumbnail(pixels);
         let thumbnail_bytes = encode_png(&thumbnail)?;
         let safe_hash = hash.chars().take(24).collect::<String>();
         let image_dir = self.image_dir();
@@ -426,8 +433,8 @@ impl ClipboardHistoryService {
             .map_err(|error| format!("Failed to write clipboard image thumbnail: {error}"))?;
 
         Ok(ClipboardHistoryImage {
-            width,
-            height,
+            width: pixels.width() as usize,
+            height: pixels.height() as usize,
             byte_size: original_bytes.len() as u64,
             original_path: original_path.to_string_lossy().to_string(),
             thumbnail_path: thumbnail_path.to_string_lossy().to_string(),

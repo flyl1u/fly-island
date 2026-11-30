@@ -29,6 +29,7 @@ import { EyeCareIslandPanel } from "../../features/eye-care/EyeCareIslandPanel";
 import { OffWorkCountdownPanel } from "../../features/off-work-countdown";
 import { PluginPanel } from "../../features/plugins/PluginPanel";
 import { FileShelfPanel } from "../../features/file-shelf/FileShelfPanel";
+import { NotificationHistoryPanel } from "../../features/notification-capture/NotificationHistoryPanel";
 import type { useFileShelf } from "../../features/file-shelf/useFileShelf";
 import { getTodoScrollStartRows } from "./layout";
 import { isPageEnabled, isPluginPage, pluginIdOfPage } from "./features";
@@ -115,6 +116,7 @@ export function IslandPages({
   } = clipboard;
   return (
     <>
+      {page === "history" && <NotificationHistoryPanel />}
       {page === "settings" && (
         <div className="island-settings">
           <SettingsPanel

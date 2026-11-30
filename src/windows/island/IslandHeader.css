@@ -47,6 +47,7 @@
 }
 
 .island__header--icon-label {
+  container-type: inline-size;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-xs);
   margin-inline: -10px;
@@ -54,6 +55,21 @@
 
 .island__header--icon-label .window-actions {
   gap: calc(var(--space-xs) / 2);
+}
+
+@container (max-width: 300px) {
+  .island__header--icon-label .window-actions {
+    gap: 0;
+  }
+
+  .island__header--icon-label .window-actions > .icon-button {
+    width: 24px;
+  }
+}
+
+.island__header .island-pin-button--active {
+  color: var(--color-fg-strong);
+  background: var(--color-white-a16);
 }
 
 .island__title {
@@ -193,6 +209,7 @@
   --dot-glow: rgba(240, 163, 94, 0.46);
 }
 
+.dot-button--history,
 .dot-button--messages {
   --dot-color: #e58ee2;
   --dot-glow: rgba(229, 142, 226, 0.44);

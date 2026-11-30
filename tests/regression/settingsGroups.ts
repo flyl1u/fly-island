@@ -92,7 +92,7 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
     check(titles(rowsOf(panel, "任务")).join() === "自动将未完成任务写入下一天,拖动调整顺序,一次显示几条", "Todos: the list options share a group");
     check(titles(rowsOf(panel, "番茄钟")).join() === "启用番茄钟", "Todos: the focus timer has its own group (reminders hidden while it is off)");
   } else if (category === "clipboard") {
-    check(titles(rowsOf(panel, "记录内容")).join() === "记录图片,最多保存几条", "Clipboard: what is recorded comes first");
+    check(titles(rowsOf(panel, "记录内容")).join() === "记录图片,超长图片自动智能切图,切图触发高度(px),最多保存几条", "Clipboard: what is recorded comes first");
     check(titles(rowsOf(panel, "显示与窗口"))[0] === "一次显示几条", "Clipboard: how the list shows is its own group");
   } else {
     check(titles(rowsOf(panel, "主题")).join() === "配色,质感,不透明度", "Appearance: the theme holds scheme, material and opacity");

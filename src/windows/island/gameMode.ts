@@ -6,6 +6,7 @@ export type GameModeSettings = {
   gameAutoTuck: boolean;
   /** Never tuck by itself: game mode then only holds the island quiet, it does not tuck it. */
   neverAutoTuck?: boolean;
+  islandPinned?: boolean;
   /** Tuck while a recognized browser is foregrounded on the island's monitor. */
   browserAutoTuck: boolean;
 };
@@ -23,7 +24,7 @@ export type GameModeEffects = {
 };
 
 function tuckSettings(settings: GameModeSettings) {
-  return { neverAutoTuck: settings.neverAutoTuck === true, autoTuck: true, gameAutoTuck: settings.gameAutoTuck, browserAutoTuck: settings.browserAutoTuck };
+  return { neverAutoTuck: settings.neverAutoTuck === true, islandPinned: settings.islandPinned, autoTuck: true, gameAutoTuck: settings.gameAutoTuck, browserAutoTuck: settings.browserAutoTuck };
 }
 
 /**

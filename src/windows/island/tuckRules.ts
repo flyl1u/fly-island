@@ -43,6 +43,7 @@ export type AutoTuckReason = "idle_timer" | "game_mode" | "browser";
 
 export type AutoTuckSettings = {
   neverAutoTuck: boolean;
+  islandPinned?: boolean;
   autoTuck: boolean;
   gameAutoTuck: boolean;
   browserAutoTuck?: boolean;
@@ -54,7 +55,7 @@ export type AutoTuckSettings = {
  * its own setting.
  */
 export function canAutoTuck(settings: AutoTuckSettings, reason: AutoTuckReason): boolean {
-  if (settings.neverAutoTuck) return false;
+  if (settings.neverAutoTuck || settings.islandPinned) return false;
   switch (reason) {
     case "idle_timer": return settings.autoTuck;
     case "game_mode": return settings.gameAutoTuck;

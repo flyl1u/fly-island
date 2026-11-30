@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Check, ClipboardList, Copy, FileText, ImageIcon, Star, Trash2 } from "lucide-react";
 import { clipboardItemKind } from "./kind";
 import { useTranslation } from "../../i18n";
@@ -5,6 +6,8 @@ import type { ClipboardHistoryItem } from "./api";
 import { ClipboardItemNote } from "./ClipboardItemNote";
 import { useClipboardFileIcon } from "./useClipboardFileIcon";
 import { useClipboardThumbnail } from "./useClipboardThumbnail";
+import { startClipboardItemDrag } from "./api";
+
 import "./ClipboardHistoryItemRow.css";
 
 export function ClipboardHistoryItemRow({
@@ -51,22 +54,38 @@ export function ClipboardHistoryItemRow({
   onHoverLeave?: () => void;
 }) {
   const t = useTranslation();
+  const dragPress = useRef<{ x: number; y: number } | null>(null);
   const itemKind = clipboardItemKind(item);
   const thumbnail = useClipboardThumbnail(item);
   const fileIcon = useClipboardFileIcon(item);
 
   return (
     <article className={`clipboard-item${selecting ? " clipboard-item--selecting" : ""}${selected ? " clipboard-item--selected" : ""}`}
-      role="listitem" ref={elementRef} data-clipboard-id={item.id} onClick={() => { if (selecting) onSelect(item.id); }}>
+      role="listitem" ref={elementRef} data-clipboard-id={item.id} draggable={!selecting && itemKind === "text"}
+      onDragStart={(event) => {
+        if (selecting || itemKind !== "text") { event.preventDefault(); return; }
+        event.dataTransfer.setData("text/plain", item.text ?? item.preview);
+        event.dataTransfer.effectAllowed = "copy";
+      }}
+      onPointerDown={(event) => { dragPress.current = event.button === 0 && !selecting && itemKind !== "text" ? { x: event.clientX, y: event.clientY } : null; }}
+      onPointerMove={(event) => {
+        const start = dragPress.current;
+        if (!start) return;
+        if ((event.buttons & 1) === 0) { dragPress.current = null; return; }
+        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return;
+        dragPress.current = null;
+        void startClipboardItemDrag(item.id).catch(() => {});
+      }}
+      onClick={() => { if (selecting) onSelect(item.id); }}>
       <button className="clipboard-item__select" type="button" role="checkbox" aria-checked={selected}
         aria-label={t.clipboard.selectItem(item.preview)} tabIndex={selecting ? 0 : -1} aria-hidden={!selecting}
         onClick={(event) => { event.stopPropagation(); onSelect(item.id); }}>
         {selected && <Check size={14} strokeWidth={1.5} absoluteStrokeWidth />}
       </button>
       <div className="clipboard-item__content"
-        onPointerEnter={onHover && ((event) => {
-          if (event.pointerType === "mouse" && event.buttons === 0) onHover(item.id, event.currentTarget);
-        })}
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse" && event.buttons === 0) { onHover?.(item.id, event.currentTarget); }
+        }}
         onPointerLeave={onHoverLeave}>
         {itemKind === "image" ? (
           <button className="clipboard-item__thumb" type="button" aria-label={t.clipboard.imagePreview}
