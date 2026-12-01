@@ -119,8 +119,7 @@ test("设置读取容忍坏数据并给出默认值", () => {
   assert.equal(lunch.lunchEnabled, true);
   assert.equal(lunch.lunchStart, "12:00");
   assert.equal(lunch.earnedFontSize, 11.5);
-  // Named sizes from the earlier build migrate to their pixel values; numbers clamp to 11.5–22 on 0.5 steps.
-  assert.equal(normalizeWorkCountdownSettings({ earnedFontSize: "large" }).earnedFontSize, 17);
+  // Numbers clamp to 11.5–22 on 0.5 steps; non-numbers fall back to the default.
   assert.equal(normalizeWorkCountdownSettings({ earnedFontSize: 30 }).earnedFontSize, 22);
   assert.equal(normalizeWorkCountdownSettings({ earnedFontSize: -5 }).earnedFontSize, 11.5);
   assert.equal(normalizeWorkCountdownSettings({ earnedFontSize: 13.3 }).earnedFontSize, 13.5);

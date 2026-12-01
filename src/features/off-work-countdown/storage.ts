@@ -40,10 +40,8 @@ function dateList(value: unknown): string[] {
 }
 
 function earnedFontSize(value: unknown): number {
-  // The previous build stored named sizes; carry them over to their pixel values.
-  const migrated = value === "small" ? 11.5 : value === "medium" ? 14 : value === "large" ? 17 : value;
-  if (typeof migrated !== "number" || !Number.isFinite(migrated)) return DEFAULT_WORK_COUNTDOWN_SETTINGS.earnedFontSize;
-  return Math.round(clamp(migrated, EARNED_FONT_MIN, EARNED_FONT_MAX) * 2) / 2;
+  if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_WORK_COUNTDOWN_SETTINGS.earnedFontSize;
+  return Math.round(clamp(value, EARNED_FONT_MIN, EARNED_FONT_MAX) * 2) / 2;
 }
 
 export function normalizeWorkCountdownSettings(value: unknown): WorkCountdownSettings {
