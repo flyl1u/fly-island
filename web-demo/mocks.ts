@@ -12,6 +12,7 @@ import { OFFICE_IM_CHANGED_EVENT, type OfficeClientState, type OfficeImSnapshot 
 import type { MailContent } from "../src/features/messages/mail/api";
 import { loadNativePluginStates } from "../src/features/plugins/native/storage";
 import type { DemoContent, DemoLanguage } from "./demoData";
+import { officeExamples } from "./officeExamples";
 import { demoClipboardIcon, demoClipboardItems, demoShelf, demoShelfIcon, demoShelfThumbnail } from "./demoFiles";
 import { QINGTIAN_LRC, qingtianCover } from "./demoMusic";
 
@@ -84,18 +85,28 @@ export function installDemoMocks(data: DemoContent, language: DemoLanguage) {
     messages: wechatMessages,
   });
   const { enabled: plugins } = loadNativePluginStates();
-  const officeClient = (enabled: boolean, minutes: number): OfficeClientState => ({
-    enabled, status: enabled ? "listening" : "disabled", pending: enabled,
-    lastAttentionAt: enabled ? now - minutes * 60_000 : null, error: null,
-  });
+  const officeClient = (source: OfficeSource, minutes: number): OfficeClientState => {
+    const enabled = plugins[source];
+    return {
+      enabled, status: enabled ? "listening" : "disabled", pending: enabled,
+      lastAttentionAt: enabled ? now - minutes * 60_000 : null, error: null,
+      examples: officeExamples[language][source].map(([title, body], index) => ({
+        id: `${source}-${index}`, title, body, receivedAt: now - (minutes + index * 12) * 60_000,
+      })),
+    };
+  };
   const office: OfficeImSnapshot = {
-    revision: ++revision, dingtalk: officeClient(plugins.dingtalk, 2),
-    feishu: officeClient(plugins.feishu, 9), wecom: officeClient(plugins.wecom, 21),
+    revision: ++revision, dingtalk: officeClient("dingtalk", 2),
+    feishu: officeClient("feishu", 9), wecom: officeClient("wecom", 21),
   };
   async function remindOffice(source: OfficeSource) {
     const client = office[source];
     if (!client.enabled || client.pending) return;
-    office[source] = { ...client, pending: true, lastAttentionAt: Date.now() };
+    const receivedAt = Date.now();
+    office[source] = {
+      ...client, pending: true, lastAttentionAt: receivedAt,
+      examples: client.examples?.map((item, index) => index === 0 ? { ...item, receivedAt } : item),
+    };
     office.revision = ++revision;
     await emit(OFFICE_IM_CHANGED_EVENT, { ...office });
   }

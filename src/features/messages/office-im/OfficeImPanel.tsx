@@ -20,8 +20,13 @@ export function OfficeImPanel({ source, navigation }: { source: OfficeSource; na
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = state.enabled && state.pending;
-  const cards = useMemo(() => pending ? [{ id: `${source}-${state.lastAttentionAt ?? 0}`, receivedAt: state.lastAttentionAt ?? Date.now() }] : [],
-    [pending, source, state.lastAttentionAt]);
+  const cards = useMemo(() => {
+    if (!pending) return [];
+    return state.examples ?? [{
+      id: `${source}-${state.lastAttentionAt ?? 0}`, receivedAt: state.lastAttentionAt ?? Date.now(),
+      title: name, body: t.messages.newReminder,
+    }];
+  }, [pending, source, state.lastAttentionAt, state.examples, name, t.messages.newReminder]);
   const displayed = useMessageCardExit(cards, state.enabled);
   const run = async (action: () => Promise<void>) => {
     setBusy(true); setError(null);
@@ -43,8 +48,8 @@ export function OfficeImPanel({ source, navigation }: { source: OfficeSource; na
     </header>
     {(error || state.error) && <p className="qq-panel__error" role="alert">{error || state.error}</p>}
     {displayed.items.length > 0 ? <div className="qq-panel__list message-card-list" role="list">
-      {displayed.items.map(({ id, receivedAt }) => <MessageCard key={id} source={source} messageId={id} name={name} timestamp={receivedAt}
-        body={t.messages.newReminder} muted leaving={displayed.leaving} disabled={busy || displayed.leaving}
+      {displayed.items.map(({ id, receivedAt, title, body }) => <MessageCard key={id} source={source} messageId={id} name={title} timestamp={receivedAt}
+        body={body} muted={!state.examples} leaving={displayed.leaving} disabled={busy || displayed.leaving}
         ariaLabel={t.messages.office.open(name)} onOpen={open} />)}
     </div> : <div className="qq-panel__empty">
       <button className={`wechat-launch${pending ? " wechat-launch--pending" : ""}`} type="button"

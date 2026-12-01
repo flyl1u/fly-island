@@ -41,6 +41,8 @@ localStorage.setItem(MESSAGE_SOURCE_ORDER_KEY, JSON.stringify(["wechat", "dingta
 // A started task shows on the collapsed island ahead of the Agent task, so starting one is visible.
 localStorage.setItem("fly-island-settings", JSON.stringify({
   islandBackgroundColor: "#000000",
+  islandCornerRadius: 8,
+  collapsedCornerRadius: 4,
   lyricsOnline: true,
   collapsedPriority: ["todo", "agent", "lyrics"],
   agentQuotaSources: AGENT_QUOTA_SOURCES,

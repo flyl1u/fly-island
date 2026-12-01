@@ -9,6 +9,8 @@ export type OfficeClientState = {
   pending: boolean;
   lastAttentionAt: number | null;
   error: string | null;
+  /** Sample cards supplied by the website's mock. Native reminders carry no message content. */
+  examples?: { id: string; receivedAt: number; title: string; body: string }[];
 };
 
 export type OfficeImSnapshot = { revision: number } & Record<OfficeSource, OfficeClientState>;
