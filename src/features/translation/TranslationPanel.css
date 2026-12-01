@@ -42,6 +42,7 @@
 
 .translation-panel__provider {
   min-width: 0;
+  max-width: 40%;
   margin-left: auto;
   overflow: hidden;
   text-overflow: ellipsis;

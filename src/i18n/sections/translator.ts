@@ -32,6 +32,8 @@ export type TranslatorText = {
   pressShortcut: string;
   shortcutHint: string;
   direction: string;
+  sourceLanguage: string;
+  targetLanguage: string;
   auto: string;
   zhEn: string;
   enZh: string;
@@ -91,6 +93,8 @@ export const zhCN: TranslatorText = {
   pressShortcut: "请按下组合键…",
   shortcutHint: "点击输入框，再按新的组合键",
   direction: "翻译方向",
+  sourceLanguage: "原文语言",
+  targetLanguage: "目标语言",
   auto: "自动识别",
   zhEn: "中文 → 英文",
   enZh: "英文 → 中文",
@@ -150,6 +154,8 @@ export const en: TranslatorText = {
   pressShortcut: "Press a key combination…",
   shortcutHint: "Click the field, then press a new key combination",
   direction: "Direction",
+  sourceLanguage: "Source language",
+  targetLanguage: "Target language",
   auto: "Auto-detect",
   zhEn: "Chinese → English",
   enZh: "English → Chinese",

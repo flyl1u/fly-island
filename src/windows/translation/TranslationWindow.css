@@ -117,15 +117,6 @@
   padding-bottom: 8px;
   border-bottom: 1px solid var(--translation-border);
 }
-.translation-window__languages {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xl);
-  min-width: 0;
-  color: var(--translation-muted);
-}
-.translation-window__languages > svg { flex: 0 0 auto; }
-.translation-window__languages > span { overflow-wrap: anywhere; }
 .translation-window__provider {
   flex: 0 1 auto;
   min-width: 0;
@@ -147,8 +138,6 @@
 }
 .translation-window select {
   min-width: 0;
-  max-width: 155px;
-  margin-left: -8px;
   padding-left: 7px;
   background: transparent;
   border-color: transparent;

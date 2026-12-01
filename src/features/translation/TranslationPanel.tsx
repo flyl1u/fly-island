@@ -1,9 +1,8 @@
-import { DirectionOptions } from "./DirectionOptions";
+import { TranslationLanguageSelects } from "./TranslationLanguageSelects";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Clipboard, Copy, LoaderCircle, X } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { hasTranslationSecret, readTranslationClipboard } from "./api";
-import type { Direction } from "./storage";
 import { useAutoTranslate } from "./useAutoTranslate";
 import { useTranslationRequest } from "./useTranslationRequest";
 import { useTranslationSettings } from "./useTranslationSettings";
@@ -84,9 +83,8 @@ export function TranslationPanel({ isOpen, onOpenSettings }: { isOpen: boolean; 
   return (
     <div className="translation-panel">
       <div className="translation-panel__toolbar">
-        <select aria-label={t.translator.direction} value={settings.direction} disabled={isLoading} onChange={(event) => { const direction = event.target.value as Direction; setSettings((current) => ({ ...current, direction })); }}>
-          <DirectionOptions />
-        </select>
+        <TranslationLanguageSelects direction={settings.direction} disabled={isLoading}
+          onChange={(direction) => { setSettings((current) => ({ ...current, direction })); setOutput(""); setError(""); setDidCopy(false); }} />
         <span className="translation-panel__provider">{t.translator.providers[settings.provider]}</span>
       </div>
       <div className="translation-panel__source">

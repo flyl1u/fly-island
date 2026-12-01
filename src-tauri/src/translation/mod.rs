@@ -238,8 +238,13 @@ pub async fn translate_text(
     let (source, target) = direction::languages(&direction, text)
         .ok_or("不支持的翻译方向。")?;
     let provider = find_provider(provider.as_deref())?;
+    if source == target {
+        return Ok(text.to_owned());
+    }
+    let automatic_pair = matches!(direction.as_str(), "auto" | "auto/auto");
     if provider.kind != ProviderKind::Chat {
-        return free::translate(provider, text, source, target, direction == "auto").await;
+        let source = if automatic_pair && provider.kind == ProviderKind::Google { "auto" } else { source };
+        return free::translate(provider, text, source, target).await;
     }
     let endpoint = completions_url(provider, base_url.as_deref())?;
     let model = resolve_model(provider, model.as_deref())?;
@@ -251,11 +256,12 @@ pub async fn translate_text(
         .build()
         .map_err(|error| format!("无法创建翻译请求：{error}"))?;
 
-    let language = direction::language_name(target);
+    let source = (!automatic_pair && source != "auto").then(|| direction::language_name(source));
+    let target = direction::language_name(target);
     let response = client
         .post(endpoint)
         .bearer_auth(&secret)
-        .json(&chat::request_body(provider, &model, language, text))
+        .json(&chat::request_body(provider, &model, source, target, text))
         .send()
         .await
         .map_err(|error| format!("{name} 请求失败：{error}"))?;

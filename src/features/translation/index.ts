@@ -1,4 +1,4 @@
 export { translateText } from "./api";
-export { DirectionOptions } from "./DirectionOptions";
+export { TranslationLanguageSelects } from "./TranslationLanguageSelects";
 export { loadSettings } from "./storage";
 export type { Direction } from "./storage";

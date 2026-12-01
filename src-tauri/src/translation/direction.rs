@@ -4,6 +4,16 @@
 //! already in and comes back unchanged.
 
 pub(super) fn languages(direction: &str, text: &str) -> Option<(&'static str, &'static str)> {
+    if let Some((source, target)) = direction.split_once('/') {
+        let source = if source == "auto" { "auto" } else { language(source)?.0 };
+        let target = match target {
+            "auto" if source == "auto" => return languages("auto", text),
+            "auto" if matches!(source, "zh-CN" | "zh-TW") => "en",
+            "auto" => "zh-CN",
+            _ => language(target)?.0,
+        };
+        return Some((source, target));
+    }
     Some(match direction {
         "auto" if auto_target(text) == "en" => ("zh-CN", "en"),
         "auto" | "en-zh" => ("en", "zh-CN"),
@@ -19,14 +29,21 @@ pub(super) fn languages(direction: &str, text: &str) -> Option<(&'static str, &'
 }
 
 pub(super) fn language_name(code: &str) -> &str {
-    match code {
-        "zh-CN" => "Simplified Chinese",
-        "en" => "English",
-        "es" => "Spanish",
-        "ja" => "Japanese",
-        "ko" => "Korean",
-        _ => code,
-    }
+    language(code).map_or(code, |(_, name)| name)
+}
+
+fn language(code: &str) -> Option<(&'static str, &'static str)> {
+    // Keep in sync with TRANSLATION_LANGUAGES in the frontend.
+    const LANGUAGES: [(&str, &str); 25] = [
+        ("zh-CN", "Simplified Chinese"), ("zh-TW", "Traditional Chinese"), ("en", "English"),
+        ("ja", "Japanese"), ("ko", "Korean"), ("es", "Spanish"), ("fr", "French"),
+        ("de", "German"), ("it", "Italian"), ("pt", "Portuguese"), ("ru", "Russian"),
+        ("uk", "Ukrainian"), ("ar", "Arabic"), ("hi", "Hindi"), ("id", "Indonesian"),
+        ("vi", "Vietnamese"), ("th", "Thai"), ("tr", "Turkish"), ("nl", "Dutch"),
+        ("pl", "Polish"), ("ms", "Malay"), ("sv", "Swedish"), ("cs", "Czech"),
+        ("fa", "Persian"), ("he", "Hebrew"),
+    ];
+    LANGUAGES.into_iter().find(|(id, _)| *id == code)
 }
 
 /// Chinese characters carry about as much as 1.5 English words, so a text counts as
@@ -122,6 +139,12 @@ mod tests {
         assert_eq!(languages("auto", "今天天气很好"), Some(("zh-CN", "en")));
         assert_eq!(languages("auto", "Hello"), Some(("en", "zh-CN")));
         assert_eq!(languages("invalid", "Hello"), None);
+        assert_eq!(languages("fr/ja", "Bonjour"), Some(("fr", "ja")));
+        assert_eq!(languages("auto/uk", "Bonjour"), Some(("auto", "uk")));
+        assert_eq!(languages("zh-TW/auto", "您好"), Some(("zh-TW", "en")));
+        assert_eq!(languages("ja/auto", "こんにちは"), Some(("ja", "zh-CN")));
+        assert_eq!(languages("zh-TW/zh-CN", "您好"), Some(("zh-TW", "zh-CN")));
+        assert_eq!(languages("xx/en", "Hello"), None);
     }
 
     #[test]

@@ -147,9 +147,12 @@ else {
     const translationRoot = createRoot(document.getElementById("root")!);
     await act(async () => { translationRoot.render(<I18nProvider><TranslationWindow /></I18nProvider>); });
     check(document.querySelector("h1")?.textContent === "Quick translation", "A fresh translation window loads the persisted language");
-    const directions = document.querySelector<HTMLSelectElement>("#translation-direction");
-    check(["en-es", "es-en", "en-ja", "ja-en", "en-ko", "ko-en"].every((pair) =>
-      [...(directions?.options ?? [])].some((option) => option.value === pair)), "Translation window exposes all new language pairs");
+    const languages = document.querySelectorAll<HTMLSelectElement>(".translation-language-selects select");
+    check(languages.length === 2 && languages[0].getAttribute("aria-label") === "Source language"
+      && languages[1].getAttribute("aria-label") === "Target language"
+      && [...languages].every((select) => ["en", "es", "ja", "ko", "fr", "zh-TW"].every((code) =>
+        [...select.options].some((option) => option.value === code))),
+    "Translation window localizes both language selectors and offers the same languages on each side");
     await click(".translation-window__translate");
     check(document.querySelector("[role='alert']")?.textContent?.includes("Enter source text"), "Translation validation follows the interface language");
     await act(async () => { translationRoot.unmount(); });

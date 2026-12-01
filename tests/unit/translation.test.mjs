@@ -4,6 +4,7 @@ import {
   DEFAULT_SETTINGS,
   normalizeTranslationSettings,
 } from "../../src/features/translation/storage.ts";
+import { directionChoices, makeDirection } from "../../src/features/translation/directions.ts";
 
 test("settings saved before providers existed keep DeepSeek and their shortcut and direction", () => {
   assert.deepEqual(normalizeTranslationSettings({ shortcut: "Ctrl+Q", direction: "en-zh" }), {
@@ -51,4 +52,14 @@ test("clipboard fill stays on and auto-translate off: they are no longer setting
   assert.equal(settings.pasteClipboardOnOpen, true);
   assert.equal(settings.autoTranslate, false);
   assert.equal(normalizeTranslationSettings({ autoTranslate: "yes" }).autoTranslate, false);
+});
+
+test("source and target selections persist independently and legacy pairs still populate both selectors", () => {
+  assert.deepEqual(directionChoices("en-zh"), ["en", "zh-CN"]);
+  assert.deepEqual(directionChoices("ja-en"), ["ja", "en"]);
+  assert.deepEqual(directionChoices("auto"), ["auto", "auto"]);
+  const pair = makeDirection("zh-TW", "ja");
+  assert.equal(normalizeTranslationSettings({ direction: pair }).direction, "zh-TW/ja");
+  assert.deepEqual(directionChoices(pair), ["zh-TW", "ja"]);
+  assert.equal(normalizeTranslationSettings({ direction: "xx/ja" }).direction, "auto");
 });

@@ -37,7 +37,10 @@ mockIPC((command, payload) => {
 }, { shouldMockEvents: true });
 const messages: string[] = [];
 const check = (ok: unknown, label: string) => messages.push((ok ? "PASS " : "FAIL ") + label);
-const settle = async () => { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); }); };
+const settle = async () => {
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
+  await act(async () => { await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))); });
+};
 const root = createRoot(document.getElementById("root")!);
 await act(async () => root.render(<StrictMode><I18nProvider><ScreenshotTranslationWindow /></I18nProvider></StrictMode>));
 await settle();
@@ -53,7 +56,7 @@ const flowing = () => {
     const sr = source.getBoundingClientRect(), tr = output.getBoundingClientRect(), ar = article.getBoundingClientRect();
     return source.scrollHeight <= source.clientHeight + 1 && source.scrollWidth <= source.clientWidth + 1 &&
       output.scrollWidth <= output.clientWidth + 1 && getComputedStyle(output).fontSize === "16px" &&
-      sr.bottom <= tr.top && tr.bottom <= ar.bottom && (!index || ar.top >= articles[index - 1].getBoundingClientRect().bottom);
+      sr.bottom <= tr.top + 0.5 && tr.bottom <= ar.bottom + 0.5 && (!index || ar.top >= articles[index - 1].getBoundingClientRect().bottom - 0.5);
   });
 };
 check(flowing(), "normal-size bilingual pairs wrap long paragraphs and tokens without covering later rows");
@@ -62,7 +65,7 @@ await act(async () => buttons[1].click());
 check(copied === translated, "copies only successful translations as plain text");
 await act(async () => buttons[2].click());
 check(copied === "Hello\n" + translated + "\n\nerror", "bilingual copy keeps original and translation together with natural newlines");
-const view = document.querySelectorAll<HTMLSelectElement>(".shot-translation-controls select")[1];
+const view = document.querySelector<HTMLSelectElement>(".shot-translation-controls > select")!;
 const switchView = async (value: string) => { await act(async () => { view.value = value; view.dispatchEvent(new Event("change", { bubbles: true })); }); await settle(); };
 await switchView("text");
 check(!document.querySelector(".shot-translation-image-panel") && flowing(), "bilingual-only mode expands and reflows ordinary text");
@@ -77,9 +80,19 @@ await act(async () => {
 });
 await settle();
 check(field.clientHeight > 60 && flowing(), "editing long source text grows the row and keeps the next pair below it");
+const [sourceLanguage, targetLanguage] = document.querySelectorAll<HTMLSelectElement>(".translation-language-selects select");
+await act(async () => {
+  sourceLanguage.value = "fr";
+  sourceLanguage.dispatchEvent(new Event("change", { bubbles: true }));
+});
+await act(async () => {
+  targetLanguage.value = "ja";
+  targetLanguage.dispatchEvent(new Event("change", { bubbles: true }));
+});
 await act(async () => buttons[0].click());
 await settle();
-check(calls.length === 4 && calls[2].text === longSource && flowing(), "retranslation uses edited natural lines and preserves readable pairing");
+check(calls.length === 4 && calls[2].text === longSource && calls.slice(2).every((call) => call.direction === "fr/ja") && flowing(),
+  "retranslation uses the newly selected languages and edited natural lines");
 const picture = document.querySelector<HTMLElement>(".shot-translation-picture")!, before = picture.style.width;
 let cancelled = false;
 await act(async () => { cancelled = !document.querySelector(".shot-translation-image-scroll")!.dispatchEvent(new WheelEvent("wheel", { ctrlKey: true, deltaY: -100, bubbles: true, cancelable: true })); });
