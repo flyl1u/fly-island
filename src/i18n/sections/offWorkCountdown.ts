@@ -83,7 +83,7 @@ export const zhCN: OffWorkCountdownText = {
     paydayAdjustNone: "不调整（固定日期）",
     paydayAdjustPrevious: "遇休息日提前发放",
     paydayAdjustNext: "遇休息日延迟发放",
-    showCountdown: "显示距下班倒计时",
+    showCountdown: "小岛显示距下班倒计时",
     salary: "显示今日收入",
     salaryHint: "按月薪与当月工作日数，结合当天已工作时长折算",
     salaryAmount: "月薪（¥）",

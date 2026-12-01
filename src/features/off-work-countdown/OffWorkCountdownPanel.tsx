@@ -16,7 +16,7 @@ export function OffWorkCountdownPanel() {
   const { settings, now } = useWorkCountdown();
   const seconds = useCountdown(offWorkDeadline(now, settings));
   const info = snapshot(now, settings);
-  const headline = !info.isWorkday ? text.resting : seconds === 0 ? text.finished : text.title;
+  const headline = text.title;
 
   const holidayName = text.holidayNames[info.nextHoliday?.name ?? ""] ?? info.nextHoliday?.name ?? "";
   const holiday = info.daysToHoliday === null
@@ -28,12 +28,10 @@ export function OffWorkCountdownPanel() {
   return (
     <section className="off-work-countdown" aria-label={text.title}>
       <div className="off-work-countdown__card">
-        {settings.showCountdown && (
-          <div className="off-work-countdown__head">
-            <p className="off-work-countdown__headline">{headline}</p>
-            <p className="off-work-countdown__clock" aria-live="off">{info.isWorkday ? clock(seconds) : "00:00:00"}</p>
-          </div>
-        )}
+        <div className="off-work-countdown__head">
+          <p className="off-work-countdown__headline">{headline}</p>
+          <p className="off-work-countdown__clock" aria-live="off">{info.isWorkday ? clock(seconds) : "00:00:00"}</p>
+        </div>
         <div className="off-work-countdown__rows">
           <div className="off-work-countdown__row">
             <span className="off-work-countdown__label">{text.payday}</span>
