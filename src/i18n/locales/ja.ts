@@ -909,7 +909,7 @@ const ja: Translations = {
       paydayAdjustNone: "決まった日付を守る",
       paydayAdjustPrevious: "早めの勤務日に移動する",
       paydayAdjustNext: "遅い勤務日に移動する",
-      showCountdown: "休日のカウントダウンを表示する",
+      showCountdown: "アイランドに退勤カウントダウンを表示",
       salary: "今日の収益を表示",
       salaryHint: "今月の勤務日の月給（今日の勤務時間で按分）",
       salaryAmount: "月給（円）",

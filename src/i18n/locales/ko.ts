@@ -909,7 +909,7 @@ const ko: Translations = {
       paydayAdjustNone: "정해진 날짜를 유지하세요",
       paydayAdjustPrevious: "이전 근무일로 이동",
       paydayAdjustNext: "이후 근무일로 이동",
-      showCountdown: "퇴근 시간 카운트다운 표시",
+      showCountdown: "아일랜드에 퇴근 카운트다운 표시",
       salary: "오늘의 수익 표시",
       salaryHint: "이번 달 근무일에 대한 월급을 오늘 근무한 시간에 비례하여 계산합니다.",
       salaryAmount: "월급(엔)",

@@ -60,8 +60,10 @@ export function useQQNotifications(canPreview: boolean, previewSeconds = 5) {
         }
         if (payload.newestId) {
           const newestId = payload.newestId;
+          const revision = payload.snapshot.revision;
           const item = payload.snapshot.items.find((i) => i.id === payload.newestId);
           void isCaptureBlocked("QQ", item?.title ?? "", item?.body ?? "").then((blocked) => {
+            if (cancelled || !canPreviewRef.current || revisionRef.current !== revision) return;
             if (blocked) { setPreviewWindow(null); return; }
             const receivedAt = Date.now();
             const { timing, expiresAt } = nextQQPreview(timingRef.current, receivedAt, previewSecondsRef.current);

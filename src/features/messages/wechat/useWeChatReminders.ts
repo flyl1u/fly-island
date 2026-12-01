@@ -59,8 +59,10 @@ export function useWeChatReminders(canPreview: boolean, { restore = true, previe
           || payload.snapshot.status !== "listening" || !payload.windowVisible || !canPreviewRef.current) {
           setPreviewWindow(null);
         } else if (newlyPending) {
+          const revision = payload.snapshot.revision;
           const item = payload.snapshot.messages[0];
           void isCaptureBlocked("WeChat", item?.contact ?? "", item?.body ?? "").then((blocked) => {
+            if (cancelled || !canPreviewRef.current || revisionRef.current !== revision) return;
             if (blocked) { setPreviewWindow(null); return; }
             setPreviewWindow((previous) => {
               const receivedAt = Math.max(Date.now(), (previous?.receivedAt ?? 0) + 1);

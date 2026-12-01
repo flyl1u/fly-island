@@ -25,11 +25,12 @@ export async function playCaptureSound(appId?: string) {
   const s = loadAgentSoundSettings();
   void previewAgentSound("complete", s.pack, s.volume);
 }
-/** Whether a message matches the app's capture filter keywords (blocked words). */
+/** Whether a message matches an enabled app's capture filter keywords (blocked words). */
 export async function isCaptureBlocked(appId: string, title: string, body: string): Promise<boolean> {
   const cfg = await getCaptureConfig().catch(() => null);
+  if (!cfg?.enabled) return false;
   const norm = (s: string) => /^(wechat|weixin)$/i.test(s) ? "wechat" : s.toLowerCase();
-  const rule = cfg?.apps.find((a) => norm(a.appId) === norm(appId));
+  const rule = cfg.apps.find((a) => a.capture && norm(a.appId) === norm(appId));
   if (!rule?.keywords?.length) return false;
   const text = `${title} ${body}`.toLowerCase();
   return rule.keywords.some((k) => k.trim() && text.includes(k.toLowerCase()));

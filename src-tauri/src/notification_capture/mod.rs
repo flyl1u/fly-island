@@ -174,6 +174,22 @@ fn same_recent_notification(
     })
 }
 
+fn recompute_filtered(items: &mut [Captured], config: &Config) {
+    for item in items.iter_mut() {
+        item.filtered = config.enabled
+            && config
+                .apps
+                .iter()
+                .find(|a| a.capture && a.app_id.eq_ignore_ascii_case(&item.app_id))
+                .is_some_and(|rule| {
+                    let text = format!("{} {}", item.title, item.body).to_lowercase();
+                    rule.keywords
+                        .iter()
+                        .any(|k| !k.trim().is_empty() && text.contains(&k.to_lowercase()))
+                });
+    }
+}
+
 fn poll() {
     use crate::win32::notification_access::{read_toasts_for_apps, ToastListener};
     let (wake, receiver) = std::sync::mpsc::sync_channel(1);
@@ -318,13 +334,8 @@ pub async fn set_notification_capture_config(
         state.seen.clear();
     }
     state.config = config;
-    let apps = state.config.apps.clone();
-    for item in state.items.iter_mut() {
-        if let Some(rule) = apps.iter().find(|a| a.app_id.eq_ignore_ascii_case(&item.app_id)) {
-            let text = format!("{} {}", item.title, item.body).to_lowercase();
-            item.filtered = rule.keywords.iter().any(|k| !k.trim().is_empty() && text.contains(&k.to_lowercase()));
-        }
-    }
+    let config_snapshot = state.config.clone();
+    recompute_filtered(&mut state.items, &config_snapshot);
     let _ = save_history(&app, &state.items);
     drop(state);
     let _ = app.emit(EVENT, ());
@@ -452,7 +463,7 @@ pub(crate) use tauri_commands;
 
 #[cfg(test)]
 mod tests {
-    use super::{same_recent_notification, Captured};
+    use super::{recompute_filtered, same_recent_notification, AppRule, Captured, Config};
     use crate::win32::notification_access::ToastInfo;
 
     #[test]
@@ -481,5 +492,36 @@ mod tests {
         toast.app_id = "example".into();
         toast.body = "Update available".into();
         assert!(!same_recent_notification(&items, &toast));
+    }
+
+    #[test]
+    fn recompute_filtered_clears_stale_flags_when_rule_removed_or_disabled() {
+        let mut items = vec![Captured {
+            id: "qq:1:1000".into(),
+            app_id: "QQ".into(),
+            title: "Promo".into(),
+            body: "Sale".into(),
+            created_at: 1_000,
+            filtered: false,
+        }];
+        let mut config = Config {
+            enabled: true,
+            capture_sound: "off".into(),
+            apps: vec![AppRule {
+                app_id: "qq".into(),
+                capture: true,
+                capture_sound: None,
+                keywords: vec!["promo".into()],
+            }],
+        };
+        recompute_filtered(&mut items, &config);
+        assert!(items[0].filtered);
+        config.apps[0].capture = false;
+        recompute_filtered(&mut items, &config);
+        assert!(!items[0].filtered);
+        config.apps[0].capture = true;
+        config.enabled = false;
+        recompute_filtered(&mut items, &config);
+        assert!(!items[0].filtered);
     }
 }

@@ -135,7 +135,7 @@ export const en: OffWorkCountdownText = {
     paydayAdjustNone: "Keep the fixed date",
     paydayAdjustPrevious: "Move to an earlier workday",
     paydayAdjustNext: "Move to a later workday",
-    showCountdown: "Show the off-work countdown",
+    showCountdown: "Show off-work countdown on the island",
     salary: "Show today's earnings",
     salaryHint: "Monthly salary over this month's workdays, prorated by time worked today",
     salaryAmount: "Monthly salary (¥)",

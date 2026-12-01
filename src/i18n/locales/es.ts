@@ -909,7 +909,7 @@ const es: Translations = {
       paydayAdjustNone: "Mantener la fecha fijada",
       paydayAdjustPrevious: "Pasar a un día laboral más temprano",
       paydayAdjustNext: "Pasar a un día laboral posterior",
-      showCountdown: "Mostrar la cuenta regresiva fuera del trabajo",
+      showCountdown: "Mostrar la cuenta regresiva en la isla",
       salary: "Mostrar las ganancias de hoy",
       salaryHint: "Salario mensual durante los días laborables de este mes, prorrateado por el tiempo trabajado hoy",
       salaryAmount: "Salario mensual (¥)",
