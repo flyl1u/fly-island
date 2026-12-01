@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { isTauri } from "@tauri-apps/api/core";
 import { nextQQPreview, type QQPreviewTiming } from "../qqNotificationTiming";
 import { clearQQNotifications, dismissQQContact, getQQNotificationState, launchQQ, listenQQNotificationsChanged, openQQNotificationSettings, requestQQNotificationAccess, setQQNotificationsEnabled, type QQNotificationSnapshot } from "./api";
+import { isCaptureBlocked } from "../../notification-capture/captureSound";
 import { hasRequestedQQNotificationAccess, isQQNotificationsEnabled, markQQNotificationAccessRequested, saveQQNotificationsEnabled } from "./storage";
 
 const EMPTY_SNAPSHOT: QQNotificationSnapshot = {
@@ -58,10 +59,15 @@ export function useQQNotifications(canPreview: boolean, previewSeconds = 5) {
           return;
         }
         if (payload.newestId) {
-          const receivedAt = Date.now();
-          const { timing, expiresAt } = nextQQPreview(timingRef.current, receivedAt, previewSecondsRef.current);
-          timingRef.current = timing;
-          setPreviewWindow(expiresAt === null ? null : { id: payload.newestId, expiresAt, receivedAt });
+          const newestId = payload.newestId;
+          const item = payload.snapshot.items.find((i) => i.id === payload.newestId);
+          void isCaptureBlocked("QQ", item?.title ?? "", item?.body ?? "").then((blocked) => {
+            if (blocked) { setPreviewWindow(null); return; }
+            const receivedAt = Date.now();
+            const { timing, expiresAt } = nextQQPreview(timingRef.current, receivedAt, previewSecondsRef.current);
+            timingRef.current = timing;
+            setPreviewWindow(expiresAt === null ? null : { id: newestId, expiresAt, receivedAt });
+          });
         }
       });
       if (cancelled) { unlisten(); return; }

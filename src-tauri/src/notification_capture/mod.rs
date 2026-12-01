@@ -102,7 +102,7 @@ fn display_name(app_id: &str) -> String {
     if app_id.eq_ignore_ascii_case("wechat") || app_id.eq_ignore_ascii_case("weixin") {
         return "微信".into();
     }
-    // Path-like AUMIDs (classic apps) show in Settings under their exe base name, e.g. D:/maa/MAA.exe -> MAA.
+    // Path-like AUMIDs (classic apps) appear in Settings under their executable base name.
     if app_id.contains('/')
         || app_id.contains('\\')
         || app_id.to_ascii_lowercase().ends_with(".exe")
@@ -162,6 +162,18 @@ fn now() -> i64 {
         .map_or(0, |d| d.as_millis() as i64)
 }
 
+fn same_recent_notification(
+    items: &[Captured],
+    toast: &crate::win32::notification_access::ToastInfo,
+) -> bool {
+    items.iter().any(|item| {
+        item.app_id.eq_ignore_ascii_case(&toast.app_id)
+            && item.title == toast.title
+            && item.body == toast.body
+            && item.created_at.abs_diff(toast.created_at) <= 2_000
+    })
+}
+
 fn poll() {
     use crate::win32::notification_access::{read_toasts_for_apps, ToastListener};
     let (wake, receiver) = std::sync::mpsc::sync_channel(1);
@@ -193,11 +205,12 @@ fn poll() {
             listener = ToastListener::open().ok();
         }
         let Some(client) = listener.as_mut() else { continue };
-        let Ok(toasts) = read_toasts_for_apps(&client.listener, &apps) else {
+        let Ok(mut toasts) = read_toasts_for_apps(&client.listener, &apps) else {
             listener = None;
             continue;
         };
         client.subscribe(wake.clone());
+        toasts.sort_by_key(|toast| toast.created_at);
         let mut changed = false;
         {
             let Ok(mut s) = STATE.lock() else { continue };
@@ -229,6 +242,11 @@ fn poll() {
                     .keywords
                     .iter()
                     .any(|k| !k.trim().is_empty() && text.contains(&k.to_lowercase()));
+                if same_recent_notification(&new_items, &t)
+                    || same_recent_notification(&s.items, &t)
+                {
+                    continue;
+                }
                 new_items.push(Captured {
                     id,
                     app_id: t.app_id,
@@ -300,6 +318,14 @@ pub async fn set_notification_capture_config(
         state.seen.clear();
     }
     state.config = config;
+    let apps = state.config.apps.clone();
+    for item in state.items.iter_mut() {
+        if let Some(rule) = apps.iter().find(|a| a.app_id.eq_ignore_ascii_case(&item.app_id)) {
+            let text = format!("{} {}", item.title, item.body).to_lowercase();
+            item.filtered = rule.keywords.iter().any(|k| !k.trim().is_empty() && text.contains(&k.to_lowercase()));
+        }
+    }
+    let _ = save_history(&app, &state.items);
     drop(state);
     let _ = app.emit(EVENT, ());
     Ok(())
@@ -423,3 +449,37 @@ macro_rules! tauri_commands {
     };
 }
 pub(crate) use tauri_commands;
+
+#[cfg(test)]
+mod tests {
+    use super::{same_recent_notification, Captured};
+    use crate::win32::notification_access::ToastInfo;
+
+    #[test]
+    fn merges_only_matching_content_within_two_seconds() {
+        let items = [Captured {
+            id: "example:1:10000".into(),
+            app_id: "Example".into(),
+            title: "Update".into(),
+            body: "Up to date".into(),
+            created_at: 10_000,
+            filtered: false,
+        }];
+        let mut toast = ToastInfo {
+            id: 2,
+            app_id: "example".into(),
+            title: "Update".into(),
+            body: "Up to date".into(),
+            created_at: 12_000,
+        };
+        assert!(same_recent_notification(&items, &toast));
+        toast.created_at += 1;
+        assert!(!same_recent_notification(&items, &toast));
+        toast.created_at = 10_000;
+        toast.app_id = "other".into();
+        assert!(!same_recent_notification(&items, &toast));
+        toast.app_id = "example".into();
+        toast.body = "Update available".into();
+        assert!(!same_recent_notification(&items, &toast));
+    }
+}
