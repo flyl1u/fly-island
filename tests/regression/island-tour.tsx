@@ -10,6 +10,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { trackIslandTopEdge } from "../../src/windows/island/topEdge";
 import { checkIslandTourPageButtons } from "./islandTourPageButtons";
 import { checkExpandedIslandGestures, dragIslandFrom } from "./islandTourGestures";
+import { checkAgentVisibleRows } from "./islandTourAgentRows";
 import { checkTuckMorph } from "./islandTourTuck";
 import { checkCollapsedShape, checkIslandShapeMotion } from "./islandTourShape";
 import { checkCollapsedItemSwitch } from "./islandTourCollapsedItem"; import { checkIslandAutoWidth } from "./islandTourAutoWidth";
@@ -383,6 +384,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     await dragIslandFrom(".island__open-button");
     check(windowDrags.length === 1, "解除锁定后可以再次拖动小岛");
     await checkExpandedIslandGestures(click, check, windowDrags);
+    if (fontPercent === 120) await checkAgentVisibleRows(click, check);
     results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`;
     results.dataset.result = "passed";
   } catch (error) {

@@ -1802,6 +1802,7 @@ const ko: Translations = {
       sessionTitleHint: "상담원 아이콘과 세션 제목을 표시하고 완료 후 3초 후에 할 일을 다시 표시합니다. Claude Code, Codex, DSH, WorkBuddy 및 플러그인 마켓에서 설치된 에이전트의 로컬 세션 기록에서 제목을 읽으므로 후크가 필요하지 않습니다.",
       sessionList: {
         title: "세션 목록",
+        visibleRows: "펼쳤을 때 표시할 세션 수",
         sort: "정렬",
         group: "그룹",
         sortOptions: {

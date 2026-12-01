@@ -23,7 +23,7 @@ export const DEFAULT_MAX_PANEL_HEIGHT = 490;
 export const DEFAULT_CLIPBOARD_VISIBLE_ROWS = 4;
 export const DEFAULT_AGENT_VISIBLE_ROWS = 2;
 export const MIN_AGENT_VISIBLE_ROWS = 2;
-// Five sessions is the tallest Agent page the native window accepts (627px of 656px).
+// Leave room for the larger island font and the quota row within the native window.
 export const MAX_AGENT_VISIBLE_ROWS = 5;
 // File shelf cap; matches MAX_ITEMS in src-tauri/src/file_shelf/store.rs.
 export const DEFAULT_SHELF_ITEMS = 100;

@@ -1802,6 +1802,7 @@ const es: Translations = {
       sessionTitleHint: "Muestra el icono del agente y el título de la sesión, luego la tarea nuevamente 3 segundos después de finalizar. Los títulos se leen de los registros de sesión locales de Claude Code, Codex, DSH, WorkBuddy y los agentes instalados desde el mercado de complementos, por lo que no se necesitan ganchos.",
       sessionList: {
         title: "lista de sesiones",
+        visibleRows: "Sesiones visibles al expandir",
         sort: "ordenar",
         group: "grupo",
         sortOptions: {

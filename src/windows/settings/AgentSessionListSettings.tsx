@@ -1,11 +1,12 @@
 import { SettingsChoice } from "../../components/settings/SettingsChoice";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
+import { SettingsNumberRow } from "../../components/settings/SettingsNumberRow";
 import { SettingsRow } from "../../components/settings/SettingsRow";
-import { AGENT_SESSION_GROUPS, AGENT_SESSION_SORTS } from "../../features/appearance/settings";
+import { AGENT_SESSION_GROUPS, AGENT_SESSION_SORTS, MAX_AGENT_VISIBLE_ROWS, MIN_AGENT_VISIBLE_ROWS } from "../../features/appearance/settings";
 import type { IslandSettings } from "../../features/appearance/types";
 import { useTranslation } from "../../i18n";
 
-/** The Agent page's order and headings (sessionList.ts arrangeSessions). */
+/** How many sessions fit on the Agent page and how they are arranged. */
 export function AgentSessionListSettings({
   settings,
   onSettingsChange,
@@ -16,6 +17,13 @@ export function AgentSessionListSettings({
   const text = useTranslation().settings.agent.sessionList;
   return (
     <SettingsGroup title={text.title}>
+      <SettingsNumberRow
+        title={text.visibleRows}
+        value={settings.agentVisibleRows}
+        min={MIN_AGENT_VISIBLE_ROWS}
+        max={MAX_AGENT_VISIBLE_ROWS}
+        onChange={(agentVisibleRows) => onSettingsChange({ ...settings, agentVisibleRows })}
+      />
       <SettingsRow title={text.sort} control={<SettingsChoice
         value={settings.agentSessionSort}
         ariaLabel={text.sort}
