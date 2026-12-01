@@ -309,7 +309,7 @@ const ja: Translations = {
       badge: "半透明",
     },
     hideWhenFull: "満充電時に非表示",
-    hideWhenFullDescription: "満充電時は折りたたんだアイランドのバッテリー表示を隠します。アイランドを展開すると詳細を確認できます。",
+    hideWhenFullDescription: "電源接続中に満充電になると折りたたんだアイランドのバッテリー表示を隠し、98% を下回るか電源を抜くと戻ります。アイランドを展開すると詳細を確認できます。",
     historyTitle: "充電履歴",
     historyDescription: "ノートPCバッテリーページに過去24時間の残量推移を表示します。メモリ上にのみ保持され、終了時に消去されます。",
     noBattery: "内蔵バッテリーが検出されないため、ノートPCバッテリーはアイランドに表示されません。",

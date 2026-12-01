@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { getNotebookBattery } from "../../features/battery/api";
-import { summarizeBattery } from "../../features/battery/display";
+import { shouldHideFullReadout } from "../../features/battery/fullCharge";
 import type { BatteryPreferences } from "../../features/battery/preferences";
 import { useBatterySnapshot } from "../../features/battery/useBatterySnapshot";
 import { useNativePlugins } from "../../features/plugins";
@@ -20,7 +21,10 @@ export function useIslandBattery(
     { enabled, paused: isTucked, includeDetails: observing && !isTucked, recordHistory: batteryHistoryEnabled, observing },
     { read: getNotebookBattery, isVisible: isIslandVisible },
   );
-  const { snapshot, estimate } = battery;
-  const hideReadout = batteryHideWhenFull && snapshot !== null && summarizeBattery(snapshot, estimate).state === "full";
+  const { snapshot } = battery;
+  // Hiding is sticky while the charge settles at the top, so it is carried rather than derived.
+  const [hiddenAtFull, setHiddenAtFull] = useState(false);
+  const hideReadout = shouldHideFullReadout(hiddenAtFull, snapshot, batteryHideWhenFull);
+  if (hideReadout !== hiddenAtFull) setHiddenAtFull(hideReadout);
   return { ...battery, collapsedSnapshot: hideReadout ? null : snapshot };
 }

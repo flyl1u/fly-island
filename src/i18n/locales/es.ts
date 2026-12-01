@@ -309,7 +309,7 @@ const es: Translations = {
       badge: "Translúcido",
     },
     hideWhenFull: "Ocultar con carga completa",
-    hideWhenFullDescription: "Oculta la lectura de batería en la isla contraída cuando está totalmente cargada. Los detalles siguen disponibles al expandirla.",
+    hideWhenFullDescription: "Oculta la lectura de la isla contraída con carga completa y corriente conectada; vuelve por debajo del 98% o al desconectar el cargador. Los detalles siguen disponibles al expandirla.",
     historyTitle: "Historial de carga",
     historyDescription: "Muestra la evolución de la carga en las últimas 24 horas en la página Batería del portátil; solo se guarda en memoria y se borra al salir.",
     noBattery: "No se detectó ninguna batería interna; Batería del portátil no se mostrará en la isla.",

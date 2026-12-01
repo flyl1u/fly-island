@@ -15,22 +15,25 @@ export function prepareBatteryTour(query: URLSearchParams) {
 const FULL_MWH = 50_400;
 const INITIAL_ENERGY_MWH = 35_800;
 let remainingMwh = INITIAL_ENERGY_MWH;
-type FullBatteryState = "full" | "unplugged" | "charging";
+type FullBatteryState = "full" | "unplugged" | "charging" | "below98";
 let fullBatteryState: FullBatteryState = "full";
+/** The charge each state of the full-charge tour reports: 99% while charging, 98% coming back down. */
+const FULL_STATE_PERCENT: Record<FullBatteryState, number> = { full: 100, unplugged: 100, charging: 99, below98: 98 };
 
 export function tourBattery(includeDetails: boolean, fixture: string | null): BatterySnapshot | null {
   if (fixture === "absent") return null;
   const full = fixture === "full";
   const low = fixture === "low";
+  const fullPercent = FULL_STATE_PERCENT[fullBatteryState];
   const charging = fixture === "charging" || fixture === "drainingOnAc" || (full && fullBatteryState !== "unplugged");
   const pluggedIn = charging || fixture === "limited";
   return {
-    percent: full ? (fullBatteryState === "charging" ? 99 : 100) : low ? 12 : 71,
+    percent: full ? fullPercent : low ? 12 : 71,
     pluggedIn,
     charging,
     secondsRemaining: pluggedIn ? null : low ? 1380 : 7800,
     details: includeDetails && fixture !== "limited"
-      ? { remainingMwh: full ? FULL_MWH - (fullBatteryState === "charging" ? 504 : 0) : remainingMwh - (low ? 29_750 : 0),
+      ? { remainingMwh: full ? FULL_MWH - (100 - fullPercent) * 504 : remainingMwh - (low ? 29_750 : 0),
         fullMwh: FULL_MWH, designMwh: 56_000, rateMw: charging ? 12_400 : -16_500 }
       : null,
   };
@@ -105,7 +108,11 @@ export async function runBatteryTour(
       await refresh("full");
       check(!slot(), "Connecting power at 100% hides the reading again");
       await refresh("charging");
-      check(slot()?.title.includes(t.state.charging), "Charging at 99% shows the reading");
+      check(!slot(), "The reading stays hidden on the way down to 98%, so the top of a charge never blinks");
+      await refresh("below98");
+      check(slot()?.title.includes(t.state.charging), "Dropping below 98% brings the reading back while still charging");
+      await refresh("charging");
+      check(slot()?.title.includes(t.state.charging), "Charging up again from there shows the reading at 99%");
       await refresh("full");
       check(!slot(), "Reaching full charge hides the reading again");
       await click(".island__open-button");
