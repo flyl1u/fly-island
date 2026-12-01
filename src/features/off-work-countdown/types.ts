@@ -13,7 +13,7 @@ export type WorkCountdownSettings = {
   payday: number;
   /** 发薪日落在休息日时的调整方式：不调整 / 提前到最近工作日 / 延后到最近工作日。 */
   paydayAdjust: "none" | "previous" | "next";
-  /** 是否显示距下班倒计时；关闭时插件页只保留日期标签。 */
+  /** 是否在小岛折叠态显示距下班倒计时；展开的插件页始终显示倒计时。 */
   showCountdown: boolean;
   /** 薪资显示开关；关闭时不显示今日收入。 */
   salaryEnabled: boolean;
