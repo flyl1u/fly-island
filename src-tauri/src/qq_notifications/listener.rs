@@ -21,7 +21,7 @@ use windows::{
 use super::history::NotificationBuffer;
 use super::{publish, NotificationService, NotificationStatus, QQNotification};
 use crate::win32;
-use crate::win32::notification_access::ToastListener;
+use crate::win32::notification_access::{ToastListener, TOAST_RETRY_INTERVAL};
 
 const QQ_APP_ID: &str = "QQ";
 
@@ -32,10 +32,6 @@ const DIAGNOSTIC_TITLE: &str = "Fly Island QQ 通知诊断";
 
 const DIAGNOSTIC_BODY: &str = "这是本机通道测试，不是聊天消息。";
 
-/// How often QQ's own notification setting is looked at while it is fine, and while it is not.
-const SETTING_CHECK: Duration = Duration::from_secs(30);
-const SETTING_RECHECK_WHILE_BROKEN: Duration = Duration::from_secs(5);
-
 pub(super) fn monitor(service: Arc<NotificationService>, receiver: mpsc::Receiver<()>) {
     // Started at sign-in: wait for the desktop to settle first (the listener may repair QQ's
     // registration through PowerShell).
@@ -43,8 +39,8 @@ pub(super) fn monitor(service: Arc<NotificationService>, receiver: mpsc::Receive
     let mut listener = None;
     let mut repair_generation = None;
     let mut repair_error = None;
-    // When QQ's setting was last looked at, for which generation, and what was wrong then.
-    let mut channel_check: Option<(u64, Instant, Option<String>)> = None;
+    // Creating a QQ notifier touches WPN as well. Check it when enabled or permission returns.
+    let mut channel_check: Option<(u64, Option<String>)> = None;
     loop {
         let (enabled, generation) = match service.state.lock() {
             Ok(state) => (state.snapshot.enabled, state.generation),
@@ -71,18 +67,13 @@ pub(super) fn monitor(service: Arc<NotificationService>, receiver: mpsc::Receive
             // Windows can replace its notification service after a session or power transition.
             listener = None;
         }
-        let channel_error = if matches!(&poll, Ok((NotificationStatus::Listening, _))) {
-            let due = channel_check.as_ref().is_none_or(|(checked_for, at, error)| {
-                *checked_for != generation
-                    || at.elapsed() >= if error.is_some() { SETTING_RECHECK_WHILE_BROKEN } else { SETTING_CHECK }
-            });
-            if due {
+        let listening = matches!(&poll, Ok((NotificationStatus::Listening, _)));
+        let channel_error = if listening {
+            if channel_check.as_ref().is_none_or(|(checked_for, _)| *checked_for != generation) {
                 let error = check_channel(&service, generation, &mut repair_generation, &mut repair_error);
-                channel_check = Some((generation, Instant::now(), error.clone()));
-                error
-            } else {
-                channel_check.as_ref().and_then(|(_, _, error)| error.clone())
+                channel_check = Some((generation, error));
             }
+            channel_check.as_ref().and_then(|(_, error)| error.clone())
         } else {
             channel_check = None;
             None
@@ -126,11 +117,11 @@ pub(super) fn monitor(service: Arc<NotificationService>, receiver: mpsc::Receive
         if let Some((snapshot, newest)) = change {
             publish(&service, snapshot, newest);
         }
-        let fallback = Duration::from_secs(1);
-        let wait = listener.as_ref().map_or(fallback, |client| client.reconcile_after(fallback));
-        if receiver.recv_timeout(wait)
-            == Err(mpsc::RecvTimeoutError::Disconnected)
-        {
+        let connected = match listener.as_mut() {
+            Some(client) => client.wait_for_refresh(&receiver, listening),
+            None => receiver.recv_timeout(TOAST_RETRY_INTERVAL) != Err(mpsc::RecvTimeoutError::Disconnected),
+        };
+        if !connected {
             return;
         }
     }

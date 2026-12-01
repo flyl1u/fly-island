@@ -6,18 +6,17 @@ use std::{
     process::Command,
     sync::{mpsc, Mutex},
     thread,
-    time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 use windows::UI::Notifications::{
     KnownNotificationBindings,
-    Management::{UserNotificationListener, UserNotificationListenerAccessStatus},
+    Management::UserNotificationListenerAccessStatus,
     NotificationKinds, UserNotification,
 };
+use crate::win32::notification_access::{ToastListener, TOAST_RETRY_INTERVAL};
 
 const EVENT_NAME: &str = "telegram-notifications-changed";
-const POLL_INTERVAL: Duration = Duration::from_secs(1);
 const MAX_ITEMS: usize = 50;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -202,18 +201,33 @@ pub async fn open_telegram() -> Result<(), String> {
 
 fn monitor(app: AppHandle, receiver: mpsc::Receiver<()>) {
     let service = app.state::<Service>();
+    let mut listener = None;
     loop {
         let (enabled, generation) = match service.state.lock() {
             Ok(state) => (state.snapshot.enabled, state.generation),
             Err(_) => return,
         };
         if !enabled {
+            listener = None;
             if receiver.recv().is_err() {
                 return;
             }
             continue;
         }
-        let result = read_toasts();
+        let result = match listener.as_ref() {
+            Some(client) => read_toasts(client),
+            None => ToastListener::open().and_then(|client| {
+                let result = read_toasts(&client);
+                listener = Some(client);
+                result
+            }),
+        };
+        let listening = matches!(&result, Ok((Status::Listening, _)));
+        if let Some(client) = listener.as_mut().filter(|_| listening) {
+            client.subscribe(service.wake.clone());
+        } else if result.is_err() {
+            listener = None;
+        }
         let change = {
             let Ok(mut state) = service.state.lock() else {
                 return;
@@ -229,7 +243,11 @@ fn monitor(app: AppHandle, receiver: mpsc::Receiver<()>) {
                 .is_some_and(|window| window.is_visible().unwrap_or(false));
             publish(&app, snapshot, newest_id.filter(|_| visible));
         }
-        if receiver.recv_timeout(POLL_INTERVAL) == Err(mpsc::RecvTimeoutError::Disconnected) {
+        let connected = match listener.as_mut() {
+            Some(client) => client.wait_for_refresh(&receiver, listening),
+            None => receiver.recv_timeout(TOAST_RETRY_INTERVAL) != Err(mpsc::RecvTimeoutError::Disconnected),
+        };
+        if !connected {
             return;
         }
     }
@@ -287,10 +305,9 @@ impl MonitorState {
     }
 }
 
-fn read_toasts() -> Result<(Status, Vec<Notice>), String> {
+fn read_toasts(client: &ToastListener) -> Result<(Status, Vec<Notice>), String> {
     let result = || -> windows::core::Result<_> {
-        let _apartment = crate::win32::com::WinRtApartment::multithreaded()?;
-        let listener = UserNotificationListener::Current()?;
+        let listener = &client.listener;
         let status = match listener.GetAccessStatus()? {
             UserNotificationListenerAccessStatus::Allowed => Status::Listening,
             UserNotificationListenerAccessStatus::Denied => Status::PermissionDenied,

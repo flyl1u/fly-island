@@ -2,8 +2,7 @@
 
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
-use std::sync::Mutex;
-use std::time::Duration;
+use std::sync::{mpsc, Mutex};
 use tauri::{AppHandle, Emitter, Manager};
 
 const EVENT: &str = "notification-capture-changed";
@@ -13,7 +12,7 @@ fn default_capture_sound() -> String {
     "off".into()
 }
 
-#[derive(Clone, Serialize, Deserialize, Default)]
+#[derive(Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppRule {
     pub app_id: String,
@@ -23,7 +22,7 @@ pub struct AppRule {
     pub keywords: Vec<String>,
 }
 
-#[derive(Clone, Serialize, Deserialize, Default)]
+#[derive(Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Config {
     pub enabled: bool,
@@ -54,6 +53,7 @@ struct State {
 static STATE: std::sync::LazyLock<Mutex<State>> =
     std::sync::LazyLock::new(|| Mutex::new(State::default()));
 static APP: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
+static WAKE: std::sync::OnceLock<mpsc::SyncSender<()>> = std::sync::OnceLock::new();
 
 fn config_path(app: &AppHandle) -> Option<std::path::PathBuf> {
     app.path().app_data_dir().ok().map(|d| d.join(CONFIG_FILE))
@@ -143,16 +143,20 @@ pub fn list_notification_app_entries() -> Vec<AppEntry> {
 }
 
 pub fn init(app: &AppHandle) {
-    let _ = APP.set(app.clone());
+    if APP.set(app.clone()).is_err() {
+        return;
+    }
     if let Ok(mut s) = STATE.lock() {
         s.config = load_config(app);
         s.items = load_history(app);
         s.items.truncate(200);
         s.active_since = now();
     }
+    let (wake, receiver) = mpsc::sync_channel(1);
+    let _ = WAKE.set(wake.clone());
     std::thread::Builder::new()
         .name("notification-capture".into())
-        .spawn(poll)
+        .spawn(move || poll(wake, receiver))
         .ok();
 }
 
@@ -174,9 +178,10 @@ fn same_recent_notification(
     })
 }
 
-fn recompute_filtered(items: &mut [Captured], config: &Config) {
+fn recompute_filtered(items: &mut [Captured], config: &Config) -> bool {
+    let mut changed = false;
     for item in items.iter_mut() {
-        item.filtered = config.enabled
+        let filtered = config.enabled
             && config
                 .apps
                 .iter()
@@ -187,17 +192,28 @@ fn recompute_filtered(items: &mut [Captured], config: &Config) {
                         .iter()
                         .any(|k| !k.trim().is_empty() && text.contains(&k.to_lowercase()))
                 });
+        changed |= item.filtered != filtered;
+        item.filtered = filtered;
     }
+    changed
 }
 
-fn poll() {
-    use crate::win32::notification_access::{read_toasts_for_apps, ToastListener};
-    let (wake, receiver) = std::sync::mpsc::sync_channel(1);
+fn poll(wake: mpsc::SyncSender<()>, receiver: mpsc::Receiver<()>) {
+    use crate::win32::notification_access::{read_toasts_for_apps, ToastListener, TOAST_RETRY_INTERVAL};
     let mut listener: Option<ToastListener> = None;
-    let fallback = Duration::from_secs(2);
+    let mut wait = false;
+    let mut listening = false;
     loop {
-        let wait = listener.as_ref().map_or(fallback, |client| client.reconcile_after(fallback));
-        let _ = receiver.recv_timeout(wait);
+        if wait {
+            let connected = match listener.as_mut() {
+                Some(client) => client.wait_for_refresh(&receiver, listening),
+                None => receiver.recv_timeout(TOAST_RETRY_INTERVAL) != Err(mpsc::RecvTimeoutError::Disconnected),
+            };
+            if !connected {
+                return;
+            }
+        }
+        wait = true;
         let apps = STATE
             .lock()
             .map(|state| {
@@ -215,16 +231,28 @@ fn poll() {
             .unwrap_or_default();
         if apps.is_empty() {
             listener = None;
+            if receiver.recv().is_err() {
+                return;
+            }
+            wait = false;
             continue;
         }
         if listener.is_none() {
             listener = ToastListener::open().ok();
         }
         let Some(client) = listener.as_mut() else { continue };
-        let Ok(mut toasts) = read_toasts_for_apps(&client.listener, &apps) else {
-            listener = None;
-            continue;
+        let mut toasts = match read_toasts_for_apps(&client.listener, &apps) {
+            Ok(Some(toasts)) => toasts,
+            Ok(None) => {
+                listening = false;
+                continue;
+            }
+            Err(_) => {
+                listener = None;
+                continue;
+            }
         };
+        listening = true;
         client.subscribe(wake.clone());
         toasts.sort_by_key(|toast| toast.created_at);
         let mut changed = false;
@@ -325,6 +353,9 @@ pub async fn set_notification_capture_config(
         }
     }
     let mut state = STATE.lock().map_err(|error| error.to_string())?;
+    if state.config == config {
+        return Ok(());
+    }
     save_json(
         config_path(&app).ok_or("App data directory is unavailable.")?,
         &config,
@@ -335,9 +366,13 @@ pub async fn set_notification_capture_config(
     }
     state.config = config;
     let config_snapshot = state.config.clone();
-    recompute_filtered(&mut state.items, &config_snapshot);
-    let _ = save_history(&app, &state.items);
+    if recompute_filtered(&mut state.items, &config_snapshot) {
+        let _ = save_history(&app, &state.items);
+    }
     drop(state);
+    if let Some(wake) = WAKE.get() {
+        let _ = wake.try_send(());
+    }
     let _ = app.emit(EVENT, ());
     Ok(())
 }
@@ -514,14 +549,15 @@ mod tests {
                 keywords: vec!["promo".into()],
             }],
         };
-        recompute_filtered(&mut items, &config);
+        assert!(recompute_filtered(&mut items, &config));
         assert!(items[0].filtered);
+        assert!(!recompute_filtered(&mut items, &config));
         config.apps[0].capture = false;
-        recompute_filtered(&mut items, &config);
+        assert!(recompute_filtered(&mut items, &config));
         assert!(!items[0].filtered);
         config.apps[0].capture = true;
         config.enabled = false;
-        recompute_filtered(&mut items, &config);
+        assert!(!recompute_filtered(&mut items, &config));
         assert!(!items[0].filtered);
     }
 }

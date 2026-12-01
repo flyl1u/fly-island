@@ -1,6 +1,6 @@
 //! Windows notification access helpers for QQ and the general notification capture.
 
-use std::{sync::{atomic::{AtomicBool, Ordering}, mpsc, Arc}, time::Duration};
+use std::{sync::mpsc, time::{Duration, Instant}};
 use tauri::AppHandle;
 use windows::{
     Foundation::TypedEventHandler,
@@ -11,12 +11,19 @@ use windows::{
 };
 
 use super::com::WinRtApartment;
+use super::notification_wake::{toast_stamps, ToastStamps};
+
+const STAMP_INTERVAL: Duration = Duration::from_secs(1);
+const RECONCILE_INTERVAL: Duration = Duration::from_secs(60);
+const NO_SIGNAL_INTERVAL: Duration = Duration::from_secs(15);
+pub(crate) const TOAST_RETRY_INTERVAL: Duration = Duration::from_secs(5);
 
 /// Keeps a single WinRT listener and apartment on the worker until capture stops.
 pub(crate) struct ToastListener {
     pub(crate) listener: UserNotificationListener,
     subscription: Option<i64>,
-    received_event: Arc<AtomicBool>,
+    tried_subscription: bool,
+    stamps: ToastStamps,
     _apartment: WinRtApartment,
 }
 
@@ -26,24 +33,40 @@ impl ToastListener {
             .map_err(|error| format!("无法初始化 Windows 通知：{error}"))?;
         let listener = UserNotificationListener::Current()
             .map_err(|error| format!("Windows 通知监听不可用：{error}"))?;
-        Ok(Self { listener, subscription: None, received_event: Arc::new(AtomicBool::new(false)), _apartment: apartment })
+        Ok(Self { listener, subscription: None, tried_subscription: false, stamps: toast_stamps(), _apartment: apartment })
     }
 
     pub(crate) fn subscribe(&mut self, wake: mpsc::SyncSender<()>) {
-        if self.subscription.is_some() { return; }
-        let received = self.received_event.clone();
+        if self.tried_subscription { return; }
+        self.tried_subscription = true;
         let handler = TypedEventHandler::<UserNotificationListener, UserNotificationChangedEventArgs>::new(move |_, _| {
-            received.store(true, Ordering::Release);
             let _ = wake.try_send(());
             Ok(())
         });
         self.subscription = self.listener.NotificationChanged(&handler).ok();
     }
 
-    pub(crate) fn reconcile_after(&self, fallback: Duration) -> Duration {
-        // Some Windows configurations accept registration but never deliver the callback.
-        // Keep the normal polling cadence until at least one event proves the subscription.
-        if self.received_event.load(Ordering::Acquire) { Duration::from_secs(5) } else { fallback }
+    /// WinRT callbacks may be unavailable in unpackaged apps. Probe the shell's cheap
+    /// change stamps between infrequent full reconciliations, and wake instantly on commands.
+    pub(crate) fn wait_for_refresh(&mut self, receiver: &mpsc::Receiver<()>, listening: bool) -> bool {
+        let has_signal = self.stamps.iter().any(Option::is_some);
+        let reconcile = if !listening { TOAST_RETRY_INTERVAL }
+            else if has_signal { RECONCILE_INTERVAL } else { NO_SIGNAL_INTERVAL };
+        let check = if has_signal { STAMP_INTERVAL } else { reconcile };
+        let deadline = Instant::now() + reconcile;
+        loop {
+            let wait = check.min(deadline.saturating_duration_since(Instant::now()));
+            let woken = match receiver.recv_timeout(wait) {
+                Ok(()) => true,
+                Err(mpsc::RecvTimeoutError::Disconnected) => return false,
+                Err(mpsc::RecvTimeoutError::Timeout) => false,
+            };
+            let next = toast_stamps();
+            let changed = std::mem::replace(&mut self.stamps, next) != next;
+            if woken || changed || Instant::now() >= deadline {
+                return true;
+            }
+        }
     }
 }
 
@@ -99,11 +122,11 @@ pub(crate) struct ToastInfo {
 }
 
 /// Reads current toasts from selected apps after Windows grants notification access.
-pub(crate) fn read_toasts_for_apps(listener: &UserNotificationListener, app_ids: &[String]) -> Result<Vec<ToastInfo>, String> {
+pub(crate) fn read_toasts_for_apps(listener: &UserNotificationListener, app_ids: &[String]) -> Result<Option<Vec<ToastInfo>>, String> {
     if listener.GetAccessStatus().map_err(|e| e.to_string())?
         != UserNotificationListenerAccessStatus::Allowed
     {
-        return Ok(Vec::new());
+        return Ok(None);
     }
     let operation = listener
         .GetNotificationsAsync(windows::UI::Notifications::NotificationKinds::Toast)
@@ -153,5 +176,5 @@ pub(crate) fn read_toasts_for_apps(listener: &UserNotificationListener, app_ids:
                 .collect(),
         });
     }
-    Ok(out)
+    Ok(Some(out))
 }

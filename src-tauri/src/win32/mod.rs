@@ -22,6 +22,7 @@ pub(crate) mod message_box;
 pub(crate) mod message_window;
 pub(crate) mod notification_state;
 pub(crate) mod notification_access;
+mod notification_wake;
 pub(crate) mod toast_activation;
 pub(crate) mod ole;
 pub(crate) mod process;
