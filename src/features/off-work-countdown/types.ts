@@ -1,11 +1,18 @@
 /** 双休：周一至周五上班；单休：周一至周六上班；大小周：大周双休、小周单休，按周交替。 */
 export type WorkdayMode = "double" | "single" | "alternate";
 
+/** 午休前 / 上班中 / 下班后 / 休息日；展开页与折叠态共用同一判断。 */
+export type WorkCountdownPhase = "lunch" | "work" | "afterWork" | "rest";
+
 export type WorkCountdownSettings = {
   /** 上班时间，HH:MM（24 小时制）。 */
   workStart: string;
   /** 下班时间，HH:MM。 */
   workEnd: string;
+  /** 午休倒计时开关；开启后，工作日午休开始时间前显示距午休倒计时。 */
+  lunchEnabled: boolean;
+  /** 午休开始时间，HH:MM（24 小时制）。 */
+  lunchStart: string;
   workdayMode: WorkdayMode;
   /** 大周（双休周）中任意一天的日期 YYYY-MM-DD；大小周以它为锚点按 7 天交替。 */
   bigWeekAnchor: string;
@@ -19,6 +26,8 @@ export type WorkCountdownSettings = {
   salaryEnabled: boolean;
   /** 月薪；今日收入按当月工作日数与当天已工作时长折算。 */
   monthlySalary: number;
+  /** 今日已赚的字号（px）；11.5 为原有默认字号，可在设置页用滑块调整到 22。 */
+  earnedFontSize: number;
   /** 节假日提示开关。 */
   holidayEnabled: boolean;
   /** 用户手动补充的节假日 YYYY-MM-DD。 */
@@ -52,4 +61,6 @@ export type CountdownSnapshot = {
   nextHoliday: { name: string; date: string } | null;
   /** 今日已赚，按已工作时长占全天工作时长的比例折算。 */
   earnedToday: number;
+  /** 当前显示阶段：午休前 / 上班中 / 下班后 / 休息日。 */
+  phase: WorkCountdownPhase;
 };
