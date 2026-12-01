@@ -36,8 +36,8 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
   check(shown.join("|") === expected.join("|"), `${category}: groups in order (${shown.join(" / ")})`);
   if (category === "general") {
     const expandRows = rowsOf(panel, "展开与收起");
-    check(titles(expandRows).join() === "展开方式,展开后自动收起,Ctrl + 滚轮切换页面,在顶栏滚动切换页面", "General: opening and both wheel options share a group");
-    check(expandRows[3]?.querySelector<HTMLInputElement>("input[role='switch']")?.checked === false, "General: plain wheel navigation is opt-in");
+    check(titles(expandRows).join() === "展开方式,展开后自动收起,在顶栏滚动切换页面", "General: opening and header wheel navigation share a group");
+    check(expandRows[2]?.querySelector<HTMLInputElement>("input[role='switch']")?.checked === false, "General: plain wheel navigation is opt-in");
     const game = () => rowsOf(panel, "游戏模式");
     check(titles(game()).join() === "全屏时免打扰,仍显示通知", "General: game mode has its own group, its notifications indented under it");
     check(game()[1]?.classList.contains("settings-row--indent"), "General: game-mode notifications hang indented under game mode");
@@ -89,7 +89,13 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
       && JSON.parse(localStorage.getItem("fly-island-settings")!).browserAutoTuckDelaySeconds === dwellBeforeToggle,
       "General: browser expanded-panel auto-tuck can be switched off and is saved");
     await act(async () => collapseOnLeave.click());
-    check(titles(rowsOf(panel, "位置")).join() === "回到默认位置,锁定小岛位置", "General: the position rows come last");
+    const position = rowsOf(panel, "位置");
+    check(titles(position).join() === "回到默认位置,锁定小岛位置,展开时按住 Ctrl 拖动", "General: Ctrl dragging is grouped with position controls");
+    const ctrlDrag = position[2].querySelector<HTMLInputElement>("input[role='switch']")!;
+    check(ctrlDrag.checked, "General: expanded Ctrl drag defaults on");
+    await act(async () => ctrlDrag.click());
+    check(JSON.parse(localStorage.getItem("fly-island-settings")!).expandedCtrlDrag === false, "General: turning expanded Ctrl drag off is saved");
+    await act(async () => ctrlDrag.click());
   } else if (category === "todos") {
     const taskRows = rowsOf(panel, "任务");
     check(titles(taskRows).join() === "计划待办提醒,自动将未完成任务写入下一天,拖动调整顺序,一次显示几条", "Todos: the list options and scheduled reminders share a group");

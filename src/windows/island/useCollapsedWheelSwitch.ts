@@ -22,7 +22,6 @@ export function useCollapsedWheelSwitch(
     const island = islandRef.current;
     if (!island) return;
     const handleWheel = (event: WheelEvent) => {
-      // Ctrl + wheel belongs to the webview's zoom and the open island's page switch.
       if (!switchRef.current || event.ctrlKey) return;
       event.preventDefault();
       const delta = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * WHEEL_LINE_PX : event.deltaY;

@@ -3,7 +3,7 @@ import { isPageEnabled, type IslandFeatures } from "./features.ts";
 import type { IslandPage } from "./types";
 
 /**
- * The pages Ctrl + wheel steps through, in the header's order: the Agent page, the page dots
+ * The pages the wheel steps through, in the header's order: the Agent page, the page dots
  * (translation only while it opens inside the island, a detached clipboard not at all, since
  * both open a window of their own), installed plugin pages, then messages.
  */

@@ -179,11 +179,16 @@ pub fn set_island_interaction(
 }
 
 #[tauri::command]
-pub fn start_island_drag(app: AppHandle, from_header: Option<bool>) -> Result<(), String> {
+pub fn start_island_drag(
+    app: AppHandle,
+    from_header: Option<bool>,
+    with_ctrl: Option<bool>,
+) -> Result<(), String> {
     let window = main_window(&app)?;
     let current_state = read_window_state();
 
-    if !current_state.can_start_drag(from_header.unwrap_or(false)) {
+    let allow_expanded = from_header.unwrap_or(false) || with_ctrl.unwrap_or(false);
+    if !current_state.can_start_drag(allow_expanded) {
         crate::app_log::event(crate::app_log::Category::Island, "drag_blocked", &[("reason", "drag_not_allowed")]);
         return Ok(());
     }

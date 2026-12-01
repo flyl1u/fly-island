@@ -16,7 +16,7 @@ fn state(mode: IslandMode, scale: f64, expanded_height: f64) -> IslandWindowStat
 }
 
 #[test]
-fn window_drag_requires_an_unlocked_island_and_a_header_in_expanded_mode() {
+fn window_drag_requires_an_unlocked_island_and_an_allowed_expanded_gesture() {
     let mut island = IslandWindowState::default();
     assert!(island.can_start_drag(false));
     island.position_locked = true;

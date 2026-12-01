@@ -194,8 +194,8 @@ impl IslandWindowState {
         (width * scale, height * scale)
     }
 
-    pub(super) fn can_start_drag(self, from_header: bool) -> bool {
-        (matches!(self.mode, IslandMode::Collapsed) || from_header)
+    pub(super) fn can_start_drag(self, allow_expanded: bool) -> bool {
+        (matches!(self.mode, IslandMode::Collapsed) || allow_expanded)
             && !self.is_tucked
             && !self.is_dragging
             && !self.position_locked

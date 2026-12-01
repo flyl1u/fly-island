@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   expandedScale: 1,
   marginY: 0,
   positionLocked: false,
+  expandedCtrlDrag: true,
   islandMonitor: "primary",
   islandCornerRadius: DEFAULT_ISLAND_CORNER_RADIUS,
   collapsedCornerRadius: COLLAPSED_CORNER_RADIUS.default,
@@ -156,7 +157,6 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   autoCopyOtp: DEFAULT_AUTO_COPY_OTP,
   gameDoNotDisturb: true,
   gameAutoTuck: false,
-  ctrlWheelPages: false,
   headerWheelPages: false,
   // Clipboard: keep the original four-row island height on first launch.
   clipboardVisibleRows: DEFAULT_CLIPBOARD_VISIBLE_ROWS,
@@ -196,7 +196,6 @@ export const FIRST_LAUNCH_SETTINGS: IslandSettings = {
   collapsedPriority: ["lyrics", "agent", "todo", "centeredClock"],
   collapsedLayout: ["pulse", "text", "centeredClock", "music", "mail", "shelf", "clock", "weather", "agents", "battery", "offWorkCountdown"],
   gameDoNotDisturb: false,
-  ctrlWheelPages: true,
   clipboardVisibleRows: 6,
   todoVisibleRows: 6,
   clipboardCloseOnBlur: true,

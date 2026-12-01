@@ -44,12 +44,6 @@ export function ExpandRows({ settings, onSettingsChange }: RowsProps) {
         onChange={(autoCollapseSeconds) => update({ autoCollapseSeconds })}
       />
       <SettingsToggleRow
-        title={expand.ctrlWheel}
-        description={expand.ctrlWheelHint}
-        checked={settings.ctrlWheelPages}
-        onChange={(ctrlWheelPages) => update({ ctrlWheelPages })}
-      />
-      <SettingsToggleRow
         title={expand.headerWheel}
         description={expand.headerWheelHint}
         checked={settings.headerWheelPages}
@@ -137,6 +131,13 @@ export function PositionRows({ settings, onSettingsChange, onResetPosition }: Ro
         description={position.lockHint}
         checked={settings.positionLocked}
         onChange={(positionLocked) => onSettingsChange({ ...settings, positionLocked })}
+      />
+      <SettingsToggleRow
+        title={position.expandedCtrlDrag}
+        description={position.expandedCtrlDragHint}
+        checked={settings.expandedCtrlDrag}
+        disabled={settings.positionLocked}
+        onChange={(expandedCtrlDrag) => onSettingsChange({ ...settings, expandedCtrlDrag })}
       />
     </>
   );

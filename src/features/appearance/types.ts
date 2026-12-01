@@ -84,6 +84,7 @@ export type IslandSettings = BatteryPreferences & {
   marginY: number;
   /** Prevent moving the island by dragging; explicit position reset still works. */
   positionLocked: boolean;
+  expandedCtrlDrag: boolean;
   islandMonitor: IslandMonitor;
   /** Bottom corner radius (px) of the expanded island; its detached and inner panel radii follow it. */
   islandCornerRadius: number;
@@ -273,8 +274,6 @@ export type IslandSettings = BatteryPreferences & {
   gameDoNotDisturb: boolean;
   /** While a full-screen app is in front, the island tucks to the top edge and comes back after. */
   gameAutoTuck: boolean;
-  /** Ctrl + mouse wheel over the expanded island switches its page. */
-  ctrlWheelPages: boolean;
   headerWheelPages: boolean;
   /** Clipboard: rows visible in the island before scrolling (3–8). */
   clipboardVisibleRows: number;

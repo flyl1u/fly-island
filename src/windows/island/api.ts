@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen, type EventCallback, type UnlistenFn } from "@tauri-apps/api/event";
 import type { IslandCornerShape, IslandMonitor, TuckStyle } from "../../features/appearance/types";
 import type { IslandPosition } from "./storage";
-import type { IslandMode, NativeGlassState } from "./types";
+import type { IslandDragSource, IslandMode, NativeGlassState } from "./types";
 
 // Mirrors TOP_ATTACHMENT_CHANGED_EVENT in src-tauri/src/island/top_edge.rs.
 export const TOP_ATTACHMENT_CHANGED_EVENT = "island-top-attachment-changed";
@@ -156,8 +156,11 @@ export function listenForegroundFullscreen(handler: (state: ForegroundFullscreen
   return listen<ForegroundFullscreen>(FOREGROUND_FULLSCREEN_CHANGED_EVENT, ({ payload }) => handler(payload));
 }
 
-export function startIslandDrag(fromHeader = false) {
-  return invoke("start_island_drag", fromHeader ? { fromHeader } : {});
+export function startIslandDrag(source: IslandDragSource) {
+  return invoke("start_island_drag", {
+    fromHeader: source === "header" ? true : undefined,
+    withCtrl: source === "ctrl" ? true : undefined,
+  });
 }
 
 export function resetIslandPosition() {

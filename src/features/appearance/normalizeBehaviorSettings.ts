@@ -14,6 +14,7 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
   const autoTuck = typeof settings?.autoTuck === "boolean" ? settings.autoTuck : DEFAULT_SETTINGS.autoTuck;
   return {
     positionLocked: settings?.positionLocked === true,
+    expandedCtrlDrag: settings?.expandedCtrlDrag !== false,
     rotateTodos: settings?.rotateTodos === true,
     showIdleTodoCount: settings?.showIdleTodoCount !== false,
     idleText: normalizeIdleText(settings?.idleText),
@@ -62,8 +63,6 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
     tuckDelaySeconds: wholeSeconds(settings?.tuckDelaySeconds, TUCK_DELAY_SECONDS, TUCK_DELAY_SECONDS.default),
     // Game mode: on unless turned off. Tucking while full screen stays at its default (off).
     gameDoNotDisturb: settings?.gameDoNotDisturb !== false,
-    // New in 3.2.6 and off unless switched on.
-    ctrlWheelPages: settings?.ctrlWheelPages === true,
     headerWheelPages: settings?.headerWheelPages === true,
     expandTrigger: settings?.expandTrigger === "hover" ? "hover" : "click",
     // Module switches: anything but an explicit false keeps the module on.

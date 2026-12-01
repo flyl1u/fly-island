@@ -3,11 +3,8 @@ import type { IslandMode, IslandPage } from "./types";
 import { nextWheelPage } from "./wheelPages";
 import { feedWheelGesture, IDLE_WHEEL_GESTURE, WHEEL_SWITCH_THRESHOLD } from "./collapsedWheel";
 
-export { wheelPageOrder } from "./wheelPages";
-
-type CtrlWheelOptions = {
+type HeaderWheelOptions = {
   enabled: boolean;
-  headerEnabled: boolean;
   mode: IslandMode;
   page: IslandPage;
   pages: IslandPage[];
@@ -15,21 +12,21 @@ type CtrlWheelOptions = {
 };
 
 /**
- * Ctrl + wheel over the expanded island or optional plain wheel over its header switches pages.
+ * Plain wheel over the expanded header switches pages when enabled.
  * A mouse notch steps immediately. Small touchpad deltas retain gesture filtering.
  */
-export function useCtrlWheelPages(options: CtrlWheelOptions) {
+export function useHeaderWheelPages(options: HeaderWheelOptions) {
   const optionsRef = useRef(options);
   optionsRef.current = options;
   useEffect(() => {
-    if (!options.enabled && !options.headerEnabled) return;
+    if (!options.enabled || options.mode !== "expanded") return;
     let gesture = IDLE_WHEEL_GESTURE;
     let renderedPage: IslandPage | undefined;
     let requestedPage: IslandPage | undefined;
     const handleWheel = (event: WheelEvent) => {
-      const { enabled, headerEnabled, mode, page, pages, onPageChange } = optionsRef.current;
+      const { page, pages, onPageChange } = optionsRef.current;
       const overHeader = event.target instanceof Element && event.target.closest(".island__header");
-      if (mode !== "expanded" || (event.ctrlKey ? !enabled : !headerEnabled || !overHeader)) {
+      if (event.ctrlKey || !overHeader) {
         gesture = IDLE_WHEEL_GESTURE;
         return;
       }
@@ -50,5 +47,5 @@ export function useCtrlWheelPages(options: CtrlWheelOptions) {
     };
     window.addEventListener("wheel", handleWheel, { passive: false });
     return () => window.removeEventListener("wheel", handleWheel);
-  }, [options.enabled, options.headerEnabled, options.mode]);
+  }, [options.enabled, options.mode]);
 }

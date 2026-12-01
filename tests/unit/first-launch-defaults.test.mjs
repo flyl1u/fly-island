@@ -55,9 +55,11 @@ test("all existing profiles stay byte-for-byte unchanged, even with no settings 
   }
   // Missing fields keep their pre-change behaviour; changing the fresh profile must not change these.
   const old = normalizeSettings({});
-  for (const key of ["todoTimerEnabled", "todoTimerReminder", "keepVisibleWhileLyrics", "ctrlWheelPages"]) {
+  for (const key of ["todoTimerEnabled", "todoTimerReminder", "keepVisibleWhileLyrics"]) {
     assert.equal(old[key], false, key);
   }
+  assert.equal(old.expandedCtrlDrag, true);
+  assert.equal(normalizeSettings({ expandedCtrlDrag: false }).expandedCtrlDrag, false);
   assert.equal(old.collapsedScale, DEFAULT_SETTINGS.collapsedScale);
   assert.equal(old.tuckDelaySeconds, 30);
   assert.equal(old.clipboardVisibleRows, 4);

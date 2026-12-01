@@ -30,7 +30,8 @@ import { useMessageNotice } from "./useMessageNotice";
 import { useGameMode } from "./useGameMode";
 import { useMusicGrace } from "./useMusicGrace";
 import { useIslandKeyboard } from "./useIslandKeyboard";
-import { useCtrlWheelPages, wheelPageOrder } from "./useCtrlWheelPages";
+import { useHeaderWheelPages } from "./useHeaderWheelPages";
+import { wheelPageOrder } from "./wheelPages";
 import { useIslandFeatures } from "./useIslandFeatures";
 import { useIslandBattery } from "./useIslandBattery";
 import { useIslandAgentAlerts } from "./useIslandAgentAlerts";
@@ -227,9 +228,8 @@ export function IslandApp() {
     collapseIsland,
   );
 
-  useCtrlWheelPages({
-    enabled: settings.ctrlWheelPages,
-    headerEnabled: settings.headerWheelPages,
+  useHeaderWheelPages({
+    enabled: settings.headerWheelPages,
     mode,
     page,
     pages: wheelPageOrder(settings.pageOrder, features, settings.clipboardDetached),
@@ -265,6 +265,7 @@ export function IslandApp() {
         topEdgeShoulders={settings.topEdgeShoulders}
         islandCornerShape={settings.islandCornerShape}
         positionLocked={settings.positionLocked}
+        expandedCtrlDrag={settings.expandedCtrlDrag}
         isDetached={isPositionDetached || settings.marginY > 0}
         islandShape={settings.islandShape}
         showTitle={settings.showTitle}

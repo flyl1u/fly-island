@@ -21,7 +21,8 @@ import type { BatteryPowerEstimate } from "../../features/battery/powerEstimate"
 import type { BatterySnapshot } from "../../features/battery/snapshot";
 import type { BatteryDisplayMode, BatteryReadoutStyle } from "../../features/battery/preferences";
 import { IslandHeader } from "./IslandHeader";
-import type { IslandMode, IslandPage, NativeGlassState } from "./types";
+import type { IslandDragSource, IslandMode, IslandPage, NativeGlassState } from "./types";
+import { useWindowDragGesture } from "./useWindowDragGesture";
 import { useGlassPointer } from "./useGlassPointer";
 import { useIslandPreparing } from "./useIslandPreparing";
 import { useMotionLayer } from "./useMotionLayer";
@@ -59,6 +60,7 @@ type IslandShellProps = {
   tuckStyle: TuckStyle;
   topEdgeShoulders: boolean;
   positionLocked: boolean;
+  expandedCtrlDrag: boolean;
   /** Moved away from its default place by a drag or the margin; a capsule floats without that. */
   isDetached: boolean;
   islandShape?: IslandShape;
@@ -109,7 +111,7 @@ type IslandShellProps = {
   quotaAlert?: QuotaAlert | null;
   batteryAlert?: BatteryAlert | null;
   onOpenPage: (page: IslandPage) => void;
-  onWindowDragStart: (fromHeader?: boolean) => void;
+  onWindowDragStart: (source?: IslandDragSource) => void;
   onCollapse: () => void;
   onResetPosition: () => void;
   minimizesToTray: boolean;
@@ -154,6 +156,7 @@ export function IslandShell({
   tuckStyle,
   topEdgeShoulders,
   positionLocked,
+  expandedCtrlDrag,
   isDetached,
   islandShape = "notch",
   islandCornerShape = "squircle",
@@ -207,6 +210,7 @@ export function IslandShell({
 }: IslandShellProps) {
   const t = useTranslation();
   const isExpanded = mode === "expanded";
+  const ctrlDrag = useWindowDragGesture(!isExpanded || isTucked || positionLocked || !expandedCtrlDrag, () => onWindowDragStart("ctrl"), true);
   const glass = isGlass(material);
   const isLiquidGlass = material === "liquidGlass";
   const { handleGlassPointerMove, resetGlassPointer } = useGlassPointer(isLiquidGlass);
@@ -254,6 +258,16 @@ export function IslandShell({
       ref={islandRef}
       className={className}
       aria-label={collapsedLabel}
+      onPointerDownCapture={ctrlDrag.prepareWindowDrag}
+      onPointerMoveCapture={ctrlDrag.handleWindowDragMove}
+      onPointerUpCapture={ctrlDrag.cancelWindowDrag}
+      onPointerCancelCapture={ctrlDrag.cancelWindowDrag}
+      onClickCapture={(event) => {
+        if (!ctrlDrag.didDragRef.current || event.detail === 0) return;
+        ctrlDrag.didDragRef.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
       onClick={(event) => {
         if (isTucked && clickTuckedToOpen) {
           onClickTucked?.();
@@ -350,7 +364,7 @@ export function IslandShell({
             inert={!isExpanded}
           >
             <IslandHeader
-              onDragHeader={isExpanded && !positionLocked ? () => onWindowDragStart(true) : undefined}
+              onDragHeader={isExpanded && !isTucked && !positionLocked ? () => onWindowDragStart("header") : undefined}
               isExpanded={isExpanded && !isTucked}
               page={page}
               features={features}

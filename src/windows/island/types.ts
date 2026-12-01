@@ -1,5 +1,7 @@
 export type IslandMode = "collapsed" | "expanded";
 
+export type IslandDragSource = "collapsed" | "header" | "ctrl";
+
 /** The pages built into the island. */
 export type BuiltinPage = "todo" | "music" | "clipboard" | "shelf" | "qq" | "agents" | "translation" | "battery" | "offWorkCountdown" | "history";
 
