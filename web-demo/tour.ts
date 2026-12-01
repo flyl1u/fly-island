@@ -6,7 +6,7 @@
 import type { IslandPage } from "../src/windows/island/types";
 import { createActor, Interrupted } from "./actor";
 import type { DemoContent } from "./demoData";
-import { PAGE_BUTTONS, segmentAfter, segments } from "./script";
+import { isOn, PAGE_BUTTONS, segmentAfter, segments } from "./script";
 
 const RESUME_AFTER_MS = 4_500;
 
@@ -82,16 +82,18 @@ export function startTour(data: DemoContent, reduced: boolean) {
     }
     if (message.type === "island-demo:play") resume();
     if (message.type === "island-demo:show" && PAGE_BUTTONS[message.page]) {
-      const wasPaused = mode === "paused";
-      takeOver();
-      if (wasPaused) setMode("paused");
+      if (mode === "paused") token++;
+      else takeOver();
       // Straight to the page, without the pretend mouse.
       const instant = createActor(cursor, { token: token, current: () => token, held: () => false });
       void (async () => {
         try {
           if (!document.querySelector(".island--expanded")) document.querySelector<HTMLElement>(".island__open-button")?.click();
           // The page buttons appear once the island has opened.
-          (await instant.find(PAGE_BUTTONS[message.page]))?.click();
+          if (!isOn(message.page)) {
+            const button = await instant.find(PAGE_BUTTONS[message.page]);
+            if (!isOn(message.page)) button?.click();
+          }
         } catch (error) {
           if (!(error instanceof Interrupted)) throw error;
         }

@@ -66,6 +66,16 @@ export function createActor(cursor: HTMLElement, clock: Clock) {
   return {
     wait,
     find,
+    /** Shows the island's own tooltip while the demo cursor points at the control. */
+    async hover(target: Target, duration: number) {
+      const element = await find(target);
+      if (!element) return;
+      await moveTo(element);
+      const rect = element.getBoundingClientRect();
+      element.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, clientX: rect.left + rect.width / 2 }));
+      try { await wait(duration); }
+      finally { element.dispatchEvent(new PointerEvent("pointerout", { bubbles: true })); }
+    },
     /** Moves to the control and clicks it. Resolves false when the control isn't there. */
     async click(target: Target, align: "center" | "start" = "center") {
       const element = await find(target);

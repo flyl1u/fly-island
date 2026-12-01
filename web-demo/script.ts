@@ -2,6 +2,7 @@
 // would (open the island, click the page's button), so the tour can resume from any segment after
 // the visitor has been clicking around.
 import type { IslandPage } from "../src/windows/island/types";
+import { OFFICE_SOURCES } from "../src/features/messages/messagePreview";
 import type { Actor } from "./actor";
 import type { DemoContent } from "./demoData";
 
@@ -25,7 +26,7 @@ export type Segment = { page: IslandPage; run: (actor: Actor, data: DemoContent)
 
 const island = () => document.querySelector(".island");
 const isExpanded = () => Boolean(island()?.classList.contains("island--expanded"));
-const isOn = (page: IslandPage) => isExpanded() && Boolean(island()?.classList.contains(`island--${page}`));
+export const isOn = (page: IslandPage) => isExpanded() && Boolean(island()?.classList.contains(`island--${page}`));
 
 /** Opens the island on `page` by clicking, as a person would. */
 export async function enter(actor: Actor, page: IslandPage) {
@@ -43,6 +44,34 @@ const todoRow = (title: string) =>
   [...document.querySelectorAll<HTMLElement>(".todo-item, [role='listitem']")].find((row) => row.querySelector(".todo-title")?.textContent === title);
 
 export const segments: Segment[] = [
+  {
+    page: "agents",
+    async run(actor) {
+      await enter(actor, "agents");
+      await actor.rest();
+      await actor.wait(1800);
+      await actor.hover(".agent-quota__agent--claudeCode .quota-rings__target", 1800);
+      await actor.wait(500);
+    },
+  },
+  {
+    page: "qq",
+    async run(actor) {
+      await enter(actor, "qq");
+      for (const source of OFFICE_SOURCES) {
+        await actor.click(`.message-sources [data-message-source="${source}"]`);
+        await actor.wait(1100);
+      }
+      await actor.click('.message-sources [data-message-source="qqMail"]');
+      await actor.wait(550);
+      if (await actor.click(".qq-mail-item button")) {
+        await actor.rest();
+        await actor.wait(2100);
+        await actor.click(".qq-mail-back");
+        await actor.wait(500);
+      }
+    },
+  },
   {
     page: "todo",
     async run(actor, data) {
@@ -92,36 +121,11 @@ export const segments: Segment[] = [
     },
   },
   {
-    page: "qq",
-    async run(actor) {
-      await enter(actor, "qq");
-      await actor.wait(1050);
-      await actor.click(".message-sources button:last-child");
-      await actor.wait(550);
-      if (await actor.click(".qq-mail-item button")) {
-        await actor.rest();
-        await actor.wait(2100);
-        await actor.click(".qq-mail-back");
-        await actor.wait(500);
-      }
-      await actor.click(".message-sources button:first-child");
-      await actor.wait(650);
-    },
-  },
-  {
     page: "translation",
     async run(actor, data) {
       await enter(actor, "translation");
       await actor.type(".island__content textarea", data.tour.translate);
       await actor.key(".island__content textarea", "Enter");
-      await actor.rest();
-      await actor.wait(1800);
-    },
-  },
-  {
-    page: "agents",
-    async run(actor) {
-      await enter(actor, "agents");
       await actor.rest();
       await actor.wait(2400);
       // The middle of the top bar tucks the island away, as on the desktop.

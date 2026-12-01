@@ -3,7 +3,13 @@
 // read, pause pauses), so a visitor can use the island as if it were installed. Nothing leaves the
 // page: opening apps, files and links does nothing.
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import { emit } from "@tauri-apps/api/event";
+import type { AgentUsage, DshUsage, RelayUsage, WorkbuddyState } from "../src/features/agent-status/api";
 import { DEFAULT_MEDIA_STATE } from "../src/features/media/mediaState";
+import { OFFICE_SOURCES } from "../src/features/messages/messagePreview";
+import { OFFICE_IM_CHANGED_EVENT, type OfficeClientState, type OfficeImSnapshot } from "../src/features/messages/office-im/api";
+import type { TelegramSnapshot } from "../src/features/messages/telegram/api";
+import { loadNativePluginStates } from "../src/features/plugins/native/storage";
 import type { DemoContent } from "./demoData";
 
 type Args = Record<string, unknown>;
@@ -31,11 +37,23 @@ export function installDemoMocks(data: DemoContent) {
     permissionMode: "default", subagents: 0,
     host: index === 0 ? { name: "Windows Terminal", exe: null, kind: "terminal" } : { name: "Codex", exe: null, kind: "app" },
   }));
-  const usage = (fiveHour: number, sevenDay: number, plan: string) => ({
-    updatedAt: now, plan, models: [], source: "hud",
+  const usage = (source: AgentUsage["source"], fiveHour: number, sevenDay: number, plan: string | null = null): AgentUsage => ({
+    updatedAt: now, plan, models: [], source,
     fiveHour: { name: "", used: fiveHour, resetsAt: now + 2 * 3_600_000 },
     sevenDay: { name: "", used: sevenDay, resetsAt: now + 3 * 86_400_000 },
   });
+  const deepseek: DshUsage = {
+    updatedAt: now, available: true, source: "dshApi",
+    wallets: [{ currency: "CNY", total: "42.80", granted: "0", toppedUp: "42.80" }],
+  };
+  const workbuddy: WorkbuddyState = { status: "connected", usage: { remaining: 640, total: 1000, updatedAt: now } };
+  const relay: RelayUsage = {
+    updatedAt: now,
+    accounts: [{
+      id: "r1", name: "New API", adapter: "newapi-account", currency: "USD", remaining: 18.6, used: 31.4, total: 50, unlimited: false,
+      todaySpend: 1.2, weekSpend: 6.8, monthSpend: 21.5, allTimeSpend: 31.4, problem: null,
+    }],
+  };
 
   let clips: Clip[] = data.clips.map((clip, index) => ({
     id: `c${index}`, kind: "text", hash: `c${index}`, createdAt: now - index * 600_000, copiedAt: now - index * 600_000,
@@ -76,6 +94,24 @@ export function installDemoMocks(data: DemoContent) {
     previewStatus: wechatPreviewEnabled ? ("ready" as const) : ("off" as const),
     hideMinimizedTaskbar: wechatHideMinimizedTaskbar,
     messages: wechatMessages,
+  });
+  const { enabled: plugins } = loadNativePluginStates();
+  const officeClient = (enabled: boolean, minutes: number): OfficeClientState => ({
+    enabled, status: enabled ? "listening" : "disabled", pending: enabled,
+    lastAttentionAt: enabled ? now - minutes * 60_000 : null, error: null,
+  });
+  const office: OfficeImSnapshot = {
+    revision: ++revision, dingtalk: officeClient(plugins.dingtalk, 2),
+    feishu: officeClient(plugins.feishu, 9), wecom: officeClient(plugins.wecom, 21),
+  };
+  const telegramNotices = data.telegram.map((notice, index) => ({
+    ...notice, id: `telegram:${index}`, createdAt: now - (index + 1) * 3 * 60_000,
+  }));
+  let telegramEnabled = plugins.telegram;
+  let telegramItems = telegramNotices;
+  const telegram = (): TelegramSnapshot => ({
+    revision: ++revision, enabled: telegramEnabled, status: telegramEnabled ? "listening" : "disabled",
+    items: telegramEnabled ? telegramItems : [], error: null,
   });
   // Minutes ago: today, yesterday and earlier in the week. Reading one marks only that one read.
   const mailDelays = [5, 40, 180, 26 * 60, 3 * 24 * 60];
@@ -145,10 +181,14 @@ export function installDemoMocks(data: DemoContent) {
       case "agent_approval_pending": return [];
       case "list_plugin_views": return { views: [], status: [] };
       case "get_agent_status": return { codex: { phase: "idle", updatedAt: 0 }, claudeCode: { phase: "running", updatedAt: now }, updatedAt: now, statusPath: "" };
-      case "get_agent_usage": return usage(38, 54, "Max");
-      case "get_codex_usage": return usage(21, 47, "Pro");
-      case "get_dsh_usage": return null;
-      case "get_workbuddy_usage": return { status: "signedOut" };
+      case "get_agent_usage": return usage("hud", 38, 54, "Max");
+      case "get_codex_usage": return usage("codex", 21, 47, "Pro");
+      case "get_kimi_usage": return usage("kimi", 18, 42);
+      case "get_zcode_usage": return usage("zcode", 55, 36);
+      case "get_antigravity_usage": return usage("antigravity", 30, 44);
+      case "get_dsh_usage": return deepseek;
+      case "get_workbuddy_usage": return workbuddy;
+      case "get_relay_usage": return relay;
       case "get_agent_hooks_state": return { claudeCode: "installed", codex: "installed" };
       case "get_reply_marker_state": return { installed: false, outdated: false, path: "", content: "" };
       case "get_media_state": return media();
@@ -171,7 +211,24 @@ export function installDemoMocks(data: DemoContent) {
       case "request_qq_notification_access": return command === "request_qq_notification_access" ? "allowed" : qq();
       case "clear_qq_notifications": qqItems = []; return qq();
       case "cancel_plugin_install": return false;
-      case "get_telegram_notification_state": return { revision: 0, enabled: false, status: "disabled", items: [], error: null };
+      case "get_telegram_notification_state": return telegram();
+      case "set_telegram_notifications_enabled": telegramEnabled = args.enabled === true; return telegram();
+      case "open_telegram_notification": telegramItems = telegramItems.filter((item) => item.id !== args.id); return telegram();
+      case "get_office_im_state": return { ...office };
+      case "set_office_im_enabled":
+      case "clear_office_im":
+      case "open_office_im": {
+        const client = OFFICE_SOURCES.find((source) => source === args.client);
+        if (!client) return null;
+        const current = office[client];
+        const enabled = command === "set_office_im_enabled" ? args.enabled === true : current.enabled;
+        const pending = command === "set_office_im_enabled" && enabled && current.pending;
+        office[client] = { ...current, enabled, status: enabled ? "listening" : "disabled", pending };
+        const snapshot = { ...office, revision: ++revision };
+        office.revision = snapshot.revision;
+        if (command === "open_office_im") return emit(OFFICE_IM_CHANGED_EVENT, snapshot);
+        return snapshot;
+      }
       case "dismiss_qq_contact": qqItems = qqItems.filter((item) => item.title !== args.title); return qq();
       case "dismiss_wechat_conversation": {
         const contact = wechatMessages.find((item) => item.id === args.messageId)?.contact;
