@@ -40,6 +40,7 @@ localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify(["kimiCode", "zcode", "a
 localStorage.setItem(MESSAGE_SOURCE_ORDER_KEY, JSON.stringify(["wechat", "dingtalk", "feishu", "wecom", "qq", "qqMail"]));
 // A started task shows on the collapsed island ahead of the Agent task, so starting one is visible.
 localStorage.setItem("fly-island-settings", JSON.stringify({
+  islandBackgroundColor: "#000000",
   lyricsOnline: true,
   collapsedPriority: ["todo", "agent", "lyrics"],
   agentQuotaSources: AGENT_QUOTA_SOURCES,
