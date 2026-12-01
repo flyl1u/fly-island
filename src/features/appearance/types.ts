@@ -223,6 +223,7 @@ export type IslandSettings = BatteryPreferences & {
    */
   todoEnabled: boolean;
   musicEnabled: boolean;
+  musicWaveformPlayingOnly: boolean;
   agentStatusEnabled: boolean;
   shelfEnabled: boolean;
   /** Off hides the island's translate button and releases the global translation shortcut. */

@@ -79,7 +79,7 @@ export function IslandApp() {
   useIdleUpdateInstall(mode === "collapsed", game.quiet);
   const { qqNotifications, wechatReminders, qqMail, telegram, preview, hasMessagePreview } = notices;
   // The output level shows only on the collapsed island (its waveform).
-  const media = useMediaState(settings.musicEnabled, mode === "collapsed");
+  const media = useMediaState(settings.musicEnabled, mode === "collapsed", settings.musicWaveformPlayingOnly);
   const { agentStatus, agentSessions, listedAgentSessions, activeAgentSessionCount, unseenAgentSessions, agentRemoval, agentSession, runningAgents, agentUsages, alertUsages } =
     useIslandAgents(settings);
   const quotaAlert = useQuotaAlert(alertUsages, settings.agentStatusEnabled ? settings.agentQuotaAlertPercent : 0, {
@@ -282,6 +282,7 @@ export function IslandApp() {
         collapsedLyrics={collapsedLyrics}
         collapsedOrder={settings.collapsedLayout}
         collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden,
+          ...(media.showWaveform ? [] : ["music" as const]),
           ...(statusFit.clock ? [] : ["clock" as const]), ...(statusFit.weather ? [] : ["weather" as const])])}
         battery={battery.collapsedSnapshot}
         batteryEstimate={battery.estimate}

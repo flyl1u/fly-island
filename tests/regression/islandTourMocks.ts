@@ -16,12 +16,13 @@ export const COVER = svg(
     '<rect width="100" height="100" fill="url(#g)"/><circle cx="68" cy="34" r="20" fill="#ffe2a8" opacity=".85"/><path d="M0 78 Q30 58 55 76 T100 70 V100 H0Z" fill="#231942" opacity=".7"/>',
 );
 
-export type TourMedia = "playing" | "paused" | "nocover" | "long" | "nolyrics" | "none";
+export type TourMedia = "playing" | "paused" | "nocover" | "long" | "nolyrics" | "none" | "audioOnly";
 
 const LONG_TITLE = "This Is a Very Long Song Title That Keeps Going (Live at the Royal Albert Hall, 2019 Remaster)";
 
-export function tourMediaState(kind: TourMedia): MediaState {
+export function tourMediaState(kind: TourMedia, withSession = false): MediaState {
   if (kind === "none") return { ...DEFAULT_MEDIA_STATE, updatedAt: now };
+  if (kind === "audioOnly") return { ...DEFAULT_MEDIA_STATE, audioActive: true, audioPeak: 0.5, playbackStatus: "playing", updatedAt: Date.now() };
   return {
     ...DEFAULT_MEDIA_STATE,
     available: true,
@@ -36,6 +37,10 @@ export function tourMediaState(kind: TourMedia): MediaState {
     canNext: true,
     canPrevious: true,
     sourceApp: "QQ音乐",
+    ...(withSession ? {
+      activeSessionId: "QQ音乐",
+      sessions: [{ id: "QQ音乐", label: "QQ音乐", playing: kind !== "paused" }],
+    } : {}),
     updatedAt: Date.now(),
   };
 }

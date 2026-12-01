@@ -135,6 +135,7 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   todoEnabled: true,
   ...DEFAULT_BATTERY_PREFERENCES,
   musicEnabled: true,
+  musicWaveformPlayingOnly: false,
   agentStatusEnabled: true,
   agentTitleEnabled: true,
   collapsedPriority: [...COLLAPSED_ITEMS],

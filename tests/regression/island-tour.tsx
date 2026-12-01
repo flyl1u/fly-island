@@ -1,4 +1,3 @@
-// Run pnpm dev and open /tests/regression/island-tour.html for the island against a mock desktop.
 // ?media=playing|paused|nocover|long|nolyrics|none, ?lyrics=0, ?empty=1, ?lang=en, ?detached=1, ?capsule=1 and ?test=1 configure the tour.
 import { checkClockWeatherIsland, clockWeatherMock, collapsedBarOrder } from "./clockWeatherIsland";
 import { act, StrictMode } from "react";
@@ -14,6 +13,7 @@ import { checkAgentVisibleRows } from "./islandTourAgentRows";
 import { checkTuckMorph } from "./islandTourTuck";
 import { checkCollapsedShape, checkIslandShapeMotion } from "./islandTourShape";
 import { checkCollapsedItemSwitch } from "./islandTourCollapsedItem"; import { checkIslandAutoWidth } from "./islandTourAutoWidth";
+import { checkMusicWaveform } from "./islandTourMusicWaveform";
 import { checkClassicShoulders, checkGlassShoulders, checkMaterial, checkTone } from "./islandTourTheme";
 import { prepareTourGlassBackdrop, runShoulderFixture } from "./islandTourShoulders";
 import { installTourPlugins, tourOffice } from "./islandTourOffice";
@@ -22,7 +22,7 @@ import { prepareBatteryTour, runBatteryTour, tourBattery } from "./islandTourBat
 const query = new URLSearchParams(location.search);
 const automated = query.has("test");
 const empty = query.has("empty");
-const media = (query.get("media") ?? "playing") as TourMedia;
+let media = (query.get("media") ?? "playing") as TourMedia;
 const customNotch = query.has("notch");
 const fontPercent = Number(query.get("font")) || 100;
 // ?theme=dark|light|system picks the colour scheme; ?bg=FFFFFF sets the background and ?material=classic|liquidGlass|frostedGlass the material.
@@ -86,6 +86,7 @@ mockIPC((command, payload) => {
     case "get_office_im_state": case "set_office_im_enabled": case "clear_office_im": return tourOffice(empty);
     case "plugin:app|version": return "3.0.9";
     case "get_media_diagnostics": return { players: [] };
+    case "get_media_shortcut_errors": return {};
     case "get_launch_at_startup": return false;
     case "get_default_todo_save_directory": return "D:\\Notes";
     case "get_clipboard_history": return empty ? { ...TOUR_CLIPBOARD, items: [] } : TOUR_CLIPBOARD;
@@ -101,7 +102,7 @@ mockIPC((command, payload) => {
     case "get_media_state":
     case "media_play_pause":
     case "media_next":
-    case "media_previous": return tourMediaState(empty ? "none" : media);
+    case "media_previous": return tourMediaState(empty ? "none" : media, query.has("musicWaveform"));
     case "get_audio_level": return { active: media !== "paused" && media !== "none" && !empty, peak: 0.4 + Math.random() * 0.4, updatedAt: Date.now() };
     case "get_lyrics": return (args.query as { title?: string } | undefined)?.title === "晴天" ? { source: "lrclib", lrc: TOUR_LRC } : null;
     case "get_foreground_fullscreen": return { active: false, onIslandMonitor: false };
@@ -134,7 +135,6 @@ trackIslandTopEdge();
 
 const root = createRoot(document.getElementById("root")!);
 const mount = () => root.render(<StrictMode><I18nProvider><IslandApp /></I18nProvider></StrictMode>);
-
 const results = document.getElementById("results")!;
 const messages: string[] = [];
 const check = (condition: unknown, message: string) => {
@@ -189,8 +189,12 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
 } else if (query.get("pageButtons") === "iconLabel") {
   await checkIslandTourPageButtons({ mount, click, settle, check, results, messages }).finally(restore);
 } else if (query.has("battery")) { await runBatteryTour(query, mount, click, results, restore);
-} else if (query.has("autoWidth")) {
-  try { await checkIslandAutoWidth({ mount, unmount: () => root.render(null), settle, check }); results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`; results.dataset.result = "passed"; }
+} else if (query.has("autoWidth") || query.has("musicWaveform")) {
+  try {
+    if (query.has("musicWaveform")) await checkMusicWaveform({ mount, click, settle, check, setMedia: (value) => { media = value; } });
+    else await checkIslandAutoWidth({ mount, unmount: () => root.render(null), settle, check });
+    results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`; results.dataset.result = "passed";
+  }
   catch (error) { results.textContent = `${messages.join("\n")}\nFAIL ${String(error)}`; results.dataset.result = "failed"; } finally { restore(); }
 } else {
   try {

@@ -35,7 +35,10 @@ export function MusicSettingsPage({
         checked={settings.musicEnabled}
         onChange={(musicEnabled) => onSettingsChange({ ...settings, musicEnabled })}
       />
-      {settings.musicEnabled && <MusicSourcePrioritySection />}
+      {settings.musicEnabled && <MusicSourcePrioritySection
+        waveformPlayingOnly={settings.musicWaveformPlayingOnly}
+        onWaveformPlayingOnlyChange={(musicWaveformPlayingOnly) => onSettingsChange({ ...settings, musicWaveformPlayingOnly })}
+      />}
       {settings.musicEnabled && <SettingsGroup title={t.settings.categories.shortcuts} footer={t.settings.shortcuts.globalHint}>
         <MusicShortcutRows shortcuts={shortcuts} onChange={updateShortcuts} takenBy={(shortcut, action) => findShortcutOwner(shortcut, owners, `music-${action}`)} />
       </SettingsGroup>}

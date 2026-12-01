@@ -1510,6 +1510,7 @@ const es: Translations = {
     },
     musicSources: {
       title: "Orden de los jugadores",
+      waveformPlayingOnly: "Mostrar la onda solo durante la reproducción",
       footer: "Cuando juegan varios jugadores, la isla muestra al primero; cuando no lo hay, el primero que esté abierto. Arrastre para reordenar.",
       coverHint: "¿Sin portada? Active SMTC (Controles de transporte de medios del sistema) en la configuración del reproductor.",
       empty: "Aún no se han encontrado jugadores. Reproduce una canción y aparecerá aquí.",

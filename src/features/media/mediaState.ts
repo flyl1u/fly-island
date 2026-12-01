@@ -1,4 +1,5 @@
-import type { MediaState } from "./api";
+import type { MediaSessionInfo, MediaState } from "./api";
+import type { KnownMediaSource } from "./storage";
 
 export const DEFAULT_MEDIA_STATE: MediaState = {
   available: false,
@@ -24,6 +25,11 @@ export const DEFAULT_MEDIA_STATE: MediaState = {
   sessions: [],
   updatedAt: 0,
 };
+
+/** System audio alone does not identify a player the island can follow. */
+export function hasPlayingMediaSession(sessions: readonly MediaSessionInfo[], archived: readonly KnownMediaSource[]): boolean {
+  return sessions.some((session) => session.playing && !archived.some((source) => source.id === session.id));
+}
 
 export function isSameMediaState(a: MediaState, b: MediaState): boolean {
   if (

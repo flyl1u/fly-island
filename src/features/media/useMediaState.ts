@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getMediaState, listenMediaSessionChanged, seekMedia, sendMediaCommand, type MediaCommand, type MediaPlaybackStatus, type MediaState } from "./api";
 import { isIslandMoving } from "../../lib/islandMotion";
-import { AUDIO_ACTIVE_THRESHOLD, DEFAULT_MEDIA_STATE, isSameMediaState } from "./mediaState";
+import { AUDIO_ACTIVE_THRESHOLD, DEFAULT_MEDIA_STATE, hasPlayingMediaSession, isSameMediaState } from "./mediaState";
 import { isSameTrack, keptAnchor, steadyAnchor } from "./positionAnchor";
 import { playbackPosition } from "./lyrics/lrc";
 import { advanceClock, clockPosition, hasTimeline, setClockPosition, NO_CLOCK, type TrackClock } from "./trackClock";
@@ -13,10 +13,10 @@ import { useMusicShortcutRegistration } from "./useMusicShortcuts";
 /**
  * Media session state, playback commands and the source the island currently controls.
  * With `enabled` false (music switched off) nothing is polled and the state stays empty.
- * `showsLevel` says whether the output level is on screen (the collapsed island's waveform);
+ * `waveformOnScreen` says whether the collapsed waveform slot can show the output level;
  * while it is not, the level is neither polled nor folded in, so it re-renders nothing.
  */
-export function useMediaState(enabled = true, showsLevel = true) {
+export function useMediaState(enabled: boolean, waveformOnScreen: boolean, waveformPlayingOnly: boolean) {
   const [mediaState, setMediaState] =
     useState<MediaState>(DEFAULT_MEDIA_STATE);
   useMusicShortcutRegistration(enabled, mediaState.activeSessionId ?? undefined);
@@ -25,10 +25,6 @@ export function useMediaState(enabled = true, showsLevel = true) {
     null,
   );
   const mediaTargetRef = useRef<string | null>(null);
-  const showsLevelRef = useRef(showsLevel);
-  useEffect(() => {
-    showsLevelRef.current = showsLevel;
-  }, [showsLevel]);
   const isRefreshingMediaState = useRef(false);
   // A change event that came while a read was under way: read again once it is done.
   const refreshAgain = useRef(false);
@@ -45,6 +41,12 @@ export function useMediaState(enabled = true, showsLevel = true) {
   } | null>(null);
   const { musicSourcePriority, archivedMusicSources, reorderMusicSource, removeMusicSource } =
     useMusicSourcePriority(mediaState.sessions);
+  const showWaveform = !waveformPlayingOnly || hasPlayingMediaSession(mediaState.sessions, archivedMusicSources);
+  const showsLevel = waveformOnScreen && showWaveform;
+  const showsLevelRef = useRef(showsLevel);
+  useEffect(() => {
+    showsLevelRef.current = showsLevel;
+  }, [showsLevel]);
   // Archived players (Settings → Music) are not followed, even when Windows offers nothing else.
   const archivedIdsRef = useRef<ReadonlySet<string>>(new Set());
   const archivedKey = JSON.stringify(archivedMusicSources.map((source) => source.id));
@@ -318,6 +320,7 @@ export function useMediaState(enabled = true, showsLevel = true) {
 
   return {
     mediaState,
+    showWaveform,
     isMediaTrackChanging,
     mediaCommandError,
     musicSourcePriority,
