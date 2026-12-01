@@ -58,7 +58,7 @@ fly-island 是一款 Windows 优先的灵动岛，一直待在屏幕顶部。微
 
 微信、QQ、邮件的新消息直接弹到岛上，谁发的、说了什么，一眼看完。设了免打扰的群，只在有人 @你 时才提醒。钉钉、飞书、企业微信和 Telegram 可以从插件市场装上。
 
-<p align="center"><img src="docs/assets/screenshots/messages.webp" alt="岛上的微信、QQ 和邮箱消息" width="620"></p>
+<p align="center"><img src="docs/assets/screenshots/messages.webp" alt="岛上的微信、钉钉、飞书、企业微信、QQ 和邮箱消息" width="620"></p>
 
 ## AI 写代码时，不用一直盯着终端
 

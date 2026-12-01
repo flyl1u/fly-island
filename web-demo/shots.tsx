@@ -32,9 +32,13 @@ localStorage.setItem("fly-island-current-date", `${today.getFullYear()}-${String
 localStorage.setItem("fly-island-detached-settings", "false");
 localStorage.setItem("fly-island-qq-notification-access-requested", "true");
 localStorage.setItem("fly-island-community-invite-seen", "true");
-localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify((query.get("plugins") ?? "battery,antigravity,kimiCode,zcode,relay").split(",").filter(Boolean)));
+localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify((query.get("plugins") ?? "battery,antigravity,kimiCode,zcode,relay,dingtalk,feishu,wecom").split(",").filter(Boolean)));
+localStorage.setItem("fly-island-message-source-order", JSON.stringify(["wechat", "dingtalk", "feishu", "wecom", "qq", "qqMail"]));
 localStorage.setItem("fly-island-settings", JSON.stringify({
   lyricsOnline: true,
+  // Smaller corners than the default, as most people set them.
+  islandCornerRadius: 20,
+  collapsedCornerRadius: 12,
   collapsedPriority: ["agent", "lyrics", "todo"],
   ...(query.get("theme") ? { colorScheme: query.get("theme") } : {}),
   ...(query.get("material") ? { material: query.get("material") } : {}),

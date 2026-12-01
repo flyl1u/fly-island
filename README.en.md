@@ -59,7 +59,7 @@ Click it (or hover, if you prefer) and it expands into the views below.
 
 New WeChat, QQ and mail messages pop up on the island: who sent it and what they said, at a glance. Muted group chats only alert you when someone @mentions you. DingTalk, Feishu, WeCom and Telegram are available from the plugin market.
 
-<p align="center"><img src="docs/assets/screenshots/messages-en.webp" alt="WeChat, QQ and mail messages on the island" width="620"></p>
+<p align="center"><img src="docs/assets/screenshots/messages-en.webp" alt="WeChat, DingTalk, Feishu, WeCom, QQ and mail messages on the island" width="620"></p>
 
 ## Stop babysitting your AI coding tools
 

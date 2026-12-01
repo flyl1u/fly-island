@@ -1,6 +1,8 @@
 // Extra native answers for the README screenshots (shots.tsx): the plugins it installs (laptop
-// battery, every quota ring), a waiting approval and the plugin market, which the website demo
+// battery, every quota ring, the office messengers), the file shelf, a waiting approval and the plugin market, which the website demo
 // leaves out. Anything else goes to the website demo's own mock (mocks.ts), installed first.
+import { shotsShelf, shotsShelfIcon, shotsShelfThumbnail } from "./shotsFiles";
+
 type Invoke = (command: string, args?: Record<string, unknown>, options?: unknown) => Promise<unknown>;
 
 export function installShotMocks(language: "zh" | "en", approval: boolean, calm: boolean) {
@@ -26,6 +28,15 @@ export function installShotMocks(language: "zh" | "en", approval: boolean, calm:
     }] }),
     get_dsh_usage: () => ({ updatedAt: now, available: true, source: "dshApi", wallets: [{ currency: "CNY", total: "42.80", granted: "0", toppedUp: "42.80" }] }),
     get_workbuddy_usage: () => ({ status: "connected", usage: { remaining: 640, total: 1000, updatedAt: now } }),
+    get_file_shelf: () => shotsShelf(language),
+    set_file_shelf_options: () => shotsShelf(language),
+    get_file_shelf_icon: (args) => shotsShelfIcon(args.id),
+    get_file_shelf_thumbnail: (args) => shotsShelfThumbnail(args.id),
+    // DingTalk, Feishu and WeCom each have a reminder waiting, so their tabs show the new-message dot.
+    get_office_im_state: () => {
+      const client = (minutes: number) => ({ enabled: true, status: "listening", pending: true, lastAttentionAt: now - minutes * 60_000, error: null });
+      return { revision: 1, dingtalk: client(2), feishu: client(9), wecom: client(21) };
+    },
     get_plugins: () => ({ registry: { installed: {}, developerMode: false, indexUrl: "" }, live: {} }),
     get_plugins_index: () => [],
     get_plugin_installs: () => [],
