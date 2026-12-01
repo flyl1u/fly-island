@@ -1281,7 +1281,7 @@ dependencies = [
 
 [[package]]
 name = "fly-island"
-version = "3.4.9"
+version = "3.5.0"
 dependencies = [
  "arboard",
  "base64 0.22.1",
