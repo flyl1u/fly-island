@@ -1,4 +1,5 @@
 import { act } from "react";
+import { setNativePluginInstalled } from "../../src/features/plugins/native";
 
 const saved = () => JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}") as { collapsedLayout?: string[]; collapsedHidden?: string[] };
 
@@ -105,4 +106,11 @@ export async function checkCollapsedLayout(check: (condition: unknown, message: 
   const reset = editor.closest(".settings-group")!.querySelector<HTMLButtonElement>(".settings-link-button, .settings-link");
   await act(async () => { reset?.click(); });
   check(order().startsWith("pulse,text,mail") && hiddenOrder() === "", "Reset puts every slot back on the island in the default order");
+  if (!clockWeather) return;
+  await act(async () => { setNativePluginInstalled("offWorkCountdown", true); setNativePluginInstalled("centeredClock", true); });
+  check(order().includes("centeredClock") && order().endsWith("offWorkCountdown"), "Installed countdown and centered clock get their own layout slots");
+  await drag("offWorkCountdown", centre(box()));
+  check(hiddenOrder() === "offWorkCountdown" && saved().collapsedHidden?.includes("offWorkCountdown"),
+    "Dragging the countdown to the hidden box saves only its layout visibility");
+  await act(async () => { setNativePluginInstalled("offWorkCountdown", false); setNativePluginInstalled("centeredClock", false); });
 }

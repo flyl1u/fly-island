@@ -1729,6 +1729,8 @@ const ko: Translations = {
             clock: "시간",
             weather: "날씨",
             battery: "노트북 배터리",
+            centeredClock: "중앙 시계",
+            offWorkCountdown: "퇴근 카운트다운",
           },
           textSample: "샘플 작업",
           moveLabel: (name) => `"${name}" 이동: 드래그하거나 왼쪽 및 오른쪽 화살표 키를 누릅니다. 아래쪽 화살표를 누르면 섬 밖으로 나옵니다.`,

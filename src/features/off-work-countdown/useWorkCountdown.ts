@@ -41,16 +41,21 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Settings and a minute-resolution clock; the second-by-second countdown is a leaf hook. */
-export function useWorkCountdown() {
+export function useWorkCountdownSettings() {
   const installed = useNativePlugins().offWorkCountdown;
   const settings = useSyncExternalStore(subscribe, snapshot, snapshot);
+  return { installed, settings };
+}
+
+/** Settings and a minute-resolution clock; the second-by-second countdown is a leaf hook. */
+export function useWorkCountdown() {
+  const preference = useWorkCountdownSettings();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
-  return { installed, settings, now };
+  return { ...preference, now };
 }
 
 export function setWorkCountdownSettings(update: Partial<WorkCountdownSettings>) {

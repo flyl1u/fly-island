@@ -1729,6 +1729,8 @@ const ja: Translations = {
             clock: "時間",
             weather: "天気",
             battery: "ノートPCバッテリー",
+            centeredClock: "中央時計",
+            offWorkCountdown: "退勤までのカウントダウン",
           },
           textSample: "サンプルタスク",
           moveLabel: (name) => `「${name}」を移動: ドラッグするか、左右の矢印キーを押します。下矢印を押すと島から外れます`,

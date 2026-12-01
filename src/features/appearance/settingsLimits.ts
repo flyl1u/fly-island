@@ -96,7 +96,7 @@ export function normalizeExpandedScale(value: unknown) {
 /** The collapsed island's items, in their default order: a running agent, then lyrics, then todos. */
 export const COLLAPSED_ITEMS: readonly CollapsedItem[] = ["agent", "lyrics", "todo", "centeredClock"];
 /** The collapsed island's layout as it always was: the light and the text, then the icons on its right. */
-export const COLLAPSED_SLOTS: readonly CollapsedSlot[] = ["pulse", "text", "mail", "shelf", "music", "agents", "clock", "weather", "battery"];
+export const COLLAPSED_SLOTS: readonly CollapsedSlot[] = ["pulse", "text", "centeredClock", "mail", "shelf", "music", "agents", "clock", "weather", "battery", "offWorkCountdown"];
 /** The header's page dots in their default order; translation joined last (2026-11-11). */
 export const PAGE_DOTS: readonly PageDot[] = ["todo", "music", "clipboard", "shelf", "translation", "battery", "offWorkCountdown", "history"];
 

@@ -32,7 +32,8 @@ import { CollapsedClock, CollapsedWeather, useClockWeather, useCurrentWeather } 
 import { CollapsedCenteredClock, useCenteredClock } from "../../features/centered-clock";
 import { useTranslation } from "../../i18n";
 import { TodoCountdown } from "../../features/todos/TodoCountdown";
-import { CollapsedCountdown, useWorkCountdown } from "../../features/off-work-countdown";
+import { CollapsedCountdown, useWorkCountdownSettings } from "../../features/off-work-countdown";
+import { isCenteredClockPosition } from "../../features/appearance/collapsedLayout";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import { isTodoTimerEndingSoon, type TodoTimer } from "../../features/todos/timer";
 import { CollapsedTodoContent, type TodoRotationDisplay } from "./CollapsedTodoContent";
@@ -145,12 +146,16 @@ export function IslandCollapsedBar({
   onTuck,
 }: IslandCollapsedBarProps) {
   const t = useTranslation();
-  const offWork = useWorkCountdown();
+  const offWork = useWorkCountdownSettings();
   const clockWeather = useClockWeather();
   const centeredClock = useCenteredClock();
-  const centeredClockVisible = centeredClock.installed && collapsedItem === "centeredClock" && !preview && !quotaAlert && !batteryAlert;
+  const centeredClockVisible = centeredClock.installed && collapsedLayout.includes("centeredClock")
+    && collapsedItem === "centeredClock" && !preview && !quotaAlert && !batteryAlert;
+  const centerClock = isCenteredClockPosition(collapsedOrder);
+  const clock = centeredClockVisible && <CollapsedCenteredClock className={centerClock ? "island__centered-clock" : ""}
+    settings={centeredClock.settings} active={!isExpanded && !isTucked} />;
   const clockWeatherVisible = clockWeather.installed && clockWeather.settings.showClock
-    && !(centeredClock.installed && (centeredClock.settings.showTime || centeredClock.settings.showDate));
+    && !(centeredClock.installed && collapsedLayout.includes("centeredClock") && (centeredClock.settings.showTime || centeredClock.settings.showDate));
   const weatherOn = clockWeather.installed && clockWeather.settings.showWeather && collapsedLayout.includes("weather");
   const weather = useCurrentWeather(weatherOn, clockWeather.settings.location);
   // A pending update shows a red dot even collapsed, so it is not missed.
@@ -217,6 +222,9 @@ export function IslandCollapsedBar({
       </button>
     ),
     clock: clockWeatherVisible && <CollapsedClock active={!isExpanded && !isTucked} />,
+    centeredClock: !centerClock && clock,
+    offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert
+      && <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />,
     weather: weatherOn && weather && clockWeather.settings.location
       ? <CollapsedWeather location={clockWeather.settings.location} reading={weather} /> : null,
     text: (
@@ -249,9 +257,6 @@ export function IslandCollapsedBar({
             {quotaAlert ? (
               <QuotaAlertPopup alert={quotaAlert} />
             ) : batteryAlert ? <BatteryAlertPopup alert={batteryAlert} /> : <>
-            {contentKey === "idle" && offWork.installed && (
-              <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />
-            )}
             {showCollapsedText && brandText !== null && collapsedItem !== "centeredClock" && (
               <span className="island__brand">{brandText}</span>
             )}
@@ -350,7 +355,7 @@ export function IslandCollapsedBar({
 
   return <>
     <div
-      className={`island__collapsed${centeredClockVisible ? " island__collapsed--centered-clock" : ""}`}
+      className={`island__collapsed${centerClock && centeredClockVisible ? " island__collapsed--centered-clock" : ""}`}
       data-under-notice={reader || undefined}
       aria-hidden={isExpanded || reader}
       inert={isExpanded || reader}
@@ -360,7 +365,7 @@ export function IslandCollapsedBar({
         }
       }}
     >
-      {centeredClockVisible && <CollapsedCenteredClock className="island__centered-clock" settings={centeredClock.settings} active={!isExpanded && !isTucked} />}
+      {centerClock && clock}
       {collapsedOrder.map((slot) => slot === "text" ? <Fragment key={slot}>{slots.text}</Fragment>
         : <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth}>
           {collapsedLayout.includes(slot) && slots[slot]}

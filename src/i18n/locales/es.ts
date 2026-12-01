@@ -1729,6 +1729,8 @@ const es: Translations = {
             clock: "tiempo",
             weather: "El tiempo",
             battery: "Batería del portátil",
+            centeredClock: "Reloj centrado",
+            offWorkCountdown: "Cuenta atrás de la jornada",
           },
           textSample: "Tarea de muestra",
           moveLabel: (name) => `Mover "${name}": arrastre o presione las teclas de flecha izquierda y derecha; la flecha hacia abajo lo saca de la isla`,

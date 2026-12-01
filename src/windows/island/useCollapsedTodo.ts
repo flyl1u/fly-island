@@ -4,6 +4,7 @@ import { useClockWeather, useCurrentWeather } from "../../features/weather";
 import { useCollapsedChrome } from "./useCollapsedChrome";
 import { fitClockWeather } from "../../features/weather";
 import { idleTextDisplay } from "../../features/appearance/idleText";
+import { isCenteredClockPosition } from "../../features/appearance/collapsedLayout";
 import type { CollapsedItem, IslandSettings } from "../../features/appearance/types";
 import type { TodoItem } from "../../features/todos/types";
 import { formatTodoCountdown, type TodoTimer } from "../../features/todos/timer";
@@ -60,7 +61,9 @@ export function useCollapsedTodo(
   const clockWeather = useClockWeather();
   const centeredClock = useCenteredClock();
   // Dragged off the island in Settings → Appearance, they take no room and fetch nothing.
-  const centeredClockOn = centeredClock.installed && (centeredClock.settings.showTime || centeredClock.settings.showDate);
+  const centeredClockOn = centeredClock.installed && !settings.collapsedHidden.includes("centeredClock")
+    && (centeredClock.settings.showTime || centeredClock.settings.showDate);
+  const centerClock = isCenteredClockPosition(settings.collapsedLayout);
   const clockOn = clockWeather.installed && clockWeather.settings.showClock && !centeredClockOn
     && !settings.collapsedHidden.includes("clock");
   const weather = useCurrentWeather(clockWeather.installed && clockWeather.settings.showWeather && !settings.collapsedHidden.includes("weather"),
@@ -149,12 +152,12 @@ export function useCollapsedTodo(
       ? AGENT_ICON_TEXT + shownAgentTitle
       : collapsedItem === "lyrics" ? LYRICS_WIDTH_TEXT : collapsedItem === "todo" ? todoText : collapsedItem === "centeredClock" ? centerText : null;
     return {
-      text: collapsedItem === "centeredClock" ? centerText : settings.showCollapsedText ? itemText ?? "" : "",
+      text: collapsedItem === "centeredClock" ? (centerClock ? centerText : "") : settings.showCollapsedText ? itemText ?? "" : "",
       brand: settings.showCollapsedText ? idleDisplay.brand : null,
       fixedText: collapsedItem === "lyrics",
       extraWidth: widestTimer && collapsedItem === "todo" && settings.showCollapsedText ? timerPillWidth(widestTimer, fontScale) : 0,
     };
-  }, [centeredClock.settings, locale, shownAgentTitle, collapsedItem, collapsedTaskTitle, collapsedTodoCount, fontScale, settings.showCollapsedText,
+  }, [centerClock, centeredClock.settings, locale, shownAgentTitle, collapsedItem, collapsedTaskTitle, collapsedTodoCount, fontScale, settings.showCollapsedText,
     idleDisplay.brand, idleDisplay.pending, t, collapsedTimer, timers, rotating, rotationTodos]);
 
   const statusFit = fitClockWeather(settings.collapsedAutoWidth ? settings.collapsedAutoWidthMax : settings.collapsedWidth,

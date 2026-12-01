@@ -12,8 +12,10 @@ export function CollapsedCountdown({ active, onOpen }: { active: boolean; onOpen
   const clock = `${part(Math.floor(seconds / 3600))}:${part(Math.floor(seconds / 60) % 60)}:${part(seconds % 60)}`;
   if (!settings.showCountdown) return null;
   return (
-    <button className="off-work-countdown__collapsed" type="button" onClick={(event) => { event.stopPropagation(); onOpen(); }}>
-      <span>{t.offWorkCountdown.collapsed}</span> {clock}
+    <button className="off-work-countdown__collapsed" type="button"
+      aria-label={t.offWorkCountdown.collapsed + " " + clock} title={t.offWorkCountdown.collapsed}
+      onClick={onOpen}>
+      {clock}
     </button>
   );
 }

@@ -194,7 +194,7 @@ export const FIRST_LAUNCH_SETTINGS: IslandSettings = {
   keepVisibleWhileLyrics: true,
   keepVisibleWhileTodoRunning: true,
   collapsedPriority: ["lyrics", "agent", "todo", "centeredClock"],
-  collapsedLayout: ["pulse", "text", "music", "mail", "shelf", "clock", "weather", "agents", "battery"],
+  collapsedLayout: ["pulse", "text", "centeredClock", "music", "mail", "shelf", "clock", "weather", "agents", "battery", "offWorkCountdown"],
   gameDoNotDisturb: false,
   ctrlWheelPages: true,
   clipboardVisibleRows: 6,

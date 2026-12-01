@@ -48,11 +48,11 @@ test("the local clock uses padded 24-hour time and realigns to every whole minut
 });
 test("old collapsed layouts retain their order, gain the light before the text and new status slots at the end", () => {
   const old = ["music", "text", "agents", "shelf", "mail"];
-  assert.deepEqual(normalizeBehaviorSettings({ collapsedLayout: old }).collapsedLayout, ["music", "pulse", "text", "agents", "shelf", "mail", "clock", "weather", "battery"]);
+  assert.deepEqual(normalizeBehaviorSettings({ collapsedLayout: old }).collapsedLayout, ["music", "pulse", "text", "centeredClock", "agents", "shelf", "mail", "clock", "weather", "battery", "offWorkCountdown"]);
   assert.deepEqual(normalizeBehaviorSettings({ collapsedLayout: ["clock", "text", "clock", "unknown"] }).collapsedLayout,
-    ["clock", "pulse", "text", "mail", "shelf", "music", "agents", "weather", "battery"]);
+    ["clock", "pulse", "text", "centeredClock", "mail", "shelf", "music", "agents", "weather", "battery", "offWorkCountdown"]);
   assert.deepEqual(normalizeBehaviorSettings({ collapsedLayout: ["text", "agents", "pulse"] }).collapsedLayout,
-    ["text", "agents", "pulse", "mail", "shelf", "music", "clock", "weather", "battery"], "a moved light keeps its place");
+    ["text", "centeredClock", "agents", "pulse", "mail", "shelf", "music", "clock", "weather", "battery", "offWorkCountdown"], "a moved light keeps its place");
   assert.deepEqual(normalizeBehaviorSettings({}).collapsedLayout[0], "pulse");
 });
 
