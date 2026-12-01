@@ -14,7 +14,7 @@ use windows::{
     UI::Notifications::{
         KnownNotificationBindings,
         Management::UserNotificationListenerAccessStatus,
-        NotificationKinds, NotificationSetting, ToastNotificationManager, UserNotification,
+        NotificationSetting, ToastNotificationManager, UserNotification,
     },
 };
 
@@ -55,8 +55,8 @@ pub(super) fn monitor(service: Arc<NotificationService>, receiver: mpsc::Receive
         }
         let poll = match listener.as_mut() {
             Some(client) => read_from(client),
-            None => ToastListener::open().and_then(|client| {
-                let result = read_from(&client);
+            None => ToastListener::open().and_then(|mut client| {
+                let result = read_from(&mut client);
                 listener = Some(client);
                 result
             }),
@@ -241,12 +241,12 @@ fn repair_registration(service: &NotificationService, generation: u64) -> Result
 
 #[cfg(test)]
 pub(super) fn read_notifications() -> Result<(NotificationStatus, Vec<QQNotification>), String> {
-    read_from(&ToastListener::open()?)
+    read_from(&mut ToastListener::open()?)
 }
 
-fn read_from(client: &ToastListener) -> Result<(NotificationStatus, Vec<QQNotification>), String> {
-    let listener = &client.listener;
-    let access = listener
+fn read_from(client: &mut ToastListener) -> Result<(NotificationStatus, Vec<QQNotification>), String> {
+    let access = client
+        .listener
         .GetAccessStatus()
         .map_err(|error| format!("无法检查通知权限：{error}"))?;
     if access != UserNotificationListenerAccessStatus::Allowed {
@@ -259,14 +259,12 @@ fn read_from(client: &ToastListener) -> Result<(NotificationStatus, Vec<QQNotifi
             Vec::new(),
         ));
     }
-    let operation = listener
-        .GetNotificationsAsync(NotificationKinds::Toast)
+    let notifications = client
+        .toasts()
         .map_err(|error| format!("无法读取 Windows 通知：{error}"))?;
-    let notifications =
-        pollster::block_on(operation).map_err(|error| format!("无法读取 Windows 通知：{error}"))?;
     let mut items = Vec::new();
-    for notification in notifications {
-        if let Ok(Some(item)) = read_qq_notification(&notification) {
+    for (_, notification) in notifications.iter().filter(|(app, _)| app.eq_ignore_ascii_case(QQ_APP_ID)) {
+        if let Ok(Some(item)) = read_qq_notification(notification) {
             items.push(item);
         }
     }
@@ -276,9 +274,6 @@ fn read_from(client: &ToastListener) -> Result<(NotificationStatus, Vec<QQNotifi
 fn read_qq_notification(
     notification: &UserNotification,
 ) -> windows::core::Result<Option<QQNotification>> {
-    if !notification.AppInfo()?.AppUserModelId()?.to_string_lossy().eq_ignore_ascii_case(QQ_APP_ID) {
-        return Ok(None);
-    }
     let id = notification.Id()?;
     let ticks = notification.CreationTime()?.UniversalTime;
     let mut parts = Vec::new();

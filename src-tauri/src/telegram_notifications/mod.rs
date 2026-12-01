@@ -12,7 +12,7 @@ use tauri_plugin_opener::OpenerExt;
 use windows::UI::Notifications::{
     KnownNotificationBindings,
     Management::UserNotificationListenerAccessStatus,
-    NotificationKinds, UserNotification,
+    UserNotification,
 };
 use crate::win32::notification_access::{ToastListener, TOAST_RETRY_INTERVAL};
 
@@ -214,10 +214,10 @@ fn monitor(app: AppHandle, receiver: mpsc::Receiver<()>) {
             }
             continue;
         }
-        let result = match listener.as_ref() {
+        let result = match listener.as_mut() {
             Some(client) => read_toasts(client),
-            None => ToastListener::open().and_then(|client| {
-                let result = read_toasts(&client);
+            None => ToastListener::open().and_then(|mut client| {
+                let result = read_toasts(&mut client);
                 listener = Some(client);
                 result
             }),
@@ -305,10 +305,9 @@ impl MonitorState {
     }
 }
 
-fn read_toasts(client: &ToastListener) -> Result<(Status, Vec<Notice>), String> {
-    let result = || -> windows::core::Result<_> {
-        let listener = &client.listener;
-        let status = match listener.GetAccessStatus()? {
+fn read_toasts(client: &mut ToastListener) -> Result<(Status, Vec<Notice>), String> {
+    let mut result = || -> windows::core::Result<_> {
+        let status = match client.listener.GetAccessStatus()? {
             UserNotificationListenerAccessStatus::Allowed => Status::Listening,
             UserNotificationListenerAccessStatus::Denied => Status::PermissionDenied,
             _ => Status::PermissionRequired,
@@ -316,9 +315,11 @@ fn read_toasts(client: &ToastListener) -> Result<(Status, Vec<Notice>), String> 
         if status != Status::Listening {
             return Ok((status, Vec::new()));
         }
-        let items = pollster::block_on(listener.GetNotificationsAsync(NotificationKinds::Toast)?)?
+        let items = client
+            .toasts()?
             .into_iter()
-            .filter_map(|item| read_toast(&item).ok().flatten())
+            .filter(|(app_id, _)| is_telegram_app_id(app_id))
+            .filter_map(|(app_id, item)| read_toast(app_id, &item).ok())
             .collect();
         Ok((status, items))
     };
@@ -339,11 +340,7 @@ fn is_telegram_app_id(app_id: &str) -> bool {
             })
 }
 
-fn read_toast(item: &UserNotification) -> windows::core::Result<Option<Notice>> {
-    let app_id = item.AppInfo()?.AppUserModelId()?.to_string_lossy();
-    if !is_telegram_app_id(&app_id) {
-        return Ok(None);
-    }
+fn read_toast(app_id: String, item: &UserNotification) -> windows::core::Result<Notice> {
     let windows_id = item.Id()?;
     let ticks = item.CreationTime()?.UniversalTime;
     let elements = item
@@ -359,7 +356,7 @@ fn read_toast(item: &UserNotification) -> windows::core::Result<Option<Notice>> 
         .map(|text| text.to_string_lossy())
         .collect::<Vec<_>>()
         .join("\n");
-    Ok(Some(Notice {
+    Ok(Notice {
         target: ToastId {
             app_id,
             windows_id,
@@ -369,7 +366,7 @@ fn read_toast(item: &UserNotification) -> windows::core::Result<Option<Notice>> 
         title: title.chars().take(120).collect(),
         body: body.chars().take(1000).collect(),
         created_at: ticks / 10_000 - 11_644_473_600_000,
-    }))
+    })
 }
 
 #[tauri::command]

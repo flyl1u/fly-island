@@ -241,7 +241,7 @@ fn poll(wake: mpsc::SyncSender<()>, receiver: mpsc::Receiver<()>) {
             listener = ToastListener::open().ok();
         }
         let Some(client) = listener.as_mut() else { continue };
-        let mut toasts = match read_toasts_for_apps(&client.listener, &apps) {
+        let mut toasts = match read_toasts_for_apps(client, &apps) {
             Ok(Some(toasts)) => toasts,
             Ok(None) => {
                 listening = false;
