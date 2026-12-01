@@ -12,6 +12,7 @@ import { IslandApp } from "../src/windows/island/IslandApp";
 import { trackIslandTopEdge } from "../src/windows/island/topEdge";
 import { installSameWindowStorageEvents } from "../src/lib/sameWindowStorageEvents";
 import { AGENT_QUOTA_SOURCES } from "../src/features/appearance/settingsLimits";
+import { COLOR_REFRESH_KEY } from "../src/features/appearance/storage";
 import { MESSAGE_SOURCE_ORDER_KEY } from "../src/features/messages/sourceOrder";
 import { NATIVE_PLUGINS_KEY } from "../src/features/plugins/native/storage";
 import { demoData } from "./demoData";
@@ -38,6 +39,7 @@ localStorage.setItem("fly-island-qq-notification-access-requested", "true");
 localStorage.setItem("fly-island-community-invite-seen", "true");
 localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify(["kimiCode", "zcode", "antigravity", "relay", "dingtalk", "feishu", "wecom"]));
 localStorage.setItem(MESSAGE_SOURCE_ORDER_KEY, JSON.stringify(["wechat", "dingtalk", "feishu", "wecom", "qq", "qqMail"]));
+localStorage.setItem(COLOR_REFRESH_KEY, "1");
 // A started task shows on the collapsed island ahead of the Agent task, so starting one is visible.
 localStorage.setItem("fly-island-settings", JSON.stringify({
   islandBackgroundColor: "#000000",
