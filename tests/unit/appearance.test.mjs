@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DEFAULT_SETTINGS,
+  glassCaptureBlur,
   hexToRgba,
   isSameSettings,
   normalizeSettings,
@@ -315,4 +316,11 @@ test("automatic width limits default to 280–340, stay in range and keep min <=
   assert.deepEqual(limits(600, 300), [600, 600]);
   assert.deepEqual(limits("x", null), [280, 340]);
   assert.equal(normalizeSettings({}).collapsedAutoWidth, true);
+});
+
+test("liquid glass blurs the backdrop less than frosted glass at the same setting", () => {
+  assert.equal(glassCaptureBlur("liquidGlass", 60), 45);
+  assert.equal(glassCaptureBlur("liquidGlass", 0), 0);
+  assert.equal(glassCaptureBlur("frostedGlass", 60), 60);
+  assert.equal(glassCaptureBlur("frostedGlass", 100), 100);
 });

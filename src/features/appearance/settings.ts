@@ -31,6 +31,14 @@ export function glassBackdropTintAlpha(material: Material, glassIntensity: numbe
   const strength = glassIntensity / 100;
   return material === "liquidGlass" ? 0.6 - strength * 0.55 : 0.85 - strength * 0.5;
 }
+/**
+ * The blur the live backdrop is drawn with. Liquid glass is a clear pane, so it takes three quarters
+ * of the setting: the default 60% blurred a blue desktop into the frosted look (2026-11-30, owner).
+ * Frosted glass keeps the full setting.
+ */
+export function glassCaptureBlur(material: Material, glassBlur: number) {
+  return material === "liquidGlass" ? Math.round(glassBlur * 0.75) : glassBlur;
+}
 export { DEFAULT_SETTINGS } from "./settingsDefaults.ts";
 
 /**

@@ -138,6 +138,17 @@
   );
 }
 
+/* Light liquid glass: the veil started under any wallpaper darker than 0.78, so a blue desktop got a
+   third of white on top of the tint and the pane read as frosted (2026-11-30, owner: 浅色液态玻璃像
+   磨砂). It now starts only under a darker backdrop and stays thinner; dark text keeps its contrast
+   over a dark wallpaper (black on the veiled 0.1 backdrop is still about 6:1). */
+.island--material-liquidGlass .island__glass-backdrop {
+  --glass-contrast: calc(
+    (1 - var(--is-light)) * clamp(0, (var(--glass-backdrop-luma, 0) - 0.22) * 0.9, 0.62)
+    + var(--is-light) * clamp(0, (0.6 - var(--glass-backdrop-luma, 1)) * 0.8, 0.36)
+  );
+}
+
 .island__glass-backdrop::before {
   background-image:
     linear-gradient(var(--glass-backdrop-wash, transparent), var(--glass-backdrop-wash, transparent)),
@@ -231,8 +242,12 @@
 }
 
 /*
- * The thick edge of the pane: a bright rim, the top edge lit and the bottom edge catching the light
- * through the glass, a darker hairline just inside, and a soft glow where the glass thickens.
+ * The thick edge of the pane: one hairline rim with the top edge lit, and a soft glow where the
+ * glass curves. Light comes from above, so the bottom edge gets nothing of its own: a second white
+ * line there, a dark hairline inside the rim and the lens glow centred on the top edge all stacked
+ * on the bottom edge, which read as a thick raised white lip (2026-11-30, owner: 底下一条很明显的
+ * 粗的凸起来的白色的线). The dark hairline stays on the dark tone only: on the light one it drew a
+ * grey bezel round the pane.
  */
 .island__glass-refraction {
   inset: 0;
@@ -243,19 +258,19 @@
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, var(--glass-border-alpha)),
     inset 0 1.5px 0 rgba(255, 255, 255, var(--glass-inset-alpha)),
-    inset 0 -1px 0 rgba(255, 255, 255, calc(var(--glass-border-alpha) * 0.7)),
-    inset 0 0 0 2px rgba(0, 0, 0, calc(0.12 - var(--is-light) * 0.05));
+    inset 0 0 0 2px rgba(0, 0, 0, calc((1 - var(--is-light)) * 0.08));
 }
 
-/* The lens edge: light gathering where the glass thickens, as gradients rather than a blurred
-   inset shadow, which repainted a 16px blur around the whole shape on every frame. */
+/* The lens edge: light gathering where the glass curves, brightest in the corners and even along
+   the sides and the bottom (an ellipse through the corners, centred a little above the middle), as
+   gradients rather than a blurred inset shadow, which repainted a 16px blur on every frame. */
 .island__glass-refraction::before,
 .island__material--glass::before {
   content: "";
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(130% 120% at 50% 0%, transparent 58%, rgba(255, 255, 255, var(--glass-inner-glow-alpha)) 100%),
+    radial-gradient(farthest-corner at 50% 40%, transparent 66%, rgba(255, 255, 255, var(--glass-inner-glow-alpha)) 100%),
     linear-gradient(180deg, rgba(255, 255, 255, calc(var(--glass-inner-glow-alpha) * 1.4)), transparent 18%);
 }
 
@@ -306,10 +321,11 @@
   }
 }
 
+/* Attached, the screen edge is the top rim and there is no top edge to catch the light. The streak
+   used to move to the bottom edge, where it was the brightest thing on the pane (2026-11-30). */
 :root[data-island-top-edge="attached"] .island__glass-highlight,
 :root:not([data-island-top-edge]) .island--docked .island__glass-highlight {
-  top: auto;
-  bottom: 1px;
+  display: none;
 }
 
 /*
@@ -352,6 +368,14 @@
   --inner-panel-sidebar: rgba(var(--overlay-rgb), 0.05);
   /* The ring that parts a badge from what it sits on takes the pane's own tint. */
   --inner-panel-cutout: var(--glass-tint-color);
+}
+
+/* Liquid glass is clear: on the light tone the mist stays a breath of white, or every card and the
+   input bar turn the pane milky again. No grain either, which is what makes a pane read as frosted. */
+.island.island--material-liquidGlass {
+  --glass-grain: none;
+  --inner-panel-fill:
+    linear-gradient(160deg, rgba(255, 255, 255, calc(0.09 + var(--is-light) * 0.13)), rgba(255, 255, 255, calc(0.04 + var(--is-light) * 0.08)));
 }
 
 /* Frosted glass is milky already: a thinner mist is enough. */

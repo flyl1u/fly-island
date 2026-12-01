@@ -1,4 +1,4 @@
-import { isGlass } from "../../features/appearance/settings";
+import { glassCaptureBlur, isGlass } from "../../features/appearance/settings";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { DEFAULT_SETTINGS } from "../../features/appearance/settings";
@@ -43,7 +43,7 @@ export function useIslandWindow({
 }: IslandWindowOptions) {
   const syncNativeLayout = useNativeLayout(settings);
   // The glass's live backdrop: what is behind the island, blurred (glass_capture.rs).
-  useGlassCapture(isGlass(settings.material), isTucked, settings.glassBlur);
+  useGlassCapture(isGlass(settings.material), isTucked, glassCaptureBlur(settings.material, settings.glassBlur));
   const { isPositionDetached, setIsPositionDetached, islandPositionRef, startIslandDrag } = useIslandPosition(settings.positionLocked);
   const [nativeGlassState, setNativeGlassState] =
     useState<NativeGlassState>("disabled");
