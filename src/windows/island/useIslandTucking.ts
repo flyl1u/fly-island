@@ -33,7 +33,9 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, acti
   const browserActive = browserEnabled && browserOnIslandMonitor === true;
   const browserCollapsedLeaveTuckRef = useRef<() => void>(() => {});
   const browserLeaveTimerRef = useRef<number | undefined>(undefined);
+  const nativeHoverRef = useRef(false);
   const handleIslandHoverChange = useCallback((inside: boolean) => {
+    nativeHoverRef.current = inside;
     window.clearTimeout(browserLeaveTimerRef.current);
     if (inside) return;
     // The hover hook closes an expanded island in a following render. Check after that
@@ -103,6 +105,7 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, acti
     ? Math.max(settings.hoverCollapseDelayMs + 80, peekRetractDelayMs ?? 300)
     : peekRetractDelayMs ?? undefined;
   useTuckPeek(!releaseIdle && tuckSource !== "browser" && retractsPeek(tuckState), endPeek, retractDelay);
+  return nativeHoverRef;
 }
 
 /**

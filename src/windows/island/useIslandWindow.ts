@@ -24,6 +24,7 @@ type IslandWindowOptions = {
   /** A grown message preview's size, and whether clicks pass through it (useMessageNotice). */
   notice: IslandNotice;
   onCollapse: (reason: "focus_lost") => void;
+  nativeHoverRef: { readonly current: boolean };
 };
 
 export type IslandNotice = { width: number | null; height: number | null; clickThrough: boolean };
@@ -38,6 +39,7 @@ export function useIslandWindow({
   collapsedIslandWidth,
   notice,
   onCollapse,
+  nativeHoverRef,
 }: IslandWindowOptions) {
   const syncNativeLayout = useNativeLayout(settings);
   // The glass's live backdrop: what is behind the island, blurred (glass_capture.rs).
@@ -192,12 +194,22 @@ export function useIslandWindow({
   useEffect(() => {
     let didCancel = false;
     let unlisten: (() => void) | null = null;
+    let focusLossTimer: number | undefined;
 
     void getCurrentWindow()
       .onFocusChanged(({ payload: focused }) => {
+        window.clearTimeout(focusLossTimer);
         if (focused || mode !== "expanded" || isIslandPickerOpen()) return;
-        if (settings.expandTrigger === "hover" && document.querySelector(".island:hover")) return;
-        onCollapse("focus_lost");
+        if (settings.expandTrigger !== "hover") {
+          onCollapse("focus_lost");
+          return;
+        }
+        const stillOverIsland = () => nativeHoverRef.current || document.querySelector(".island:hover");
+        if (stillOverIsland()) return;
+        // A brief excursion must honor the hover delay even if WebView2 loses focus during it.
+        focusLossTimer = window.setTimeout(() => {
+          if (!stillOverIsland() && !isIslandPickerOpen()) onCollapse("focus_lost");
+        }, settings.hoverCollapseDelayMs);
       })
       .then((nextUnlisten) => {
         if (didCancel) {
@@ -212,9 +224,10 @@ export function useIslandWindow({
 
     return () => {
       didCancel = true;
+      window.clearTimeout(focusLossTimer);
       unlisten?.();
     };
-  }, [onCollapse, mode, settings.expandTrigger]);
+  }, [nativeHoverRef, onCollapse, mode, settings.expandTrigger, settings.hoverCollapseDelayMs]);
 
   return { isPositionDetached, nativeGlassState, minimizeIsland, startIslandDrag, resetIslandPosition };
 }

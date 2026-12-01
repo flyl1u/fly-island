@@ -162,6 +162,7 @@ export function useHoverExpand({ enabled, delayMs, paused, pickerOpen = false, c
 
     let timer: number | undefined;
     const close = () => {
+      if (isHoveringRef.current || modeRef.current !== "expanded") return;
       // Check again later rather than closing under a draft or a held drag.
       if (pressingRef.current || isEditingText() || isIslandPickerOpen()) {
         timer = window.setTimeout(close, Math.max(collapseDelayMs, 200));

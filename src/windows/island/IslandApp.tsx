@@ -141,7 +141,7 @@ export function IslandApp() {
   const notice = useMessageNotice(preview, settings, { mode, isTucked, quiet: game.quiet, collapsedIslandWidth: collapsedWidthTarget });
   const widthMotion = useCollapsedWidthMotion(notice.size?.width ?? collapsedWidthTarget, collapsed);
   const collapsedIslandWidth = widthMotion.width;
-  useIslandTucking({
+  const nativeHoverRef = useIslandTucking({
     settings,
     navigation,
     hasMessagePreview,
@@ -207,6 +207,7 @@ export function IslandApp() {
     collapsedIslandWidth: widthMotion.hitWidth,
     notice: { ...notice.nativeNotice, width: notice.nativeNotice.width === null ? null : widthMotion.hitWidth },
     onCollapse: collapseIsland,
+    nativeHoverRef,
   });
 
   const tuckedHover = useIslandHover({

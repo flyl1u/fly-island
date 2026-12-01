@@ -1,8 +1,8 @@
 //! Lets clicks fall through the transparent stage everywhere outside the island shape.
 
-use std::{thread, time::Duration};
+use std::{thread, time::{Duration, Instant}};
 use tauri::{Emitter, WebviewWindow};
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{POINT, RECT};
 
 use super::{
     corridor::PeekCorridor,
@@ -15,6 +15,8 @@ use crate::win32;
 const COLLAPSED_HIT_SLOP: f64 = 4.0;
 /// Keep hover active for a small movement past the panel or its rounded corners.
 const EXPANDED_HOVER_SLOP: f64 = 8.0;
+// Keep the visible start of the spring in the hover region until the new bounds settle.
+const PANEL_MORPH: Duration = Duration::from_millis(560);
 
 // Mirrored by ISLAND_HOVER_CHANGED_EVENT in src/windows/island/api.ts. The payload says
 // whether the cursor is over the island shape. The webview's own mouseleave is unreliable
@@ -26,6 +28,8 @@ pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
         let mut ignoring_cursor = false;
         let mut was_inside = false;
         let mut corridor = PeekCorridor::default();
+        let mut previous_size = None;
+        let mut morph_from = None;
         // Asked once: every `window.hwnd()` is a round trip to the main event loop, which at
         // this loop's 83 Hz kept the main thread busy even with the cursor nowhere near. The
         // handle stays the same for the window's life.
@@ -56,13 +60,28 @@ pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
             // A press that started on the island (selecting text, dragging a slider or a
             // scrollbar) keeps the window taking the mouse until it is released: passing clicks
             // through mid-drag ended the gesture and dropped the selection being made.
-            let in_shape = hwnd.is_none_or(cursor_is_inside_island)
-                || (!ignoring_cursor && win32::input::is_left_button_down());
+            let state = read_window_state();
+            let size = state.active_size();
+            let expanded = matches!(state.mode, IslandMode::Expanded);
+            if let Some(old_size) = previous_size.replace(size).filter(|old| *old != size && expanded) {
+                morph_from = Some((old_size, Instant::now() + PANEL_MORPH));
+            }
+            let cursor = hwnd.and_then(|hwnd| {
+                Some((win32::window::client_screen_rect(hwnd)?, win32::window::cursor_position()?))
+            });
+            let in_shape = cursor.is_none_or(|(rect, cursor)| {
+                let (scale, x, y) = stage_coordinates(rect, cursor);
+                !(state.is_tucked && game_quiet()) && point_in_island(state, scale, x, y)
+            }) || (!ignoring_cursor && win32::input::is_left_button_down());
             // Between the tucked line and the island that slid out from it the cursor still
             // counts as hovering, but clicks keep falling through (corridor.rs).
-            let in_corridor = hwnd.is_some_and(|hwnd| corridor_hit(&mut corridor, hwnd, in_shape));
-            let in_hover_band = was_inside && !in_shape && !in_corridor
-                && hwnd.is_some_and(cursor_in_expanded_hover_band);
+            let in_corridor = cursor.is_some_and(|(rect, cursor)| corridor_hit(&mut corridor, state, rect, cursor, in_shape));
+            let in_hover_band = was_inside && expanded && !state.is_tucked && !state.click_through
+                && !in_shape && !in_corridor && cursor.is_some_and(|(rect, cursor)| {
+                    let (scale, x, y) = stage_coordinates(rect, cursor);
+                    point_in_hover_bounds(size, scale, x, y)
+                        || morph_from.is_some_and(|(old, until)| Instant::now() < until && point_in_hover_bounds(old, scale, x, y))
+                });
             let is_inside = in_shape || in_corridor || in_hover_band;
             let should_ignore = !in_shape;
 
@@ -88,33 +107,18 @@ pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
     });
 }
 
-fn cursor_in_expanded_hover_band(hwnd: HWND) -> bool {
-    let state = read_window_state();
-    if !matches!(state.mode, IslandMode::Expanded) || state.is_tucked || state.click_through {
-        return false;
-    }
-    let (Some(rect), Some(cursor)) = (win32::window::window_rect(hwnd), win32::window::cursor_position()) else {
-        return false;
-    };
-    let width = f64::from(rect.right - rect.left);
-    let scale = width / STAGE_WINDOW_WIDTH;
-    let (logical_width, logical_height) = state.active_size();
-    let left = (width - logical_width * scale) / 2.0;
+pub(super) fn point_in_hover_bounds((width, height): (f64, f64), scale: f64, x: f64, y: f64) -> bool {
+    let left = (STAGE_WINDOW_WIDTH - width) * scale / 2.0;
     let pad = EXPANDED_HOVER_SLOP * scale;
-    let x = f64::from(cursor.x - rect.left);
-    let y = f64::from(cursor.y - rect.top);
-    x >= left - pad && x <= left + logical_width * scale + pad &&
-        y >= -pad && y <= logical_height * scale + pad
+    x >= left - pad && x <= left + width * scale + pad &&
+        y >= -pad && y <= height * scale + pad
 }
 
 /// Feeds the corridor tracker the window and cursor now; whether the corridor holds the cursor.
-fn corridor_hit(corridor: &mut PeekCorridor, hwnd: HWND, in_shape: bool) -> bool {
-    let (Some(window_rect), Some(cursor)) = (win32::window::window_rect(hwnd), win32::window::cursor_position()) else {
-        return false;
-    };
+fn corridor_hit(corridor: &mut PeekCorridor, state: IslandWindowState, window_rect: RECT, cursor: POINT, in_shape: bool) -> bool {
     let window_width = f64::from(window_rect.right - window_rect.left).max(1.0);
     let (hit, change) = corridor.observe(
-        read_window_state(),
+        state,
         (f64::from(window_rect.left), f64::from(window_rect.top)),
         window_width / STAGE_WINDOW_WIDTH,
         (f64::from(cursor.x), f64::from(cursor.y)),
@@ -126,26 +130,12 @@ fn corridor_hit(corridor: &mut PeekCorridor, hwnd: HWND, in_shape: bool) -> bool
     hit
 }
 
-pub(super) fn cursor_is_inside_island(hwnd: HWND) -> bool {
-    let Some(window_rect) = win32::window::window_rect(hwnd) else {
-        return true;
-    };
-    let Some(cursor) = win32::window::cursor_position() else {
-        return true;
-    };
-
-    let window_width = (window_rect.right - window_rect.left).max(1) as f64;
-    let physical_scale = window_width / STAGE_WINDOW_WIDTH;
-    let local_x = (cursor.x - window_rect.left) as f64;
-    let local_y = (cursor.y - window_rect.top) as f64;
-    let state = read_window_state();
-    // Tucked over a game: the edge strip lets everything through, so the cursor reaching the
-    // top of the screen never brings the island out or activates it (#73).
-    if state.is_tucked && game_quiet() {
-        return false;
-    }
-
-    point_in_island(state, physical_scale, local_x, local_y)
+fn stage_coordinates(rect: RECT, cursor: POINT) -> (f64, f64, f64) {
+    (
+        f64::from((rect.right - rect.left).max(1)) / STAGE_WINDOW_WIDTH,
+        f64::from(cursor.x - rect.left),
+        f64::from(cursor.y - rect.top),
+    )
 }
 
 /// Physical stage coordinates, shared by the live cursor loop and the DPI tests.

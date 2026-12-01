@@ -2,7 +2,7 @@ use tauri::PhysicalPosition;
 
 use super::geometry::*;
 use super::glass::parse_hex_color;
-use super::passthrough::{point_in_island, point_in_notch};
+use super::passthrough::{point_in_hover_bounds, point_in_island, point_in_notch};
 use super::state::*;
 
 fn state(mode: IslandMode, scale: f64, expanded_height: f64) -> IslandWindowState {
@@ -538,6 +538,22 @@ fn collapsed_bar_takes_clicks_in_its_corners_and_just_beside_it() {
         assert!(!point_in_island(island, dpi, left - 6.0 * dpi, bottom / 2.0));
         assert!(!point_in_island(island, dpi, right + 6.0 * dpi, bottom / 2.0));
         assert!(!point_in_island(island, dpi, left + width * dpi / 2.0, bottom + 1.0));
+    }
+}
+
+#[test]
+fn expanded_hover_covers_the_button_edges_but_not_the_surrounding_stage() {
+    for dpi in [1.0, 1.25, 1.75] {
+        let size = (560.0 * 0.85, 440.0 * 0.85);
+        let left = (STAGE_WINDOW_WIDTH - size.0) * dpi / 2.0;
+        let bottom = size.1 * dpi;
+        assert!(point_in_hover_bounds(size, dpi, left - 6.0 * dpi, bottom));
+        assert!(!point_in_hover_bounds(size, dpi, left - 10.0 * dpi, bottom));
+        assert!(!point_in_hover_bounds(size, dpi, left + 20.0 * dpi, bottom + 10.0 * dpi));
+        // A wider collapsed bar can still be visible on the opening spring.
+        let original = (720.0 * 1.4, 38.0 * 1.4);
+        assert!(point_in_hover_bounds(original, dpi, left - 12.0 * dpi, 20.0 * dpi));
+        assert!(!point_in_hover_bounds(size, dpi, left - 12.0 * dpi, 20.0 * dpi));
     }
 }
 
