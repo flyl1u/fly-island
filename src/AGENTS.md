@@ -11,7 +11,7 @@ src/
 │   ├── island/              # 主窗口：IslandApp（只做组装）、IslandShell、展开后的页面面板（IslandPages）、按职责的接线 hook（useIslandNotices / Todos / Tucking / Shelf / Hover、useAgentIndicator；新功能的接线加在这里，不加进 IslandApp）、窗口尺寸/拖拽/贴边 hook、自动化 hook
 │   ├── settings/            # 设置窗口
 │   ├── clipboard/           # 剪贴板历史独立窗口：自绘标题栏（拖动、图钉置顶、关闭），内容复用 features/clipboard 的面板
-│   ├── screenshot/          # 按需加载的截图覆盖层、标注交互、保存弹窗及自适应文字行
+│   ├── screenshot/          # 按需加载的截图覆盖层：微信式框选与放大镜、键盘、标注交互、保存弹窗及自适应文字行
 │   ├── screenshot-ocr/      # 独立识别结果：原图对照、顺序文字、逐行编辑与纯文本复制
 │   ├── pinned-image/        # 桌面贴图、OCR 文本层与原生菜单动作
 │   ├── screenshot-translation/ # 原图与逐段原文/译文对照、布局切换
@@ -27,7 +27,7 @@ src/
 │   ├── agent-status/        # AI 代理状态；sounds/ 为 Agent 音效：内置音效播放、设置 → 声音页、导入音效包
 │   ├── appearance/          # 外观设置、布局编辑器、预设；岛屿设置（fly-island-settings）的范围在 settingsLimits.ts、首次启动值在 settingsDefaults.ts、读取按领域在 normalizeLayout / Agent / BehaviorSettings.ts，新设置加在这几个文件里，settings.ts 只做入口
 │   ├── translation/         # 快捷翻译：服务与模型设置、凭据、快捷键的类型化封装，请求与自动翻译 hook，岛内翻译页
-│   ├── screenshot/          # 截图 IPC、独立插件偏好、能力查询、标注算法、显示器坐标换算与翻译请求队列
+│   ├── screenshot/          # 截图 IPC、独立插件偏好、能力查询、标注算法、选区几何与取色、显示器坐标换算与翻译请求队列
 │   ├── weather/             # 时间与天气内置插件：城市设置/缓存、Open-Meteo IPC、WMO映射、叶子时间与天气、共享低频刷新
 │   ├── centered-clock/      # 居中时钟内置插件：本地格式化、独立偏好、设置控件和叶子显示
 │   └── updater/             # 自动更新

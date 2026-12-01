@@ -3,9 +3,9 @@ import "../../src/styles/base.css";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import { emit } from "@tauri-apps/api/event";
 import { I18nProvider, TRANSLATIONS } from "../../src/i18n";
 import { ScreenshotWindow } from "../../src/windows/screenshot/ScreenshotWindow";
+import { armScreenshot, prepareFrame, takeFrame } from "./screenshotArm";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 // This fixture uses one source pixel per CSS pixel; the scaling matrix emulates native DPR separately.
@@ -17,16 +17,8 @@ let dismissed = 0;
 let recognition: Record<string, unknown> | null = null;
 mockIPC((command, payload) => {
   switch (command) {
-    case "screenshot_ready": return new URLSearchParams(location.search).has("cold");
-    case "screenshot_window_rect": return [-1920, 0, innerWidth, innerHeight];
-    case "screenshot_raw": {
-      const frame = new ArrayBuffer(8 + innerWidth * innerHeight * 4);
-      new DataView(frame).setUint32(0, innerWidth, true);
-      new DataView(frame).setUint32(4, innerHeight, true);
-      new Uint8Array(frame, 8).fill(220);
-      return frame;
-    }
-    case "screenshot_windows": return [];
+    case "screenshot_ready": return new URLSearchParams(location.search).has("cold") ? prepareFrame({ x: -1920, width: innerWidth, height: innerHeight }) : null;
+    case "screenshot_frame": return takeFrame(payload);
     case "screenshot_fonts": return ["Segoe UI"];
     case "screenshot_dismiss": dismissed++; return null;
     case "screenshot_copy_png": return Promise.reject("clipboard busy");
@@ -40,7 +32,10 @@ const messages: string[] = [];
 const check = (ok: unknown, label: string) => messages.push(`${ok ? "PASS" : "FAIL"} ${label}`);
 const root = createRoot(document.getElementById("root")!);
 await act(async () => root.render(<I18nProvider><ScreenshotWindow /></I18nProvider>));
-await act(async () => { if (!new URLSearchParams(location.search).has("cold")) await emit("screenshot-arm"); await new Promise((resolve) => setTimeout(resolve, 50)); });
+await act(async () => {
+  if (!new URLSearchParams(location.search).has("cold")) await armScreenshot({ x: -1920, width: innerWidth, height: innerHeight });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+});
 const overlay = document.querySelector<HTMLElement>(".screenshot-overlay")!;
 await act(async () => overlay.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 80, clientY: 80, pointerId: 1 })));
 await act(async () => overlay.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 600, clientY: 360, pointerId: 1 })));
@@ -78,7 +73,7 @@ await act(async () => button(t.toolMosaic).click());
 check(!document.querySelector(".screenshot-colors") && document.querySelector(`[aria-label="${t.grainLabel}"]`), "mosaic offers grain size without an irrelevant color palette");
 await act(async () => { button(t.recognize).click(); await new Promise((resolve) => setTimeout(resolve, 20)); });
 check(recognition !== null && Reflect.get(recognition, "recognition") === true && !Reflect.get(recognition, "translation"), "recognition opens an independent OCR comparison instead of a plain inline result");
-check(dismissed === 1 && !!document.querySelector(".screenshot-selection"), "close hides native overlay before resetting the last displayed frame");
+check(dismissed === 1 && !document.querySelector(".screenshot-selection, .screenshot-rows"), "closing clears selection and toolbar so the hidden window keeps a clean frozen frame");
 await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
 check(dismissed === 2, "single Escape dismisses the screenshot session");
 document.getElementById("results")!.textContent = messages.join("\n");

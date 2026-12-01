@@ -4,6 +4,7 @@
 //! 每个插件只加自己的命令与界面。
 
 mod capture;
+mod frame;
 pub(crate) mod runtime;
 mod session;
 mod ocr;
@@ -16,7 +17,6 @@ pub(crate) mod window;
 
 
 use image::GenericImageView;
-use tauri::ipc::Response;
 
 /// Register lightweight state only. Installation enables hotkeys; capture resources load on demand.
 pub(crate) fn init(app: &tauri::AppHandle) {
@@ -43,40 +43,13 @@ pub(crate) fn init(app: &tauri::AppHandle) {
     hotkey::init(app);
 }
 
-/// 打开截图覆盖层；设置页的「立即截图」按钮也走这里。
+/// 打开截图覆盖层；设置页的「立即截图」按钮也走这里。冻结屏幕是阻塞操作，不占 UI 线程。
 #[tauri::command]
-pub fn screenshot_open(app: tauri::AppHandle) -> Result<(), String> {
+pub async fn screenshot_open(app: tauri::AppHandle) -> Result<(), String> {
     runtime::require_enabled()?;
-    window::show_overlay(&app)
-}
-
-/// 抓取屏幕上的一个矩形，返回 PNG 字节。
-///
-/// 走 `ipc::Response` 而不是返回 `Vec<u8>`：后者会被序列化成 JSON 数字数组，
-/// 一张 4K 截图能膨胀到几十 MB；这里直接回二进制。
-#[tauri::command]
-pub async fn screenshot_capture(x: i32, y: i32, width: i32, height: i32) -> Result<Response, String> {
-    runtime::require_enabled()?;
-    if width <= 0 || height <= 0 {
-        return Err("选区宽高必须大于 0".into());
-    }
-    let region = (x, y, x + width, y + height);
-    let png = tauri::async_runtime::spawn_blocking(move || capture::capture_png(region))
+    tauri::async_runtime::spawn_blocking(move || window::show_overlay(&app))
         .await
-        .map_err(|error| format!("抓屏任务失败：{error}"))??;
-    Ok(Response::new(png))
-}
-
-/// 抓取一个矩形并直接放进剪贴板（不经过前端，避免大图来回传）。
-#[tauri::command]
-pub async fn screenshot_copy(x: i32, y: i32, width: i32, height: i32) -> Result<(), String> {
-    if width <= 0 || height <= 0 {
-        return Err("选区宽高必须大于 0".into());
-    }
-    let region = (x, y, x + width, y + height);
-    tauri::async_runtime::spawn_blocking(move || capture::copy_region_to_clipboard(region))
-        .await
-        .map_err(|error| format!("复制任务失败：{error}"))?
+        .map_err(|error| format!("截图任务失败：{error}"))?
 }
 
 /// 把标注合成后的 PNG（base64）放进剪贴板。
@@ -118,28 +91,6 @@ pub async fn screenshot_save_png_to(png_base64: String, path: String) -> Result<
     Ok(target.to_string_lossy().into_owned())
 }
 
-/// 抓取一个矩形，返回原始 RGBA：`[宽 u32 LE][高 u32 LE][像素...]`。
-///
-/// 前端拿 `ImageData` 直接贴图，省掉 PNG 解码（4K 图能省 100ms 以上）。
-#[tauri::command]
-pub async fn screenshot_raw(window: tauri::WebviewWindow, x: i32, y: i32, width: i32, height: i32) -> Result<Response, String> {
-    runtime::require_enabled()?;
-    if width <= 0 || height <= 0 {
-        return Err("选区宽高必须大于 0".into());
-    }
-    let region = (x, y, x + width, y + height);
-    window::hide_and_settle(window).await?;
-    let (pixels_wide, pixels_high, rgba) = tauri::async_runtime::spawn_blocking(move || capture::capture_rgba_fresh(region))
-        .await
-        .map_err(|error| format!("抓屏任务失败：{error}"))??;
-    let mut payload = Vec::with_capacity(8 + rgba.len());
-    payload.extend_from_slice(&pixels_wide.to_le_bytes());
-    payload.extend_from_slice(&pixels_high.to_le_bytes());
-    payload.extend_from_slice(&rgba);
-    Ok(Response::new(payload))
-}
-
-
 /// 识别 PNG 里的文字（系统自带 OCR，离线）。
 #[tauri::command]
 pub async fn screenshot_ocr(app: tauri::AppHandle, png_base64: String) -> Result<String, String> {
@@ -155,15 +106,6 @@ pub async fn screenshot_ocr(app: tauri::AppHandle, png_base64: String) -> Result
     })
     .await
     .map_err(|error| format!("识别任务失败：{error}"))?
-}
-
-/// 当前可见窗口的矩形（屏幕物理像素，最上层在前），供前端做鼠标吸附。
-#[tauri::command]
-pub async fn screenshot_windows(window: tauri::WebviewWindow) -> Vec<[i32; 4]> {
-    crate::win32::window_rects::visible_window_rects(window.hwnd().ok())
-        .into_iter()
-        .map(|rect| [rect.left, rect.top, rect.right, rect.bottom])
-        .collect()
 }
 
 /// 调试用：前端把关键动作写进日志，便于定位生命周期问题。
@@ -574,9 +516,6 @@ macro_rules! tauri_commands {
         $next!([$($done)*
             crate::screenshot::ocr_resources::screenshot_ocr_installed,
             crate::screenshot::ocr_resources::install_screenshot_ocr,
-            crate::screenshot::screenshot_capture,
-            crate::screenshot::screenshot_raw,
-            crate::screenshot::screenshot_copy,
             crate::screenshot::screenshot_copy_png,
             crate::screenshot::screenshot_save_png,
             crate::screenshot::screenshot_save_png_to,
@@ -594,11 +533,10 @@ macro_rules! tauri_commands {
             crate::screenshot::screenshot_pin_reveal,
             crate::screenshot::screenshot_ocr,
             crate::screenshot::screenshot_ocr_lines,
-            crate::screenshot::screenshot_windows,
             crate::screenshot::screenshot_fonts,
             crate::screenshot::screenshot_trace,
             crate::screenshot::screenshot_open,
-            crate::screenshot::window::screenshot_window_rect,
+            crate::screenshot::window::screenshot_frame,
             crate::screenshot::window::screenshot_activate,
             crate::screenshot::window::screenshot_dismiss,
             crate::screenshot::window::screenshot_close,

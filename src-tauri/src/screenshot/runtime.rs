@@ -30,10 +30,12 @@ pub(crate) fn screenshot_capabilities() -> CaptureCapabilities {
 }
 
 #[tauri::command]
-pub(crate) fn screenshot_start_task(app: AppHandle, mode: CaptureMode) -> Result<(), String> {
+pub(crate) async fn screenshot_start_task(app: AppHandle, mode: CaptureMode) -> Result<(), String> {
     require_available(mode)?;
     require_enabled()?;
-    super::window::show_overlay(&app)
+    tauri::async_runtime::spawn_blocking(move || super::window::show_overlay(&app))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -44,9 +46,10 @@ pub(crate) async fn configure_screenshot_plugin(app: AppHandle, enabled: bool, s
     let registered = tauri::async_runtime::spawn_blocking(move || super::hotkey::set_shortcut(shortcut))
         .await.map_err(|error| error.to_string())??;
     ENABLED.store(enabled, Ordering::Release);
-    if !enabled {
+    if enabled {
+        super::window::prewarm(&app);
+    } else {
         super::window::shutdown(&app).await?;
-        super::capture::release();
         super::ocr_engine::release();
     }
     Ok(registered)

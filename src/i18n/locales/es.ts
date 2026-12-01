@@ -1017,6 +1017,7 @@ const es: Translations = {
     toolText: "Texto",
     toolMosaic: "mosaico",
     displayNotReady: "La escala de visualización no está lista. Presione Esc e intente capturar nuevamente.",
+    magnifierHint: "Ctrl+C copiar color · Shift cambiar formato",
     fillShape: "Rellenar",
     shapeRect: "Rectángulo",
     shapeEllipse: "elipse",

@@ -3,9 +3,9 @@ import "../../src/styles/base.css";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import { emit } from "@tauri-apps/api/event";
 import { I18nProvider, TRANSLATIONS } from "../../src/i18n";
 import { ScreenshotWindow } from "../../src/windows/screenshot/ScreenshotWindow";
+import { armScreenshot, takeFrame } from "./screenshotArm";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 // Keep annotation pixel samples independent of the computer running this baseline fixture.
@@ -17,13 +17,7 @@ mockWindows("screenshot");
 let exported = "";
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
-  if (command === "screenshot_window_rect") return [0, 0, innerWidth, innerHeight];
-  if (command === "screenshot_raw") {
-    const frame = new ArrayBuffer(8 + innerWidth * innerHeight * 4);
-    new DataView(frame).setUint32(0, innerWidth, true); new DataView(frame).setUint32(4, innerHeight, true);
-    new Uint8Array(frame, 8).fill(220); return frame;
-  }
-  if (command === "screenshot_windows") return [];
+  if (command === "screenshot_frame") return takeFrame(payload);
   if (command === "screenshot_fonts") return ["Segoe UI"];
   if (command === "screenshot_copy_png") { exported = String(args.pngBase64); return Promise.reject("test keeps editor open"); }
   return null;
@@ -41,7 +35,7 @@ const button = (label: string) => [...document.querySelectorAll<HTMLButtonElemen
 const click = async (label: string) => { await act(async () => button(label).click()); };
 const root = createRoot(document.getElementById("root")!);
 await act(async () => root.render(<I18nProvider><ScreenshotWindow /></I18nProvider>));
-await act(async () => { await emit("screenshot-arm"); await new Promise((resolve) => setTimeout(resolve, 50)); });
+await act(async () => { await armScreenshot({ width: innerWidth, height: innerHeight }); await new Promise((resolve) => setTimeout(resolve, 50)); });
 await drag(document.querySelector(".screenshot-overlay")!, 40, 40, 940, 560);
 await click(t.toolShape);
 const canvas = document.querySelector<HTMLCanvasElement>(".screenshot-canvas")!;

@@ -40,6 +40,8 @@ export type ScreenshotText = {
   toolText: string;
   toolMosaic: string;
   displayNotReady: string;
+  /** 放大镜底部的快捷键说明。 */
+  magnifierHint: string;
   fillShape: string;
   shapeRect: string;
   shapeEllipse: string;
@@ -143,6 +145,7 @@ export const zhCN: ScreenshotText = {
   toolText: "文字",
   toolMosaic: "马赛克",
   displayNotReady: "显示器缩放布局尚未就绪，请按 Esc 后重试截图",
+  magnifierHint: "Ctrl+C 复制色值 · Shift 切换格式",
   fillShape: "填充",
   shapeRect: "方框",
   shapeEllipse: "椭圆框",
@@ -243,6 +246,7 @@ export const en: ScreenshotText = {
   toolText: "Text",
   toolMosaic: "Mosaic",
   displayNotReady: "Display scaling is not ready. Press Esc and try capturing again.",
+  magnifierHint: "Ctrl+C copy color · Shift switch format",
   fillShape: "Fill",
   shapeRect: "Rectangle",
   shapeEllipse: "Ellipse",

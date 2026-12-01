@@ -7,6 +7,7 @@ export const PAGES = [
   "screenshot-ocr.html",
   "screenshot-polish.html",
   "screenshot-scaling.html",
+  "screenshot-selection.html",
   "screenshot-session.html",
   "screenshot-shapes.html",
   "screenshot-text.html",

@@ -1,7 +1,8 @@
 //! 截图快捷键：默认 Alt+A，可在设置里改。
 //!
 //! 和翻译快捷键同一套机制：一条独立线程上的消息窗口持有 `RegisterHotKey`，
-//! 触发时只往前端发事件，真正抓屏由前端决定选区后再调 `screenshot_capture`。
+//! 触发时在这条线程上立刻冻结屏幕（见 `window::show_overlay`），再通知覆盖层显示。
+//! 截图期间额外注册 Esc：WebView 丢了键盘焦点时 Esc 仍然能退出。
 //! 快捷键本身存在前端（`localStorage`），启动时由前端回填，和翻译一致。
 
 use std::{
@@ -25,7 +26,11 @@ use crate::{
 };
 
 const HOTKEY_ID: i32 = 0x5301;
+const ESCAPE_ID: i32 = 0x5302;
 const REBIND_MESSAGE: u32 = WM_APP + 40;
+const ESCAPE_ON: u32 = WM_APP + 41;
+const ESCAPE_OFF: u32 = WM_APP + 42;
+const VK_ESCAPE: u32 = 0x1B;
 const WINDOW_CLASS: &str = "Fly Island Screenshot Hotkey";
 
 type Pending = (Option<ShortcutBinding>, mpsc::Sender<Result<String, String>>);
@@ -86,6 +91,18 @@ pub(crate) fn set_shortcut(shortcut: String) -> Result<String, String> {
         .map_err(|error| format!("快捷键更新超时：{error}"))?
 }
 
+/// 截图会话期间独占 Esc；关闭会话时归还。线程没起来时只启动它，这一轮退回页面里的 keydown。
+pub(crate) fn set_escape(active: bool) {
+    let hwnd = WINDOW.lock().ok().and_then(|value| *value);
+    match hwnd {
+        Some(hwnd) => {
+            let _ = message_window::post_message(HWND(hwnd as *mut _), if active { ESCAPE_ON } else { ESCAPE_OFF });
+        }
+        None if active => ensure_started(),
+        None => {}
+    }
+}
+
 fn wait_for_window() -> Result<isize, String> {
     let started = Instant::now();
     loop {
@@ -110,6 +127,7 @@ fn run_loop() -> Result<(), String> {
     }
     message_window::run_message_loop();
     let _ = hotkey::unregister(hwnd, HOTKEY_ID);
+    let _ = hotkey::unregister(hwnd, ESCAPE_ID);
     Ok(())
 }
 
@@ -148,13 +166,18 @@ struct ScreenshotHotkeyWindow;
 impl WindowMessages for ScreenshotHotkeyWindow {
     fn handle(hwnd: HWND, message: u32, wparam: WPARAM, _: LPARAM) -> Option<LRESULT> {
         if message == WM_HOTKEY && wparam.0 == HOTKEY_ID as usize {
-            eprintln!("screenshot hotkey pressed");
             if let Some(app) = APP.get() {
-                match crate::screenshot::window::show_overlay(app) {
-                    Ok(()) => eprintln!("screenshot overlay shown"),
-                    Err(error) => eprintln!("failed to open the screenshot overlay: {error}"),
+                if let Err(error) = crate::screenshot::window::show_overlay(app) {
+                    eprintln!("failed to open the screenshot overlay: {error}");
                 }
             }
+        } else if message == WM_HOTKEY && wparam.0 == ESCAPE_ID as usize {
+            if let Some(app) = APP.get() { crate::screenshot::window::escape_pressed(app); }
+        } else if message == ESCAPE_ON {
+            // 被别的程序占用时注册失败，页面里的 keydown 仍然处理 Esc。
+            let _ = hotkey::register(hwnd, ESCAPE_ID, 0, VK_ESCAPE);
+        } else if message == ESCAPE_OFF {
+            let _ = hotkey::unregister(hwnd, ESCAPE_ID);
         } else if message == REBIND_MESSAGE {
             apply_pending(hwnd);
         }

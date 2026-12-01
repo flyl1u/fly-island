@@ -29,7 +29,8 @@ export type Editing = {
   color: string;
 } & TextFormat;
 
-export type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+import type { Handle } from "../../features/screenshot/selection";
+export type { Handle };
 
 export type Drag =
   | { mode: "create"; from: Point }
@@ -65,7 +66,8 @@ export function useScreenshotEditor() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [hoverIndex, setHoverIndex] = useState(-1);
-  const [magnifier, setMagnifier] = useState<Point | null>(null);
+  /** 冻结时刻光标在覆盖层里的位置：放大镜和候选窗口不等鼠标移动就能显示。 */
+  const [start, setStart] = useState<Point | null>(null);
   /** 正在拖选区/拖控制点：工具栏要藏起来，松手再显示，避免挡住拖拽。 */
   const [dragging, setDragging] = useState(false);
 
@@ -88,13 +90,12 @@ export function useScreenshotEditor() {
   };
   const drag = useRef<Drag | null>(null);
   const pendingSnap = useRef<ScreenRect | null>(null);
-  const lastMove = useRef<{ x: number; y: number; time: number } | null>(null);
   const rotateCenter = useRef<Point | null>(null);
   const textResize = useRef<{ from: Point; center: Point; size: number } | null>(null);
   const counters = useRef<Record<NumberStyle, number>>({ arabic: 1, alpha: 1, roman: 1 });
 
-  /** 抓新底图、取消、导出之后都把标注层清干净；工具也回到移动，不记忆上一次选的工具。 */
-  const reset = useCallback(() => {
+  /** 新的冻结帧、取消、导出之后都把标注层清干净；工具也回到移动，不记忆上一次选的工具。 */
+  const reset = useCallback((cursor: Point | null = null) => {
     setTool("move");
     setRect(null);
     setItems([]);
@@ -102,12 +103,11 @@ export function useScreenshotEditor() {
     setEditing(null);
     setSelected(null);
     setHoverIndex(-1);
-    setMagnifier(null);
+    setStart(cursor);
     setDragging(false);
     counters.current = { arabic: 1, alpha: 1, roman: 1 };
     drag.current = null;
     pendingSnap.current = null;
-    lastMove.current = null;
     textSelection.current = null;
   }, []);
 
@@ -264,8 +264,7 @@ export function useScreenshotEditor() {
     setSelected,
     hoverIndex,
     setHoverIndex,
-    magnifier,
-    setMagnifier,
+    start,
     dragging,
     setDragging,
     selectedText,
@@ -279,7 +278,6 @@ export function useScreenshotEditor() {
     rotateCenter,
     drag,
     pendingSnap,
-    lastMove,
     counters,
     reset,
     addItems,

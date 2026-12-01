@@ -1017,6 +1017,7 @@ const ja: Translations = {
     toolText: "テキスト",
     toolMosaic: "モザイク",
     displayNotReady: "表示スケーリングの準備ができていません。 Esc キーを押して、キャプチャを再試行してください。",
+    magnifierHint: "Ctrl+C で色をコピー · Shift で形式を切替",
     fillShape: "埋める",
     shapeRect: "長方形",
     shapeEllipse: "楕円",

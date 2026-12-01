@@ -1,27 +1,27 @@
-// 截图覆盖层的抓屏与导出：抓底图、裁图、复制/保存、OCR 与划词翻译。
+// 截图覆盖层的抓屏与导出：接收冻结帧、裁图、复制/保存、OCR 与划词翻译。
 // 只负责「这一层数据」，选区与标注状态在 useScreenshotEditor 里。
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   activateScreenshot,
-  captureScreenRaw,
   copyScreenshotPng,
   copyScreenshotText,
+  dismissScreenshot,
   ocrScreenshotPng,
   onScreenshotArm,
+  screenshotFrame,
   screenshotReady,
   pinScreenshotPng,
   screenshotFonts,
-  screenshotWindowRect,
-  screenshotWindows,
   traceScreenshot,
+  type ArmPayload,
+  type RawFrame,
   type ScreenRect,
 } from "../../features/screenshot/api";
 import { useTranslation } from "../../i18n";
 import { overlayWindows } from "../../features/screenshot/geometry";
 import { waitForScreenshotViewport } from "../../features/screenshot/displayMetrics";
-import { drawAnnotation, measureHeight, measureText } from "../../features/screenshot/annotations";
+import { drawAnnotation, measureHeight, measureText, type Point } from "../../features/screenshot/annotations";
 import type { Editing } from "./useScreenshotEditor";
 import { loadScreenshotSettings } from "../../features/screenshot/storage";
 
@@ -38,10 +38,12 @@ type CaptureOptions = {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   /** 底图画布：OCR 与导出都从这里裁。 */
   backdropRef: RefObject<HTMLCanvasElement | null>;
-  /** 窗口矩形缓存，框选时用来吸附；由抓屏刷新。 */
+  /** 冻结帧像素：放大镜取色用，会话结束时释放。 */
+  frameRef: RefObject<RawFrame | null>;
+  /** 窗口矩形缓存，框选时用来吸附。 */
   windowRects: RefObject<ScreenRect[]>;
-  /** 抓到新底图后清空标注层。 */
-  onArm: () => void;
+  /** 新的冻结帧画好后清空标注层；`cursor` 是冻结时光标在覆盖层里的位置。 */
+  onArm: (cursor: Point) => void;
   /** 导出完成或取消后收起覆盖层。 */
   onClose: () => void;
   /** 点保存时把合成后的 PNG 交给弹窗（base64）。 */
@@ -55,6 +57,7 @@ export function useScreenshotCapture({
   editing,
   canvasRef,
   backdropRef,
+  frameRef,
   windowRects,
   onArm,
   onClose,
@@ -62,7 +65,6 @@ export function useScreenshotCapture({
   onPinError,
 }: CaptureOptions) {
   const t = useTranslation();
-  const [base, setBase] = useState<ImageData | null>(null);
   const [scale, setScale] = useState(1);
   const [scaleY, setScaleY] = useState(1);
   const [fonts, setFonts] = useState<string[]>(FALLBACK_FONTS);
@@ -70,90 +72,74 @@ export function useScreenshotCapture({
   const [ocrText, setOcrText] = useState<string | null>(null);
   const [ocrBusy, setOcrBusy] = useState(false);
   const busy = useRef(false);
-  const arming = useRef<object | null>(null);
+  const latest = useRef(0);
   const fontJob = useRef<Promise<string[]> | null>(null);
 
-  /** 抓一张干净底图（窗口此时仍隐藏），然后把窗口显示并抢到前台。 */
-  const arm = useCallback(async () => {
-    // 防重入：抓屏未完成时再来事件（残留监听器/重复热键）直接忽略。
-    if (arming.current) return;
-    const ticket = {};
-    arming.current = ticket;
+  /** 取走冻结帧画进底图（窗口此时仍隐藏），然后显示并抢到前台。 */
+  const arm = useCallback(async (payload: ArmPayload) => {
+    // 只处理最新一次；迟到的旧事件直接丢掉。
+    latest.current = payload.id;
+    const region = { x: payload.x, y: payload.y, width: payload.width, height: payload.height };
     try {
-      const region = await screenshotWindowRect();
-      const nativeDpi = await getCurrentWindow().scaleFactor().catch(() => window.devicePixelRatio);
-      const dpi = typeof nativeDpi === "number" && nativeDpi > 0 ? nativeDpi : window.devicePixelRatio;
-      const viewport = await waitForScreenshotViewport(region, dpi, () => ({
+      // 取帧和等视口同时进行：同一块屏上视口本来就对，第一次检查就通过。
+      const pending = screenshotFrame(payload.id);
+      pending.catch(() => {});
+      const viewport = await waitForScreenshotViewport(region, payload.scale, () => ({
         width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio,
       }));
+      const frame = await pending;
+      if (latest.current !== payload.id) return;
       if (!viewport) throw new Error(t.screenshot.displayNotReady);
-      const frame = await captureScreenRaw(region);
-      const ratio = frame.width / viewport.width;
-      // Hidden WebViews may suspend animation frames. Commit the raw canvas synchronously
-      // instead of waiting for requestAnimationFrame before showing the native window.
+      const canvas = backdropRef.current;
+      const context = canvas?.getContext("2d");
+      if (!canvas || !context) throw new Error("backdrop canvas unavailable");
+      if (canvas.width !== frame.width || canvas.height !== frame.height) {
+        canvas.width = frame.width;
+        canvas.height = frame.height;
+      }
+      context.putImageData(new ImageData(frame.data, frame.width, frame.height), 0, 0);
+      frameRef.current = frame;
+      const ratio = frame.width / viewport.width, ratioY = frame.height / viewport.height;
+      const physical = loadScreenshotSettings().windowSnapping
+        ? payload.windows.map(([left, top, right, bottom]) => ({ x: left, y: top, width: right - left, height: bottom - top }))
+        : [];
+      windowRects.current = [...overlayWindows(physical, region, ratio, ratioY),
+        { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }];
+      // 隐藏的 WebView 可能暂停动画帧：同步提交，不等 requestAnimationFrame 再显示原生窗口。
       flushSync(() => {
-        setBase(new ImageData(frame.data, frame.width, frame.height));
         setScale(ratio);
-        setScaleY(frame.height / viewport.height);
+        setScaleY(ratioY);
         setOcrText(null);
         setFailure(null);
-        onArm();
+        onArm({ x: (payload.cursor[0] - payload.x) / ratio, y: (payload.cursor[1] - payload.y) / ratioY });
       });
-      try {
-        const physical = loadScreenshotSettings().windowSnapping ? await screenshotWindows() : [];
-        windowRects.current = [...overlayWindows(physical, region, ratio, frame.height / viewport.height),
-          { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }];
-      } catch {
-        windowRects.current = [{ x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }];
-      }
-      // Once the ready frame is submitted, a rapid close/reopen may start the next
-      // session even while this session's focus acknowledgement or font list returns.
-      arming.current = null;
       await activateScreenshot();
-      if (!document.hasFocus()) await activateScreenshot();
-      try {
-        fontJob.current ??= screenshotFonts();
-        const installed = await fontJob.current;
-        if (installed.length > 0) setFonts(installed);
-      } catch {
-        fontJob.current = null;
-        setFonts(FALLBACK_FONTS);
-      }
+      fontJob.current ??= screenshotFonts();
+      fontJob.current.then((installed) => { if (installed.length > 0) setFonts(installed); })
+        .catch(() => { fontJob.current = null; });
     } catch (error) {
-      setFailure(String(error));
-      // 抓屏失败时也要把窗口露出来，否则用户只看到一片空白。
-      await getCurrentWindow().show().catch(() => {});
-    } finally {
-      if (arming.current === ticket) arming.current = null;
+      // 已经有更新的一次截图：别把它关掉。
+      if (latest.current !== payload.id) return;
+      // 不显示一张没有画面的覆盖层：直接结束会话，再按一次快捷键即可。
+      void traceScreenshot(`arm failed: ${String(error)}`);
+      frameRef.current = null;
+      await dismissScreenshot().catch(() => {});
     }
-  }, [onArm, windowRects, t]);
+  }, [backdropRef, frameRef, onArm, windowRects, t]);
 
   useEffect(() => {
     let dispose: (() => void) | undefined;
     let cancelled = false;
-    void onScreenshotArm(() => void arm())
+    void onScreenshotArm((payload) => void arm(payload))
       .then((off) => {
-        // listen() 是异步的：若在 resolve 前 effect 已清理，必须立刻退订，
-        // 否则每次重渲染都残留一个监听器，反复抓屏导致卡顿与闪烁。
+        // listen() 是异步的：若在 resolve 前 effect 已清理，必须立刻退订，否则会残留重复的监听器。
         if (cancelled) { off(); return; }
         dispose = off;
-        void screenshotReady().then((pending) => { if (!cancelled && pending) void arm(); }).catch(() => {});
+        void screenshotReady().then((pending) => { if (!cancelled && pending) void arm(pending); }).catch(() => {});
       })
       .catch(() => {});
     return () => { cancelled = true; dispose?.(); };
   }, [arm]);
-
-  // 底图先落到背面画布：标注层重绘和真马赛克都从这块画布取像素。
-  useLayoutEffect(() => {
-    const canvas = backdropRef.current;
-    const context = canvas?.getContext("2d");
-    if (!canvas || !context || !base) return;
-    if (canvas.width !== base.width || canvas.height !== base.height) {
-      canvas.width = base.width;
-      canvas.height = base.height;
-    }
-    context.putImageData(base, 0, 0);
-  }, [backdropRef, base]);
 
   /** 裁底图（不含标注），OCR 用。 */
   const cropRaw = useCallback((): string | null => {

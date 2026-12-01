@@ -3,9 +3,9 @@ import "../../src/styles/base.css";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import { emit } from "@tauri-apps/api/event";
 import { I18nProvider, TRANSLATIONS } from "../../src/i18n";
 import { ScreenshotWindow } from "../../src/windows/screenshot/ScreenshotWindow";
+import { armScreenshot, takeFrame } from "./screenshotArm";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const query = new URLSearchParams(location.search);
@@ -19,13 +19,7 @@ mockWindows("screenshot");
 let exported = "";
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
-  if (command === "screenshot_window_rect") return [-1920, 100, rawWidth, rawHeight];
-  if (command === "screenshot_raw") {
-    const frame = new ArrayBuffer(8 + rawWidth * rawHeight * 4);
-    new DataView(frame).setUint32(0, rawWidth, true); new DataView(frame).setUint32(4, rawHeight, true);
-    new Uint8Array(frame, 8).fill(220); return frame;
-  }
-  if (command === "screenshot_windows") return [];
+  if (command === "screenshot_frame") return takeFrame(payload);
   if (command === "screenshot_fonts") return ["Segoe UI"];
   if (command === "screenshot_copy_png") { exported = String(args.pngBase64); return Promise.reject("test keeps editor open"); }
   return null;
@@ -43,25 +37,30 @@ const button = (label: string) => [...document.querySelectorAll<HTMLButtonElemen
 const click = async (label: string) => { await act(async () => button(label).click()); };
 const root = createRoot(document.getElementById("root")!);
 await act(async () => root.render(<I18nProvider><ScreenshotWindow /></I18nProvider>));
-await act(async () => { await emit("screenshot-arm"); await new Promise((resolve) => setTimeout(resolve, 60)); });
-const dim = document.querySelector<HTMLElement>(".screenshot-dim")!;
-const dimRect = dim.getBoundingClientRect();
-check(dimRect.x === 0 && dimRect.y === 0 && dimRect.width === innerWidth && dimRect.height === innerHeight
-  && getComputedStyle(dim).backgroundColor === "rgba(0, 0, 0, 0.45)", "entire screen is dimmed before any pointer click");
+const arm = () => armScreenshot({ x: -1920, y: 100, width: rawWidth, height: rawHeight, scale: window.devicePixelRatio });
+await act(async () => { await arm(); await new Promise((resolve) => setTimeout(resolve, 60)); });
+const overlay = document.querySelector<HTMLElement>(".screenshot-overlay")!;
+check(!document.querySelector(".screenshot-selection, .screenshot-dim") && getComputedStyle(overlay).backgroundColor === "rgba(0, 0, 0, 0)",
+  "screen is not dimmed before a region is selected");
 await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })));
-let selection = document.querySelector<HTMLElement>(".screenshot-selection")!.getBoundingClientRect();
+const selectionNode = document.querySelector<HTMLElement>(".screenshot-selection")!;
+let selection = selectionNode.getBoundingClientRect();
 check(selection.x === 0 && selection.y === 0 && selection.width === innerWidth && selection.height === innerHeight,
   "Ctrl+A includes all screen edges without a top gap");
+const selectionStyle = getComputedStyle(selectionNode);
+check(selectionStyle.outlineColor === "rgb(26, 173, 25)" && selectionStyle.outlineWidth === "2px" && selectionStyle.outlineOffset === "-2px"
+  && getComputedStyle(selectionNode.querySelector(".screenshot-size")!).display !== "none",
+  "Ctrl+A full selection shows a visible green border and size inside the screen");
 await click(t.copyAndClose);
 const image = new Image(); image.src = `data:image/png;base64,${exported}`; await image.decode();
 check(image.width === rawWidth && image.height === rawHeight, "full-screen export includes every physical row and column at this DPI");
-await act(async () => { await emit("screenshot-arm"); await new Promise((resolve) => setTimeout(resolve, 60)); });
-check(!!document.querySelector(".screenshot-dim"), "repeated shortcut activation restores dimming immediately");
+await act(async () => { await arm(); await new Promise((resolve) => setTimeout(resolve, 60)); });
+check(!document.querySelector(".screenshot-selection"), "repeated shortcut activation starts again without a selection or dimming");
 await drag(document.querySelector(".screenshot-overlay")!, 0, 1, innerWidth - 1, innerHeight - 1);
 selection = document.querySelector<HTMLElement>(".screenshot-selection")!.getBoundingClientRect();
 check(selection.x === 0 && selection.y === 0 && selection.width === innerWidth && selection.height === innerHeight,
   "manual full-screen drag snaps to exact monitor bounds");
-check(!document.querySelector(".screenshot-dim"), "selected region is clear and only its outside is dimmed");
+check(getComputedStyle(document.querySelector(".screenshot-selection")!).boxShadow.includes("rgba(0, 0, 0, 0.45)"), "selected region is clear and only its outside is dimmed");
 await click(t.toolShape);
 const fill = document.querySelector<HTMLInputElement>(`[aria-label="${t.fillShape}"]`)!;
 const label = fill.closest("label")!;

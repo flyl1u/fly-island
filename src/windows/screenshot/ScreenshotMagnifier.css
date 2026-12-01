@@ -1,0 +1,51 @@
+/* 光标旁的放大镜：像素网格 + 坐标 + 色值。位置由脚本用 transform 直接写。 */
+.screenshot-magnifier {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--screenshot-accent, #1aad19);
+  border-radius: 4px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: rgba(20, 20, 20, 0.88);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.screenshot-magnifier[hidden] { display: none; }
+
+.screenshot-magnifier-zoom {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.screenshot-magnifier-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px 5px;
+  color: #fff;
+  font: 11px/1.35 "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.screenshot-magnifier-color {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.screenshot-magnifier-swatch {
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+
+.screenshot-magnifier-hint {
+  color: rgba(255, 255, 255, 0.62);
+  overflow-wrap: anywhere;
+}

@@ -5,7 +5,7 @@
 
 use windows::Win32::{
     Foundation::{HWND, RECT},
-    Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS},
+    Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS},
 };
 
 /// 一个候选吸附区域，屏幕物理像素。
@@ -22,6 +22,10 @@ pub(crate) fn visible_window_rects(exclude: Option<HWND>) -> Vec<WindowRect> {
     let mut found = Vec::new();
     let _ = crate::win32::window::for_each_top_level_window(|window| {
         if Some(window) == exclude || !crate::win32::window::is_visible(window) || crate::win32::window::is_minimized(window) {
+            return;
+        }
+        // 其他虚拟桌面、挂起的 UWP 窗口是 cloaked 的：可见标志还在，但屏幕上看不到，不能吸附。
+        if is_cloaked(window) {
             return;
         }
         // 工具窗口（托盘弹出菜单等）不参与吸附。
@@ -41,6 +45,15 @@ pub(crate) fn visible_window_rects(exclude: Option<HWND>) -> Vec<WindowRect> {
         }
     });
     found
+}
+
+fn is_cloaked(window: HWND) -> bool {
+    let mut cloaked = 0u32;
+    // SAFETY: 传入栈上的 u32，长度与 DWMWA_CLOAKED 的 DWORD 类型匹配。
+    let result = unsafe {
+        DwmGetWindowAttribute(window, DWMWA_CLOAKED, &mut cloaked as *mut _ as *mut _, std::mem::size_of::<u32>() as u32)
+    };
+    result.is_ok() && cloaked != 0
 }
 
 fn frame_rect(window: HWND) -> Option<WindowRect> {

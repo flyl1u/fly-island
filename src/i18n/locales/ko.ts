@@ -1017,6 +1017,7 @@ const ko: Translations = {
     toolText: "텍스트",
     toolMosaic: "모자이크",
     displayNotReady: "디스플레이 크기 조정이 준비되지 않았습니다. Esc를 누르고 다시 캡처해 보세요.",
+    magnifierHint: "Ctrl+C 색상 복사 · Shift 형식 전환",
     fillShape: "채우기",
     shapeRect: "직사각형",
     shapeEllipse: "타원",

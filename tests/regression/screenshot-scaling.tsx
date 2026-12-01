@@ -3,38 +3,32 @@ import "../../src/styles/base.css";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import { emit } from "@tauri-apps/api/event";
 import { I18nProvider, TRANSLATIONS } from "../../src/i18n";
 import { ScreenshotWindow } from "../../src/windows/screenshot/ScreenshotWindow";
+import { armScreenshot, takeFrame } from "./screenshotArm";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 localStorage.setItem("fly-island-locale", "zh-CN");
 mockWindows("screenshot");
 const t = TRANSLATIONS["zh-CN"].screenshot;
 type Case = { name: string; dpi: number; width: number; height: number; x: number; y: number };
-let current: Case;
-let exported = "";
+let exported = "", dismissed = 0;
+function paintEdges(rgba: Uint8Array, width: number, height: number) {
+  rgba.fill(220);
+  for (let x = 0; x < width; x++) {
+    rgba.set([17, 43, 89, 255], x * 4);
+    rgba.set([91, 127, 163, 255], ((height - 1) * width + x) * 4);
+  }
+  for (let y = 1; y < height - 1; y++) {
+    rgba.set([101, 111, 121, 255], y * width * 4);
+    rgba.set([61, 71, 81, 255], (y * width + width - 1) * 4);
+  }
+}
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
-  if (command === "plugin:window|scale_factor") return current.dpi;
-  if (command === "screenshot_window_rect") return [current.x, current.y, current.width, current.height];
-  if (command === "screenshot_raw") {
-    const { width, height } = current;
-    const frame = new ArrayBuffer(8 + width * height * 4);
-    new DataView(frame).setUint32(0, width, true); new DataView(frame).setUint32(4, height, true);
-    const rgba = new Uint8Array(frame, 8); rgba.fill(220);
-    for (let x = 0; x < width; x++) {
-      rgba.set([17, 43, 89, 255], x * 4);
-      rgba.set([91, 127, 163, 255], ((height - 1) * width + x) * 4);
-    }
-    for (let y = 1; y < height - 1; y++) {
-      rgba.set([101, 111, 121, 255], y * width * 4);
-      rgba.set([61, 71, 81, 255], (y * width + width - 1) * 4);
-    }
-    return frame;
-  }
-  if (command === "screenshot_windows") return [[current.x + 30, current.y + 30, current.x + 300, current.y + 200]];
+  if (command === "screenshot_frame") return takeFrame(payload);
   if (command === "screenshot_fonts") return ["Segoe UI"];
+  if (command === "screenshot_dismiss") { dismissed++; return null; }
   if (command === "screenshot_copy_png") { exported = String(args.pngBase64); return Promise.reject("test keeps editor open"); }
   return null;
 }, { shouldMockEvents: true });
@@ -49,12 +43,16 @@ const click = async (label: string) => {
   await act(async () => target.click());
 };
 async function runCase(item: Case) {
-  current = item;
   const messages: string[] = [];
   const check = (ok: unknown, label: string) => messages.push(`${ok ? "PASS" : "FAIL"} ${item.name}: ${label}`);
-  await act(async () => { await emit("screenshot-arm"); await new Promise((resolve) => setTimeout(resolve, 70)); });
-  check(!document.querySelector(".screenshot-failure"), "new display metrics are accepted");
-  check(document.querySelector(".screenshot-dim")!.getBoundingClientRect().height === innerHeight, "dimming covers this viewport immediately");
+  const dismissedBefore = dismissed;
+  await act(async () => {
+    await armScreenshot({ x: item.x, y: item.y, width: item.width, height: item.height, scale: item.dpi,
+      windows: [[item.x + 30, item.y + 30, item.x + 300, item.y + 200]], paint: paintEdges });
+    await new Promise((resolve) => setTimeout(resolve, 70));
+  });
+  check(dismissed === dismissedBefore && !document.querySelector(".screenshot-failure"), "new display metrics are accepted");
+  check(!document.querySelector(".screenshot-selection, .screenshot-dim"), "screen stays undimmed until a region is selected");
   await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })));
   const selection = document.querySelector<HTMLElement>(".screenshot-selection")!.getBoundingClientRect();
   check(selection.x === 0 && selection.y === 0 && selection.width === innerWidth && selection.height === innerHeight, "full selection has no edge gap");
