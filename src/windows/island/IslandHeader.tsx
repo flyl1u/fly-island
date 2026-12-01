@@ -310,7 +310,7 @@ export function IslandHeader({
         {/* Only once the island has been moved: at its default place the button would do nothing. */}
         {isDetached && (
           <button
-            className="icon-button island-reset-button island-reset-button--available"
+            className="icon-button island-reset-button"
             type="button"
             aria-label={t.island.resetPositionLabel}
             onClick={(event) => {

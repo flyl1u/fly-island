@@ -74,11 +74,6 @@
     transform 140ms ease;
 }
 
-.icon-button.island-reset-button--available {
-  color: color-mix(in srgb, #0071b8 calc(var(--is-light) * 100%), #c8efff);
-  background: rgba(116, 214, 255, 0.14);
-}
-
 .icon-button:hover {
   color: var(--color-fg-strong);
   background: rgba(var(--overlay-rgb), 0.15);
