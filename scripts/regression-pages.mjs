@@ -18,7 +18,7 @@ export const PAGES = [
   "island-tour.html?test=1&battery=limited&batteryDisplay=remaining&notch=1&font=120&lang=en&theme=light&material=frostedGlass",
   "island-tour.html?test=1&battery=charging&batteryDisplay=remaining&batteryStyle=badge&theme=light&material=frostedGlass&lang=en",
   "island-tour.html?test=1&battery=low&batteryDisplay=remaining&batteryStyle=badge&material=liquidGlass",
-  "island-tour.html?test=1&battery=full&batteryDisplay=remaining",
+  "island-tour.html?test=1&battery=full&batteryDisplay=remaining&batteryAuto=1",
   "island-tour.html?test=1&battery=drainingOnAc&batteryDisplay=remaining",
   "island-tour.html?test=1&battery=absent",
   "battery-readout.html",

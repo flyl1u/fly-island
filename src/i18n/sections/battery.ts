@@ -11,6 +11,8 @@ export type BatteryText = {
   readoutStyle: string;
   readoutStyleDescription: string;
   readoutStyleOptions: Record<BatteryReadoutStyle, string>;
+  hideWhenFull: string;
+  hideWhenFullDescription: string;
   historyTitle: string;
   historyDescription: string;
   noBattery: string;
@@ -45,11 +47,13 @@ export const zhCN: BatteryText = {
   name: "笔记本电池",
   groupTitle: "显示与外观",
   displayMode: "岛上显示",
-  displayModeDescription: "「百分比」始终显示当前电量；「剩余时间」显示预计续航或充满时间（如 2:10），暂无估算时自动显示百分比。",
+  displayModeDescription: "「百分比」显示当前电量，「剩余时间」显示预计续航或充满时间（如 2:10），暂无估算时显示百分比。",
   displayOptions: { percent: "百分比", remaining: "剩余时间" },
   readoutStyle: "电池外观",
   readoutStyleDescription: "「经典反色」在电量填充边缘反色显示；「半透明底」以半透明底槽配纯色数字，不随填充边界变色。",
   readoutStyleOptions: { inverted: "经典反色", badge: "半透明底" },
+  hideWhenFull: "满电时隐藏",
+  hideWhenFullDescription: "满电时隐藏收起态的电池读数，展开岛屿仍可查看电池详情。",
   historyTitle: "电量曲线",
   historyDescription: "在笔记本电池页绘制最近 24 小时的电量变化，仅保存在内存中，退出后清除。",
   noBattery: "未检测到内置电池，岛上将不显示笔记本电池。",
@@ -84,11 +88,13 @@ export const en: BatteryText = {
   name: "Laptop Battery",
   groupTitle: "Display & appearance",
   displayMode: "On the island",
-  displayModeDescription: "Percentage always shows the charge level; Time left shows estimated runtime or time until full (e.g. 2:10), falling back to percentage when unavailable.",
+  displayModeDescription: "Percentage shows the charge level. Time left shows estimated runtime or time until full (e.g. 2:10), falling back to percentage when unavailable.",
   displayOptions: { percent: "Percentage", remaining: "Time left" },
   readoutStyle: "Battery appearance",
   readoutStyleDescription: "Inverted flips text color at the fill edge; Translucent pairs a tinted track with solid, uniform text.",
   readoutStyleOptions: { inverted: "Inverted", badge: "Translucent" },
+  hideWhenFull: "Hide when fully charged",
+  hideWhenFullDescription: "Hide the collapsed battery reading at full charge. Details are still available on the expanded island.",
   historyTitle: "Charge history",
   historyDescription: "Chart charge changes over the last 24 hours on the Laptop Battery page; kept in memory only and cleared on exit.",
   noBattery: "No built-in battery detected; Laptop Battery will not appear on the island.",

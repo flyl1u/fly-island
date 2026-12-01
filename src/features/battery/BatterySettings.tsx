@@ -34,6 +34,8 @@ export function BatterySettings({ preferences, onChange }: {
           options={BATTERY_READOUT_STYLES.map((value) => ({ value, label: t.readoutStyleOptions[value] }))}
           onChange={(batteryReadoutStyle) => onChange({ batteryReadoutStyle })} />
       } />
+      <SettingsToggleRow title={t.hideWhenFull} description={t.hideWhenFullDescription} checked={preferences.batteryHideWhenFull}
+        onChange={(batteryHideWhenFull) => onChange({ batteryHideWhenFull })} />
       <SettingsToggleRow title={t.historyTitle} description={t.historyDescription} checked={preferences.batteryHistoryEnabled}
         onChange={(batteryHistoryEnabled) => onChange({ batteryHistoryEnabled })} />
     </SettingsGroup>

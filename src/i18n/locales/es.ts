@@ -297,7 +297,7 @@ const es: Translations = {
     name: "Batería del portátil",
     groupTitle: "Visualización y aspecto",
     displayMode: "En la isla",
-    displayModeDescription: "Porcentaje muestra siempre el nivel de carga; Tiempo restante muestra la duración o carga estimada (p. ej. 2:10) y vuelve al porcentaje si no hay estimación.",
+    displayModeDescription: "Porcentaje muestra el nivel de carga. Tiempo restante estima la autonomía o el tiempo hasta la carga completa (p. ej. 2:10). Si no hay estimación, muestra el porcentaje.",
     displayOptions: {
       percent: "Porcentaje",
       remaining: "Tiempo restante",
@@ -308,6 +308,8 @@ const es: Translations = {
       inverted: "Invertido",
       badge: "Translúcido",
     },
+    hideWhenFull: "Ocultar con carga completa",
+    hideWhenFullDescription: "Oculta la lectura de batería en la isla contraída cuando está totalmente cargada. Los detalles siguen disponibles al expandirla.",
     historyTitle: "Historial de carga",
     historyDescription: "Muestra la evolución de la carga en las últimas 24 horas en la página Batería del portátil; solo se guarda en memoria y se borra al salir.",
     noBattery: "No se detectó ninguna batería interna; Batería del portátil no se mostrará en la isla.",

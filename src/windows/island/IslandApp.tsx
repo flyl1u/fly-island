@@ -87,7 +87,7 @@ export function IslandApp() {
   });
   const { todos, activeTodoId, activeTodoIds, timer, timers, todoPageMode, todoListHeight, notebookProps } = useIslandTodos({ settings, navigation, quiet: game.quiet });
 
-  const battery = useIslandBattery(settings.batteryHistoryEnabled, mode, page, isTucked);
+  const battery = useIslandBattery(settings, mode, page, isTucked);
   const songPlaying = settings.musicEnabled && media.mediaState.playbackStatus === "playing" && Boolean(media.mediaState.title);
   const { lines: collapsedLyrics } = useLyrics(media.mediaState, settings, songPlaying);
   // "Stay out while music plays" follows the media session itself, not the lyric line.
@@ -281,7 +281,7 @@ export function IslandApp() {
         collapsedOrder={settings.collapsedLayout}
         collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden,
           ...(statusFit.clock ? [] : ["clock" as const]), ...(statusFit.weather ? [] : ["weather" as const])])}
-        battery={battery.snapshot}
+        battery={battery.collapsedSnapshot}
         batteryEstimate={battery.estimate}
         batteryDisplay={settings.batteryDisplayMode}
         batteryReadoutStyle={settings.batteryReadoutStyle}

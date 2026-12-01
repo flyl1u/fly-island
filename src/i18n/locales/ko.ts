@@ -297,7 +297,7 @@ const ko: Translations = {
     name: "노트북 배터리",
     groupTitle: "표시 및 모양",
     displayMode: "아일랜드 표시",
-    displayModeDescription: "「백분율」은 항상 현재 잔량을 표시하며, 「남은 시간」은 예상 사용 또는 충전 시간(예: 2:10)을 표시하고 추정이 없으면 백분율로 돌아갑니다.",
+    displayModeDescription: "「백분율」은 현재 잔량을 표시합니다. 「남은 시간」은 예상 사용 시간이나 완충까지 남은 시간(예: 2:10)을 표시하며, 추정할 수 없으면 백분율을 표시합니다.",
     displayOptions: {
       percent: "백분율",
       remaining: "남은 시간",
@@ -308,6 +308,8 @@ const ko: Translations = {
       inverted: "반전",
       badge: "반투명",
     },
+    hideWhenFull: "완충 시 숨기기",
+    hideWhenFullDescription: "완충되면 접힌 아일랜드의 배터리 표시를 숨깁니다. 아일랜드를 펼치면 세부 정보를 확인할 수 있습니다.",
     historyTitle: "충전 기록",
     historyDescription: "노트북 배터리 페이지에 최근 24시간 잔량 변화를 그래프로 표시합니다. 메모리에만 저장되며 종료 시 삭제됩니다.",
     noBattery: "내장 배터리가 감지되지 않아 아일랜드에 노트북 배터리가 표시되지 않습니다.",

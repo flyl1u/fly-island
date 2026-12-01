@@ -297,7 +297,7 @@ const ja: Translations = {
     name: "ノートPCバッテリー",
     groupTitle: "表示と外観",
     displayMode: "アイランド表示",
-    displayModeDescription: "「パーセント」は常に残量を表示します。「残り時間」は推定の駆動・充電時間（例: 2:10）を表示し、推定できない場合はパーセントに戻ります。",
+    displayModeDescription: "「パーセント」は残量を表示します。「残り時間」は推定の駆動時間や満充電までの時間（例: 2:10）を表示し、推定できない場合はパーセントを表示します。",
     displayOptions: {
       percent: "パーセント",
       remaining: "残り時間",
@@ -308,6 +308,8 @@ const ja: Translations = {
       inverted: "反転",
       badge: "半透明",
     },
+    hideWhenFull: "満充電時に非表示",
+    hideWhenFullDescription: "満充電時は折りたたんだアイランドのバッテリー表示を隠します。アイランドを展開すると詳細を確認できます。",
     historyTitle: "充電履歴",
     historyDescription: "ノートPCバッテリーページに過去24時間の残量推移を表示します。メモリ上にのみ保持され、終了時に消去されます。",
     noBattery: "内蔵バッテリーが検出されないため、ノートPCバッテリーはアイランドに表示されません。",
