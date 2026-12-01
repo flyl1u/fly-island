@@ -73,6 +73,28 @@ export const segments: Segment[] = [
     },
   },
   {
+    page: "music",
+    async run(actor) {
+      await enter(actor, "music");
+      await actor.rest();
+      await actor.wait(1750);
+      await actor.click(".music-control-button--primary");
+      await actor.wait(850);
+      await actor.click(".music-control-button--primary");
+      await actor.rest();
+      await actor.wait(1500);
+    },
+  },
+  {
+    page: "shelf",
+    async run(actor) {
+      await enter(actor, "shelf");
+      await actor.rest();
+      await actor.wait(1600);
+      await actor.hover('[data-shelf-id="f0"] .shelf-item__main', 1150);
+    },
+  },
+  {
     page: "todo",
     async run(actor, data) {
       await enter(actor, "todo");
@@ -97,27 +119,16 @@ export const segments: Segment[] = [
     page: "clipboard",
     async run(actor, data) {
       await enter(actor, "clipboard");
+      await actor.wait(1400);
       await actor.type(".clipboard-search input", data.tour.search);
+      await actor.wait(800);
+      if (document.querySelector(".clipboard-favorite-button:not(.clipboard-favorite-button--active)")) {
+        await actor.click(".clipboard-favorite-button:not(.clipboard-favorite-button--active)");
+        await actor.wait(500);
+      }
+      await actor.click(".clipboard-item .clipboard-copy-button");
       await actor.wait(1050);
       await actor.click(".clipboard-search button");
-      await actor.wait(350);
-      await actor.click(".clipboard-item:nth-child(3) .clipboard-favorite-button");
-      await actor.wait(500);
-      await actor.click(".clipboard-item:nth-child(1) .clipboard-copy-button");
-      await actor.wait(1050);
-    },
-  },
-  {
-    page: "music",
-    async run(actor) {
-      await enter(actor, "music");
-      await actor.rest();
-      await actor.wait(1250);
-      await actor.click(".music-control-button--primary");
-      await actor.wait(750);
-      await actor.click(".music-player__controls .music-control-button:last-child");
-      await actor.rest();
-      await actor.wait(1800);
     },
   },
   {

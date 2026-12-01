@@ -51,7 +51,7 @@ localStorage.setItem("fly-island-todos", JSON.stringify(data.todos.map((title, i
   id: `t${index}`, title, completed: index === 2, createdAt: now - (3 - index) * 3_600_000,
 }))));
 
-installDemoMocks(data);
+installDemoMocks(data, language);
 trackIslandTopEdge();
 installSameWindowStorageEvents();
 

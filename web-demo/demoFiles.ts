@@ -1,5 +1,8 @@
-// The file shelf of the README screenshots: a photo with its thumbnail and three files with
+// The file shelf and clipboard in the web demo and README screenshots: a photo with its thumbnail and three files with
 // Explorer-style icons, drawn here so the screenshots carry no Windows artwork.
+import type { ClipboardHistoryItem } from "../src/features/clipboard/api";
+import type { DemoLanguage } from "./demoData";
+
 const svg = (size: number, body: string) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">${body}</svg>`)}`;
 
@@ -34,8 +37,7 @@ const NAMES = {
 const SIZES = [3_214_000, 1_468_006, 86_200, 0];
 const KINDS = ["photo", "pdf", "xlsx", "folder"];
 
-export function shotsShelf(language: "zh" | "en") {
-  const now = Date.now();
+export function demoShelf(language: DemoLanguage, now: number) {
   return {
     items: NAMES[language].map((name, index) => ({
       id: `f${index}`, name, path: `D:\\Shelf\\${name}`, isDir: index === 3, size: SIZES[index],
@@ -44,6 +46,42 @@ export function shotsShelf(language: "zh" | "en") {
   };
 }
 
-export const shotsShelfIcon = (id: unknown) => ICONS[KINDS[Number(String(id).slice(1))]] ?? null;
-export const shotsShelfThumbnail = (id: unknown) => (id === "f0" ? PHOTO : null);
-export const shotsClipboardIcons = { pdf: ICONS.pdf, xlsx: ICONS.xlsx, folder: ICONS.folder, photo: PHOTO };
+export const demoShelfIcon = (id: unknown) => ICONS[KINDS[Number(String(id).slice(1))]] ?? null;
+export const demoShelfThumbnail = (id: unknown) => (id === "f0" ? PHOTO : null);
+export function demoClipboardItems(language: DemoLanguage, now: number): ClipboardHistoryItem[] {
+  const zh = language === "zh";
+  return [
+    {
+      id: "sc0", kind: "text", hash: "sc0", createdAt: now - 60_000, copiedAt: now - 60_000,
+      favorite: true, note: zh ? "发布构建" : "Release build",
+      preview: "pnpm tauri build --no-bundle", text: "pnpm tauri build --no-bundle",
+    },
+    {
+      id: "sc1", kind: "image", hash: "sc1", createdAt: now - 4 * 60_000, copiedAt: now - 4 * 60_000,
+      favorite: false, note: zh ? "晚霞壁纸" : "Sunset shot",
+      preview: zh ? "图片 · 1920×1080" : "Image · 1920×1080",
+      image: {
+        width: 1920, height: 1080, byteSize: 428_600,
+        originalPath: "D:\\Screenshots\\sunset.png", thumbnailPath: "sunset-thumb.png",
+        thumbnailDataUrl: PHOTO,
+      },
+    },
+    {
+      id: "sc2", kind: "text", hash: "sc2", createdAt: now - 11 * 60_000, copiedAt: now - 11 * 60_000,
+      favorite: false, preview: zh ? "季度报告.pdf" : "Quarterly report.pdf",
+      files: [zh ? "D:\\Shelf\\季度报告.pdf" : "D:\\Shelf\\Quarterly report.pdf"],
+    },
+    {
+      id: "sc3", kind: "text", hash: "sc3", createdAt: now - 19 * 60_000, copiedAt: now - 19 * 60_000,
+      favorite: false, preview: zh ? "年度预算.xlsx 等 2 个文件" : "Budget 2027.xlsx and 1 more",
+      files: [zh ? "D:\\Shelf\\年度预算.xlsx" : "D:\\Shelf\\Budget 2027.xlsx", zh ? "D:\\Shelf\\项目资料" : "D:\\Shelf\\Project files"],
+    },
+    {
+      id: "sc4", kind: "text", hash: "sc4", createdAt: now - 35 * 60_000, copiedAt: now - 35 * 60_000,
+      favorite: true, note: "GitHub",
+      preview: "https://github.com/flyl1u/fly-island", text: "https://github.com/flyl1u/fly-island",
+    },
+  ];
+}
+
+export const demoClipboardIcon = (id: unknown) => id === "sc2" ? ICONS.pdf : id === "sc3" ? ICONS.xlsx : null;

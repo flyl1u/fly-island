@@ -6,68 +6,9 @@ import codexHostIcon from "../src/assets/brands/codex.webp";
 import kimiHostIcon from "../src/assets/brands/kimi-code.svg";
 import antigravityHostIcon from "../src/assets/brands/antigravity.svg";
 import { DEFAULT_MEDIA_STATE } from "../src/features/media/mediaState";
-import qingtianCover from "./shots-cover-qingtian.jpg";
-import { shotsClipboardIcons, shotsShelf, shotsShelfIcon, shotsShelfThumbnail } from "./shotsFiles";
+import { QINGTIAN_LRC, qingtianCover } from "./demoMusic";
 
 type Invoke = (command: string, args?: Record<string, unknown>, options?: unknown) => Promise<unknown>;
-
-const QINGTIAN_LRC = [
-  "[00:29.30]故事的小黄花",
-  "[00:32.77]从出生那年就飘着",
-  "[00:36.18]童年的荡秋千",
-  "[00:39.61]随记忆一直晃到现在",
-  "[00:49.65]吹着前奏望着天空",
-  "[00:53.04]我想起花瓣试着掉落",
-  "[00:56.55]为你翘课的那一天 花落的那一天",
-  "[01:00.57]教室的那一间 我怎么看不见",
-  "[01:04.07]消失的下雨天 我好想再淋一遍",
-  "[01:09.84]没想到失去的勇气我还留着",
-  "[01:15.88]好想再问一遍 你会等待还是离开",
-  "[01:24.87]刮风这天 我试过握着你手",
-  "[01:30.48]但偏偏 雨渐渐 大到我看你不见",
-  "[01:38.83]还要多久 我才能在你身边",
-  "[01:45.43]等到放晴的那天 也许我会比较好一点",
-  "[01:52.98]从前从前 有个人爱你很久",
-].join("\n");
-
-function shotsClipboard(language: "zh" | "en", now: number) {
-  const zh = language === "zh";
-  return {
-    settings: { enabled: true, captureImages: true, maxItems: 100, shortcut: "Ctrl+Shift+V", shortcutEnabled: true },
-    items: [
-      {
-        id: "sc0", kind: "text", hash: "sc0", createdAt: now - 60_000, copiedAt: now - 60_000,
-        favorite: true, note: zh ? "发布构建" : "Release build",
-        preview: "pnpm tauri build --no-bundle", text: "pnpm tauri build --no-bundle",
-      },
-      {
-        id: "sc1", kind: "image", hash: "sc1", createdAt: now - 4 * 60_000, copiedAt: now - 4 * 60_000,
-        favorite: false, note: zh ? "晚霞壁纸" : "Sunset shot",
-        preview: zh ? "图片 · 1920×1080" : "Image · 1920×1080",
-        image: {
-          width: 1920, height: 1080, byteSize: 428_600,
-          originalPath: "D:\\Screenshots\\sunset.png", thumbnailPath: "sunset-thumb.png",
-          thumbnailDataUrl: shotsClipboardIcons.photo,
-        },
-      },
-      {
-        id: "sc2", kind: "text", hash: "sc2", createdAt: now - 11 * 60_000, copiedAt: now - 11 * 60_000,
-        favorite: false, preview: zh ? "季度报告.pdf" : "Quarterly report.pdf",
-        files: [zh ? "D:\\Shelf\\季度报告.pdf" : "D:\\Shelf\\Quarterly report.pdf"],
-      },
-      {
-        id: "sc3", kind: "text", hash: "sc3", createdAt: now - 19 * 60_000, copiedAt: now - 19 * 60_000,
-        favorite: false, preview: zh ? "年度预算.xlsx 等 2 个文件" : "Budget 2027.xlsx and 1 more",
-        files: [zh ? "D:\\Shelf\\年度预算.xlsx" : "D:\\Shelf\\Budget 2027.xlsx", zh ? "D:\\Shelf\\项目资料" : "D:\\Shelf\\Project files"],
-      },
-      {
-        id: "sc4", kind: "text", hash: "sc4", createdAt: now - 35 * 60_000, copiedAt: now - 35 * 60_000,
-        favorite: true, note: "GitHub",
-        preview: "https://github.com/flyl1u/fly-island", text: "https://github.com/flyl1u/fly-island",
-      },
-    ],
-  };
-}
 
 function shotsSessions(language: "zh" | "en", now: number, calm: boolean) {
   const zh = language === "zh";
@@ -123,7 +64,6 @@ export function installShotMocks(language: "zh" | "en", approval: boolean, calm:
   const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } }).__TAURI_INTERNALS__;
   const demo = internals.invoke.bind(internals);
   const now = Date.now();
-  const clipboard = shotsClipboard(language, now);
   const sessions = shotsSessions(language, now, calm);
   const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
     get_media_state: () => ({
@@ -136,10 +76,6 @@ export function installShotMocks(language: "zh" | "en", approval: boolean, calm:
       sourceApp: "NetEase Cloud Music", updatedAt: Date.now(),
     }),
     get_lyrics: () => ({ source: "lrclib", lrc: QINGTIAN_LRC }),
-    get_clipboard_history: () => clipboard,
-    set_clipboard_history_settings: () => clipboard,
-    read_clipboard_history_thumbnail: (args) => (args.id === "sc1" ? shotsClipboardIcons.photo : ""),
-    read_clipboard_history_file_icon: (args) => (args.id === "sc2" ? shotsClipboardIcons.pdf : args.id === "sc3" ? shotsClipboardIcons.xlsx : null),
     list_agent_sessions: () => sessions,
     get_agent_host_icon: (args) => {
       const target = String(args.path ?? "").toLowerCase();
@@ -153,10 +89,6 @@ export function installShotMocks(language: "zh" | "en", approval: boolean, calm:
       percent: 76, pluggedIn: false, charging: false, secondsRemaining: 3 * 3600 + 25 * 60,
       details: args.includeDetails ? { remainingMwh: 38_300, fullMwh: 50_400, designMwh: 56_000, rateMw: -11_200 } : null,
     }),
-    get_file_shelf: () => shotsShelf(language),
-    set_file_shelf_options: () => shotsShelf(language),
-    get_file_shelf_icon: (args) => shotsShelfIcon(args.id),
-    get_file_shelf_thumbnail: (args) => shotsShelfThumbnail(args.id),
     get_plugins: () => ({ registry: { installed: {}, developerMode: false, indexUrl: "" }, live: {} }),
     get_plugins_index: () => [],
     get_plugin_installs: () => [],
