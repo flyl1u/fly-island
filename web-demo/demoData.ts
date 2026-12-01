@@ -18,9 +18,19 @@ export const demoData = {
       { title: "班级群", body: "班长：同学聚会定在 12 月 20 号，接龙报名截止到下周五。" },
       { title: "测试组", body: "第一轮回归跑完了，两个小问题已经提单。" },
       { title: "阿杰", body: "[图片] 你看这个配色是不是比上一版舒服？" },
+      { title: "桌面美化群", body: "阿北：@你 叠窗壁纸这版可以用了。" },
+      { title: "小夏", body: "[文件] 参考素材.zip" },
+      { title: "影视交流群", body: "阿蓝：[视频] 预告片来了！" },
+      { title: "陶子", body: "周日的电影票我已经买好了。" },
     ],
     wechat: [
       { contact: "项目协作组", body: "下午两点的方案评审改在三号会议室，记得带电脑。" },
+      { contact: "小满", body: "[图片]" },
+      { contact: "阿南", body: "[语音] 12 秒" },
+      { contact: "运营组", body: "小林：[文件] 十二月内容排期.pdf" },
+      { contact: "周末徒步群", body: "小岚：[位置] 云山公园南门" },
+      { contact: "陈乔", body: "[视频]" },
+      { contact: "朋友拼单群", body: "小果：[小程序] 周末团购清单" },
       { contact: "妈妈", body: "今晚做糖醋排骨，下班顺路买瓶生抽回来。" },
       { contact: "前端交流群", body: "新版组件库的文档和演示链接更新在群公告了。" },
       { contact: "快递驿站", body: "您的包裹已放入南门自提柜，取件码 5-2-401。" },
@@ -30,9 +40,6 @@ export const demoData = {
       { contact: "物业服务处", body: "明天上午十点对园区绿化进行修剪，请留意避让。" },
       { contact: "咖啡店", body: "您的拿铁已做好，请到取餐台领取。" },
     ],
-    telegram: [
-      { title: "开源协作群", body: "文档的两个示例已更新，欢迎试用。" },
-    ],
     mail: [
       {
         sender: "GitHub",
@@ -40,6 +47,10 @@ export const demoData = {
         body: "你好，\n\nFly Island 3.5.0 已发布。翻译的左右两侧都可以从 25 种语言中任选，展开小岛后可以按住 Ctrl 拖动位置，AI 会话列表也恢复了显示条数设置。",
         unread: true,
       },
+      { sender: "财务部", subject: "12 月报销指引", body: "本月报销将在下周三截止。请按附件中的指引核对凭证。", unread: true, attachment: "报销指引.pdf" },
+      { sender: "快递服务", subject: "你的包裹已签收", body: "包裹已送至前台，取件时请出示订单号。", unread: true },
+      { sender: "活动组", subject: "周末工作坊报名确认", body: "报名已确认。周六上午九点开始签到。", unread: false },
+      { sender: "社区周报", subject: "本周的三条产品更新", body: "本周更新了搜索、提醒和问答区。欢迎在社区分享使用体验。", unread: false },
       {
         sender: "设计评审",
         subject: "本周五设计评审议程",
@@ -89,9 +100,19 @@ export const demoData = {
       { title: "Class of 2018", body: "Reunion on Dec 20. Sign up in the thread by next Friday." },
       { title: "QA", body: "The first regression pass is done. Two small issues filed." },
       { title: "Jay", body: "[Image] Does this palette feel better than the last one?" },
+      { title: "Desktop Setups", body: "Ash: @you The new wallpaper is ready to use." },
+      { title: "Xia", body: "[File] Reference assets.zip" },
+      { title: "Film Club", body: "Blue: [Video] The trailer is out!" },
+      { title: "Tao", body: "I booked our tickets for Sunday's screening." },
     ],
     wechat: [
       { contact: "Project Team", body: "The 2 PM review is moved to Room 3. Please bring your laptop." },
+      { contact: "Mandy", body: "[Image]" },
+      { contact: "Nan", body: "[Voice message] 12 sec" },
+      { contact: "Operations", body: "Lin: [File] December content calendar.pdf" },
+      { contact: "Weekend Hikers", body: "Lan: [Location] Cloud Mountain Park, south gate" },
+      { contact: "Qiao", body: "[Video]" },
+      { contact: "Group Buy", body: "Jamie: [Mini Program] Weekend order list" },
       { contact: "Mom", body: "Making ribs tonight. Could you pick up some soy sauce on your way home?" },
       { contact: "Dev Community", body: "Updated the component library docs and demo links in the group notice." },
       { contact: "Parcel Locker", body: "Your package is ready in locker 5-2-401 at the south gate." },
@@ -101,9 +122,6 @@ export const demoData = {
       { contact: "Property Service", body: "Grounds maintenance tomorrow from 10 AM. Please watch your step." },
       { contact: "Coffee Shop", body: "Your latte is ready at the pickup counter." },
     ],
-    telegram: [
-      { title: "Open Source Contributors", body: "Two examples in the docs are updated and ready to try." },
-    ],
     mail: [
       {
         sender: "GitHub",
@@ -111,6 +129,10 @@ export const demoData = {
         body: "Hi,\n\nFly Island 3.5.0 is out. Pick from 25 languages on either side of the translator, Ctrl-drag the expanded island to move it, and choose how many AI sessions appear in the list.",
         unread: true,
       },
+      { sender: "Finance", subject: "December reimbursement guide", body: "Please submit your receipts by next Wednesday. Check the attached guide before filing.", unread: true, attachment: "Reimbursement guide.pdf" },
+      { sender: "Delivery Service", subject: "Your parcel has arrived", body: "Your parcel is at the front desk. Have your order number ready for pickup.", unread: true },
+      { sender: "Events Team", subject: "Weekend workshop registration confirmed", body: "You're on the list. Check-in starts at 9 AM on Saturday.", unread: false },
+      { sender: "Community Digest", subject: "Three product updates this week", body: "Search, reminders and the Q&A area received updates. Let us know how they feel.", unread: false },
       {
         sender: "Design Review",
         subject: "Agenda for Friday's design review",

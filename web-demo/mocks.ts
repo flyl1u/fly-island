@@ -7,9 +7,9 @@ import { emit } from "@tauri-apps/api/event";
 import type { AgentUsage, DshUsage, RelayUsage, WorkbuddyState } from "../src/features/agent-status/api";
 import type { ClipboardHistoryItem } from "../src/features/clipboard/api";
 import { DEFAULT_MEDIA_STATE } from "../src/features/media/mediaState";
-import { OFFICE_SOURCES } from "../src/features/messages/messagePreview";
+import { OFFICE_SOURCES, type OfficeSource } from "../src/features/messages/messagePreview";
 import { OFFICE_IM_CHANGED_EVENT, type OfficeClientState, type OfficeImSnapshot } from "../src/features/messages/office-im/api";
-import type { TelegramSnapshot } from "../src/features/messages/telegram/api";
+import type { MailContent } from "../src/features/messages/mail/api";
 import { loadNativePluginStates } from "../src/features/plugins/native/storage";
 import type { DemoContent, DemoLanguage } from "./demoData";
 import { demoClipboardIcon, demoClipboardItems, demoShelf, demoShelfIcon, demoShelfThumbnail } from "./demoFiles";
@@ -57,14 +57,14 @@ export function installDemoMocks(data: DemoContent, language: DemoLanguage) {
   };
 
   // Minutes ago, newest first: a busy afternoon rather than everything at once.
-  const qqDelays = [1.5, 10, 25, 42, 68, 95, 140];
+  const qqDelays = [1.5, 10, 25, 42, 68, 95, 140, 165, 190, 220, 245];
   let qqItems = data.qq.map((item, index) => ({ id: `q${index}`, ...item, createdAt: now - (qqDelays[index] ?? (index + 1) * 20) * 60_000 }));
   const qq = () => ({ revision: ++revision, enabled: true, status: "listening", error: null, items: qqItems });
   let wechatEnabled = true;
   let wechatPreviewEnabled = true;
   let wechatHideMinimizedTaskbar = false;
   let wechatPending = true;
-  const wechatDelays = [0.75, 5, 15, 30, 48, 70, 105, 150, 200];
+  const wechatDelays = [0.75, 5, 15, 30, 48, 70, 90, 105, 130, 150, 170, 190, 200, 220, 250];
   let wechatMessages = data.wechat.map((item, index) => ({
     id: `wx${index + 1}`,
     contact: item.contact,
@@ -92,17 +92,15 @@ export function installDemoMocks(data: DemoContent, language: DemoLanguage) {
     revision: ++revision, dingtalk: officeClient(plugins.dingtalk, 2),
     feishu: officeClient(plugins.feishu, 9), wecom: officeClient(plugins.wecom, 21),
   };
-  const telegramNotices = data.telegram.map((notice, index) => ({
-    ...notice, id: `telegram:${index}`, createdAt: now - (index + 1) * 3 * 60_000,
-  }));
-  let telegramEnabled = plugins.telegram;
-  let telegramItems = telegramNotices;
-  const telegram = (): TelegramSnapshot => ({
-    revision: ++revision, enabled: telegramEnabled, status: telegramEnabled ? "listening" : "disabled",
-    items: telegramEnabled ? telegramItems : [], error: null,
-  });
+  async function remindOffice(source: OfficeSource) {
+    const client = office[source];
+    if (!client.enabled || client.pending) return;
+    office[source] = { ...client, pending: true, lastAttentionAt: Date.now() };
+    office.revision = ++revision;
+    await emit(OFFICE_IM_CHANGED_EVENT, { ...office });
+  }
   // Minutes ago: today, yesterday and earlier in the week. Reading one marks only that one read.
-  const mailDelays = [5, 40, 180, 26 * 60, 3 * 24 * 60];
+  const mailDelays = [5, 40, 180, 240, 360, 520, 26 * 60, 2 * 24 * 60, 3 * 24 * 60];
   let mails = data.mail.map((item, index) => ({
     id: `mail:${index + 1}`, uid: index + 1, sender: item.sender, subject: item.subject,
     receivedAt: now - (mailDelays[index] ?? (index + 1) * 60) * 60_000, unread: item.unread,
@@ -111,7 +109,14 @@ export function installDemoMocks(data: DemoContent, language: DemoLanguage) {
     revision: ++revision, email: "demo@qq.com", configured: true, enabled: true, syncing: false, status: "connected",
     unreadCount: mails.filter((item) => item.unread).length, lastSyncedAt: now, error: null, items: mails,
   }];
-  const mailBody = (id: unknown) => data.mail[mails.findIndex((item) => item.id === id)]?.body ?? "";
+  const readMail = (id: unknown): MailContent => {
+    const message = data.mail[mails.findIndex((item) => item.id === id)];
+    return {
+      id: String(id), content: message?.body ?? "", contentType: "text/plain",
+      attachments: message?.attachment
+        ? [{ part: "2", name: message.attachment, size: 184_000, mime: "application/pdf" }] : [],
+    };
+  };
 
   // Keep the promo track at a lyric-rich point when the tour first gets to the player.
   const songs = [
@@ -212,9 +217,7 @@ export function installDemoMocks(data: DemoContent, language: DemoLanguage) {
       case "request_qq_notification_access": return command === "request_qq_notification_access" ? "allowed" : qq();
       case "clear_qq_notifications": qqItems = []; return qq();
       case "cancel_plugin_install": return false;
-      case "get_telegram_notification_state": return telegram();
-      case "set_telegram_notifications_enabled": telegramEnabled = args.enabled === true; return telegram();
-      case "open_telegram_notification": telegramItems = telegramItems.filter((item) => item.id !== args.id); return telegram();
+      case "get_telegram_notification_state": return { revision: 0, enabled: false, status: "disabled", items: [], error: null };
       case "get_office_im_state": return { ...office };
       case "set_office_im_enabled":
       case "clear_office_im":
@@ -260,7 +263,7 @@ export function installDemoMocks(data: DemoContent, language: DemoLanguage) {
         if (typeof args.hidden === "boolean") wechatHideMinimizedTaskbar = args.hidden;
         return wechat();
       case "get_qq_mail_state": return mail();
-      case "read_qq_mail": return { id: String(args.messageId), attachments: [], contentType: "text/plain", content: mailBody(args.messageId) };
+      case "read_qq_mail": return readMail(args.messageId);
       case "mark_qq_mail_read": mails = mails.map((item) => (item.id === args.messageId ? { ...item, unread: false } : item)); return mail()[0];
       case "set_qq_mail_enabled": return mail()[0];
       case "has_translation_secret": return true;
@@ -277,4 +280,5 @@ export function installDemoMocks(data: DemoContent, language: DemoLanguage) {
     }
   }, { shouldMockEvents: true });
   mockWindows("main");
+  return remindOffice;
 }

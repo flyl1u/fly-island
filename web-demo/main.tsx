@@ -13,7 +13,6 @@ import { trackIslandTopEdge } from "../src/windows/island/topEdge";
 import { installSameWindowStorageEvents } from "../src/lib/sameWindowStorageEvents";
 import { AGENT_QUOTA_SOURCES } from "../src/features/appearance/settingsLimits";
 import { MESSAGE_SOURCE_ORDER_KEY } from "../src/features/messages/sourceOrder";
-import { TELEGRAM_ENABLED_KEY } from "../src/features/messages/telegram/storage";
 import { NATIVE_PLUGINS_KEY } from "../src/features/plugins/native/storage";
 import { demoData } from "./demoData";
 import { installDemoMocks } from "./mocks";
@@ -37,9 +36,8 @@ localStorage.setItem("fly-island-detached-settings", "false");
 localStorage.setItem("fly-island-qq-notification-access-requested", "true");
 // The demo has no About page to open, so the community group's red dots would never go away.
 localStorage.setItem("fly-island-community-invite-seen", "true");
-localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify(["kimiCode", "zcode", "antigravity", "relay", "dingtalk", "feishu", "wecom", "telegram"]));
-localStorage.setItem(MESSAGE_SOURCE_ORDER_KEY, JSON.stringify(["wechat", "dingtalk", "feishu", "wecom", "qq", "qqMail", "telegram"]));
-localStorage.setItem(TELEGRAM_ENABLED_KEY, "true");
+localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify(["kimiCode", "zcode", "antigravity", "relay", "dingtalk", "feishu", "wecom"]));
+localStorage.setItem(MESSAGE_SOURCE_ORDER_KEY, JSON.stringify(["wechat", "dingtalk", "feishu", "wecom", "qq", "qqMail"]));
 // A started task shows on the collapsed island ahead of the Agent task, so starting one is visible.
 localStorage.setItem("fly-island-settings", JSON.stringify({
   lyricsOnline: true,
@@ -51,7 +49,7 @@ localStorage.setItem("fly-island-todos", JSON.stringify(data.todos.map((title, i
   id: `t${index}`, title, completed: index === 2, createdAt: now - (3 - index) * 3_600_000,
 }))));
 
-installDemoMocks(data, language);
+const remindOffice = installDemoMocks(data, language);
 trackIslandTopEdge();
 installSameWindowStorageEvents();
 
@@ -66,4 +64,4 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   </React.StrictMode>,
 );
 
-startTour(data, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+startTour(data, window.matchMedia("(prefers-reduced-motion: reduce)").matches, remindOffice);

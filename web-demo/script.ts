@@ -2,7 +2,7 @@
 // would (open the island, click the page's button), so the tour can resume from any segment after
 // the visitor has been clicking around.
 import type { IslandPage } from "../src/windows/island/types";
-import { OFFICE_SOURCES } from "../src/features/messages/messagePreview";
+import { OFFICE_SOURCES, type OfficeSource } from "../src/features/messages/messagePreview";
 import type { Actor } from "./actor";
 import type { DemoContent } from "./demoData";
 
@@ -22,7 +22,8 @@ export const PAGE_BUTTONS: Record<IslandPage, string> = {
   settings: ".island-settings-button",
 };
 
-export type Segment = { page: IslandPage; run: (actor: Actor, data: DemoContent) => Promise<void> };
+export type RemindOffice = (source: OfficeSource) => Promise<void>;
+export type Segment = { page: IslandPage; run: (actor: Actor, data: DemoContent, remindOffice: RemindOffice) => Promise<void> };
 
 const island = () => document.querySelector(".island");
 const isExpanded = () => Boolean(island()?.classList.contains("island--expanded"));
@@ -56,12 +57,21 @@ export const segments: Segment[] = [
   },
   {
     page: "qq",
-    async run(actor) {
+    async run(actor, _data, remindOffice) {
       await enter(actor, "qq");
+      await actor.click('.message-sources [data-message-source="wechat"]');
+      await actor.wait(1900);
       for (const source of OFFICE_SOURCES) {
         await actor.click(`.message-sources [data-message-source="${source}"]`);
-        await actor.wait(1100);
+        await remindOffice(source);
+        await actor.wait(900);
+        await actor.click(".qq-panel__toolbar > button");
+        await actor.wait(450);
+        await remindOffice(source);
+        await actor.wait(850);
       }
+      await actor.click('.message-sources [data-message-source="qq"]');
+      await actor.wait(1300);
       await actor.click('.message-sources [data-message-source="qqMail"]');
       await actor.wait(550);
       if (await actor.click(".qq-mail-item button")) {

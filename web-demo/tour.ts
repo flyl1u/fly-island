@@ -6,7 +6,7 @@
 import type { IslandPage } from "../src/windows/island/types";
 import { createActor, Interrupted } from "./actor";
 import type { DemoContent } from "./demoData";
-import { isOn, PAGE_BUTTONS, segmentAfter, segments } from "./script";
+import { isOn, PAGE_BUTTONS, segmentAfter, segments, type RemindOffice } from "./script";
 
 const RESUME_AFTER_MS = 4_500;
 
@@ -18,7 +18,7 @@ type FromSite =
   | { type: "island-demo:play" }
   | { type: "island-demo:hold"; held: boolean };
 
-export function startTour(data: DemoContent, reduced: boolean) {
+export function startTour(data: DemoContent, reduced: boolean, remindOffice: RemindOffice) {
   const cursor = document.createElement("div");
   cursor.className = "demo-cursor";
   cursor.setAttribute("aria-hidden", "true");
@@ -46,7 +46,7 @@ export function startTour(data: DemoContent, reduced: boolean) {
     const actor = createActor(cursor, { ...clock, token: mine });
     try {
       for (let index = from; ; index = (index + 1) % segments.length) {
-        await segments[index].run(actor, data);
+        await segments[index].run(actor, data, remindOffice);
       }
     } catch (error) {
       if (!(error instanceof Interrupted)) throw error;
