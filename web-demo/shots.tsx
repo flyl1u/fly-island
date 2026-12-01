@@ -40,6 +40,9 @@ localStorage.setItem("fly-island-settings", JSON.stringify({
   islandCornerRadius: 20,
   collapsedCornerRadius: 12,
   collapsedPriority: ["agent", "lyrics", "todo"],
+  agentShowModel: false,
+  agentShowActivity: false,
+  agentShowElapsed: false,
   ...(query.get("theme") ? { colorScheme: query.get("theme") } : {}),
   ...(query.get("material") ? { material: query.get("material") } : {}),
   ...(query.get("settings") ? JSON.parse(query.get("settings")!) : {}),
@@ -63,6 +66,12 @@ const WALLPAPERS: Record<string, string> = {
 document.documentElement.style.background = WALLPAPERS[query.get("wallpaper") ?? "dusk"] ?? WALLPAPERS.dusk;
 document.documentElement.style.minHeight = "100%";
 document.body.style.background = "transparent";
+if (!query.has("approval")) {
+  const style = document.createElement("style");
+  style.textContent = ".island--agents.island--expanded, .island--agents .island__expanded { --expanded-island-height: 332px !important; height: 332px !important; }"
+    + ".agent-session__host-icon { width: 14px; height: 14px; border-radius: 3px; object-fit: contain; }";
+  document.head.appendChild(style);
+}
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

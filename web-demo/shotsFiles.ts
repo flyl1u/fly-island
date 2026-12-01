@@ -46,3 +46,4 @@ export function shotsShelf(language: "zh" | "en") {
 
 export const shotsShelfIcon = (id: unknown) => ICONS[KINDS[Number(String(id).slice(1))]] ?? null;
 export const shotsShelfThumbnail = (id: unknown) => (id === "f0" ? PHOTO : null);
+export const shotsClipboardIcons = { pdf: ICONS.pdf, xlsx: ICONS.xlsx, folder: ICONS.folder, photo: PHOTO };
