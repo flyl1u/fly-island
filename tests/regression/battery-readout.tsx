@@ -66,7 +66,7 @@ async function run() {
     const value = values[0];
     const label = `${value.textContent}, ${getComputedStyle(value).fontSize}`;
     check(values.length === 1 && getComputedStyle(value).clipPath === "none", `${label}: reading must not be split`);
-    check(value.textContent === readings[index % readings.length][0].replace(/%$/, ""), `${label}: only percent readings drop the suffix`);
+    check(value.textContent === readings[index % readings.length][0], `${label}: the reading keeps its unit`);
     const range = document.createRange();
     range.selectNodeContents(value);
     const ink = range.getBoundingClientRect();

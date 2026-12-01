@@ -22,8 +22,9 @@ export function BatterySettings({ preferences, onChange }: {
   }, []);
 
   return (
-    <SettingsGroup title={t.name} footer={missing ? t.noBattery : undefined}>
-      <SettingsRow title={t.displayMode} control={
+    // The page title already says "电池", so the group names what it holds (docs/design/settings.md).
+    <SettingsGroup title={t.groupTitle} footer={missing ? t.noBattery : undefined}>
+      <SettingsRow title={t.displayMode} description={t.displayModeDescription} control={
         <SettingsChoice ariaLabel={t.displayMode} value={preferences.batteryDisplayMode}
           options={BATTERY_DISPLAY_MODES.map((value) => ({ value, label: t.displayOptions[value] }))}
           onChange={(batteryDisplayMode) => onChange({ batteryDisplayMode })} />
@@ -33,6 +34,8 @@ export function BatterySettings({ preferences, onChange }: {
           options={BATTERY_READOUT_STYLES.map((value) => ({ value, label: t.readoutStyleOptions[value] }))}
           onChange={(batteryReadoutStyle) => onChange({ batteryReadoutStyle })} />
       } />
+      <SettingsToggleRow title={t.hideWhenFull} description={t.hideWhenFullDescription} checked={preferences.batteryHideWhenFull}
+        onChange={(batteryHideWhenFull) => onChange({ batteryHideWhenFull })} />
       <SettingsToggleRow title={t.historyTitle} description={t.historyDescription} checked={preferences.batteryHistoryEnabled}
         onChange={(batteryHistoryEnabled) => onChange({ batteryHistoryEnabled })} />
     </SettingsGroup>

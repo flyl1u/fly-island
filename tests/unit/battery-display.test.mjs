@@ -3,7 +3,8 @@ import test from "node:test";
 import { batteryHealth, summarizeBattery } from "../../src/features/battery/display.ts";
 import { formatBatteryReadout } from "../../src/features/battery/readout.ts";
 import { formatBatteryDetails } from "../../src/features/battery/details.ts";
-import { normalizeSettings } from "../../src/features/appearance/settings.ts";
+import { DEFAULT_SETTINGS, normalizeSettings } from "../../src/features/appearance/settings.ts";
+import { FIRST_LAUNCH_SETTINGS } from "../../src/features/appearance/settingsDefaults.ts";
 import { en, zhCN } from "../../src/i18n/sections/battery.ts";
 
 const snapshot = { percent: 71, pluggedIn: false, charging: false, secondsRemaining: 7801, details: null };
@@ -18,6 +19,15 @@ test("old settings keep the classic style and the badge round-trips independentl
   assert.equal(restored.batteryHistoryEnabled, false);
 });
 
+test("hiding at full charge defaults on and keeps an explicit opt-out", () => {
+  assert.equal(DEFAULT_SETTINGS.batteryHideWhenFull, true);
+  assert.equal(FIRST_LAUNCH_SETTINGS.batteryHideWhenFull, true);
+  assert.equal(normalizeSettings({ batteryDisplayMode: "remaining" }).batteryHideWhenFull, true);
+  assert.equal(normalizeSettings({ batteryHideWhenFull: "false" }).batteryHideWhenFull, true);
+  const saved = JSON.stringify(normalizeSettings({ batteryHideWhenFull: false }));
+  assert.equal(normalizeSettings(JSON.parse(saved)).batteryHideWhenFull, false);
+});
+
 test("charging and plug status stay distinct", () => {
   assert.equal(summarizeBattery({ ...snapshot, pluggedIn: true, charging: true }).state, "charging");
   assert.equal(summarizeBattery({ ...snapshot, pluggedIn: true }).state, "idle");
@@ -27,6 +37,8 @@ test("charging and plug status stay distinct", () => {
   assert.equal(summarizeBattery({ ...onAC, details: { rateMw: -500 } }).state, "pluggedDischarging");
   assert.equal(summarizeBattery({ ...onAC, percent: 100 }).state, "full");
   assert.equal(summarizeBattery(onAC, { rateMw: -500, minutes: 50 }).state, "pluggedDischarging");
+  assert.equal(summarizeBattery({ ...onAC, percent: 100 }, { rateMw: -500, minutes: 50 }).state, "pluggedDischarging");
+  assert.equal(summarizeBattery({ ...snapshot, percent: 100 }).state, "onBattery");
   assert.equal(summarizeBattery({ ...snapshot, pluggedIn: null }).state, "unknown");
 });
 
@@ -65,11 +77,11 @@ test("full charge is a status and charging counts down to full", () => {
   const full = formatBatteryReadout(summarizeBattery({ ...charging, percent: 100 }, estimate), "remaining", "zh-CN", zhCN);
   assert.equal(full.value, "满电");
   assert.equal(full.runtime, null);
-  assert.equal(full.label, "电池，已充满");
+  assert.equal(full.label, "笔记本电池，已充满");
   const filling = formatBatteryReadout(summarizeBattery(charging, estimate), "remaining", "zh-CN", zhCN);
   assert.equal(filling.value, "0:18");
-  assert.equal(filling.runtime, "约 18 分钟充满");
-  assert.equal(filling.label, "电池 71%，充电中");
+  assert.equal(filling.runtime, "约 18 分钟后充满");
+  assert.equal(filling.label, "笔记本电池 71%，充电中");
 });
 
 test("health depends on both capacities and tolerates calibration above design", () => {

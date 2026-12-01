@@ -47,7 +47,7 @@
   --battery-badge-fill: var(--battery-badge-charging);
 }
 
-/* A fixed width (slotWidth.ts): 100%, 2:10 and a charging 99% all fit, so no reading moves its neighbours. */
+/* A fixed width: 100%, 2:10 and a charging 99% all fit, so no reading moves its neighbours. */
 .battery-readout__body {
   position: relative;
   display: grid;

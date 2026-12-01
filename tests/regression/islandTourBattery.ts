@@ -15,20 +15,26 @@ export function prepareBatteryTour(query: URLSearchParams) {
 const FULL_MWH = 50_400;
 const INITIAL_ENERGY_MWH = 35_800;
 let remainingMwh = INITIAL_ENERGY_MWH;
+type FullBatteryState = "full" | "unplugged" | "charging" | "below98";
+let fullBatteryState: FullBatteryState = "full";
+/** The charge each state of the full-charge tour reports: 99% while charging, 98% coming back down. */
+const FULL_STATE_PERCENT: Record<FullBatteryState, number> = { full: 100, unplugged: 100, charging: 99, below98: 98 };
 
 export function tourBattery(includeDetails: boolean, fixture: string | null): BatterySnapshot | null {
   if (fixture === "absent") return null;
   const full = fixture === "full";
   const low = fixture === "low";
-  const charging = fixture === "charging" || fixture === "drainingOnAc" || full;
+  const fullPercent = FULL_STATE_PERCENT[fullBatteryState];
+  const charging = fixture === "charging" || fixture === "drainingOnAc" || (full && fullBatteryState !== "unplugged");
   const pluggedIn = charging || fixture === "limited";
   return {
-    percent: full ? 100 : low ? 12 : 71,
+    percent: full ? fullPercent : low ? 12 : 71,
     pluggedIn,
     charging,
     secondsRemaining: pluggedIn ? null : low ? 1380 : 7800,
     details: includeDetails && fixture !== "limited"
-      ? { remainingMwh: full ? FULL_MWH : remainingMwh - (low ? 29_750 : 0), fullMwh: FULL_MWH, designMwh: 56_000, rateMw: charging ? 12_400 : -16_500 }
+      ? { remainingMwh: full ? FULL_MWH - (100 - fullPercent) * 504 : remainingMwh - (low ? 29_750 : 0),
+        fullMwh: FULL_MWH, designMwh: 56_000, rateMw: charging ? 12_400 : -16_500 }
       : null,
   };
 }
@@ -76,6 +82,10 @@ export async function runBatteryTour(
     const textWidth = () => document.querySelector<HTMLElement>(".island__text-slot")!.offsetWidth;
     const nav = () => document.querySelector<HTMLElement>(".dot-button--battery");
     const saved = () => JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}") as Record<string, unknown>;
+    const group = () => [...document.querySelectorAll<HTMLElement>(".settings-group")]
+      .find((item) => item.querySelector(".settings-group__title")?.textContent === t.groupTitle);
+    const toggle = (title: string) => [...group()!.querySelectorAll<HTMLInputElement>("[role='switch']")]
+      .find((input) => [...(input.labels ?? [])].some((label) => label.textContent === title))!;
     if (fixture === "absent") {
       check(!slot() && !nav(), "Installed on a computer without a battery, there is no slot and no page");
       results.textContent = messages.join("\n");
@@ -84,6 +94,40 @@ export async function runBatteryTour(
     }
 
     const full = fixture === "full";
+    if (full) {
+      const refresh = async (state: FullBatteryState) => {
+        fullBatteryState = state;
+        await act(async () => window.dispatchEvent(new Event("focus")));
+        await settle(650);
+      };
+      check(!slot(), "A fully charged battery hides its collapsed reading by default");
+      const hiddenWidth = island().getBoundingClientRect().width;
+      await refresh("unplugged");
+      check(slot()?.title.includes(t.state.onBattery) && island().getBoundingClientRect().width > hiddenWidth + 20,
+        "Unplugging at 100% restores the reading and makes room for it");
+      await refresh("full");
+      check(!slot(), "Connecting power at 100% hides the reading again");
+      await refresh("charging");
+      check(!slot(), "The reading stays hidden on the way down to 98%, so the top of a charge never blinks");
+      await refresh("below98");
+      check(slot()?.title.includes(t.state.charging), "Dropping below 98% brings the reading back while still charging");
+      await refresh("charging");
+      check(slot()?.title.includes(t.state.charging), "Charging up again from there shows the reading at 99%");
+      await refresh("full");
+      check(!slot(), "Reaching full charge hides the reading again");
+      await click(".island__open-button");
+      await click(".dot-button--battery");
+      check(document.querySelector(".battery-panel")?.getAttribute("data-state") === "full",
+        "The expanded battery page is still available at full charge");
+      await click(".island-settings-button");
+      await click(".settings-sidebar__item[data-category='battery']");
+      const hideWhenFull = toggle(t.hideWhenFull);
+      check(hideWhenFull.checked, "The full-charge setting is on by default");
+      await act(async () => hideWhenFull.click());
+      check(!hideWhenFull.checked && saved().batteryHideWhenFull === false, "Turning off full-charge hiding is saved");
+      await click(".island__collapse-target");
+      check(shown() === t.fullCharge, "Turning off full-charge hiding restores the full reading");
+    }
     const low = fixture === "low";
     const charging = fixture === "charging";
     const draining = fixture === "drainingOnAc";
@@ -91,8 +135,8 @@ export async function runBatteryTour(
     const wantsTime = query.get("batteryDisplay") === "remaining";
     const badge = query.get("batteryStyle") === "badge";
     const percentValue = full ? t.fullCharge : low ? "12%" : "71%";
-    const badgeValue = percentValue.replace(/%$/, "");
-    const visibleCharge = badge ? badgeValue : percentValue;
+    // The translucent style shows the same reading, unit included.
+    const visibleCharge = percentValue;
     const systemTime = fixture === "normal" ? "2:10" : low ? "0:23" : null;
     const isTime = (value: string) => /^\d+:\d\d$/.test(value);
     const button = slot()!;
@@ -136,19 +180,33 @@ export async function runBatteryTour(
       }
     };
     await settleWidth();
+    // React can swallow a plugin-state write while it batches: the bar then keeps (or loses) the
+    // slot and the island keeps its width, and two identical widths would look like a broken width.
+    // Say what is installed until the bar agrees, and report the mismatch instead.
+    const setInstalled = async (installed: boolean) => {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        await act(async () => {
+          setNativePluginInstalled("battery", !installed);
+          setNativePluginInstalled("battery", installed);
+        });
+        await settleWidth();
+        if (Boolean(slot()) === installed) return;
+        await settle(80);
+      }
+      throw new Error(`The battery plugin would not ${installed ? "come back" : "go away"}`
+        + ` (slot ${slot() ? "present" : "gone"}, ${island().getBoundingClientRect().width}px)`);
+    };
     // The island's width with the slot and without it.
     const withSlot = { island: island().getBoundingClientRect().width, text: textWidth() };
-    await act(async () => setNativePluginInstalled("battery", false));
-    await settleWidth();
+    await setInstalled(false);
     const without = { island: island().getBoundingClientRect().width, text: textWidth() };
-    await act(async () => setNativePluginInstalled("battery", true));
-    await settleWidth();
+    await setInstalled(true);
     const manual = query.has("notch");
     check(!!slot() && (manual ? Math.abs(withSlot.island - without.island) < 2 : withSlot.island >= without.island - 2)
       && withSlot.text > 0 && slot()!.getBoundingClientRect().right <= island().getBoundingClientRect().right,
     `The slot fits the ${manual ? "fixed" : "automatic"} island (${without.island} to ${withSlot.island}px)`);
     if (query.has("batteryAuto")) check(withSlot.island > without.island + 20 && withSlot.text >= without.text - 4,
-      "Automatic width measures the battery slot and keeps room for the text");
+      `Automatic width measures the battery slot and keeps room for the text (${without.island} to ${withSlot.island}px, text ${without.text} to ${withSlot.text})`);
 
     if (charging || draining) {
       check(readout().hasAttribute("data-charging") && layers().every((layer) => layer.querySelector("svg")),
@@ -258,10 +316,14 @@ export async function runBatteryTour(
 
     await click(".island-settings-button");
     await click(".settings-sidebar__item[data-category='battery']");
-    const group = () => [...document.querySelectorAll<HTMLElement>(".settings-group")]
-      .find((item) => item.querySelector(".settings-group__title")?.textContent === t.name);
-    check(group() && group()!.querySelectorAll(".settings-row").length === 3 && !group()!.querySelector(".settings-row--indent, [role='spinbutton'], [role='combobox']"),
-      "Installed, the plugin has a settings page of its own for reading, style and history");
+    // The page title already says "电池": the group names what it holds instead of repeating it.
+    check(group() && t.groupTitle !== t.name && group()!.querySelectorAll(".settings-row").length === 4
+      && !group()!.querySelector(".settings-row--indent, [role='spinbutton'], [role='combobox']"),
+      "Installed, the plugin has a settings page of its own, whose group names its contents instead of repeating the page title");
+    const displayRow = group()!.querySelector<HTMLElement>(".settings-row")!;
+    check(displayRow.querySelector(".settings-row__description")?.textContent === t.displayModeDescription
+      && displayRow.querySelector("[role='group']")?.getAttribute("aria-label") === t.displayMode,
+    "The charge reading setting says what each of the two readings shows");
     const description = group()!.querySelector<HTMLElement>(".battery-settings__style-description")!;
     const styleRow = description.closest<HTMLElement>(".settings-row")!;
     const styleChoice = styleRow.querySelector<HTMLElement>("[role='group']")!;
@@ -284,7 +346,7 @@ export async function runBatteryTour(
       "Choosing the time left updates the island at once and is saved");
     await choose(t.readoutStyleOptions.badge);
     check(layers().length === 1 && readout().dataset.style === "badge" && saved().batteryReadoutStyle === "badge"
-      && (canShowTime ? isTime(shown()) : shown() === badgeValue)
+      && (canShowTime ? isTime(shown()) : shown() === visibleCharge)
       && saved().batteryDisplayMode === "remaining" && slot()!.getBoundingClientRect().width === slotWidth,
     "The badge style is saved without changing the reading or the slot width");
     await choose(t.readoutStyleOptions.inverted);
@@ -292,8 +354,13 @@ export async function runBatteryTour(
     await choose(t.displayOptions.percent);
     check(shown() === percentValue && saved().batteryDisplayMode === "percent" && slot()!.getBoundingClientRect().width === slotWidth,
       "Back on charge, the slot is exactly as wide as before");
+    if (full) {
+      const hideWhenFull = toggle(t.hideWhenFull);
+      await act(async () => hideWhenFull.click());
+      check(hideWhenFull.checked && saved().batteryHideWhenFull === true && !slot(), "Turning the setting on hides the full reading again");
+    }
     if (query.has("batterySamples")) {
-      await act(async () => group()!.querySelector<HTMLInputElement>("[role='switch']")!.click());
+      await act(async () => toggle(t.historyTitle).click());
       check(saved().batteryHistoryEnabled === false, "Turning the chart off is saved");
       await click(".dot-button--battery");
       const compact = document.querySelector<HTMLElement>(".battery-panel");
@@ -313,6 +380,7 @@ export async function runBatteryTour(
     Date.now = dateNow;
     performance.now = originalPerformanceNow;
     remainingMwh = INITIAL_ENERGY_MWH;
+    fullBatteryState = "full";
     restore();
   }
 }
