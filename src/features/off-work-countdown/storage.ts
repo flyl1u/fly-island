@@ -1,5 +1,5 @@
 import { readJson, writeJson } from "../../lib/storage.ts";
-import type { WorkCountdownSettings, WorkdayMode } from "./types.ts";
+import type { EarnedFontSize, WorkCountdownSettings, WorkdayMode } from "./types.ts";
 
 export type PaydayAdjust = WorkCountdownSettings["paydayAdjust"];
 
@@ -8,6 +8,8 @@ export const OFF_WORK_COUNTDOWN_KEY = "fly-island-off-work-countdown";
 export const DEFAULT_WORK_COUNTDOWN_SETTINGS: WorkCountdownSettings = {
   workStart: "09:00",
   workEnd: "18:00",
+  lunchEnabled: false,
+  lunchStart: "12:00",
   workdayMode: "double",
   bigWeekAnchor: "2026-01-05",
   payday: 10,
@@ -15,6 +17,7 @@ export const DEFAULT_WORK_COUNTDOWN_SETTINGS: WorkCountdownSettings = {
   showCountdown: true,
   salaryEnabled: false,
   monthlySalary: 0,
+  earnedFontSize: "small",
   holidayEnabled: true,
   customHolidays: [],
   customWorkdays: [],
@@ -23,6 +26,7 @@ export const DEFAULT_WORK_COUNTDOWN_SETTINGS: WorkCountdownSettings = {
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MODES: readonly WorkdayMode[] = ["double", "single", "alternate"];
+const FONT_SIZES: readonly EarnedFontSize[] = ["small", "medium", "large"];
 
 function text(value: unknown, fallback: string): string {
   return typeof value === "string" ? value : fallback;
@@ -46,9 +50,13 @@ export function normalizeWorkCountdownSettings(value: unknown): WorkCountdownSet
   const adjust: PaydayAdjust = raw.paydayAdjust === "previous" || raw.paydayAdjust === "next"
     ? raw.paydayAdjust
     : raw.paydayShift === true ? "previous" : "none";
+  const fontSize = FONT_SIZES.find((candidate) => candidate === raw.earnedFontSize)
+    ?? DEFAULT_WORK_COUNTDOWN_SETTINGS.earnedFontSize;
   return {
     workStart: TIME_PATTERN.test(text(raw.workStart, "")) ? raw.workStart as string : DEFAULT_WORK_COUNTDOWN_SETTINGS.workStart,
     workEnd: TIME_PATTERN.test(text(raw.workEnd, "")) ? raw.workEnd as string : DEFAULT_WORK_COUNTDOWN_SETTINGS.workEnd,
+    lunchEnabled: raw.lunchEnabled === true,
+    lunchStart: TIME_PATTERN.test(text(raw.lunchStart, "")) ? raw.lunchStart as string : DEFAULT_WORK_COUNTDOWN_SETTINGS.lunchStart,
     workdayMode: mode,
     bigWeekAnchor: DATE_PATTERN.test(text(raw.bigWeekAnchor, "")) ? raw.bigWeekAnchor as string : DEFAULT_WORK_COUNTDOWN_SETTINGS.bigWeekAnchor,
     payday,
@@ -56,6 +64,7 @@ export function normalizeWorkCountdownSettings(value: unknown): WorkCountdownSet
     showCountdown: raw.showCountdown !== false,
     salaryEnabled: raw.salaryEnabled === true,
     monthlySalary: salary,
+    earnedFontSize: fontSize,
     holidayEnabled: raw.holidayEnabled !== false,
     customHolidays: dateList(raw.customHolidays),
     customWorkdays: dateList(raw.customWorkdays),

@@ -93,6 +93,16 @@
   line-height: 15px;
 }
 
+.off-work-countdown__earned--medium {
+  font-size: calc(14px * var(--island-font-scale, 1));
+  line-height: 19px;
+}
+
+.off-work-countdown__earned--large {
+  font-size: calc(17px * var(--island-font-scale, 1));
+  line-height: 23px;
+}
+
 .off-work-countdown__collapsed {
   display: inline-flex;
   align-items: center;

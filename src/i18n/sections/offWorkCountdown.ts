@@ -4,6 +4,16 @@ export type OffWorkCountdownText = {
   collapsed: string;
   resting: string;
   finished: string;
+  /** Headline for a workday before the lunch start (when the lunch toggle is on). */
+  lunchTitle: string;
+  /** Headline for a workday after the shift has ended. */
+  afterWorkTitle: string;
+  /** Headline for a rest day. */
+  restTitle: string;
+  /** Collapsed labels matching the four phases. */
+  collapsedLunch: string;
+  collapsedNextWork: string;
+  collapsedHolidayRemaining: string;
   payday: string;
   paydayToday: string;
   weekend: string;
@@ -20,6 +30,8 @@ export type OffWorkCountdownText = {
     shift: string;
     workStart: string;
     workEnd: string;
+    lunchEnabled: string;
+    lunchStart: string;
     mode: string;
     modeDouble: string;
     modeSingle: string;
@@ -35,6 +47,10 @@ export type OffWorkCountdownText = {
     salary: string;
     salaryHint: string;
     salaryAmount: string;
+    earnedFontSize: string;
+    fontSmall: string;
+    fontMedium: string;
+    fontLarge: string;
     holiday: string;
     holidayHint: string;
     customHolidays: string;
@@ -54,6 +70,12 @@ export const zhCN: OffWorkCountdownText = {
   collapsed: "距下班",
   resting: "今天休息，好好享受",
   finished: "下班啦，辛苦了",
+  lunchTitle: "坚持住，距午休只有",
+  afterWorkTitle: "下班啦，辛苦了，距上班还有",
+  restTitle: "今天休息，好好享受，假期剩余",
+  collapsedLunch: "距午休",
+  collapsedNextWork: "距上班还有",
+  collapsedHolidayRemaining: "假期剩余",
   payday: "发薪日",
   paydayToday: "今天发薪",
   weekend: "周末",
@@ -72,6 +94,8 @@ export const zhCN: OffWorkCountdownText = {
     shift: "上下班时间",
     workStart: "上班时间",
     workEnd: "下班时间",
+    lunchEnabled: "午休倒计时",
+    lunchStart: "午休开始时间",
     mode: "工作日",
     modeDouble: "双休（周一至周五）",
     modeSingle: "单休（周一至周六）",
@@ -87,6 +111,10 @@ export const zhCN: OffWorkCountdownText = {
     salary: "显示今日收入",
     salaryHint: "按月薪与当月工作日数，结合当天已工作时长折算",
     salaryAmount: "月薪（¥）",
+    earnedFontSize: "今日已赚字号",
+    fontSmall: "小",
+    fontMedium: "中",
+    fontLarge: "大",
     holiday: "节假日提示",
     holidayHint: "内置2026-2027年国务院放假安排，可手动补充",
     customHolidays: "补充假期",
@@ -106,6 +134,12 @@ export const en: OffWorkCountdownText = {
   collapsed: "Off work in",
   resting: "Rest day — enjoy it",
   finished: "You're off. Nice work",
+  lunchTitle: "Hang in there, lunch in",
+  afterWorkTitle: "You're off. Nice work — back at work in",
+  restTitle: "Rest day — enjoy it, holiday left",
+  collapsedLunch: "Lunch in",
+  collapsedNextWork: "Back at work in",
+  collapsedHolidayRemaining: "Holiday left",
   payday: "Payday",
   paydayToday: "Payday today",
   weekend: "Weekend",
@@ -124,6 +158,8 @@ export const en: OffWorkCountdownText = {
     shift: "Work hours",
     workStart: "Start time",
     workEnd: "End time",
+    lunchEnabled: "Lunch countdown",
+    lunchStart: "Lunch start time",
     mode: "Workdays",
     modeDouble: "Two days off (Mon–Fri)",
     modeSingle: "One day off (Mon–Sat)",
@@ -139,6 +175,10 @@ export const en: OffWorkCountdownText = {
     salary: "Show today's earnings",
     salaryHint: "Monthly salary over this month's workdays, prorated by time worked today",
     salaryAmount: "Monthly salary (¥)",
+    earnedFontSize: "Earned-today font size",
+    fontSmall: "Small",
+    fontMedium: "Medium",
+    fontLarge: "Large",
     holiday: "Holiday reminders",
     holidayHint: "Built-in 2026–2027 mainland China schedule; add your own below",
     customHolidays: "Extra holidays",

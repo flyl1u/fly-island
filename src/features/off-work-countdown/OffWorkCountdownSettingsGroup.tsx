@@ -12,7 +12,7 @@ import { fetchHolidayJson } from "./api.ts";
 import { parseHolidayResponses } from "./holidayUpdate.ts";
 import { loadHolidayOverrides, saveHolidayOverrides } from "../todos/calendar-marks/holidayOverrides.ts";
 import type { PaydayAdjust } from "./storage.ts";
-import type { WorkdayMode } from "./types.ts";
+import type { EarnedFontSize, WorkdayMode } from "./types.ts";
 import "./OffWorkCountdownSettingsGroup.css";
 
 function dates(value: string): string[] {
@@ -33,6 +33,11 @@ export function OffWorkCountdownSettingsGroup() {
     { value: "previous", label: t.paydayAdjustPrevious },
     { value: "next", label: t.paydayAdjustNext },
   ] as const satisfies readonly { value: PaydayAdjust; label: string }[];
+  const fontSizeOptions = [
+    { value: "small", label: t.fontSmall },
+    { value: "medium", label: t.fontMedium },
+    { value: "large", label: t.fontLarge },
+  ] as const satisfies readonly { value: EarnedFontSize; label: string }[];
   const [updating, setUpdating] = useState(false);
   const [updateMessage, setUpdateMessage] = useState("");
 
@@ -67,6 +72,14 @@ export function OffWorkCountdownSettingsGroup() {
           <SettingsInput type="time" aria-label={t.workEnd} value={settings.workEnd}
             onChange={(event) => { setWorkCountdownSettings({ workEnd: event.target.value }); }} />
         } />
+        <SettingsToggleRow title={t.lunchEnabled} checked={settings.lunchEnabled}
+          onChange={(lunchEnabled) => { setWorkCountdownSettings({ lunchEnabled }); }} />
+        {settings.lunchEnabled && (
+          <SettingsRow title={t.lunchStart} control={
+            <SettingsInput type="time" aria-label={t.lunchStart} value={settings.lunchStart}
+              onChange={(event) => { setWorkCountdownSettings({ lunchStart: event.target.value }); }} />
+          } />
+        )}
         <SettingsRow title={t.mode} control={
           <SettingsSelect value={settings.workdayMode} options={modeOptions} ariaLabel={t.mode}
             onChange={(workdayMode) => { setWorkCountdownSettings({ workdayMode }); }} />
@@ -92,8 +105,14 @@ export function OffWorkCountdownSettingsGroup() {
         <SettingsToggleRow title={t.salary} description={t.salaryHint} checked={settings.salaryEnabled}
           onChange={(salaryEnabled) => { setWorkCountdownSettings({ salaryEnabled }); }} />
         {settings.salaryEnabled && (
-          <SettingsNumberRow title={t.salaryAmount} value={settings.monthlySalary} min={0} max={10000000} step={100}
-            onChange={(monthlySalary) => { setWorkCountdownSettings({ monthlySalary }); }} />
+          <>
+            <SettingsNumberRow title={t.salaryAmount} value={settings.monthlySalary} min={0} max={10000000} step={100}
+              onChange={(monthlySalary) => { setWorkCountdownSettings({ monthlySalary }); }} />
+            <SettingsRow title={t.earnedFontSize} control={
+              <SettingsSelect value={settings.earnedFontSize} options={fontSizeOptions} ariaLabel={t.earnedFontSize}
+                onChange={(earnedFontSize) => { setWorkCountdownSettings({ earnedFontSize }); }} />
+            } />
+          </>
         )}
       </SettingsGroup>
 

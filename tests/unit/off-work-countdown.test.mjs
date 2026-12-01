@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  dateKey, daysToWeekend, earnedToday, holidayInfo, isWorkday, paydayInfo, secondsToOffWork, snapshot,
+  countdownDeadline, countdownPhase, dateKey, daysToWeekend, earnedToday, holidayInfo, isWorkday,
+  lunchDeadline, nextWorkStart, paydayInfo, secondsToOffWork, snapshot,
 } from "../../src/features/off-work-countdown/schedule.ts";
 import { DEFAULT_WORK_COUNTDOWN_SETTINGS, normalizeWorkCountdownSettings } from "../../src/features/off-work-countdown/storage.ts";
 
@@ -68,6 +69,30 @@ test("今日收入按当月工作日数与已工作时长折算", () => {
   assert.equal(earnedToday(new Date(2026, 0, 5, 13, 0), { ...settings, salaryEnabled: false }), 0);
 });
 
+test("午休倒计时只在开关开启、工作日且午休前生效", () => {
+  const lunch = { ...base, lunchEnabled: true, lunchStart: "12:00" };
+  assert.equal(lunchDeadline(new Date(2026, 0, 5, 10, 0), lunch), new Date(2026, 0, 5, 12, 0).getTime());
+  assert.equal(lunchDeadline(new Date(2026, 0, 5, 13, 0), lunch), null);
+  assert.equal(lunchDeadline(new Date(2026, 0, 10, 10, 0), lunch), null);
+  assert.equal(lunchDeadline(new Date(2026, 0, 5, 10, 0), base), null);
+  assert.equal(countdownPhase(new Date(2026, 0, 5, 10, 0), lunch), "lunch");
+  assert.equal(countdownPhase(new Date(2026, 0, 5, 13, 0), lunch), "work");
+  assert.equal(countdownPhase(new Date(2026, 0, 5, 19, 0), lunch), "afterWork");
+  assert.equal(countdownPhase(new Date(2026, 0, 10, 10, 0), lunch), "rest");
+  assert.equal(countdownDeadline(new Date(2026, 0, 5, 10, 0), lunch, "lunch"), new Date(2026, 0, 5, 12, 0).getTime());
+});
+
+test("下班后与休息日的倒计时目标为下次上班", () => {
+  // 2026-01-09 是周五：下班后到周一早上；周六同样到周一早上。
+  assert.equal(nextWorkStart(new Date(2026, 0, 9, 19, 0), base), new Date(2026, 0, 12, 9, 0).getTime());
+  assert.equal(nextWorkStart(new Date(2026, 0, 10, 10, 0), base), new Date(2026, 0, 12, 9, 0).getTime());
+  assert.equal(nextWorkStart(new Date(2026, 0, 5, 10, 0), base), new Date(2026, 0, 6, 9, 0).getTime());
+  const extraHoliday = { ...base, customHolidays: ["2026-01-05", "2026-01-06"] };
+  assert.equal(nextWorkStart(new Date(2026, 0, 5, 10, 0), extraHoliday), new Date(2026, 0, 7, 9, 0).getTime());
+  assert.equal(countdownDeadline(new Date(2026, 0, 5, 19, 0), base, "afterWork"), new Date(2026, 0, 6, 9, 0).getTime());
+  assert.equal(countdownDeadline(new Date(2026, 0, 10, 10, 0), base, "rest"), new Date(2026, 0, 12, 9, 0).getTime());
+});
+
 test("设置读取容忍坏数据并给出默认值", () => {
   assert.equal(dateKey(new Date(2026, 0, 5)), "2026-01-05");
   const restored = normalizeWorkCountdownSettings({
@@ -83,8 +108,16 @@ test("设置读取容忍坏数据并给出默认值", () => {
   assert.equal(restored.monthlySalary, 0);
   assert.equal(restored.showCountdown, true);
   assert.equal(restored.paydayAdjust, "none");
+  assert.equal(restored.lunchEnabled, false);
+  assert.equal(restored.lunchStart, "12:00");
+  assert.equal(restored.earnedFontSize, "small");
   // Old boolean setting migrates to "earlier" rather than being dropped.
   assert.equal(normalizeWorkCountdownSettings({ paydayShift: true }).paydayAdjust, "previous");
   assert.deepEqual(restored.customHolidays, ["2026-01-06"]);
   assert.deepEqual(normalizeWorkCountdownSettings(null), DEFAULT_WORK_COUNTDOWN_SETTINGS);
+  const lunch = normalizeWorkCountdownSettings({ lunchEnabled: true, lunchStart: "bad", earnedFontSize: "huge" });
+  assert.equal(lunch.lunchEnabled, true);
+  assert.equal(lunch.lunchStart, "12:00");
+  assert.equal(lunch.earnedFontSize, "small");
+  assert.equal(normalizeWorkCountdownSettings({ earnedFontSize: "large" }).earnedFontSize, "large");
 });
