@@ -36,90 +36,93 @@
 
 ## What is this?
 
-fly-island is a Windows-first Dynamic Island. WeChat, QQ and mail messages pop up right on the island. You can see at a glance what Claude Code, Codex or DSH is doing and whether it needs your approval. Synced lyrics, a file shelf, clipboard history, quick translation and to-dos all live in the same small island at the top of the screen.
-
-It is an ultra-light, frameless, always-on-top island using about 0.2–0.5% of memory. It expands when you need it and tucks away when you are done.
+fly-island is a Windows-first Dynamic Island that lives at the top of your screen. WeChat, QQ and mail messages pop up right on the island. You can see at a glance what Claude Code, Codex and other AI tools are doing and whether they need your approval. Lyrics, to-dos, clipboard history, a file shelf and quick translation live there too. It expands when you need it, tucks away when you are done, and uses about 0.2–0.5% of memory.
 
 Want to try it first? The [live preview](https://island.flyliu.org/) runs the real island interface with demo data, and you can click around.
 
-## Why I built this
+<details>
+<summary><b>Why I built this</b></summary>
 
-While working or studying I keep a to-do list in one app, music in another to block out noise and a translation site in a third. I copy and paste code all day and still get pulled into group chats. Switching between all of them is slow and distracting.
+While working or studying I keep a to-do list in one app, music in another to block out noise and a translation site in a third. I copy and paste code all day and still get pulled into group chats. Switching between all of them is slow and distracting. The iPhone's Dynamic Island gathers notifications, timers and media controls into one small place, and I wanted the same for these everyday tasks on Windows, in something light enough to keep open all day.
 
-The iPhone's Dynamic Island gathers notifications, timers and media controls into one small place. I wanted the same for these high-frequency tasks on Windows, in something light enough to keep open all day. That became fly-island.
-
-> The screenshots below show the Chinese interface. The app also has a full English interface.
+</details>
 
 ## Most of the time, it's tiny
 
-When you're not using it, it's just a small pill at the top of the screen showing the song that's playing, unread messages and how many AI agents are working.
+When you're not using it, it's just a small pill at the top of the screen: the AI task that's running, unread messages, a music visualizer and your laptop's charge. Choose what shows and in which order by dragging items in the Appearance settings.
 
-<p align="center"><img src="docs/assets/screenshots/collapsed.webp" alt="The collapsed island showing the current song, unread count and agent count" width="560"></p>
+<p align="center"><img src="docs/assets/screenshots/collapsed-en.webp" alt="The collapsed island with the running AI task, unread count, music visualizer, agent count and laptop charge" width="560"></p>
 
-Hover over it and it expands into the views below.
+Click it (or hover, if you prefer) and it expands into the views below.
 
-## WeChat, QQ and mail without switching windows
+## Messages without switching windows
 
-New messages pop up on the island: who sent it and what they said, at a glance. Long messages make the island grow so you can read them in place. Muted group chats only alert you when someone @mentions you.
+New WeChat, QQ and mail messages pop up on the island: who sent it and what they said, at a glance. Muted group chats only alert you when someone @mentions you. DingTalk, Feishu, WeCom and Telegram are available from the plugin market.
 
-<p align="center"><img src="docs/assets/screenshots/messages.webp" alt="WeChat messages on the island" width="620"></p>
+<p align="center"><img src="docs/assets/screenshots/messages-en.webp" alt="WeChat, QQ and mail messages on the island" width="620"></p>
 
 ## Stop babysitting your AI coding tools
 
-Every Claude Code and Codex session shows up on the island: which one is running, which one is done, which one is waiting for you. Your remaining Claude / Codex quota is there too.
+Every session from Claude Code, Codex, Cursor, Kimi Code and more shows up on the island: which one is running, which one is done, which one is waiting for you. A row of quota rings shows what's left on each service at once: Claude, Codex, Kimi, Z Code, Antigravity, DeepSeek, WorkBuddy and third-party relays. Hover a ring to see when it resets.
 
-<p align="center"><img src="docs/assets/screenshots/agents.webp" alt="AI agent sessions and quota rings on the island" width="620"></p>
+<p align="center"><img src="docs/assets/screenshots/agents-en.webp" alt="AI sessions and quota rings for each service on the island" width="620"></p>
 
 When an agent wants to run a command or edit a file, click Allow or Deny right on the island.
 
-<p align="center"><img src="docs/assets/screenshots/approval.webp" alt="Approving a Claude Code command on the island" width="620"></p>
+<p align="center"><img src="docs/assets/screenshots/approval-en.webp" alt="Approving a Claude Code command on the island" width="620"></p>
 
 ## Music and lyrics
 
-Control whatever player you're using: artwork, progress, skip, plus synced lyrics. The current line stays visible even when the island is collapsed.
+Control whatever player you're using: artwork, progress, skip, plus synced lyrics. The current line can stay visible while the island is collapsed.
 
-<p align="center"><img src="docs/assets/screenshots/music.webp" alt="Music player and lyrics on the island" width="620"></p>
+<p align="center"><img src="docs/assets/screenshots/music-en.webp" alt="Music player and lyrics on the island" width="620"></p>
 
 ## Today's to-dos
 
-Jot down a task, tick it off when done. There's also a daily note, a calendar and a task timer.
+Jot down a task, tick it off when done. There's also a daily note, a calendar, timers for several tasks at once and reminders for scheduled tasks.
 
-<p align="center"><img src="docs/assets/screenshots/todo.webp" alt="To-do list on the island" width="620"></p>
+<p align="center"><img src="docs/assets/screenshots/todo-en.webp" alt="To-do list on the island" width="620"></p>
 
 ## Everything you copied, still there
 
-Text, images and files you copy are kept in a history you can search and star. Click one to copy it again. Shortcut: `Ctrl+Shift+V`.
+Text, images and files you copy are kept in a history you can search, star and annotate. Click one to copy it again, or drag it straight into another app. Shortcut: `Ctrl+Shift+V`.
 
-<p align="center"><img src="docs/assets/screenshots/clipboard.webp" alt="Clipboard history on the island" width="620"></p>
+<p align="center"><img src="docs/assets/screenshots/clipboard-en.webp" alt="Clipboard history on the island" width="620"></p>
 
 ## A shelf for dragging files
 
 Drop files on the island, switch windows, then drag them out where you need them. Handy for moving files between two apps.
 
-<p align="center"><img src="docs/assets/screenshots/shelf.webp" alt="File shelf on the island" width="620"></p>
+<p align="center"><img src="docs/assets/screenshots/shelf-en.webp" alt="File shelf on the island" width="620"></p>
 
 ## Quick translation
 
-Open the translator with your configured global shortcut. It detects Chinese or English automatically, and you can select Spanish, Japanese, or Korean for two-way translation with English. Keyless services are available. Change the interface language in Settings → General.
+Open the translator with a global shortcut. It translates between Chinese and English automatically, and between English and Spanish, Japanese or Korean. Keyless services work out of the box, and you can plug in DeepSeek, Qwen and other models.
 
-<p align="center"><img src="docs/assets/screenshots/translation.webp" alt="Quick translation on the island" width="620"></p>
+<p align="center"><img src="docs/assets/screenshots/translation-en.webp" alt="Quick translation on the island" width="620"></p>
+
+## Plugin market
+
+Add what you need from Settings → Plugins: laptop battery, clock and weather, an off-work countdown, screenshot markup with text recognition, eye-care breaks, calendar marks, plus more message sources and AI tools. Plugins you don't install take no space; installed ones appear where they belong and can be switched off anytime.
+
+<p align="center"><img src="docs/assets/screenshots/plugins-en.webp" alt="The plugin market in Settings" width="620"></p>
 
 ## Make it yours
 
-Three looks: Classic, Liquid Glass and Frosted Glass (the glass shows what's behind it), each in dark and light. Size, color, corners and font are adjustable too.
+Three looks: Classic, Liquid Glass and Frosted Glass (the glass shows what's behind it), each in dark and light. Size, color, corners and font are adjustable too. The interface comes in English, Simplified Chinese, Spanish, Japanese and Korean.
 
 <p align="center"><img src="docs/assets/screenshots/styles-en.webp" alt="Classic, Liquid Glass and Frosted Glass, each in dark and light" width="860"></p>
 
 ## Barely there
 
-Don’t worry if it’s always on: in the task manager, fly-island only occupies about 0.3% of the memory (tested on a Windows laptop with about 15GB). When you open the music listening software and download plug-ins, the usage will increase slightly depending on the situation.
+Keep it open all day: on a Windows laptop with about 15 GB of memory, fly-island uses around 0.3% of it. Playing music or installing plugins can raise that a little.
 
 <p align="center"><img src="docs/assets/screenshots/memory.webp" alt="fly-island using about 0.3% memory in Task Manager" width="620"></p>
 
 ## Install
 
 1. Download `fly-island_<version>_x64-setup.exe` from [Releases](https://github.com/flyl1u/fly-island/releases/latest) and run it.
-2. The island appears at the top of your screen. Hover over it to start.
+2. The island appears at the top of your screen. Click it to start.
 3. Turn on the features you want in Settings. New versions install automatically.
 
 <details>
@@ -132,6 +135,7 @@ Don’t worry if it’s always on: in the task manager, fly-island only occupies
 | Mail | Enable IMAP in your mailbox's web settings, get an app password, and enter it in Settings → Mail. [Details](docs/mail.md) |
 | AI agents | Click Install in Settings → Agent, then restart your terminal. [Details](docs/agent-status-hooks.md) |
 | Translation | Works by default. To use DeepSeek, Qwen, OpenAI and other models, add an API key in Settings → Translation |
+| Plugins | Click Install in Settings → Plugins; each installed plugin gets its own page in the settings sidebar |
 
 </details>
 
@@ -166,7 +170,7 @@ pnpm tauri dev
 
 ### Submit changes
 
-Run `pnpm check` before committing. See the repository rules in [AGENTS.md](AGENTS.md) and the release steps in the [release guide](docs/updater.md).
+Run `pnpm check` before committing. See the repository rules in [AGENTS.md](AGENTS.md) and the release steps in the [release guide](docs/updater.md). After a large interface change, `node scripts/readme-screenshots.mjs` regenerates the README screenshots.
 
 ### Develop a plugin
 
@@ -190,6 +194,9 @@ Thanks to these plugin contributors:
 - Relay account balances: [yiumanlenong](https://github.com/yiumanlenong) ([#141](https://github.com/flyl1u/fly-island/pull/141))
 - Apple Music official lyrics and collapsed lyric improvements: [YTC0408](https://github.com/YTC0408) ([#98](https://github.com/flyl1u/fly-island/pull/98))
 - Screenshot annotations, OCR and pinned images: [Philipfanw](https://github.com/Philipfanw) ([#128](https://github.com/flyl1u/fly-island/pull/128))
+- Laptop Battery: [QXiaoLingShang](https://github.com/QXiaoLingShang) ([#126](https://github.com/flyl1u/fly-island/pull/126))
+- Off-work Countdown: [yiumanlenong](https://github.com/yiumanlenong)
+- Calendar Marks: [gyl-coding](https://github.com/gyl-coding)
 
 ## Star History
 

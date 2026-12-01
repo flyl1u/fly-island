@@ -46,7 +46,7 @@
 │   ├── nsis/            # NSIS 安装器钩子（installerHooks）：把「已安装的应用」里显示的发布者改写为 flyl1u
 │   ├── resources/       # 随安装包附带的第三方文件：网易云进度插件（GPL-3.0，原样附带，含许可证与源码链接）
 │   └── tauri.conf.json  # 窗口、更新、打包配置
-├── web-demo/            # 官网的小岛实时演示：真实 IslandApp + 演示数据 mock + 模拟鼠标；`pnpm build:web-demo` 构建，官网仓库的 scripts/sync-island-demo.mjs 同步过去
+├── web-demo/            # 官网的小岛实时演示：真实 IslandApp + 演示数据 mock + 模拟鼠标；`pnpm build:web-demo` 构建，官网仓库的 scripts/sync-island-demo.mjs 同步过去。shots.html 是同一套演示数据上的 README 截图页
 ├── tests/               # unit/ 前端单元测试、scripts/ 脚本测试（node:test，*.test.mjs）；regression/ 浏览器回归页（*.html + *.tsx）
 ├── scripts/             # release/ 发布、签名与 latest.json 生成；根目录放开发流程脚本：行数检查、浏览器回归页运行器（run-regression.mjs）、dev 前停止运行中的岛屿
 ├── docs/                # 专题文档（功能说明放在根目录）；architecture/ 架构，investigations/ 排查记录，releases/ 发布说明（v3 起），assets/ README 配图
@@ -65,6 +65,7 @@
 | 桌面开发模式 | `pnpm tauri dev` |
 | 类型检查并构建前端 | `pnpm build` |
 | 构建官网实时演示 | `pnpm build:web-demo`（写到 `dist-web-demo/`；岛的界面或 Tauri 命令变了之后，到官网仓库运行 `node scripts/sync-island-demo.mjs`） |
+| 重拍 README 截图 | `node scripts/readme-screenshots.mjs [文件名中的词]`（自带 Vite 和无头 Chrome / Edge，中英两套写到 `docs/assets/screenshots/`；`memory.webp` 是真实任务管理器截图，不会被覆盖） |
 | 前端单元测试 | `pnpm test`（即 `node --test "tests/**/*.test.mjs"`） |
 | 前端静态检查 | `pnpm lint`（ESLint，配置见 `eslint.config.js`） |
 | 文件行数检查 | `pnpm check:size` |

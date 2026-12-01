@@ -70,7 +70,7 @@ export async function runPool(items, workers, run) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function findBrowser() {
+export function findBrowser() {
   const browser = process.env.CHROME_PATH ?? BROWSERS.find((candidate) => existsSync(candidate));
   if (!browser) throw new Error("No Chrome or Edge found; set CHROME_PATH.");
   return browser;
