@@ -179,8 +179,6 @@ pnpm tauri dev
 
 ## 致谢
 
-感谢这些历史贡献者：[TixXin](https://github.com/TixXin)、[ShengLin1001](https://github.com/ShengLin1001)。
-
 感谢这些插件贡献者：
 
 - 护眼提醒：[zloghs](https://github.com/zloghs)（[#92](https://github.com/flyl1u/fly-island/pull/92)）
@@ -196,6 +194,8 @@ pnpm tauri dev
 - 笔记本电池：[QXiaoLingShang](https://github.com/QXiaoLingShang)（[#126](https://github.com/flyl1u/fly-island/pull/126)）
 - 下班倒计时：[yiumanlenong](https://github.com/yiumanlenong)
 - 日历标记：[gyl-coding](https://github.com/gyl-coding)
+
+感谢 [TixXin](https://github.com/TixXin) 曾为该项目提出的模块化改造建议与 PR，感谢 [ShengLin1001](https://github.com/ShengLin1001) 提供的部分开发灵感。
 
 ## Star History
 

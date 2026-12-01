@@ -180,8 +180,6 @@ Test your plugin locally, then open a PR with a demo recording, the author's nam
 
 ## Acknowledgments
 
-Thanks to these past contributors: [TixXin](https://github.com/TixXin) and [ShengLin1001](https://github.com/ShengLin1001).
-
 Thanks to these plugin contributors:
 
 - Eye Care: [zloghs](https://github.com/zloghs) ([#92](https://github.com/flyl1u/fly-island/pull/92))
@@ -197,6 +195,8 @@ Thanks to these plugin contributors:
 - Laptop Battery: [QXiaoLingShang](https://github.com/QXiaoLingShang) ([#126](https://github.com/flyl1u/fly-island/pull/126))
 - Off-work Countdown: [yiumanlenong](https://github.com/yiumanlenong)
 - Calendar Marks: [gyl-coding](https://github.com/gyl-coding)
+
+Thanks to [TixXin](https://github.com/TixXin) for the modularization suggestions and pull request, and to [ShengLin1001](https://github.com/ShengLin1001) for inspiring parts of the project’s development.
 
 ## Star History
 
