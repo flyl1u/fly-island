@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useTranslation } from "../../i18n";
 import { useCountdown } from "../../lib/useCountdown";
 import { countdownDeadline, countdownPhase, snapshot } from "./schedule.ts";
@@ -51,7 +52,8 @@ export function OffWorkCountdownPanel() {
           </div>
         </div>
         {settings.salaryEnabled && info.earnedToday > 0 && (
-          <p className={`off-work-countdown__earned off-work-countdown__earned--${settings.earnedFontSize}`}>
+          <p className="off-work-countdown__earned"
+            style={{ "--earned-font-size": `${settings.earnedFontSize}px` } as CSSProperties}>
             {text.earned(info.earnedToday.toFixed(2))}
           </p>
         )}

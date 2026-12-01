@@ -48,9 +48,7 @@ export type OffWorkCountdownText = {
     salaryHint: string;
     salaryAmount: string;
     earnedFontSize: string;
-    fontSmall: string;
-    fontMedium: string;
-    fontLarge: string;
+    fontSizeReset: string;
     holiday: string;
     holidayHint: string;
     customHolidays: string;
@@ -112,9 +110,7 @@ export const zhCN: OffWorkCountdownText = {
     salaryHint: "按月薪与当月工作日数，结合当天已工作时长折算",
     salaryAmount: "月薪（¥）",
     earnedFontSize: "今日已赚字号",
-    fontSmall: "小",
-    fontMedium: "中",
-    fontLarge: "大",
+    fontSizeReset: "恢复默认字号",
     holiday: "节假日提示",
     holidayHint: "内置2026-2027年国务院放假安排，可手动补充",
     customHolidays: "补充假期",
@@ -176,9 +172,7 @@ export const en: OffWorkCountdownText = {
     salaryHint: "Monthly salary over this month's workdays, prorated by time worked today",
     salaryAmount: "Monthly salary (¥)",
     earnedFontSize: "Earned-today font size",
-    fontSmall: "Small",
-    fontMedium: "Medium",
-    fontLarge: "Large",
+    fontSizeReset: "Reset to default font size",
     holiday: "Holiday reminders",
     holidayHint: "Built-in 2026–2027 mainland China schedule; add your own below",
     customHolidays: "Extra holidays",

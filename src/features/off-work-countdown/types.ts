@@ -4,9 +4,6 @@ export type WorkdayMode = "double" | "single" | "alternate";
 /** 午休前 / 上班中 / 下班后 / 休息日；展开页与折叠态共用同一判断。 */
 export type WorkCountdownPhase = "lunch" | "work" | "afterWork" | "rest";
 
-/** 今日已赚的字号档位；small 为原有默认字号。 */
-export type EarnedFontSize = "small" | "medium" | "large";
-
 export type WorkCountdownSettings = {
   /** 上班时间，HH:MM（24 小时制）。 */
   workStart: string;
@@ -29,8 +26,8 @@ export type WorkCountdownSettings = {
   salaryEnabled: boolean;
   /** 月薪；今日收入按当月工作日数与当天已工作时长折算。 */
   monthlySalary: number;
-  /** 今日已赚的字号档位；small 为原有默认字号。 */
-  earnedFontSize: EarnedFontSize;
+  /** 今日已赚的字号（px）；11.5 为原有默认字号，可在设置页用滑块调整到 22。 */
+  earnedFontSize: number;
   /** 节假日提示开关。 */
   holidayEnabled: boolean;
   /** 用户手动补充的节假日 YYYY-MM-DD。 */

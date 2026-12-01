@@ -5,6 +5,7 @@ import { SettingsInput } from "../../components/settings/SettingsInput";
 import { SettingsNumberRow } from "../../components/settings/SettingsNumberRow";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsSelect } from "../../components/settings/SettingsSelect";
+import { SettingsSliderRow } from "../../components/settings/SettingsSliderRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
 import { setWorkCountdownSettings, useWorkCountdown } from "./useWorkCountdown.ts";
@@ -12,7 +13,7 @@ import { fetchHolidayJson } from "./api.ts";
 import { parseHolidayResponses } from "./holidayUpdate.ts";
 import { loadHolidayOverrides, saveHolidayOverrides } from "../todos/calendar-marks/holidayOverrides.ts";
 import type { PaydayAdjust } from "./storage.ts";
-import type { EarnedFontSize, WorkdayMode } from "./types.ts";
+import type { WorkdayMode } from "./types.ts";
 import "./OffWorkCountdownSettingsGroup.css";
 
 function dates(value: string): string[] {
@@ -33,11 +34,6 @@ export function OffWorkCountdownSettingsGroup() {
     { value: "previous", label: t.paydayAdjustPrevious },
     { value: "next", label: t.paydayAdjustNext },
   ] as const satisfies readonly { value: PaydayAdjust; label: string }[];
-  const fontSizeOptions = [
-    { value: "small", label: t.fontSmall },
-    { value: "medium", label: t.fontMedium },
-    { value: "large", label: t.fontLarge },
-  ] as const satisfies readonly { value: EarnedFontSize; label: string }[];
   const [updating, setUpdating] = useState(false);
   const [updateMessage, setUpdateMessage] = useState("");
 
@@ -108,10 +104,11 @@ export function OffWorkCountdownSettingsGroup() {
           <>
             <SettingsNumberRow title={t.salaryAmount} value={settings.monthlySalary} min={0} max={10000000} step={100}
               onChange={(monthlySalary) => { setWorkCountdownSettings({ monthlySalary }); }} />
-            <SettingsRow title={t.earnedFontSize} control={
-              <SettingsSelect value={settings.earnedFontSize} options={fontSizeOptions} ariaLabel={t.earnedFontSize}
-                onChange={(earnedFontSize) => { setWorkCountdownSettings({ earnedFontSize }); }} />
-            } />
+            <SettingsSliderRow title={t.earnedFontSize} value={settings.earnedFontSize}
+              min={11.5} max={22} step={0.5}
+              format={(value) => `${value}px`}
+              defaultValue={11.5} resetLabel={t.fontSizeReset} indent
+              onChange={(earnedFontSize) => { setWorkCountdownSettings({ earnedFontSize }); }} />
           </>
         )}
       </SettingsGroup>

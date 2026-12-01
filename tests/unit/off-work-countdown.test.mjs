@@ -110,7 +110,7 @@ test("设置读取容忍坏数据并给出默认值", () => {
   assert.equal(restored.paydayAdjust, "none");
   assert.equal(restored.lunchEnabled, false);
   assert.equal(restored.lunchStart, "12:00");
-  assert.equal(restored.earnedFontSize, "small");
+  assert.equal(restored.earnedFontSize, 11.5);
   // Old boolean setting migrates to "earlier" rather than being dropped.
   assert.equal(normalizeWorkCountdownSettings({ paydayShift: true }).paydayAdjust, "previous");
   assert.deepEqual(restored.customHolidays, ["2026-01-06"]);
@@ -118,6 +118,10 @@ test("设置读取容忍坏数据并给出默认值", () => {
   const lunch = normalizeWorkCountdownSettings({ lunchEnabled: true, lunchStart: "bad", earnedFontSize: "huge" });
   assert.equal(lunch.lunchEnabled, true);
   assert.equal(lunch.lunchStart, "12:00");
-  assert.equal(lunch.earnedFontSize, "small");
-  assert.equal(normalizeWorkCountdownSettings({ earnedFontSize: "large" }).earnedFontSize, "large");
+  assert.equal(lunch.earnedFontSize, 11.5);
+  // Named sizes from the earlier build migrate to their pixel values; numbers clamp to 11.5–22 on 0.5 steps.
+  assert.equal(normalizeWorkCountdownSettings({ earnedFontSize: "large" }).earnedFontSize, 17);
+  assert.equal(normalizeWorkCountdownSettings({ earnedFontSize: 30 }).earnedFontSize, 22);
+  assert.equal(normalizeWorkCountdownSettings({ earnedFontSize: -5 }).earnedFontSize, 11.5);
+  assert.equal(normalizeWorkCountdownSettings({ earnedFontSize: 13.3 }).earnedFontSize, 13.5);
 });
