@@ -1,6 +1,7 @@
+import type { CSSProperties } from "react";
 import { useTranslation } from "../../i18n";
 import { useCountdown } from "../../lib/useCountdown";
-import { offWorkDeadline, snapshot } from "./schedule.ts";
+import { countdownDeadline, countdownPhase, snapshot } from "./schedule.ts";
 import { useWorkCountdown } from "./useWorkCountdown.ts";
 import "./OffWorkCountdownPanel.css";
 
@@ -14,9 +15,13 @@ export function OffWorkCountdownPanel() {
   const t = useTranslation();
   const text = t.offWorkCountdown;
   const { settings, now } = useWorkCountdown();
-  const seconds = useCountdown(offWorkDeadline(now, settings));
+  const phase = countdownPhase(now, settings);
+  const seconds = useCountdown(countdownDeadline(now, settings, phase));
   const info = snapshot(now, settings);
-  const headline = text.title;
+  const headline = phase === "lunch" ? text.lunchTitle
+    : phase === "afterWork" ? text.afterWorkTitle
+    : phase === "rest" ? text.restTitle
+    : text.title;
 
   const holidayName = text.holidayNames[info.nextHoliday?.name ?? ""] ?? info.nextHoliday?.name ?? "";
   const holiday = info.daysToHoliday === null
@@ -30,7 +35,7 @@ export function OffWorkCountdownPanel() {
       <div className="off-work-countdown__card">
         <div className="off-work-countdown__head">
           <p className="off-work-countdown__headline">{headline}</p>
-          <p className="off-work-countdown__clock" aria-live="off">{info.isWorkday ? clock(seconds) : "00:00:00"}</p>
+          <p className="off-work-countdown__clock" aria-live="off">{clock(seconds)}</p>
         </div>
         <div className="off-work-countdown__rows">
           <div className="off-work-countdown__row">
@@ -47,7 +52,10 @@ export function OffWorkCountdownPanel() {
           </div>
         </div>
         {settings.salaryEnabled && info.earnedToday > 0 && (
-          <p className="off-work-countdown__earned">{text.earned(info.earnedToday.toFixed(2))}</p>
+          <p className="off-work-countdown__earned"
+            style={{ "--earned-font-size": `${settings.earnedFontSize}px` } as CSSProperties}>
+            {text.earned(info.earnedToday.toFixed(2))}
+          </p>
         )}
       </div>
     </section>

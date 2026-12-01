@@ -1,7 +1,7 @@
 // Reuse the calendar's official mainland China notice data (2025–2027) instead of keeping a
 // second copy here; the maintenance flow in docs/holidays.md stays the single source of truth.
 import { coveredYears, holidayOn, yearPlan } from "../todos/calendar-marks/holidays.ts";
-import type { CountdownSnapshot, WorkCountdownSettings } from "./types.ts";
+import type { CountdownSnapshot, WorkCountdownPhase, WorkCountdownSettings } from "./types.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -81,6 +81,39 @@ export function offWorkDeadline(now: Date, settings: WorkCountdownSettings): num
 export function secondsToOffWork(now: Date, settings: WorkCountdownSettings): number {
   const deadline = offWorkDeadline(now, settings);
   return deadline === null ? 0 : Math.max(0, Math.ceil((deadline - now.getTime()) / 1000));
+}
+
+/** The day's lunch start, or null when the toggle is off, today is a rest day or it has passed. */
+export function lunchDeadline(now: Date, settings: WorkCountdownSettings): number | null {
+  if (!settings.lunchEnabled || !isWorkday(now, settings)) return null;
+  const deadline = timeOn(now, settings.lunchStart).getTime();
+  return deadline > now.getTime() ? deadline : null;
+}
+
+/** Next working day's start, used for the after-work and rest-day countdowns. */
+export function nextWorkStart(now: Date, settings: WorkCountdownSettings): number | null {
+  for (let offset = 0; offset <= 366; offset += 1) {
+    const candidate = addDays(now, offset);
+    if (!isWorkday(candidate, settings)) continue;
+    const start = timeOn(candidate, settings.workStart).getTime();
+    if (start > now.getTime()) return start;
+  }
+  return null;
+}
+
+/** One source of truth for the headline and countdown target on both the expanded and collapsed island. */
+export function countdownPhase(now: Date, settings: WorkCountdownSettings): WorkCountdownPhase {
+  if (!isWorkday(now, settings)) return "rest";
+  if (offWorkDeadline(now, settings) === null) return "afterWork";
+  if (lunchDeadline(now, settings) !== null) return "lunch";
+  return "work";
+}
+
+/** The absolute timestamp the visible countdown runs towards for the current phase. */
+export function countdownDeadline(now: Date, settings: WorkCountdownSettings, phase: WorkCountdownPhase): number | null {
+  if (phase === "lunch") return lunchDeadline(now, settings);
+  if (phase === "afterWork" || phase === "rest") return nextWorkStart(now, settings);
+  return offWorkDeadline(now, settings);
 }
 
 /** First Saturday / Sunday from today that is actually a rest day. */
@@ -179,5 +212,6 @@ export function snapshot(now: Date, settings: WorkCountdownSettings): CountdownS
     daysToHoliday: holiday?.days ?? null,
     nextHoliday: holiday,
     earnedToday: earnedToday(now, settings),
+    phase: countdownPhase(now, settings),
   };
 }
