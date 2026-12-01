@@ -26,7 +26,7 @@
   </p>
 
   <a href="https://island.flyliu.org/">
-    <img src="docs/assets/promo-preview.webp" alt="fly-island 宣传片：微信消息弹到岛上、在岛上批准 Claude Code 权限、查看 Claude 与 Codex 额度、文件中转、待办、音乐与翻译" width="860">
+    <img src="docs/assets/promo-preview.webp" alt="Fly Island 宣传片：微信、QQ、钉钉、飞书消息与邮件提醒，插件市场，多会话 AI Agent 与八家额度环，天气与双电池插件，岛上审批、文件中转、真实歌词播放与多主题切换" width="860">
   </a>
 
   <p>如果它帮你少切了几次窗口，欢迎点个 ⭐ <b>Star</b>，让更多人看到它。</p>

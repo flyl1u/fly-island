@@ -26,7 +26,7 @@
   </p>
 
   <a href="https://island.flyliu.org/">
-    <img src="docs/assets/promo-preview.webp" alt="fly-island promo: WeChat messages on the island, approving a Claude Code permission request, Claude and Codex usage, the file shelf, tasks, music and translation" width="860">
+    <img src="docs/assets/promo-preview.webp" alt="Fly Island promo: WeChat, QQ, DingTalk, Feishu and mail alerts, plugin market, multi-session AI agents with eight quota rings, weather and dual battery plugins, on-island approvals, file shelf, music lyrics and theme styles" width="860">
   </a>
 
   <p><sub>Click to open the live preview and try it without installing (video captions are in Chinese)</sub></p>
