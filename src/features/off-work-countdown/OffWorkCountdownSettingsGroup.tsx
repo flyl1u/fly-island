@@ -5,6 +5,7 @@ import { SettingsInput } from "../../components/settings/SettingsInput";
 import { SettingsNumberRow } from "../../components/settings/SettingsNumberRow";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsSelect } from "../../components/settings/SettingsSelect";
+import { SettingsSliderRow } from "../../components/settings/SettingsSliderRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
 import { setWorkCountdownSettings, useWorkCountdown } from "./useWorkCountdown.ts";
@@ -67,6 +68,14 @@ export function OffWorkCountdownSettingsGroup() {
           <SettingsInput type="time" aria-label={t.workEnd} value={settings.workEnd}
             onChange={(event) => { setWorkCountdownSettings({ workEnd: event.target.value }); }} />
         } />
+        <SettingsToggleRow title={t.lunchEnabled} checked={settings.lunchEnabled}
+          onChange={(lunchEnabled) => { setWorkCountdownSettings({ lunchEnabled }); }} />
+        {settings.lunchEnabled && (
+          <SettingsRow title={t.lunchStart} control={
+            <SettingsInput type="time" aria-label={t.lunchStart} value={settings.lunchStart}
+              onChange={(event) => { setWorkCountdownSettings({ lunchStart: event.target.value }); }} />
+          } />
+        )}
         <SettingsRow title={t.mode} control={
           <SettingsSelect value={settings.workdayMode} options={modeOptions} ariaLabel={t.mode}
             onChange={(workdayMode) => { setWorkCountdownSettings({ workdayMode }); }} />
@@ -92,8 +101,15 @@ export function OffWorkCountdownSettingsGroup() {
         <SettingsToggleRow title={t.salary} description={t.salaryHint} checked={settings.salaryEnabled}
           onChange={(salaryEnabled) => { setWorkCountdownSettings({ salaryEnabled }); }} />
         {settings.salaryEnabled && (
-          <SettingsNumberRow title={t.salaryAmount} value={settings.monthlySalary} min={0} max={10000000} step={100}
-            onChange={(monthlySalary) => { setWorkCountdownSettings({ monthlySalary }); }} />
+          <>
+            <SettingsNumberRow title={t.salaryAmount} value={settings.monthlySalary} min={0} max={10000000} step={100}
+              onChange={(monthlySalary) => { setWorkCountdownSettings({ monthlySalary }); }} />
+            <SettingsSliderRow title={t.earnedFontSize} value={settings.earnedFontSize}
+              min={11.5} max={22} step={0.5}
+              format={(value) => `${value}px`}
+              defaultValue={11.5} resetLabel={t.fontSizeReset} indent
+              onChange={(earnedFontSize) => { setWorkCountdownSettings({ earnedFontSize }); }} />
+          </>
         )}
       </SettingsGroup>
 
