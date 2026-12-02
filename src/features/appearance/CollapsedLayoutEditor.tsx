@@ -9,6 +9,7 @@ import { BatteryReadout } from "../battery/BatteryReadout";
 import { useCenteredClock } from "../centered-clock";
 import { useNativePluginStates } from "../plugins";
 import { useWorkCountdownSettings } from "../off-work-countdown";
+import { TodoNotebookIcon } from "../todos/icons";
 import { placeCollapsedLayout, visibleCollapsedSlots } from "./collapsedLayout";
 import { COLLAPSED_SLOTS } from "./settingsLimits";
 import type { CollapsedSlot, IslandSettings } from "./types";
@@ -27,6 +28,7 @@ const BATTERY_SAMPLE = { percent: 72, state: "onBattery", low: false } as const;
 function slotsOn(settings: IslandSettings): Record<CollapsedSlot, boolean> {
   return {
     pulse: true,
+    todoIcon: settings.todoEnabled,
     text: true,
     mail: settings.mailEnabled,
     shelf: settings.shelfEnabled && settings.shelfShowCount,
@@ -112,6 +114,7 @@ export function CollapsedLayoutEditor({
 
   const content: Record<CollapsedSlot, ReactNode> = {
     pulse: <span className="collapsed-layout__pulse" />,
+    todoIcon: <TodoNotebookIcon settings={{ style: settings.todoIconStyle, svg: settings.customTodoIconSvg }} count={3} />,
     text: text.textSample,
     mail: <Mail size={15} strokeWidth={1.6} absoluteStrokeWidth />,
     shelf: <><Inbox size={13} strokeWidth={1.6} absoluteStrokeWidth />2</>,

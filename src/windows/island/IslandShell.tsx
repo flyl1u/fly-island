@@ -248,7 +248,7 @@ export function IslandShell({
   if (showCollapsedText && collapsedItem === "todo") {
     if (todoTimer) collapsedLabel = t.todo.actionOnTask(todoTimer.notified ? t.todo.timeUp : t.todo.countdown, collapsedTaskTitle ?? "");
     else if (collapsedTaskTitle) collapsedLabel = t.messages.collapsedTask(collapsedTaskTitle);
-    else if (todoBadge || collapsedTodoCount !== null) collapsedLabel = t.island.pendingTodos(todoBadge?.count ?? collapsedTodoCount ?? 0);
+    else if (collapsedTodoCount !== null) collapsedLabel = collapsedTodoCount === 0 ? t.island.allTodosDone : t.island.pendingTodos(collapsedTodoCount);
   } else if (showCollapsedText && collapsedItem === "agent" && agentSession) {
     collapsedLabel = t.island.agentSession(agentSession.label, agentSession.title);
   } else if (showCollapsedText && collapsedItem === "lyrics") {

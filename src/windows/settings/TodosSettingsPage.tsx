@@ -11,6 +11,7 @@ import { TodoIconSettingsRows } from "../../features/todos/icons/TodoIconSetting
 import type { useSaveDirectorySetting } from "../../features/todos/useSaveDirectorySetting";
 import { useTranslation } from "../../i18n";
 import { ModuleSwitchSection } from "./ModuleSwitchSection";
+import { requestPanelPreview } from "./storage";
 
 /** Settings → Todos: the module switch, the list, the focus timer, the collapsed island, and where todos are saved. */
 export function TodosSettingsPage({
@@ -78,7 +79,10 @@ export function TodosSettingsPage({
       </SettingsGroup>
       <SettingsGroup title={t.settings.todo.collapsedTitle}>
         <TodoIconSettingsRows value={{ style: settings.todoIconStyle, svg: settings.customTodoIconSvg }}
-          onChange={({ style, svg }) => onSettingsChange((current) => ({ ...current, todoIconStyle: style, customTodoIconSvg: svg }))} />
+          onChange={({ style, svg }) => {
+            onSettingsChange((current) => ({ ...current, todoIconStyle: style, customTodoIconSvg: svg }));
+            requestPanelPreview("todoIcon", { local: true });
+          }} />
       </SettingsGroup>
       <SettingsGroup title={t.settings.todo.rotationTitle}>
         <SettingsToggleRow title={t.settings.todo.rotateTodos} description={t.settings.todo.rotationDescription} checked={settings.rotateTodos}

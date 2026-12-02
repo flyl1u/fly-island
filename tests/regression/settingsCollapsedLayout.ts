@@ -51,7 +51,7 @@ export async function checkCollapsedLayout(check: (condition: unknown, message: 
     "Only an installed clock/weather plugin adds the two draggable slots");
   const order = () => [...island().children].map((node) => (node as HTMLElement).dataset.slot).join();
   const hiddenOrder = () => [...box().querySelectorAll<HTMLElement>("[data-slot]")].map((node) => node.dataset.slot).join();
-  check(order().startsWith("pulse,text,mail") && !island().querySelector(".collapsed-layout__slot--text .collapsed-layout__pulse"),
+  check(order().startsWith("pulse,todoIcon,text,mail") && !island().querySelector(".collapsed-layout__slot--text .collapsed-layout__pulse"),
     `The status light is its own slot, left of the text (${order()})`);
   check(hiddenOrder() === "" && box().textContent?.includes("拖到这里"), "The empty box under the island says what it is for");
 
@@ -105,7 +105,14 @@ export async function checkCollapsedLayout(check: (condition: unknown, message: 
 
   const reset = editor.closest(".settings-group")!.querySelector<HTMLButtonElement>(".settings-link-button, .settings-link");
   await act(async () => { reset?.click(); });
-  check(order().startsWith("pulse,text,mail") && hiddenOrder() === "", "Reset puts every slot back on the island in the default order");
+  check(order().startsWith("pulse,todoIcon,text,mail") && hiddenOrder() === "", "Reset puts every slot back on the island in the default order");
+  await drag("todoIcon", centre(box()));
+  check(hiddenOrder() === "todoIcon" && saved().collapsedHidden?.includes("todoIcon")
+    && island().querySelector("[data-slot='text']"), "The todo icon can be hidden independently of the text");
+  const farRight = island().getBoundingClientRect();
+  await drag("todoIcon", [farRight.right - 2, farRight.top + farRight.height / 2]);
+  check(order().endsWith(",todoIcon") && !saved().collapsedHidden?.includes("todoIcon"), "The todo icon can be moved to the other side of the island");
+  await act(async () => { reset?.click(); });
   if (!clockWeather) return;
   await act(async () => { setNativePluginInstalled("offWorkCountdown", true); setNativePluginInstalled("centeredClock", true); });
   check(order().includes("centeredClock") && order().endsWith("offWorkCountdown"), "Installed countdown and centered clock get their own layout slots");

@@ -45,7 +45,7 @@ test("the collapsed island's order, cover and the page dots load with defaults",
   assert.equal(saved.collapsedShowCover, true);
   assert.deepEqual(saved.pageOrder, ["shelf", "todo", "music", "clipboard", "translation", "battery", "offWorkCountdown", "history"]);
   const reordered = normalizeSettings({ collapsedLayout: ["battery", "text", "music"], collapsedHidden: ["battery", "centeredClock", "offWorkCountdown"] });
-  assert.deepEqual(reordered.collapsedLayout, ["battery", "pulse", "text", "centeredClock", "music", "mail", "shelf", "agents", "clock", "weather", "offWorkCountdown"]);
+  assert.deepEqual(reordered.collapsedLayout, ["battery", "pulse", "todoIcon", "text", "centeredClock", "music", "mail", "shelf", "agents", "clock", "weather", "offWorkCountdown"]);
   assert.deepEqual(reordered.collapsedHidden, ["battery", "centeredClock", "offWorkCountdown"]);
 });
 

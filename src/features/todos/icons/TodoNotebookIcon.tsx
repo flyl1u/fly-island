@@ -26,12 +26,14 @@ const GLYPHS: Record<string, string> = {
   "✓": "M0.3 3.2 Q1.8 4.1 2.4 5.4 Q3.8 2.2 6.4 0.4",
 };
 
-function CountMark({ count, x, y, size, color }: { count: number; x: number; y: number; size: number; color: string }) {
+function CountMark({ count, x, y, size, maxWidth, color }: {
+  count: number; x: number; y: number; size: number; maxWidth: number; color: string;
+}) {
   const value = formatTodoIconCount(count);
-  const scale = value.length === 3 ? 0.55 : value.length === 2 ? Math.min(size / 8, 0.8) : size / 8;
   const advance = 5.25;
   const width = count === 0 ? 6.8 : value.length * advance;
-  return <g transform={`translate(${x - width * scale / 2} ${y - 3.25 * scale}) scale(${scale})`}
+  const scale = Math.min(size / 8, maxWidth / width);
+  return <g data-todo-mark={value} transform={`translate(${x - width * scale / 2} ${y - 3.25 * scale}) scale(${scale})`}
     fill="none" stroke={color} strokeWidth={value.length > 1 ? 1.5 : 1.45} strokeLinecap="round" strokeLinejoin="round">
     {[...value].map((char, index) => <path key={index} d={GLYPHS[char]} transform={`translate(${index * advance} 0)`} />)}
   </g>;
@@ -42,11 +44,6 @@ function Rules({ rows, left = 7, right = 18 }: { rows: number[]; left?: number; 
     fill="none" stroke="#9cc0e0" strokeWidth="0.65" />;
 }
 
-function RedCircle({ x, y }: { x: number; y: number }) {
-  return <path transform={`translate(${x} ${y})`} d="M0.4 -4.9 Q5.4 -4.6 5 0.2 Q4.6 4.9 -0.2 4.8 Q-4.8 4.5 -4.7 -0.1 Q-4.4 -4.4 1.2 -4.5"
-    fill="none" stroke={RED} strokeWidth="0.9" strokeLinecap="round" />;
-}
-
 export function TodoNotebookIcon({ settings, count, size = 22 }: { settings: TodoIconSettings; count: number; size?: number }) {
   const source = settings.style === "custom" ? settings.svg : "";
   const template = useMemo(() => source ? parseTodoSvg(source) : null, [source]);
@@ -55,8 +52,9 @@ export function TodoNotebookIcon({ settings, count, size = 22 }: { settings: Tod
 
   const style = settings.style === "custom" ? DEFAULT_TODO_ICON : settings.style;
   const mono = style === "I" || style === "F";
+  const redNumber = style === "G" || style === "B";
   const border = mono ? "currentColor" : style === "B" || style === "N" ? INK : ORANGE;
-  const countColor = mono ? "currentColor" : style === "G" || style === "B" ? RED : INK;
+  const countColor = mono ? "currentColor" : redNumber ? RED : INK;
   return <svg className="todo-notebook-icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-todo-icon={style}>
     <path d={style === "B" ? RULED_PAGE : style === "F" ? SIDE_PAGE : TOP_PAGE} fill={mono ? "none" : PAPER}
       stroke={border} strokeWidth={mono ? 1.35 : 1.2} strokeLinejoin="round" />
@@ -75,10 +73,8 @@ export function TodoNotebookIcon({ settings, count, size = 22 }: { settings: Tod
     </>}
     {style === "N" && <path d="M16.4 4.5 V22.8 L17.5 21.6 L18.6 22.8 V4.4" fill={ORANGE}
       stroke="#a5531a" strokeWidth="0.6" strokeLinejoin="round" />}
-    {style === "B" && <RedCircle x={14.3} y={11.8} />}
-    {style === "G" && <RedCircle x={12.2} y={14.4} />}
-    <CountMark count={count} x={style === "B" ? 14.3 : style === "F" ? 13.6 : style === "N" ? 10.8 : 12.2}
-      y={style === "B" ? 11.8 : style === "F" ? 12.3 : 14.4}
-      size={style === "H" ? 10.5 : style === "G" || style === "B" ? 7.1 : 9} color={countColor} />
+    <CountMark count={count} x={style === "B" ? 13.9 : style === "F" ? 13.6 : style === "N" ? 10.8 : 12.2}
+      y={style === "B" || style === "F" ? 12.3 : 14.4}
+      size={redNumber ? 13.2 : style === "H" ? 10.5 : 9} maxWidth={redNumber ? 11 : 8.5} color={countColor} />
   </svg>;
 }

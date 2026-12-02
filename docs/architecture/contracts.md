@@ -38,6 +38,8 @@ Codex 会话摘要（2026-11-15）：`list_agent_sessions` 可选返回 `lastCom
 
 `fly-island-settings` 保存两项待办图标设置。`todoIconStyle` 接受 `G`、`H`、`I`、`B`、`F`、`N` 和 `custom`，默认 `G`。`customTodoIconSvg` 保存 UTF-8 SVG 源码，默认空字符串，最大 24 KiB。切回内置款式保留已上传的 SVG，渲染时会重新校验自定义 SVG，校验失败则显示 G。文件格式见 [待办图标 SVG 规范](../todo-icon-svg.md)。
 
+`save_todo_icon_template({ title })` 通过调用窗口打开系统另存为对话框，只向选定的 `.svg` 文件写入内置模板。成功时返回完整路径，取消返回 `null`。布局位 `todoIcon` 可列于 `collapsedLayout` 和 `collapsedHidden`，旧布局没有它时插入 `text` 之前，保留其他项的相对顺序。
+
 `fly-island-settings` 的空闲文字字段（2026-11）：`idleText` 默认 `""`（去首尾空白、换行变空格、最多 40 个字符，非字符串视为空；空则沿用 `fly-island`），`todoPendingDisplay` 默认 `pendingCount`（`pendingCount` / `idleText`，其余值回退）。旧记录无这两个字段时行为不变：`showTitle` 仍控制 `fly-island` 标题，`showIdleTodoCount` 仍控制剩余数量；自定义 `idleText` 非空时，只在岛上没有别的内容时显示（不依赖 `showTitle`）；`todoPendingDisplay=idleText` 时，"有待办但没开始"一行显示空闲文字（空则 `fly-island`）而不是剩余数量。
 
 
@@ -79,7 +81,7 @@ Codex 会话摘要（2026-11-15）：`list_agent_sessions` 可选返回 `lastCom
 | `fly-island-settings-focus`（主窗口 → 设置窗口的跳转请求） | `windows/settings/storage.ts` |
 | `fly-island-detached-settings`（`"true"` / `"false"`：设置在独立窗口打开；2026-11-10 起没有或无效时默认独立窗口，已保存的 `"false"` 仍为岛上内嵌，不进外观预设） | `windows/settings/storage.ts` |
 | `fly-island-position-reset`（设置窗口 → 主窗口：让岛回到主屏顶部居中，`{ requestedAt }`，超过 5 秒的请求忽略） | `windows/settings/storage.ts` |
-| `fly-island-panel-preview`（设置窗口 → 主窗口：`{ mode, requestedAt }`，`mode` 为 `expanded` / `collapsed` / `tucked` / `lyrics`，`lyrics` 临时显示收起岛的歌词区域，超过 2 秒的请求忽略） | `windows/settings/storage.ts` |
+| `fly-island-panel-preview`（设置窗口 → 主窗口：`{ mode, requestedAt }`，`mode` 为 `expanded` / `collapsed` / `tucked` / `lyrics` / `todoIcon`，后两项临时显示收起岛的歌词区域或待办图标，超过 2 秒的请求忽略） | `windows/settings/storage.ts` |
 | `fly-island-qq-mail-settings` | `features/messages/mail/storage.ts`（`{ accounts: [{ email, host, enabled }] }`，兼容读取旧的单账户 `{ email, enabled }`，解析在 `mailAccounts.ts`） |
 | `fly-island-qq-mail-remote-images`（2026-11-11 起不再读写：邮件里的远程图片总是加载，已存的值留在原处不删） | 无 |
 | `fly-island-qq-notifications-enabled` | `features/messages/qq-notifications/storage.ts` |

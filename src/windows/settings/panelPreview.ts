@@ -1,4 +1,5 @@
-export type PanelPreviewMode = "expanded" | "collapsed" | "tucked" | "lyrics";
+const PANEL_PREVIEW_MODES = ["expanded", "collapsed", "tucked", "lyrics", "todoIcon"] as const;
+export type PanelPreviewMode = (typeof PANEL_PREVIEW_MODES)[number];
 
 const REQUEST_MAX_AGE_MS = 2_000;
 export const PREVIEW_IDLE_MS = 2_500;
@@ -10,9 +11,8 @@ export function parsePanelPreview(stored: string | null, now = Date.now()): Pane
     const request = JSON.parse(stored) as { mode?: unknown; requestedAt?: unknown } | null;
     if (!request || typeof request.requestedAt !== "number" || !Number.isFinite(request.requestedAt)) return null;
     const age = now - request.requestedAt;
-    return age >= 0 && age < REQUEST_MAX_AGE_MS
-      && (request.mode === "expanded" || request.mode === "collapsed" || request.mode === "tucked" || request.mode === "lyrics")
-      ? request.mode : null;
+    if (age < 0 || age >= REQUEST_MAX_AGE_MS) return null;
+    return PANEL_PREVIEW_MODES.find((mode) => mode === request.mode) ?? null;
   } catch {
     return null;
   }

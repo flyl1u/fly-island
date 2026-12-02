@@ -34,3 +34,7 @@ export function getDefaultTodoSaveDirectory() {
 export function pickFolder(initialDirectory: string, title: string) {
   return invoke<string | null>("pick_folder", { initialDirectory, title });
 }
+
+export function saveTodoIconTemplate(title: string) {
+  return invoke<string | null>("save_todo_icon_template", { title });
+}

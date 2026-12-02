@@ -2,6 +2,7 @@ export type IslandText = {
   appName: string;
   focusing: (taskTitle: string) => string;
   pendingTodos: (count: number) => string;
+  allTodosDone: string;
   agentSession: (provider: string, title: string) => string;
   openMusic: string;
   collapse: string;
@@ -32,6 +33,7 @@ export const zhCN: IslandText = {
   appName: "fly-island",
   focusing: (taskTitle) => `正在专注：${taskTitle}`,
   pendingTodos: (count) => `剩余${count}个待办`,
+  allTodosDone: "所有待办都已完成",
   agentSession: (provider, title) => `${provider} 正在处理：${title}`,
   openMusic: "打开音乐控制",
   collapse: "收起",
@@ -59,6 +61,7 @@ export const en: IslandText = {
   appName: "fly-island",
   focusing: (taskTitle) => `Focusing: ${taskTitle}`,
   pendingTodos: (count) => (count === 1 ? "1 todo left" : `${count} todos left`),
+  allTodosDone: "All todos complete",
   agentSession: (provider, title) => `${provider} is working on: ${title}`,
   openMusic: "Open music controls",
   collapse: "Collapse",

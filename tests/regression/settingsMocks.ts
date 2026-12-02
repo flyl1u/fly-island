@@ -8,6 +8,7 @@ import type { MusicShortcuts } from "../../src/features/media/shortcuts";
 
 let revision = 0;
 export const commands: string[] = [];
+export const todoIconTemplate = { location: null as string | null };
 let workbuddy: WorkbuddyState = { status: "signedOut" };
 export async function setMockWorkbuddy(state: WorkbuddyState) {
   workbuddy = state;
@@ -77,6 +78,7 @@ mockIPC((command, payload) => {
     case "set_media_shortcuts": mediaShortcutCalls.push({ enabled: Boolean(args.enabled), shortcuts: args.shortcuts as MusicShortcuts }); return null;
     case "set_launch_at_startup": return null;
     case "get_default_todo_save_directory": return "";
+    case "save_todo_icon_template": return todoIconTemplate.location;
     case "get_clipboard_history": return { settings: clipboardSettings, items: [] };
     case "set_clipboard_history_settings":
       clipboardSettings = { ...clipboardSettings, ...(args.settings as object | undefined) };

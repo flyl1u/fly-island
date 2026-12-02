@@ -4,7 +4,8 @@ import type { CollapsedSlot } from "./types";
 
 /**
  * A saved layout read back. The light was part of the text until 2026-11-19; a layout saved before
- * then gets it just left of the text, where it always was, not at the end with other new slots.
+ * then gets it just left of the text. The todo icon also starts beside the text, where it was
+ * previously drawn, without changing the order of the user's other slots.
  */
 export function normalizeCollapsedLayout(value: unknown): CollapsedSlot[] {
   const layout = normalizeOrder(value, COLLAPSED_SLOTS);
@@ -12,6 +13,10 @@ export function normalizeCollapsedLayout(value: unknown): CollapsedSlot[] {
   if (!value.includes("pulse")) {
     layout.splice(layout.indexOf("pulse"), 1);
     layout.splice(layout.indexOf("text"), 0, "pulse");
+  }
+  if (!value.includes("todoIcon")) {
+    layout.splice(layout.indexOf("todoIcon"), 1);
+    layout.splice(layout.indexOf("text"), 0, "todoIcon");
   }
   if (!value.includes("centeredClock")) {
     layout.splice(layout.indexOf("centeredClock"), 1);

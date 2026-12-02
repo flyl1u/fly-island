@@ -3,6 +3,9 @@ export type SettingsTodoText = {
   iconCustom: string;
   iconUpload: string;
   iconTemplate: string;
+  iconCustomStorage: string;
+  iconTemplateSaved: (path: string) => string;
+  iconTemplateFailed: string;
   iconTooLarge: string;
   iconInvalid: string;
   iconStyles: Record<"G" | "H" | "I" | "B" | "F" | "N", string>;
@@ -37,9 +40,12 @@ export const zhCN: SettingsTodoText = {
   iconCustom: "自定义 SVG",
   iconUpload: "上传 SVG",
   iconTemplate: "下载模板",
+  iconCustomStorage: "上传的 SVG 保存在本机，更新应用或切换样式后仍可使用。",
+  iconTemplateSaved: (path) => `模板已保存到 ${path}`,
+  iconTemplateFailed: "无法保存 SVG 模板，请选择可写入的位置。",
   iconTooLarge: "SVG 文件须在 24 KB 以内。",
   iconInvalid: "无法读取这个图标。请用模板检查数字标记和 SVG 格式。",
-  iconStyles: { G: "线圈红圈本", H: "简洁线圈本", I: "单色线圈本", B: "横线红圈本", F: "单色侧装本", N: "书签线圈本" },
+  iconStyles: { G: "红字线圈本", H: "简洁线圈本", I: "单色线圈本", B: "红字横线本", F: "单色侧装本", N: "书签线圈本" },
   rotationTitle: "任务显示",
   rotateTodos: "待办任务轮换显示",
   rotationDescription: "收起岛会轮换显示已开始且未完成的待办任务。",
@@ -70,9 +76,12 @@ export const en: SettingsTodoText = {
   iconCustom: "Custom SVG",
   iconUpload: "Upload SVG",
   iconTemplate: "Download template",
+  iconCustomStorage: "Uploaded SVGs stay on this computer across app updates and style changes.",
+  iconTemplateSaved: (path) => `Template saved to ${path}`,
+  iconTemplateFailed: "The SVG template could not be saved. Choose a location you can write to.",
   iconTooLarge: "Choose an SVG up to 24 KB.",
   iconInvalid: "Could not read this icon. Check the count marker and SVG format against the template.",
-  iconStyles: { G: "Spiral with red circle", H: "Simple spiral", I: "Monochrome spiral", B: "Ruled with red circle", F: "Monochrome side-bound", N: "Spiral with bookmark" },
+  iconStyles: { G: "Spiral with red number", H: "Simple spiral", I: "Monochrome spiral", B: "Ruled with red number", F: "Monochrome side-bound", N: "Spiral with bookmark" },
   rotationTitle: "Task display",
   rotateTodos: "Rotate active todos",
   rotationDescription: "The collapsed island cycles through tasks you’ve started and haven’t completed.",

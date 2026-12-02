@@ -49,9 +49,9 @@ export function useCollapsedTodo(
   settings: IslandSettings,
   isRotationPaused: boolean,
   agentTitle: string | null = null,
-  { lyricsPlaying = false, lyricsAvailable = false, lyricsPreview = false, agentActive = false, coverWanted = false, timer = null, activeIds, timers, notice = null, alertText = null, runningAgents = NO_RUNNING_AGENTS, agentPeekAllowed = false }: {
+  { lyricsPlaying = false, lyricsAvailable = false, lyricsPreview = false, todoIconPreview = false, agentActive = false, coverWanted = false, timer = null, activeIds, timers, notice = null, alertText = null, runningAgents = NO_RUNNING_AGENTS, agentPeekAllowed = false }: {
     lyricsPlaying?: boolean; coverWanted?: boolean; timer?: TodoTimer | null; activeIds?: string[]; timers?: TodoTimer[];
-    lyricsAvailable?: boolean; lyricsPreview?: boolean; agentActive?: boolean;
+    lyricsAvailable?: boolean; lyricsPreview?: boolean; todoIconPreview?: boolean; agentActive?: boolean;
     notice?: CollapsedWidthContent | null; alertText?: string | null;
     runningAgents?: readonly RunningAgent[]; agentPeekAllowed?: boolean;
   } = {},
@@ -100,30 +100,31 @@ export function useCollapsedTodo(
     );
     return activeTodo?.title ?? null;
   }, [displayedTodoId, todos]);
-  // Only the notebook marks completion, with the idle text alongside it.
   const pendingTodoCount = pendingTodoIds.length;
-  const collapsedTodoCount = settings.showIdleTodoCount && !collapsedTaskTitle && pendingTodoCount > 0
+  const idleTodoCount = settings.showIdleTodoCount && !collapsedTaskTitle && regularTodos.length > 0
     ? pendingTodoCount
     : null;
+  const previewTodoCount = regularTodos.length > 0 ? pendingTodoCount : 3;
+  const collapsedTodoCount = todoIconPreview && !collapsedTaskTitle ? previewTodoCount : idleTodoCount;
   const available = {
     centeredClock: centeredClockOn,
     agent: agentTitle !== null,
     lyrics: lyricsPlaying,
-    todo: collapsedTaskTitle !== null || collapsedTodoCount !== null,
+    todo: collapsedTaskTitle !== null || Boolean(idleTodoCount),
   };
   const canSwitchTo = { ...available, agent: available.agent && agentActive, lyrics: lyricsPlaying && lyricsAvailable };
   const [choice, setChoice] = useState<CollapsedItem | null>(null);
   const selection = resolveCollapsedItem(settings.collapsedPriority, available, canSwitchTo, choice,
     activeTodoId !== null && pendingTodoIds.includes(activeTodoId), Boolean(timers?.length || timer));
   if (choice !== selection.choice) setChoice(selection.choice);
+  const contentPreview = lyricsPreview ? "lyrics" : todoIconPreview ? "todo" : null;
   const { peekedAgent, cancelAgentPeek } = useAgentPeek(runningAgents, {
-    allowed: agentPeekAllowed && settings.showCollapsedText && alertText === null && !lyricsPreview,
+    allowed: agentPeekAllowed && settings.showCollapsedText && alertText === null && contentPreview === null,
     overChoice: selection.choice !== null && selection.choice !== "agent",
   });
-  const allTodosDone = settings.showIdleTodoCount && regularTodos.length > 0 && pendingTodoCount === 0;
-  const collapsedItem = lyricsPreview ? "lyrics" : peekedAgent ? "agent" : selection.item ?? (allTodosDone ? "todo" : null);
-  const todoBadge = settings.showCollapsedText && collapsedItem === "todo" ? {
-    settings: { style: settings.todoIconStyle, svg: settings.customTodoIconSvg }, count: pendingTodoCount,
+  const collapsedItem = contentPreview ?? (peekedAgent ? "agent" : selection.item ?? (idleTodoCount === 0 ? "todo" : null));
+  const todoBadge = collapsedItem === "todo" ? {
+    settings: { style: settings.todoIconStyle, svg: settings.customTodoIconSvg }, count: todoIconPreview ? previewTodoCount : pendingTodoCount,
   } : null;
   const shownAgentTitle = peekedAgent?.title ?? agentTitle;
   const switchCollapsedItem = (direction: 1 | -1) => {
@@ -134,8 +135,8 @@ export function useCollapsedTodo(
     if (next !== null) setChoice(next);
   };
   const idleDisplay = idleTextDisplay(settings, {
-    itemShown: collapsedItem !== null && !(allTodosDone && collapsedItem === "todo"),
-    pendingLine: collapsedItem === "todo" && !collapsedTaskTitle && collapsedTodoCount !== null,
+    itemShown: collapsedItem !== null,
+    pendingLine: collapsedItem === "todo" && !collapsedTaskTitle && Boolean(collapsedTodoCount),
   });
   const fontScale = settings.islandFontPercent / 100;
   const content = useMemo(() => {
@@ -145,9 +146,11 @@ export function useCollapsedTodo(
       const text = round.notified ? t.todo.timeUp : formatTodoCountdown(round.durationMinutes * 60);
       return !widest || text.length > widest.length ? text : widest;
     }, null);
+    const restingTodoText = collapsedTodoCount === 0 ? t.island.allTodosDone
+      : collapsedTodoCount === null ? null : idleDisplay.pending ?? t.island.pendingTodos(collapsedTodoCount);
     const todoText = rotating && rotationTodos.length
       ? rotationTodos.reduce((widest, todo) => getCollapsedTextUnits(todo.title) > getCollapsedTextUnits(widest) ? todo.title : widest, "")
-      : collapsedTaskTitle ?? (collapsedTodoCount !== null ? idleDisplay.pending ?? t.island.pendingTodos(collapsedTodoCount) : null);
+      : collapsedTaskTitle ?? restingTodoText;
     const centerText = formatCenteredClock(new Date(2026, 0, 2, 12, 34, 56), centeredClock.settings, locale);
     const showingLyrics = collapsedItem === "lyrics" && (settings.showCollapsedText || lyricsPreview);
     const itemText = collapsedItem === "agent"
@@ -172,7 +175,7 @@ export function useCollapsedTodo(
   const collapsedIslandWidth = collapsedWidthTarget({
     manual: settings.collapsedWidth,
     range: settings.collapsedAutoWidth ? { min: settings.collapsedAutoWidthMin, max: settings.collapsedAutoWidthMax } : null,
-    content: { ...content, extraWidth: content.extraWidth + coverWidth + (todoBadge ? ARTWORK_WIDTH : 0) },
+    content: { ...content, extraWidth: content.extraWidth + coverWidth },
     preview: replacement && { ...replacement, extraWidth: replacement.extraWidth + coverWidth },
     fontScale, chrome: chrome.width, measure: chrome.measure,
     stageWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio,

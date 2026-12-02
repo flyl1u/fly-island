@@ -231,6 +231,12 @@ export function IslandCollapsedBar({
     centeredClock: !centerClock && clock,
     offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert
       && <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />,
+    todoIcon: todoBadge && !preview && !quotaAlert && !batteryAlert && (
+      <button type="button" className="island__todo-icon"
+        aria-label={todoBadge.count === 0 ? t.island.allTodosDone : t.island.pendingTodos(todoBadge.count)} onClick={() => onOpenPage("todo")}>
+        <TodoNotebookIcon settings={todoBadge.settings} count={todoBadge.count} />
+      </button>
+    ),
     weather: weatherOn && weather && clockWeather.settings.location
       ? <CollapsedWeather location={clockWeather.settings.location} reading={weather} /> : null,
     text: (
@@ -264,7 +270,6 @@ export function IslandCollapsedBar({
             {quotaAlert ? (
               <QuotaAlertPopup alert={quotaAlert} />
             ) : batteryAlert ? <BatteryAlertPopup alert={batteryAlert} /> : <>
-            {todoBadge && <TodoNotebookIcon settings={todoBadge.settings} count={todoBadge.count} />}
             {showCollapsedText && brandText !== null && collapsedItem !== "centeredClock" && (
               <span className="island__brand">{brandText}</span>
             )}
@@ -296,7 +301,7 @@ export function IslandCollapsedBar({
             {showCollapsedText && collapsedItem === "todo" && !collapsedTaskTitle && collapsedTodoCount !== null && (
               <span className="island__todo-count">
                 {showTitle && pendingText === null ? "· " : ""}
-                {pendingText ?? t.island.pendingTodos(collapsedTodoCount)}
+                {collapsedTodoCount === 0 ? t.island.allTodosDone : pendingText ?? t.island.pendingTodos(collapsedTodoCount)}
               </span>
             )}
             </>}

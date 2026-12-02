@@ -5,7 +5,7 @@ import { useTranslation } from "../../../i18n";
 import { TodoNotebookIcon } from "./TodoNotebookIcon";
 import { parseTodoSvg } from "./customTodoSvg";
 import { BUILT_IN_TODO_ICONS, MAX_TODO_SVG_BYTES, type TodoIconSettings } from "./todoIconSettings";
-import templateUrl from "./todo-icon-template.svg?url";
+import { saveTodoIconTemplate } from "../api";
 import "./TodoIconSettingsRows.css";
 
 export function TodoIconSettingsRows({ value, onChange }: { value: TodoIconSettings; onChange: (value: TodoIconSettings) => void }) {
@@ -13,7 +13,23 @@ export function TodoIconSettingsRows({ value, onChange }: { value: TodoIconSetti
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<"size" | "invalid" | null>(null);
   const [reading, setReading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savedPath, setSavedPath] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const validCustom = useMemo(() => Boolean(parseTodoSvg(value.svg)), [value.svg]);
+
+  const saveTemplate = async () => {
+    setSaving(true);
+    setSaveFailed(false);
+    setSavedPath(null);
+    try {
+      setSavedPath(await saveTodoIconTemplate(t.iconTemplate));
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const upload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
@@ -46,7 +62,7 @@ export function TodoIconSettingsRows({ value, onChange }: { value: TodoIconSetti
         ))}
       </div>
     </SettingsRow>
-    <SettingsRow title={t.iconCustom}>
+    <SettingsRow title={t.iconCustom} description={t.iconCustomStorage}>
       <div className="todo-icon-settings__actions">
         {validCustom && <button type="button" className="todo-icon-settings__option todo-icon-settings__option--custom"
           aria-pressed={value.style === "custom"} onClick={() => onChange({ ...value, style: "custom" })}>
@@ -55,9 +71,11 @@ export function TodoIconSettingsRows({ value, onChange }: { value: TodoIconSetti
         </button>}
         <input ref={fileInput} type="file" accept=".svg,image/svg+xml" hidden onChange={(event) => { void upload(event); }} />
         <SettingsLinkButton disabled={reading} onClick={() => fileInput.current?.click()}>{t.iconUpload}</SettingsLinkButton>
-        <a className="settings-link-button todo-icon-settings__template" href={templateUrl} download="fly-island-todo-icon.svg">{t.iconTemplate}</a>
+        <SettingsLinkButton disabled={saving} onClick={() => void saveTemplate()}>{t.iconTemplate}</SettingsLinkButton>
       </div>
       {error && <span className="todo-icon-settings__error" role="alert">{error === "size" ? t.iconTooLarge : t.iconInvalid}</span>}
+      {saveFailed && <span className="todo-icon-settings__error" role="alert">{t.iconTemplateFailed}</span>}
+      {savedPath && <span className="todo-icon-settings__saved" role="status">{t.iconTemplateSaved(savedPath)}</span>}
     </SettingsRow>
   </>;
 }

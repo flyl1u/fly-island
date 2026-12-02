@@ -122,8 +122,9 @@ export function IslandApp() {
   // Eye Care's break time opens the island when the screen time is up and keeps it open.
   usePluginAlerts(features, openIslandPage, collapseIsland, game.quiet);
   const collapsed = mode === "collapsed" && !isTucked;
-  const lyricsPreview = navigation.previewMode === "lyrics" && settings.musicEnabled && settings.collapsedAutoWidth
-    && !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert;
+  const previewAllowed = !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert;
+  const lyricsPreview = previewAllowed && navigation.previewMode === "lyrics" && settings.musicEnabled && settings.collapsedAutoWidth;
+  const todoIconPreview = previewAllowed && navigation.previewMode === "todoIcon";
   const { collapsedTaskTitle, collapsedTodoCount, todoBadge, collapsedItem, peekedAgent, switchCollapsedItem, collapsedIslandWidth: collapsedWidthTarget, statusFit, idleDisplay, todoRotation, collapsedTimer } =
     useCollapsedTodo(
       settings.todoEnabled ? todos : NO_TODOS,
@@ -131,7 +132,7 @@ export function IslandApp() {
       settings.todoEnabled ? settings : { ...settings, showIdleTodoCount: false },
       !collapsed || !settings.showCollapsedText || hasMessagePreview,
       agentSession?.title ?? null,
-      { lyricsPlaying: songPlaying, lyricsAvailable: Boolean(collapsedLyrics?.some((line) => line.text.trim())), lyricsPreview,
+      { lyricsPlaying: songPlaying, lyricsAvailable: Boolean(collapsedLyrics?.some((line) => line.text.trim())), lyricsPreview, todoIconPreview,
         agentActive: activeAgentSessionCount > 0 || agentVisualState === "running" || Boolean(agentStatus.others?.some((agent) => agent.phase === "running")),
         runningAgents, agentPeekAllowed: collapsed && !hasMessagePreview,
         coverWanted: Boolean(cover), timer: settings.todoEnabled ? timer : null,
@@ -282,11 +283,11 @@ export function IslandApp() {
         collapsedTodoCount={collapsedTodoCount}
         todoBadge={todoBadge}
         collapsedItem={collapsedItem}
-        onSwitchCollapsedItem={switchCollapsedItem}
+        onSwitchCollapsedItem={todoIconPreview ? undefined : switchCollapsedItem}
         collapsedLyrics={collapsedLyrics}
         lyricsPreview={lyricsPreview}
         collapsedOrder={settings.collapsedLayout}
-        collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden,
+        collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden.filter((slot) => !todoIconPreview || slot !== "todoIcon"),
           ...(media.showWaveform ? [] : ["music" as const]),
           ...(statusFit.clock ? [] : ["clock" as const]), ...(statusFit.weather ? [] : ["weather" as const])])}
         battery={battery.collapsedSnapshot}

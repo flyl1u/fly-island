@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { PANEL_PREVIEW_STORAGE_KEY } from "../settings/storage";
+import { LOCAL_PANEL_PREVIEW_EVENT, PANEL_PREVIEW_STORAGE_KEY } from "../settings/storage";
 import { parsePanelPreview, PREVIEW_IDLE_MS } from "../settings/panelPreview";
 import { listenIslandHover } from "./api";
 import { previewTarget, shouldRestorePreview, type PreviewSnapshot } from "./panelPreviewPlan";
@@ -39,9 +39,8 @@ export function usePanelPreview(options: PreviewOptions) {
 
   useEffect(() => {
     const takeOver = () => finish(false);
-    const showPreview = (event: StorageEvent) => {
-      if (event.key !== PANEL_PREVIEW_STORAGE_KEY) return;
-      const request = parsePanelPreview(event.newValue);
+    const showPreview = (stored: string | null) => {
+      const request = parsePanelPreview(stored);
       const { navigation, quiet, hasMessagePreview } = latest.current;
       if (!request || quiet || hasMessagePreview) return;
       // Preserve the first state across repeated changes and changes of preview mode.
@@ -56,11 +55,19 @@ export function usePanelPreview(options: PreviewOptions) {
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => finish(true), PREVIEW_IDLE_MS);
     };
-    window.addEventListener("storage", showPreview);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === PANEL_PREVIEW_STORAGE_KEY) showPreview(event.newValue);
+    };
+    const onLocal = (event: Event) => {
+      if (event instanceof CustomEvent && typeof event.detail === "string") showPreview(event.detail);
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener(LOCAL_PANEL_PREVIEW_EVENT, onLocal);
     window.addEventListener("pointerdown", takeOver, true);
     window.addEventListener("keydown", takeOver, true);
     return () => {
-      window.removeEventListener("storage", showPreview);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(LOCAL_PANEL_PREVIEW_EVENT, onLocal);
       window.removeEventListener("pointerdown", takeOver, true);
       window.removeEventListener("keydown", takeOver, true);
       window.clearTimeout(timer.current);

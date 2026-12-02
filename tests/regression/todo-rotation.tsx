@@ -5,6 +5,8 @@ import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { IslandApp } from "../../src/windows/island/IslandApp";
+import { requestPanelPreview } from "../../src/windows/settings/storage";
+import { PREVIEW_IDLE_MS } from "../../src/windows/settings/panelPreview";
 import { DEFAULT_MEDIA_STATE } from "../../src/features/media/mediaState";
 import { getLocalDateString } from "../../src/utils/date";
 import { ACTIVE_TODOS_STORAGE_KEY, TODO_TIMERS_STORAGE_KEY } from "../../src/features/todos/storage";
@@ -99,7 +101,7 @@ const waitForTask = async (id: string) => {
 try {
   await mount();
   check(ids().join() === "t1" && timers()[0]?.endsAt === legacy.endsAt && pill() === "04:00", "legacy active ID and timer migrate without resetting the deadline");
-  check(document.querySelector('.island__summary-row svg[data-todo-icon="G"]'), "the default G notebook accompanies the running todo");
+  check(document.querySelector('.island__todo-icon svg[data-todo-icon="G"]'), "the default G notebook accompanies the running todo");
   await click(".island__open-button");
   await start("t2");
   await start("t3");
@@ -169,7 +171,8 @@ try {
   await click('.todo-list [data-todo-id="t2"] .todo-check');
   check(!ids().includes("t2") && !timers().some(timer => timer.todoId === "t2"), "completion removes only that task from rotation and timers");
   await settings({ todoIconStyle: "custom", customTodoIconSvg: customTodoSvg });
-  const badge = () => decodeURIComponent(document.querySelector<HTMLImageElement>(".island__summary-row img.todo-notebook-icon")?.src ?? "");
+  const icon = () => document.querySelector(".island__todo-icon");
+  const badge = () => decodeURIComponent(icon()?.querySelector("img")?.src ?? "");
   check(badge().includes(">3</text>"), "the uploaded notebook shows the live count, including todos that have not started");
   await click('.todo-list [data-todo-id="t3"] .todo-delete');
   check(ids().join() === "t1" && timers().length === 1, "deleting a running task removes its own round");
@@ -213,7 +216,19 @@ try {
   await click('.todo-list [data-todo-id="t1"] .todo-check');
   await click('.todo-list [data-todo-id="t4"] .todo-check');
   await click(".island__collapse-target");
-  check(badge().includes(">✓</text>") && !document.querySelector(".island__todo-count"), "finishing every todo leaves a check on the collapsed island");
+  const completionText = () => document.querySelector(".island__todo-count")?.textContent;
+  check(badge().includes(">✓</text>") && completionText() === "All todos complete", "finishing every todo shows a check and an all-complete message");
+  await settings({ collapsedLayout: ["pulse", "text", "todoIcon"] });
+  check(document.querySelector(".island__text-slot")?.nextElementSibling?.contains(icon()), "the running island follows the todo icon's new slot position");
+  await settings({ collapsedHidden: ["todoIcon"] });
+  await wait(250);
+  check(!icon() && completionText() === "All todos complete", "hiding the notebook leaves the completion message visible");
+  await click(".island__quiet-button");
+  check(document.querySelector(".island--tucked"), "the island is tucked before the style preview");
+  await act(async () => requestPanelPreview("todoIcon", { local: true }));
+  check(!document.querySelector(".island--tucked") && badge().includes(">✓</text>"), "the actual island reveals itself to preview the chosen SVG");
+  await wait(PREVIEW_IDLE_MS + 250);
+  check(document.querySelector(".island--tucked") && !icon(), "after preview the island returns to its tucked state and honors the hidden slot");
   await settings({ todoEnabled: false });
   await wait(750);
   check(!badge(), "disabling Todos removes its notebook");
