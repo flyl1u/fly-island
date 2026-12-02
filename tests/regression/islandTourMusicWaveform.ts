@@ -10,8 +10,9 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   check: (condition: unknown, message: string) => void;
   setMedia: (value: TourMedia) => void;
 }) {
-  const switchForWaveform = () => [...document.querySelectorAll<HTMLLabelElement>(".settings-row label")]
-    .find((label) => label.textContent === "仅播放时显示波形")?.control as HTMLInputElement | undefined;
+  const switchByTitle = (title: string) => [...document.querySelectorAll<HTMLLabelElement>(".settings-row label")]
+    .find((label) => label.textContent === title)?.control as HTMLInputElement | undefined;
+  const switchForWaveform = () => switchByTitle("仅播放时显示波形");
   const waveform = () => document.querySelector(".music-wave-button");
   const setPlayback = async (value: TourMedia) => {
     await act(async () => {
@@ -27,15 +28,18 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   await click(".island__open-button");
   await click(".island-settings-button");
   await click(".settings-sidebar__item[data-category='music']");
-  check(!switchForWaveform(), "没有播放器播放时隐藏波形设置");
-  await setPlayback("playing");
   const toggle = switchForWaveform();
-  check(toggle?.checked === false, "播放时出现波形设置，默认关闭");
+  check(toggle?.checked === false, "没有播放器播放时波形设置仍然可见，默认关闭");
   await act(async () => toggle!.click());
+  check(switchForWaveform()?.checked, "无播放会话时可直接切换并保存波形设置");
+  await act(async () => switchByTitle("启用音乐控制")!.click());
+  check(!switchForWaveform(), "关闭音乐模块时隐藏波形设置");
+  await act(async () => switchByTitle("启用音乐控制")!.click());
+  check(switchForWaveform()?.checked, "重新开启音乐模块时恢复波形设置及已保存状态");
   await setPlayback("paused");
-  check(!switchForWaveform(), "暂停时波形设置消失");
+  check(switchForWaveform()?.checked, "暂停时波形设置保持可见");
   await setPlayback("playing");
-  check(switchForWaveform()?.checked, "继续播放时恢复已保存的开关状态");
+  check(switchForWaveform()?.checked, "播放时波形设置保持已保存状态");
   await click(".island__collapse-target");
   check(waveform(), "开关打开后，当前播放时显示波形");
   await setPlayback("paused");

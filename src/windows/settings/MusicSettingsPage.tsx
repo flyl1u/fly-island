@@ -7,6 +7,7 @@ import { useTranslation } from "../../i18n";
 import { ModuleSwitchSection } from "./ModuleSwitchSection";
 import { MediaCompatibilitySection } from "../../features/media/MediaCompatibilitySection";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
+import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { MusicShortcutRows } from "../../features/media/MusicShortcutRows";
 import { useMusicShortcuts } from "../../features/media/useMusicShortcuts";
 import { useClipboardSettings } from "../../features/clipboard/useClipboardSettings";
@@ -34,11 +35,17 @@ export function MusicSettingsPage({
         label={t.settings.modules.music}
         checked={settings.musicEnabled}
         onChange={(musicEnabled) => onSettingsChange({ ...settings, musicEnabled })}
-      />
-      {settings.musicEnabled && <MusicSourcePrioritySection
-        waveformPlayingOnly={settings.musicWaveformPlayingOnly}
-        onWaveformPlayingOnlyChange={(musicWaveformPlayingOnly) => onSettingsChange({ ...settings, musicWaveformPlayingOnly })}
-      />}
+      >
+        {settings.musicEnabled && (
+          <SettingsToggleRow
+            indent
+            title={t.settings.musicSources.waveformPlayingOnly}
+            checked={settings.musicWaveformPlayingOnly}
+            onChange={(musicWaveformPlayingOnly) => onSettingsChange({ ...settings, musicWaveformPlayingOnly })}
+          />
+        )}
+      </ModuleSwitchSection>
+      {settings.musicEnabled && <MusicSourcePrioritySection />}
       {settings.musicEnabled && <SettingsGroup title={t.settings.categories.shortcuts} footer={t.settings.shortcuts.globalHint}>
         <MusicShortcutRows shortcuts={shortcuts} onChange={updateShortcuts} takenBy={(shortcut, action) => findShortcutOwner(shortcut, owners, `music-${action}`)} />
       </SettingsGroup>}

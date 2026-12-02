@@ -4,10 +4,8 @@ import { ReorderList } from "../../components/reorder/ReorderList";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import { SettingsRow } from "../../components/settings/SettingsRow";
-import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
 import { getMediaState, listenMediaSessionChanged, type MediaState } from "./api";
-import { hasPlayingMediaSession } from "./mediaState";
 import { useMusicSourcePriority } from "./useMusicSourcePriority";
 import "./MusicSourcePrioritySection.css";
 
@@ -63,10 +61,7 @@ function useLiveMediaSessions() {
  * (useMediaState). Players join the list the first time they are seen; the order is kept in
  * `fly-island-music-sources`, as before Settings were slimmed down.
  */
-export function MusicSourcePrioritySection({ waveformPlayingOnly, onWaveformPlayingOnlyChange }: {
-  waveformPlayingOnly: boolean;
-  onWaveformPlayingOnlyChange: (checked: boolean) => void;
-}) {
+export function MusicSourcePrioritySection() {
   const text = useTranslation().settings.musicSources;
   const live = useLiveMediaSessions();
   const { musicSourcePriority, archivedMusicSources, setMusicSourceOrder, archiveMusicSource, restoreMusicSource } = useMusicSourcePriority(live);
@@ -85,9 +80,6 @@ export function MusicSourcePrioritySection({ waveformPlayingOnly, onWaveformPlay
         </>
       )}
     >
-      {hasPlayingMediaSession(live, archivedMusicSources) && (
-        <SettingsToggleRow title={text.waveformPlayingOnly} checked={waveformPlayingOnly} onChange={onWaveformPlayingOnlyChange} />
-      )}
       {musicSourcePriority.length === 0 ? (
         <p className="music-sources__empty">{text.empty}</p>
       ) : (
