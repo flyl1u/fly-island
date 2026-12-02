@@ -3,7 +3,7 @@ import { inkOn } from "../../utils/color";
 import { cornerShapeCss } from "./cornerShape";
 import { shapedSettings } from "./islandShape";
 import { localIslandFontStyle } from "./localFont";
-import { glassTintAlpha, hexToRgba, isGlass, MAX_EXPANDED_SCALE } from "./settings";
+import { glassBackdropTintAlpha, hexToRgba, isGlass, MAX_EXPANDED_SCALE } from "./settings";
 import type { IslandSettings } from "./types";
 import { resolveSchemeColors, type ResolvedScheme } from "./theme";
 
@@ -15,7 +15,7 @@ export function islandPreviewStyle(settings: IslandSettings, scheme: ResolvedSch
   const style = {
     ...localIslandFontStyle(settings),
     "--preview-fill": hexToRgba(colors.islandBackgroundColor,
-      settings.opacity / 100 * (glass ? glassTintAlpha(settings.material, settings.glassIntensity) : 1)),
+      glass ? glassBackdropTintAlpha(settings.material, settings.glassIntensity, settings.opacity) : settings.opacity / 100),
     "--preview-glass": settings.glassIntensity / 100,
     "--preview-radius-px": settings.islandCornerRadius,
     "--preview-radius-collapsed-px": shaped.collapsedCornerRadius,

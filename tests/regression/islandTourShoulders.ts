@@ -37,7 +37,7 @@ function installPixelSamples(fault: boolean) {
     .island { box-shadow: none !important }
     .island__glass-shadow, .island__collapsed { visibility: hidden }
     .island__expanded { opacity: 0 !important }
-    .island, .island__surface { transition-property: none !important }
+    .island, .island__surface, .island__glass-backdrop { transition-property: none !important }
   `);
   const island = select(".island");
   const surface = select(".island__surface");

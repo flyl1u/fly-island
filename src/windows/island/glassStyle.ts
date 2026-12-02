@@ -13,14 +13,13 @@ import type { IslandSettings } from "../../features/appearance/types";
  */
 export function getGlassStyle(settings: IslandSettings, colors: ColorPalette) {
   const strength = settings.glassIntensity / 100;
-  const opacity = settings.opacity / 100;
   const liquid = settings.material === "liquidGlass";
-  const tint = hexToRgba(colors.islandBackgroundColor, opacity * glassTintAlpha(settings.material, settings.glassIntensity));
+  const tint = hexToRgba(colors.islandBackgroundColor, glassTintAlpha(settings.material, settings.glassIntensity, settings.opacity));
   return {
     "--glass-intensity": strength,
     "--glass-tint-color": tint,
     "--glass-collapsed-tint-color": tint,
-    "--glass-backdrop-tint-color": hexToRgba(colors.islandBackgroundColor, opacity * glassBackdropTintAlpha(settings.material, settings.glassIntensity)),
+    "--glass-backdrop-tint-color": hexToRgba(colors.islandBackgroundColor, glassBackdropTintAlpha(settings.material, settings.glassIntensity, settings.opacity)),
     "--glass-shadow-alpha": 0.14 + strength * 0.1,
     "--glass-sheen-alpha": liquid ? 0.06 + strength * 0.1 : 0.05,
     "--glass-border-alpha": liquid ? 0.22 + strength * 0.3 : 0.14 + strength * 0.08,

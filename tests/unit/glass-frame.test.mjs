@@ -53,3 +53,42 @@ test("the backdrop brightness follows what is behind the island, weighted to its
   // Half white, half black: brighter than the plain average, since text must read over the white.
   assert.ok(backdropLuma(frame((x) => (x < 20 ? 255 : 0))) > 0.5);
 });
+
+test("glass fallback tint blocks sharp desktop at 100% opacity while live backdrop keeps glass clarity", async () => {
+  const { glassTintAlpha, glassBackdropTintAlpha } = await import("../../src/features/appearance/settings.ts");
+  const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} !== ${expected}`);
+
+  // Without live blurred backdrop: 100% opacity stays nearly opaque for both materials at all strengths.
+  for (const strength of [0, 72, 100]) {
+    const liquid100 = glassTintAlpha("liquidGlass", strength, 100);
+    const frosted100 = glassTintAlpha("frostedGlass", strength, 100);
+    assert.ok(liquid100 >= 0.95 && liquid100 <= 1, `liquid fallback at 100% / ${strength}: ${liquid100}`);
+    assert.ok(frosted100 >= 0.97 && frosted100 <= 1, `frosted fallback at 100% / ${strength}: ${frosted100}`);
+    assert.ok(frosted100 > liquid100);
+    near(glassTintAlpha("liquidGlass", strength, 50), liquid100 * 0.5);
+    near(glassTintAlpha("frostedGlass", strength, 50), frosted100 * 0.5);
+  }
+  near(glassTintAlpha("liquidGlass", 0, 100), 0.98);
+  near(glassTintAlpha("liquidGlass", 72, 100), 0.9656);
+  near(glassTintAlpha("liquidGlass", 100, 100), 0.96);
+  near(glassTintAlpha("frostedGlass", 0, 100), 0.99);
+  near(glassTintAlpha("frostedGlass", 72, 100), 0.9828);
+  near(glassTintAlpha("frostedGlass", 100, 100), 0.98);
+
+  // With live blurred backdrop: preserves glass look at 100% opacity and scales linearly with opacity.
+  for (const strength of [0, 72, 100]) {
+    const liquid100 = glassBackdropTintAlpha("liquidGlass", strength, 100);
+    const frosted100 = glassBackdropTintAlpha("frostedGlass", strength, 100);
+    assert.ok(frosted100 > liquid100);
+    assert.ok(liquid100 < glassTintAlpha("liquidGlass", strength, 100));
+    assert.ok(frosted100 < glassTintAlpha("frostedGlass", strength, 100));
+    near(glassBackdropTintAlpha("liquidGlass", strength, 50), liquid100 * 0.5);
+    near(glassBackdropTintAlpha("frostedGlass", strength, 50), frosted100 * 0.5);
+  }
+  near(glassBackdropTintAlpha("liquidGlass", 0, 100), 0.6);
+  near(glassBackdropTintAlpha("liquidGlass", 72, 100), 0.204);
+  near(glassBackdropTintAlpha("liquidGlass", 100, 100), 0.05);
+  near(glassBackdropTintAlpha("frostedGlass", 0, 100), 0.85);
+  near(glassBackdropTintAlpha("frostedGlass", 72, 100), 0.49);
+  near(glassBackdropTintAlpha("frostedGlass", 100, 100), 0.35);
+});

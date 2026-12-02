@@ -91,10 +91,6 @@
  * and the grain lie over it in the same still box.
  */
 .island__glass-backdrop {
-  display: none;
-}
-
-:root[data-glass-backdrop] .island__glass-backdrop {
   position: absolute;
   top: var(--glass-frame-y, 0px);
   left: calc(50% - 50vw + var(--glass-frame-x, 0px));
@@ -102,6 +98,19 @@
   width: var(--glass-frame-width, 100vw);
   height: var(--glass-frame-height, 100vh);
   pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 160ms ease-out,
+    visibility 0s linear 160ms;
+}
+
+:root[data-glass-backdrop] .island__glass-backdrop {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 160ms ease-out,
+    visibility 0s linear 0s;
 }
 
 /* Its own layer while the island opens or closes (data-moving, useMotionLayer.ts): inside the
@@ -335,7 +344,7 @@
  * and the top edge a little brighter. No pointer light or streak: frosted glass does not shine.
  */
 .island.island--material-frostedGlass {
-  --glass-backdrop-wash: rgba(255, 255, 255, calc(0.06 + var(--is-light) * 0.16));
+  --glass-backdrop-wash: rgba(255, 255, 255, calc((0.06 + var(--is-light) * 0.16) * var(--island-fill-alpha, 1)));
   --island-material-fill:
     linear-gradient(180deg, rgba(255, 255, 255, var(--glass-sheen-alpha)), transparent 60%),
     linear-gradient(var(--glass-backdrop-wash), var(--glass-backdrop-wash)),

@@ -37,7 +37,9 @@ export function checkMaterial(check: (condition: unknown, message: string) => vo
     `岛屿和页面都标上了质感（${material}）`);
   check(document.querySelector(".island__glass") && style.backdropFilter === "none", "玻璃亮边保留独立的 CSS 层");
   const alpha = Number((tourMaterialBackground(island).match(/[\d.]+/g) ?? [])[3] ?? 1);
-  check(material === "liquidGlass" ? alpha < 0.5 : alpha >= 0.6, `玻璃底色的不透明度合适（${alpha.toFixed(2)}）`);
+  check(alpha >= 0.95, `无实时模糊背景时，满不透明度玻璃底色接近不透明以免透出锐利桌面（${alpha.toFixed(2)}）`);
+  const backdropAlpha = Number((style.getPropertyValue("--glass-backdrop-tint-color").match(/[\d.]+/g) ?? [])[3] ?? 1);
+  check(material === "liquidGlass" ? backdropAlpha < 0.5 : backdropAlpha >= 0.35, `实时模糊背景上的玻璃色调合适（${backdropAlpha.toFixed(2)}）`);
   const materialLayer = island.querySelector(".island__material")!;
   const glassLayer = island.querySelector(".island__glass")!;
   if (getComputedStyle(materialLayer).clipPath === "none") {

@@ -16,20 +16,27 @@ export function isGlass(material: Material) {
 }
 
 /**
- * How opaque a glass's tint is at full island opacity: liquid glass is nearly clear (clearer as the
- * strength rises), frosted glass mostly hides what is behind it. Drawn by the island and its preview.
+ * How opaque a glass's fallback tint is when no live blurred backdrop covers the pane (e.g.
+ * capture paused/failed or a freshly grown region before the next frame arrives). At 100% opacity
+ * it stays nearly opaque so sharp desktop content cannot bleed through, even at full glass
+ * strength; lowering opacity scales it proportionally.
  */
-export function glassTintAlpha(material: Material, glassIntensity: number) {
-  const strength = glassIntensity / 100;
-  return material === "liquidGlass" ? 0.75 - strength * 0.55 : 0.97 - strength * 0.25;
+export function glassTintAlpha(material: Material, glassIntensity: number, opacity = 100) {
+  const strength = Math.min(100, Math.max(0, glassIntensity)) / 100;
+  const scale = Math.min(100, Math.max(0, opacity)) / 100;
+  const base = material === "liquidGlass" ? 0.98 - strength * 0.02 : 0.99 - strength * 0.01;
+  return base * scale;
 }
 /**
- * The tint over the live blurred backdrop (island/glass_capture.rs). Lighter than glassTintAlpha, which
- * has to hide a sharp desktop: what is behind now shows only as soft colour. Frosted stays milkier.
+ * The tint over the live blurred backdrop (island/glass_capture.rs). Lighter than glassTintAlpha,
+ * because the canvas underneath is already blurred and opaque: what is behind shows only as soft
+ * colour. Lowering opacity scales this tint proportionally; frosted stays milkier than liquid.
  */
-export function glassBackdropTintAlpha(material: Material, glassIntensity: number) {
-  const strength = glassIntensity / 100;
-  return material === "liquidGlass" ? 0.6 - strength * 0.55 : 0.85 - strength * 0.5;
+export function glassBackdropTintAlpha(material: Material, glassIntensity: number, opacity = 100) {
+  const strength = Math.min(100, Math.max(0, glassIntensity)) / 100;
+  const scale = Math.min(100, Math.max(0, opacity)) / 100;
+  const base = material === "liquidGlass" ? 0.6 - strength * 0.55 : 0.85 - strength * 0.5;
+  return base * scale;
 }
 /**
  * The blur the live backdrop is drawn with. Liquid glass is a clear pane, so it takes three quarters
