@@ -22,7 +22,8 @@ use super::sessions::{
     codex_originator, codex_user_prompt, parse_claude_tail, parse_codex_meta, parse_codex_tail_with_state, record_cwd,
     session_phase, AgentSessionSummary, SessionTail, TurnState,
 };
-use super::snapshot::{current_unix_millis, system_time_to_unix_millis};
+use super::session_files::recent_session_files;
+use super::snapshot::current_unix_millis;
 use super::title::{codex_thread_name, folder_title, user_prompt_in_record};
 
 /// Sessions untouched for longer are left out of the list.
@@ -153,61 +154,6 @@ fn left_claude_registry(
         && !live
             .get_or_insert_with(|| running_sessions(home_dir).into_keys().collect())
             .contains(&summary.session_id)
-}
-
-type SessionFile = (&'static str, PathBuf, i64);
-
-fn recent_session_files(home_dir: &Path, now: i64, window_ms: i64) -> Vec<SessionFile> {
-    let mut files = Vec::new();
-    let mut push_recent = |provider: &'static str, path: PathBuf| {
-        let modified = fs::metadata(&path)
-            .ok()
-            .filter(|metadata| metadata.is_file())
-            .and_then(|metadata| metadata.modified().ok())
-            .and_then(system_time_to_unix_millis);
-        if let Some(modified) = modified.filter(|modified| now - modified <= window_ms) {
-            files.push((provider, path, modified));
-        }
-    };
-
-    // ~/.claude/projects/<project>/<session>.jsonl; subagent transcripts live in subfolders.
-    for project in read_dir_paths(&home_dir.join(".claude").join("projects")) {
-        for path in read_dir_paths(&project) {
-            if path
-                .extension()
-                .is_some_and(|extension| extension == "jsonl")
-            {
-                push_recent("claudeCode", path);
-            }
-        }
-    }
-
-    // Rollouts stay in the date directory where the thread started, even when resumed days
-    // later. Filter by each file's mtime, never the directory's date.
-    let mut days = Vec::new();
-    for year in read_dir_paths(&home_dir.join(".codex").join("sessions")) {
-        for month in read_dir_paths(&year) {
-            days.extend(read_dir_paths(&month));
-        }
-    }
-    days.sort();
-    for day in days.iter().rev() {
-        for path in read_dir_paths(day) {
-            if path
-                .extension()
-                .is_some_and(|extension| extension == "jsonl")
-            {
-                push_recent("codex", path);
-            }
-        }
-    }
-    files
-}
-
-fn read_dir_paths(dir: &Path) -> Vec<PathBuf> {
-    fs::read_dir(dir)
-        .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
-        .unwrap_or_default()
 }
 
 struct CachedSession {
