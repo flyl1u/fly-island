@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   collapsedAutoWidth: true,
   collapsedAutoWidthMin: 280,
   collapsedAutoWidthMax: 340,
+  collapsedLyricsWidth: null,
   collapsedWidth: COLLAPSED_WIDTH.default,
   collapsedHeight: COLLAPSED_HEIGHT.default,
   collapsedPadding: COLLAPSED_PADDING.default,

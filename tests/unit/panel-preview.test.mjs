@@ -20,7 +20,7 @@ test("appearance controls preview their affected shape, with no requests for unc
 });
 
 test("old and new preview messages only count while fresh", () => {
-  for (const mode of ["expanded", "collapsed", "tucked"]) {
+  for (const mode of ["expanded", "collapsed", "tucked", "lyrics"]) {
     for (const age of [0, 1, 1999]) {
       assert.equal(parsePanelPreview(JSON.stringify({ mode, requestedAt: 10000 - age }), 10000), mode);
     }
@@ -35,7 +35,7 @@ test("old and new preview messages only count while fresh", () => {
 });
 
 test("preview target never changes the saved page or mutates the starting state", () => {
-  for (const mode of ["expanded", "collapsed", "tucked"]) {
+  for (const mode of ["expanded", "collapsed", "tucked", "lyrics"]) {
     const target = previewTarget(mode, original);
     assert.equal(target.page, "todo");
     assert.equal(target.mode, mode === "expanded" ? "expanded" : "collapsed");

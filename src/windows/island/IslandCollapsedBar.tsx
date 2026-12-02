@@ -70,6 +70,7 @@ type IslandCollapsedBarProps = {
   /** Which of the agent, the lyric line and a todo the text shows (Settings → Appearance), if any. */
   collapsedItem: CollapsedItem | null;
   collapsedLyrics?: LyricLine[] | null;
+  lyricPreviewText?: string;
   /** Where the text and each status icon sit, left to right (Settings → Appearance). */
   collapsedLayout: readonly CollapsedSlot[];
   battery?: BatterySnapshot | null;
@@ -128,6 +129,7 @@ export function IslandCollapsedBar({
   todoBadge,
   collapsedItem,
   collapsedLyrics = null,
+  lyricPreviewText,
   collapsedLayout,
   battery,
   batteryEstimate,
@@ -278,7 +280,7 @@ export function IslandCollapsedBar({
               </span>
             )}
             {showCollapsedText && collapsedItem === "lyrics" && (
-              <CollapsedLyric mediaState={mediaState} lyricsSettings={lyricsSettings} lines={collapsedLyrics} active={!isExpanded} />
+              <CollapsedLyric mediaState={mediaState} lyricsSettings={lyricsSettings} lines={collapsedLyrics} active={!isExpanded} previewText={lyricPreviewText} />
             )}
             {showCollapsedText && collapsedItem === "todo" && collapsedTaskTitle && (todoTimer && !todoRotation ? (
               <span className={`island__active-task island__active-task--timed${isTodoTimerEndingSoon(todoTimer) ? " island__active-task--ending" : ""}`} key={collapsedTaskTitle}>

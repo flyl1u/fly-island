@@ -3,6 +3,7 @@ import test from "node:test";
 import { collapsedChromeWidth, collapsedTextWidth, collapsedWidthTarget } from "../../src/windows/island/collapsedWidth.ts";
 import { AUTO_WIDTH_DEFAULT } from "../../src/windows/island/layout.ts";
 import { getNoticeSize } from "../../src/windows/island/noticeLayout.ts";
+import { normalizeSettings } from "../../src/features/appearance/settings.ts";
 
 // The reported island: side space 15, the status light (23 wide, -7 each side), the waveform
 // button and the weather, with the bar's 8px gaps. The clock is about as wide as measured here.
@@ -86,7 +87,7 @@ test("the side space, extras and an inline update dot add exactly their own widt
   assert.equal(collapsedChromeWidth({ status: [], gap: 8, padding: 36, textExtras: 15 }), 51);
 });
 
-test("measured text wins over the estimate, except for the lyric line's fixed room", () => {
+test("measured text wins over the estimate", () => {
   const measure = (text, role) => text.length * (role === "brand" ? 10 : 5);
   assert.equal(collapsedTextWidth({ text: "abcd", extraWidth: 0 }, 1, measure), 20);
   // The title text, the spacing, then "· " and the current item.
@@ -96,6 +97,25 @@ test("measured text wins over the estimate, except for the lyric line's fixed ro
   assert.equal(collapsedTextWidth({ text: "阅读", extraWidth: 0 }, 1, () => 0), 26);
   const lyric = { text: "♪".repeat(24), extraWidth: 0, fixedText: true };
   assert.equal(collapsedTextWidth(lyric, 1, measure), collapsedTextWidth(lyric, 1));
+});
+
+test("lyrics use the chosen island width within the adaptive range", () => {
+  const range = { min: 180, max: 480 };
+  const content = { text: "字".repeat(100), extraWidth: 30, preferredWidth: 320 };
+  assert.equal(width({ range, content }), 320);
+  assert.equal(width({ range, content: { ...content, text: "短", preferredWidth: 220 } }), 220);
+  assert.equal(width({ range, content: { ...content, preferredWidth: 160 } }), 180);
+  assert.equal(width({ range, content: { ...content, preferredWidth: 600 } }), 480);
+  const preview = { text: "Hi", extraWidth: 30 };
+  assert.equal(width({ range, content, preview }), width({ range, preview }));
+  assert.equal(width({ range: null, content }), 340);
+});
+
+test("lyric width is stored as logical pixels and kept when the adaptive range changes", () => {
+  assert.equal(normalizeSettings({}).collapsedLyricsWidth, null);
+  assert.equal(normalizeSettings({ collapsedLyricsWidth: 399.8, collapsedAutoWidthMax: 300 }).collapsedLyricsWidth, 400);
+  assert.equal(normalizeSettings({ collapsedLyricsWidth: Number.NaN }).collapsedLyricsWidth, null);
+  assert.equal(normalizeSettings({ collapsedLyricsWidth: 900 }).collapsedLyricsWidth, 720);
 });
 
 test("a collapsed message replaces the underlying summary as the automatic width target", () => {

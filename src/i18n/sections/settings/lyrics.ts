@@ -7,6 +7,11 @@ export type SettingsLyricsText = {
   chineseHint: string;
   wordFill: string;
   marquee: string;
+  width: string;
+  widthHint: string;
+  widthDefault: string;
+  widthOpenWindow: string;
+  widthSample: string;
   lxPort: string;
   lxPortHint: string;
   appleMusic: string;
@@ -26,6 +31,11 @@ export type SettingsLyricsText = {
 export const zhCN: SettingsLyricsText = {
   wordFill: "逐字歌词填充",
   marquee: "歌词过长时滚动显示",
+  width: "歌词显示时的岛屿宽度",
+  widthHint: "在独立设置窗口中拖动时，屏幕顶部的小岛会实时调整。宽度受外观中的自适应范围限制。",
+  widthDefault: "默认",
+  widthOpenWindow: "在独立窗口中调节",
+  widthSample: "让旋律沿着夜色慢慢流淌",
   lxPort: "LX Music 本地接口端口",
   lxPortHint: "LX Music（落雪音乐）播放时，直接读取它本机开放接口里的歌词和翻译，不需要在线查找，也不发送任何数据。端口在 LX 的「设置 → 开放 API」里查看，默认 23330。",
   title: "歌词",
@@ -51,6 +61,11 @@ export const zhCN: SettingsLyricsText = {
 export const en: SettingsLyricsText = {
   wordFill: "Word-by-word lyric fill",
   marquee: "Scroll lyrics that don't fit",
+  width: "Island width for lyrics",
+  widthHint: "Drag in the separate settings window to resize the island at the top of your screen within the adaptive range set in Appearance.",
+  widthDefault: "Default",
+  widthOpenWindow: "Adjust in a separate window",
+  widthSample: "Let the melody drift through the night",
   lxPort: "LX Music local API port",
   lxPortHint: "When LX Music plays, its own local open-api serves the lyrics and translation it displays — no online lookup and nothing sent. The port is in LX Music's Settings → Open API; the default is 23330.",
   title: "Lyrics",

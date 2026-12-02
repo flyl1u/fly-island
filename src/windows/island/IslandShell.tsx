@@ -83,6 +83,7 @@ type IslandShellProps = {
   /** Scrolling over the collapsed island: the next (1) or previous (-1) item for its text. */
   onSwitchCollapsedItem?: (direction: 1 | -1) => void;
   collapsedLyrics?: import("../../features/media/lyrics/lrc").LyricLine[] | null;
+  lyricsPreview?: boolean;
   collapsedLayout: readonly CollapsedSlot[];
   battery?: BatterySnapshot | null;
   batteryEstimate?: BatteryPowerEstimate | null;
@@ -174,6 +175,7 @@ export function IslandShell({
   collapsedItem,
   onSwitchCollapsedItem,
   collapsedLyrics,
+  lyricsPreview,
   collapsedLayout,
   battery,
   batteryEstimate,
@@ -218,7 +220,7 @@ export function IslandShell({
   const { handleGlassPointerMove, resetGlassPointer } = useGlassPointer(isLiquidGlass);
   const isPreparing = useIslandPreparing(isExpanded);
   const islandRef = useRef<HTMLElement>(null);
-  const wheelSwitches = !isExpanded && !isTucked && !preview && !quotaAlert && !batteryAlert;
+  const wheelSwitches = !isExpanded && !isTucked && !preview && !quotaAlert && !batteryAlert && !lyricsPreview;
   useCollapsedWheelSwitch(islandRef, wheelSwitches ? onSwitchCollapsedItem ?? null : null);
   const tuckMorphClass = useTuckMorph(isTucked, tuckStyle);
   const contentRef = usePageFadeIn<HTMLDivElement>(page, mode);
@@ -241,9 +243,7 @@ export function IslandShell({
     showTitle ? "" : "island--title-hidden",
     notice && !isExpanded ? "island--notice" : "",
     widthMoving && !isExpanded ? "island--width-motion" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  ].filter(Boolean).join(" ");
   let collapsedLabel = t.island.appName;
   if (showCollapsedText && collapsedItem === "todo") {
     if (todoTimer) collapsedLabel = t.todo.actionOnTask(todoTimer.notified ? t.todo.timeUp : t.todo.countdown, collapsedTaskTitle ?? "");
@@ -254,7 +254,6 @@ export function IslandShell({
   } else if (showCollapsedText && collapsedItem === "lyrics") {
     collapsedLabel = t.island.collapsedLyricsLabel;
   }
-
   return (
     <section
       ref={islandRef}
@@ -337,6 +336,7 @@ export function IslandShell({
             todoBadge={todoBadge}
             collapsedItem={collapsedItem}
             collapsedLyrics={collapsedLyrics}
+            lyricPreviewText={lyricsPreview ? t.settings.lyrics.widthSample : undefined}
             collapsedLayout={collapsedLayout}
             battery={battery}
             batteryEstimate={batteryEstimate}

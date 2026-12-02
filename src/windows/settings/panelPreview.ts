@@ -1,4 +1,4 @@
-export type PanelPreviewMode = "expanded" | "collapsed" | "tucked";
+export type PanelPreviewMode = "expanded" | "collapsed" | "tucked" | "lyrics";
 
 const REQUEST_MAX_AGE_MS = 2_000;
 export const PREVIEW_IDLE_MS = 2_500;
@@ -11,7 +11,7 @@ export function parsePanelPreview(stored: string | null, now = Date.now()): Pane
     if (!request || typeof request.requestedAt !== "number" || !Number.isFinite(request.requestedAt)) return null;
     const age = now - request.requestedAt;
     return age >= 0 && age < REQUEST_MAX_AGE_MS
-      && (request.mode === "expanded" || request.mode === "collapsed" || request.mode === "tucked")
+      && (request.mode === "expanded" || request.mode === "collapsed" || request.mode === "tucked" || request.mode === "lyrics")
       ? request.mode : null;
   } catch {
     return null;

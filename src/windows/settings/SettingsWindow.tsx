@@ -11,7 +11,7 @@ import { SettingsPanel } from "./SettingsPanel";
 import { useSettingsPresentation } from "./useSettingsPresentation";
 import "./SettingsWindow.css";
 
-/** The standalone settings window, used when General → Separate settings window is on. */
+/** The standalone settings window can open from the island or by preference. */
 export function SettingsWindow() {
   const t = useTranslation();
   const [settings, setSettings] = useIslandSettings();
@@ -79,6 +79,7 @@ export function SettingsWindow() {
         qqNotifications={qqNotifications}
         wechatReminders={wechatReminders}
         detached={detached}
+        standalone
         onDetachedChange={(value) => void changePresentation(value)}
       />
     </main>

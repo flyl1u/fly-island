@@ -122,6 +122,8 @@ export function IslandApp() {
   // Eye Care's break time opens the island when the screen time is up and keeps it open.
   usePluginAlerts(features, openIslandPage, collapseIsland, game.quiet);
   const collapsed = mode === "collapsed" && !isTucked;
+  const lyricsPreview = navigation.previewMode === "lyrics" && settings.musicEnabled && settings.collapsedAutoWidth
+    && !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert;
   const { collapsedTaskTitle, collapsedTodoCount, todoBadge, collapsedItem, peekedAgent, switchCollapsedItem, collapsedIslandWidth: collapsedWidthTarget, statusFit, idleDisplay, todoRotation, collapsedTimer } =
     useCollapsedTodo(
       settings.todoEnabled ? todos : NO_TODOS,
@@ -129,7 +131,7 @@ export function IslandApp() {
       settings.todoEnabled ? settings : { ...settings, showIdleTodoCount: false },
       !collapsed || !settings.showCollapsedText || hasMessagePreview,
       agentSession?.title ?? null,
-      { lyricsPlaying: songPlaying, lyricsAvailable: Boolean(collapsedLyrics?.some((line) => line.text.trim())),
+      { lyricsPlaying: songPlaying, lyricsAvailable: Boolean(collapsedLyrics?.some((line) => line.text.trim())), lyricsPreview,
         agentActive: activeAgentSessionCount > 0 || agentVisualState === "running" || Boolean(agentStatus.others?.some((agent) => agent.phase === "running")),
         runningAgents, agentPeekAllowed: collapsed && !hasMessagePreview,
         coverWanted: Boolean(cover), timer: settings.todoEnabled ? timer : null,
@@ -140,7 +142,7 @@ export function IslandApp() {
     );
   const collapsedCover = collapsedItem === "lyrics" ? cover : null;
   const notice = useMessageNotice(preview, settings, { mode, isTucked, quiet: game.quiet, collapsedIslandWidth: collapsedWidthTarget });
-  const widthMotion = useCollapsedWidthMotion(notice.size?.width ?? collapsedWidthTarget, collapsed);
+  const widthMotion = useCollapsedWidthMotion(notice.size?.width ?? collapsedWidthTarget, collapsed, lyricsPreview);
   const collapsedIslandWidth = widthMotion.width;
   const nativeHoverRef = useIslandTucking({
     settings,
@@ -247,7 +249,7 @@ export function IslandApp() {
   );
 
   return (
-    <main className={`stage stage--font-${settings.fontFamily}`} data-tone={colors.tone} style={stageStyle}>
+    <main className={`stage stage--font-${settings.fontFamily}`} data-tone={colors.tone} data-lyrics-preview={lyricsPreview || undefined} style={stageStyle}>
       <IslandShell
         qqMail={qqMail}
         qqNotifications={qqNotifications}
@@ -273,7 +275,7 @@ export function IslandApp() {
         widthMoving={widthMotion.enabled}
         brandText={idleDisplay.brand}
         pendingText={idleDisplay.pending}
-        showCollapsedText={settings.showCollapsedText}
+        showCollapsedText={settings.showCollapsedText || lyricsPreview}
         collapsedTaskTitle={collapsedTaskTitle}
         todoRotation={todoRotation}
         todoTimer={settings.todoEnabled ? collapsedTimer : null}
@@ -282,6 +284,7 @@ export function IslandApp() {
         collapsedItem={collapsedItem}
         onSwitchCollapsedItem={switchCollapsedItem}
         collapsedLyrics={collapsedLyrics}
+        lyricsPreview={lyricsPreview}
         collapsedOrder={settings.collapsedLayout}
         collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden,
           ...(media.showWaveform ? [] : ["music" as const]),

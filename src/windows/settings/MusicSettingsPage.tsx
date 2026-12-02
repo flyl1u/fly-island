@@ -14,14 +14,18 @@ import { useClipboardSettings } from "../../features/clipboard/useClipboardSetti
 import { useTranslationSettings } from "../../features/translation/useTranslationSettings";
 import { useSettingsShortcutOwners } from "./useSettingsShortcutOwners";
 import { findShortcutOwner } from "./shortcutConflicts";
+import { requestPanelPreview } from "./storage";
+import { openStandaloneSettingsWindow } from "./api";
 
 /** Settings → Music: the module switch, which player the island follows, and where lyrics come from. */
 export function MusicSettingsPage({
   settings,
   onSettingsChange,
+  standalone,
 }: {
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
+  standalone: boolean;
 }) {
   const t = useTranslation();
   const [shortcuts, updateShortcuts] = useMusicShortcuts();
@@ -49,7 +53,11 @@ export function MusicSettingsPage({
       {settings.musicEnabled && <SettingsGroup title={t.settings.categories.shortcuts} footer={t.settings.shortcuts.globalHint}>
         <MusicShortcutRows shortcuts={shortcuts} onChange={updateShortcuts} takenBy={(shortcut, action) => findShortcutOwner(shortcut, owners, `music-${action}`)} />
       </SettingsGroup>}
-      {settings.musicEnabled && <LyricsSettingsSection settings={settings} onSettingsChange={onSettingsChange} />}
+      {settings.musicEnabled && <LyricsSettingsSection settings={settings} onSettingsChange={onSettingsChange}
+        onWidthPreview={standalone ? () => requestPanelPreview("lyrics") : undefined}
+        onOpenWidthSettings={standalone ? undefined : () => {
+          void openStandaloneSettingsWindow("music").catch((error) => console.error("Failed to open lyric width settings", error));
+        }} />}
       {settings.musicEnabled && <MediaCompatibilitySection />}
       <PluginPageGroups page="music" renderNative={() => <AppleMusicLyricsSection settings={settings} onSettingsChange={onSettingsChange} />} />
     </>

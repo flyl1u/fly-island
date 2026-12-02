@@ -32,7 +32,7 @@ type CollapsedLyricsSettings = LyricsSettings & {
 /**
  * The line being sung, for the collapsed island; the song's title and artist when it has no
  * lyrics or between lines. It wakes on its own for each line, so only this leaf re-renders while a
- * song plays; a new line replaces the last at once (the music page lets it rise in).
+ * song plays; new lyric lines slide up independently from the horizontal marquee.
  * Keep prefetching while expanded; only the visible leaf drives the line-change clock.
  */
 export function CollapsedLyric({
@@ -40,11 +40,13 @@ export function CollapsedLyric({
   lyricsSettings,
   lines: suppliedLines,
   active,
+  previewText,
 }: {
   mediaState: MediaState;
   lyricsSettings: CollapsedLyricsSettings;
   lines?: LyricLine[] | null;
   active: boolean;
+  previewText?: string;
 }) {
   const containerRef = useRef<HTMLSpanElement>(null);
   const trackRef = useRef<HTMLSpanElement>(null);
@@ -53,11 +55,12 @@ export function CollapsedLyric({
   const [songOffsetMs] = useSongOffset(lines ? songOffsetKey(mediaState) : null);
   const offsetMs = lyricsSettings.lyricsOffsetMs + songOffsetMs;
   const { index, playing } = useLyricClock(lines, mediaState, offsetMs, active);
-  const song = [mediaState.title, mediaState.artist].filter(Boolean).join(" · ");
+  const song = previewText ?? [mediaState.title, mediaState.artist].filter(Boolean).join(" · ");
   const line = lines && index >= 0 ? lines[index] : null;
   const words = lyricsSettings.lyricWordFill === true && line?.text ? line.words : undefined;
   const marqueeEnabled = lyricsSettings.lyricMarquee === true;
-  const lineKey = `${line?.text ? `line:${index}:${line.timeMs}:${line.text}` : `song:${song}`}:${marqueeEnabled}`;
+  const entryKey = line?.text ? `line:${index}:${line.timeMs}:${line.text}` : `song:${song}`;
+  const lineKey = `${entryKey}:${marqueeEnabled}`;
   const lineDurationMs = line?.text ? lyricLineDurationMs(lines, index, mediaState.durationMs) : null;
   const fontTrigger = `${lyricsSettings.fontFamily ?? ""}:${lyricsSettings.localFontFamily ?? ""}:${lyricsSettings.islandFontPercent ?? ""}`;
   const marquee = useLyricMarquee({ containerRef, trackRef, enabled: marqueeEnabled, lineKey, lineDurationMs, fontTrigger });
@@ -81,12 +84,14 @@ export function CollapsedLyric({
   } as CSSProperties) : undefined;
 
   return (
-    <span ref={containerRef} className={containerClass}>
-      <span ref={trackRef} key={lineKey} className={trackClass} style={trackStyle} onAnimationEnd={marquee.onAnimationEnd}>
-        {words ? <CollapsedSungWords
-          key={`${index}:${mediaState.updatedAt}:${offsetMs}:${active}:${playing}`}
-          words={words} mediaState={mediaState} offsetMs={offsetMs} playing={running}
-        /> : line?.text || song}
+    <span className={containerClass}>
+      <span ref={containerRef} key={entryKey} className={line?.text ? "collapsed-lyric__entry collapsed-lyric__entry--new-line" : "collapsed-lyric__entry"}>
+        <span ref={trackRef} key={lineKey} className={trackClass} style={trackStyle} onAnimationEnd={marquee.onAnimationEnd}>
+          {words ? <CollapsedSungWords
+            key={`${index}:${mediaState.updatedAt}:${offsetMs}:${active}:${playing}`}
+            words={words} mediaState={mediaState} offsetMs={offsetMs} playing={running}
+          /> : line?.text || song}
+        </span>
       </span>
     </span>
   );

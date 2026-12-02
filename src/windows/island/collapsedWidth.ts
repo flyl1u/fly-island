@@ -1,8 +1,8 @@
 import { getCollapsedTextUnits } from "../../utils/text.ts";
 import { alignCollapsedIslandWidth } from "./layout.ts";
 
-/** `fixedText`: the text only reserves room (the lyric line's placeholder) and is never drawn. */
-export type CollapsedWidthContent = { text: string; extraWidth: number; brand?: string | null; fixedText?: boolean };
+/** `fixedText` reserves a default amount of room without a drawable label. */
+export type CollapsedWidthContent = { text: string; extraWidth: number; brand?: string | null; fixedText?: boolean; preferredWidth?: number };
 /** The drawn width of `text` in the collapsed bar's font, or 0 when it cannot be measured. */
 export type MeasureCollapsedText = (text: string, role: "label" | "brand") => number;
 
@@ -51,6 +51,10 @@ export function collapsedWidthTarget({ manual, range, content, preview, fontScal
 }) {
   if (!range) return manual;
   const shown = preview ?? content;
+  if (shown.preferredWidth !== undefined) {
+    const width = Math.min(range.max, Math.max(range.min, shown.preferredWidth));
+    return alignCollapsedIslandWidth(width, stageWidth, devicePixelRatio, range.min, range.max);
+  }
   const text = Math.max(MIN_TEXT_PX * fontScale, collapsedTextWidth(shown, fontScale, measure));
   const wanted = Math.ceil(chrome + text + Math.max(0, shown.extraWidth) + TEXT_SLACK_PX);
   const width = Math.min(range.max, Math.max(range.min, wanted));

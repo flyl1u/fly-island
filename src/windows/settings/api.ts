@@ -47,7 +47,8 @@ export function openSettingsWindow(section?: SettingsFocusSection) {
 }
 
 /** Opens (or brings forward) the standalone settings window. */
-export function openStandaloneSettingsWindow() {
+export function openStandaloneSettingsWindow(section?: SettingsFocusSection) {
+  if (section) requestSettingsFocus(section);
   return invoke<void>("open_settings_window");
 }
 

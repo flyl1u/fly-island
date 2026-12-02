@@ -77,6 +77,8 @@ export type IslandSettings = BatteryPreferences & {
   collapsedAutoWidth: boolean;
   collapsedAutoWidthMin: number;
   collapsedAutoWidthMax: number;
+  /** Preferred width of the collapsed island while showing lyrics in adaptive mode. */
+  collapsedLyricsWidth: number | null;
   collapsedWidth: number;
   collapsedHeight: number;
   /** Space (px) between the collapsed island's sides and its first and last items. */

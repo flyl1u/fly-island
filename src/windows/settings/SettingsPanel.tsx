@@ -60,6 +60,7 @@ export function SettingsPanel({
   qqNotifications,
   wechatReminders,
   detached,
+  standalone = false,
   onDetachedChange,
   onContentHeight,
 }: {
@@ -69,6 +70,7 @@ export function SettingsPanel({
   wechatReminders: WeChatRemindersController;
   /** Whether settings open in their own window (General → Separate settings window). */
   detached: boolean;
+  standalone?: boolean;
   onDetachedChange: (detached: boolean) => void;
   /** As a page of the island: told the height the open page needs, to size the island to it. */
   onContentHeight?: (height: number) => void;
@@ -117,7 +119,7 @@ export function SettingsPanel({
         )}
         {entry === "translation" && <TranslationSettingsPage settings={settings} onSettingsChange={setSettings} />}
         {entry === "clipboard" && <ClipboardSettingsPage settings={settings} onSettingsChange={setSettings} />}
-        {entry === "music" && <MusicSettingsPage settings={settings} onSettingsChange={setSettings} />}
+        {entry === "music" && <MusicSettingsPage settings={settings} onSettingsChange={setSettings} standalone={standalone} />}
         {entry === "agents" && <AgentSettingsPage settings={settings} onSettingsChange={setSettings} onOpenConnect={() => setCategory("agentConnect")} />}
         {entry === "agentConnect" && <AgentConnectSettingsPage />}
         {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} />}

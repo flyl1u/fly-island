@@ -1509,6 +1509,11 @@ const ja: Translations = {
     lyrics: {
       wordFill: "単語ごとに歌詞を埋めていく",
       marquee: "長い歌詞をスクロール表示",
+      width: "歌詞表示時のアイランド幅",
+      widthHint: "独立した設定ウィンドウでドラッグすると、画面上部のアイランドの幅が外観で設定した自動調整の範囲内で変わります。",
+      widthDefault: "既定値",
+      widthOpenWindow: "別ウィンドウで調整",
+      widthSample: "メロディーが夜の中を流れていく",
       lxPort: "LX ミュージックのローカル API ポート",
       lxPortHint: "LX Music が再生されると、独自のローカル オープン API が表示される歌詞と翻訳を提供します。オンライン検索や何も送信されません。ポートは LX Music の [設定] → [API を開く] にあります。デフォルトは 23330 です。",
       title: "歌詞",

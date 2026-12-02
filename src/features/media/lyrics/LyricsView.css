@@ -45,19 +45,15 @@
   animation: lyrics-line-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Each word of a line timed word by word: the bright half of a double-width gradient slides
-   in behind the text over the word's time (LyricsView sets the delay and duration). */
+/* The mask changes opacity over the word's time while the glyphs keep their native color. */
 .lyrics-view__word {
-  color: transparent;
-  background: linear-gradient(90deg, var(--text-1) 50%, color-mix(in srgb, var(--text-1) 38%, transparent) 50%) 100% 0 / 200% 100% no-repeat;
-  -webkit-background-clip: text;
-  background-clip: text;
+  mask: linear-gradient(90deg, #000 50%, rgb(0 0 0 / 65%) 50%) 100% 0 / 200% 100% no-repeat;
   animation: lyrics-word-fill linear both;
 }
 
 @keyframes lyrics-word-fill {
   to {
-    background-position: 0 0;
+    mask-position: 0 0;
   }
 }
 

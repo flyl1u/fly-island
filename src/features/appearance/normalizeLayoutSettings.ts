@@ -70,6 +70,8 @@ export function normalizeLayoutSettings(settings: LegacyIslandSettings | null | 
     collapsedScale: clamp(Number(collapsedScale), MIN_COLLAPSED_SCALE, MAX_COLLAPSED_SCALE),
     collapsedAutoWidth: settings?.collapsedAutoWidth !== false,
     ...autoWidthLimits(settings?.collapsedAutoWidthMin, settings?.collapsedAutoWidthMax),
+    collapsedLyricsWidth: typeof settings?.collapsedLyricsWidth === "number" && Number.isFinite(settings.collapsedLyricsWidth)
+      ? normalizeSize(settings.collapsedLyricsWidth, COLLAPSED_WIDTH) : null,
     collapsedWidth: normalizeSize(settings?.collapsedWidth, COLLAPSED_WIDTH),
     collapsedHeight: normalizeSize(settings?.collapsedHeight, COLLAPSED_HEIGHT),
     collapsedPadding: normalizeSize(settings?.collapsedPadding, COLLAPSED_PADDING),

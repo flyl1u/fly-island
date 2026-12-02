@@ -1509,6 +1509,11 @@ const es: Translations = {
     lyrics: {
       wordFill: "Relleno de letra palabra por palabra",
       marquee: "Desplazar letras largas",
+      width: "Ancho de la isla para las letras",
+      widthHint: "Arrastra en la ventana independiente de ajustes para cambiar al instante el ancho de la isla en la parte superior de la pantalla, dentro del rango definido en Apariencia.",
+      widthDefault: "Predeterminado",
+      widthOpenWindow: "Ajustar en otra ventana",
+      widthSample: "Deja que la melodía fluya en la noche",
       lxPort: "Puerto API local de música LX",
       lxPortHint: "Cuando se reproduce LX Music, su propia API abierta local muestra la letra y la traducción que muestra, sin búsqueda en línea ni envío de nada. El puerto está en Configuración de LX Music → Abrir API; el valor predeterminado es 23330.",
       title: "Letras",

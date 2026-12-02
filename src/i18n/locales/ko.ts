@@ -1509,6 +1509,11 @@ const ko: Translations = {
     lyrics: {
       wordFill: "단어별 가사 채우기",
       marquee: "긴 가사 스크롤 표시",
+      width: "가사 표시 시 아일랜드 너비",
+      widthHint: "별도 설정 창에서 드래그하면 화면 상단의 아일랜드가 모양 설정의 자동 너비 범위 안에서 즉시 조정됩니다.",
+      widthDefault: "기본값",
+      widthOpenWindow: "별도 창에서 조정",
+      widthSample: "밤을 따라 멜로디가 흘러가요",
       lxPort: "LX Music 로컬 API 포트",
       lxPortHint: "LX Music이 재생되면 자체 로컬 오픈 API가 표시되는 가사와 번역을 제공합니다. 온라인 조회도 없고 아무 것도 전송되지 않습니다. 포트는 LX Music의 설정 → Open API에 있습니다. 기본값은 23330입니다.",
       title: "가사",

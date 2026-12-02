@@ -29,7 +29,7 @@ export function usePanelPreview(options: PreviewOptions) {
       interacted: false,
       blocked: quiet || hasMessagePreview,
     });
-    navigation.setIsPreviewing(false);
+    navigation.setPreviewMode(null);
     if (canRestore) navigation.applyPreviewState(ended.original);
   }, []);
 
@@ -51,7 +51,7 @@ export function usePanelPreview(options: PreviewOptions) {
       };
       const target = previewTarget(request, navigation);
       session.current = { original, target };
-      navigation.setIsPreviewing(true);
+      navigation.setPreviewMode(request);
       navigation.applyPreviewState(target);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => finish(true), PREVIEW_IDLE_MS);

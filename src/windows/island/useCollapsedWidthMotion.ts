@@ -13,13 +13,13 @@ const SPRING_SETTLE_MS = 600;
  * closing, which have their own spring); `hitWidth` is what the native hit test should use: it
  * grows with the target and shrinks only after the animation has ended.
  */
-export function useCollapsedWidthMotion(target: number, collapsed: boolean) {
+export function useCollapsedWidthMotion(target: number, collapsed: boolean, live = false) {
   const [appliedWidth, setAppliedWidth] = useState(target);
   const [lastHitWidth, setLastHitWidth] = useState(target);
   const [phase, setPhase] = useState({ collapsed, settled: collapsed });
   if (phase.collapsed !== collapsed) setPhase({ collapsed, settled: false });
   const enabled = collapsed && phase.collapsed && phase.settled;
-  const width = !enabled || target >= appliedWidth ? target : appliedWidth;
+  const width = !enabled || live || target >= appliedWidth ? target : appliedWidth;
   if (width !== appliedWidth) setAppliedWidth(width);
   const hitWidth = !collapsed || width >= lastHitWidth ? width : lastHitWidth;
   if (hitWidth !== lastHitWidth) setLastHitWidth(hitWidth);
