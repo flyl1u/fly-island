@@ -23,6 +23,8 @@ struct PlayerDiagnostic {
 }
 
 fn player_kind(id: &str) -> Option<&'static str> {
+    // LX-N's AUMID contains "netease", but it cannot use CloudMusic's process or plugin.
+    if crate::lyrics::is_lx_music_player(Some(id)) { return None; }
     let id = id.to_ascii_lowercase();
     if id.contains("cloudmusic") || id.contains("netease") { Some("cloudmusic.exe") }
     else if id.contains("qqmusic") { Some("QQMusic.exe") }
@@ -106,6 +108,26 @@ pub(super) fn get() -> Result<MediaDiagnostics, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lx_sessions_do_not_use_cloudmusic_diagnostics_or_hide_its_process() {
+        for id in ["cn.toside.music.desktop", "CN.TOSIDE.MUSIC.DESKTOP.NETEASE",
+            "lx-music-desktop.exe", "LXMusic", "lx_music"] {
+            assert_eq!(player_kind(id), None);
+            let player = diagnostic(id.into(), true, false, false, None);
+            assert_eq!(player.label, "LX Music");
+            assert_eq!(player.status, "noTimeline");
+            assert_eq!(player.netease_plugin_state, None);
+            assert_eq!(player.exe_path, None);
+            assert_eq!(player_kind(&player.source_app_id), None);
+            assert_eq!(diagnostic(id.into(), true, true, false, None).status, "ok");
+        }
+        assert_eq!(player_kind("cloudmusic.exe"), Some("cloudmusic.exe"));
+        assert_eq!(player_kind("netease.cloudmusic"), Some("cloudmusic.exe"));
+        let real = diagnostic("cloudmusic.exe".into(), true, false, false, None);
+        assert_eq!(real.label, "NetEase Music");
+        assert_eq!(real.status, "neteaseNeedsPlugin");
+        assert!(real.netease_plugin_state.is_some());
+    }
     #[test]
     fn compares_numeric_versions_and_ignores_unknown_versions() {
         assert_eq!(plugin_status("neteaseNeedsPlugin", Some("installed")), "neteasePluginInactive");

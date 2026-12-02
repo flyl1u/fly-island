@@ -1509,8 +1509,10 @@ const es: Translations = {
     lyrics: {
       wordFill: "Relleno de letra palabra por palabra",
       marquee: "Desplazar letras largas",
+      collapsedAdditional: "Traducción en la isla contraída",
+      collapsedAdditionalHint: "Muestra la traducción debajo de la letra original cuando esté disponible, para cualquier fuente. Sin traducción se mantiene una sola línea.",
       lxPort: "Puerto API local de música LX",
-      lxPortHint: "Cuando se reproduce LX Music, su propia API abierta local muestra la letra y la traducción que muestra, sin búsqueda en línea ni envío de nada. El puerto está en Configuración de LX Music → Abrir API; el valor predeterminado es 23330.",
+      lxPortHint: "Primero se leen la letra y la traducción locales de LX Music. Si no están disponibles, se prueban fuentes en línea cuando la búsqueda en línea está activada. El puerto está en Configuración de LX Music → Abrir API; el valor predeterminado es 23330.",
       title: "Letras",
       hint: "Cuando se encuentran letras sincronizadas, la página de música las desplaza junto con la canción. Una canción cuya letra se agote se puede mover sola en la página de música.",
       online: "encontrar letras en línea",

@@ -30,6 +30,8 @@ export type LyricsQuery = {
   sourceAppId?: string | null;
   /** The port of LX Music's local open-api; its default (23330) when absent. */
   lxPort?: number | null;
+  /** Skip LX's local API after the frontend's bounded wait; honor the online settings. */
+  lxFallback?: boolean;
   wordFill?: boolean;
 };
 

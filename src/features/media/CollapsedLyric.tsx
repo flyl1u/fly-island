@@ -22,6 +22,34 @@ function CollapsedSungWords({ words, mediaState, offsetMs, playing }: {
   });
 }
 
+/** A translation uses the same marquee planner, settings and CSS as the original line. */
+function CollapsedTranslation({ text, lineKey, lineDurationMs, fontTrigger, enabled, running }: {
+  text: string; lineKey: string; lineDurationMs: number | null;
+  fontTrigger: string; enabled: boolean; running: boolean;
+}) {
+  const containerRef = useRef<HTMLSpanElement>(null);
+  const trackRef = useRef<HTMLSpanElement>(null);
+  const marquee = useLyricMarquee({ containerRef, trackRef, enabled, lineKey, lineDurationMs, fontTrigger });
+  const style = marquee.plan ? ({
+    "--lyric-scroll-x": `-${marquee.plan.distancePx}px`,
+    "--lyric-scroll-delay": `${marquee.plan.startHoldMs}ms`,
+    "--lyric-scroll-duration": `${marquee.plan.scrollMs}ms`,
+    "--lyric-end-hold": `${marquee.plan.endHoldMs}ms`,
+    animationPlayState: running ? "running" : "paused",
+  } as CSSProperties) : undefined;
+  return <span ref={containerRef} className={[
+    "collapsed-lyric collapsed-lyric--additional",
+    marquee.scrolling ? "collapsed-lyric--scrolling" : "",
+    marquee.scrolling && !running ? "collapsed-lyric--paused" : "",
+  ].filter(Boolean).join(" ")}>
+    <span ref={trackRef} key={lineKey} className={[
+      "collapsed-lyric__track",
+      marquee.phase === "scroll" ? "collapsed-lyric__track--scrolling" : "",
+      marquee.phase === "return" ? "collapsed-lyric__track--returning" : "",
+    ].filter(Boolean).join(" ")} style={style} onAnimationEnd={marquee.onAnimationEnd}>{text}</span>
+  </span>;
+}
+
 type CollapsedLyricsSettings = LyricsSettings & {
   lyricsOffsetMs: number;
   fontFamily?: string;
@@ -55,6 +83,7 @@ export function CollapsedLyric({
   const { index, playing } = useLyricClock(lines, mediaState, offsetMs, active);
   const song = [mediaState.title, mediaState.artist].filter(Boolean).join(" · ");
   const line = lines && index >= 0 ? lines[index] : null;
+  const additional = lyricsSettings.collapsedAdditionalLyrics && line?.text ? line.translation?.trim() : "";
   const words = lyricsSettings.lyricWordFill === true && line?.text ? line.words : undefined;
   const marqueeEnabled = lyricsSettings.lyricMarquee === true;
   const lineKey = `${line?.text ? `line:${index}:${line.timeMs}:${line.text}` : `song:${song}`}:${marqueeEnabled}`;
@@ -81,13 +110,17 @@ export function CollapsedLyric({
   } as CSSProperties) : undefined;
 
   return (
-    <span ref={containerRef} className={containerClass}>
-      <span ref={trackRef} key={lineKey} className={trackClass} style={trackStyle} onAnimationEnd={marquee.onAnimationEnd}>
-        {words ? <CollapsedSungWords
-          key={`${index}:${mediaState.updatedAt}:${offsetMs}:${active}:${playing}`}
-          words={words} mediaState={mediaState} offsetMs={offsetMs} playing={running}
-        /> : line?.text || song}
+    <span className={`collapsed-lyrics${additional ? " collapsed-lyrics--additional" : ""}`}>
+      <span ref={containerRef} className={containerClass}>
+        <span ref={trackRef} key={lineKey} className={trackClass} style={trackStyle} onAnimationEnd={marquee.onAnimationEnd}>
+          {words ? <CollapsedSungWords
+            key={`${index}:${mediaState.updatedAt}:${offsetMs}:${active}:${playing}`}
+            words={words} mediaState={mediaState} offsetMs={offsetMs} playing={running}
+          /> : line?.text || song}
+        </span>
       </span>
+      {additional && <CollapsedTranslation text={additional} lineKey={`${lineKey}:${additional}`}
+        lineDurationMs={lineDurationMs} fontTrigger={fontTrigger} enabled={marqueeEnabled} running={running} />}
     </span>
   );
 }

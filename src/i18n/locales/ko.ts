@@ -1509,8 +1509,10 @@ const ko: Translations = {
     lyrics: {
       wordFill: "단어별 가사 채우기",
       marquee: "긴 가사 스크롤 표시",
+      collapsedAdditional: "접힌 섬에 번역 가사 표시",
+      collapsedAdditionalHint: "번역이 있으면 접힌 섬의 원문 아래에 표시합니다. 모든 가사 소스에 적용되며 번역이 없으면 한 줄로 유지됩니다.",
       lxPort: "LX Music 로컬 API 포트",
-      lxPortHint: "LX Music이 재생되면 자체 로컬 오픈 API가 표시되는 가사와 번역을 제공합니다. 온라인 조회도 없고 아무 것도 전송되지 않습니다. 포트는 LX Music의 설정 → Open API에 있습니다. 기본값은 23330입니다.",
+      lxPortHint: "LX Music의 로컬 가사와 번역을 먼저 읽습니다. 가져올 수 없으면 온라인 가사 검색이 켜진 경우 온라인 소스를 시도합니다. 로컬 포트는 LX Music의 설정 → Open API에서 확인할 수 있으며 기본값은 23330입니다.",
       title: "가사",
       hint: "동기화된 가사가 발견되면 음악 페이지에서 노래와 함께 해당 가사를 스크롤합니다. 가사가 스텝이 부족한 노래는 음악 페이지에서 자체적으로 이동할 수 있습니다.",
       online: "온라인으로 가사 찾기",

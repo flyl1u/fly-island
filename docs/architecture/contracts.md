@@ -16,6 +16,8 @@ English: v1 backups use the envelope above and raw app-owned storage strings. De
 
 Codex 会话摘要（2026-11-15）：`list_agent_sessions` 可选返回 `lastCompletedAt`（最近显式 `task_complete` 的 Unix 毫秒时间；未知时省略）。前端兼容字段缺失，原有字段、命令名、参数、事件及持久化格式不变。用于识别两次轮询之间完成的一轮，首次看到的完成仅在 15 秒内提醒；不以文件修改时间代替完成时间。
 
+LX 查询兼容扩展（2026-12-01）：`get_lyrics` 的 `query.lxFallback` 为可缺省布尔值，默认 false；true 表示本地等待超时后跳过 LX 本机 API，沿用 `online` / `chinese` 设置和原在线缓存查询路径。旧前端不传时仍优先本机查询。
+
 歌词接口兼容扩展（2026-11-15）：`get_lyrics` 的 `query.sourceAppId` 为可缺省字符串，`query.wordFill` 为可缺省布尔值（默认 false）；旧前端不传仍可查询在线歌词。开启逐字填充时优先查找逐字结果，保留第一个行级结果兜底。返回 `source` 新增 `qqmusic` / `soda`，`lrc` 仍为增强 LRC 字符串。缓存可缺省的 `schemaVersion` 新值为 3，旧字段保持可读，详见 [歌词源说明](../lyrics-sources.md)。
 
 纯重构中下列标识不得改变，规则见根目录 [AGENTS.md](../../AGENTS.md#对外契约不得随意变更)。本次产品更名已将应用标识、存储前缀、Hook 文件名、凭据服务名、日志文件名和自启值切换到下表的新名字；迁移前数据只由 `src-tauri/src/legacy_migration/` 与 `src/shared/storage/legacyMigration.ts` 一次性兼容读取，成功后清理旧值。新增契约时同步更新本节。
@@ -316,3 +318,5 @@ Antigravity 额度缓存升级为版本 2，在原字段外增加 `fiveHour`、`
 - 长图 IPC 在 `features/screenshot/scroll/api.ts`，包含 `screenshot_scroll_start`、`screenshot_scroll_control`、`screenshot_scroll_active`、`screenshot_scroll_panel` 和 `screenshot_document_info`、`screenshot_document_image`、`screenshot_document_export`、`screenshot_document_save`、`screenshot_document_copy`、`screenshot_document_ocr`、`screenshot_document_pin`。`screenshot-scroll-progress` 携带尺寸、预览分块、状态、自动滚动标记和当前预览边缘。`screenshot-document-recognition` 携带识别行、完成高度、总高度及 `requestId`。图块读取限于调用窗口所属会话。
 - `screenshot_activate` 和 `screenshot_dismiss` 支持可选 `id`（`ArmPayload.id`），`screenshot-escape` 也携带该 ID。`screenshot_failed({ id, title, message })` 取消当前会话的失败启动并显示错误。`screenshot_save_png_to` 兼容可选 `quality`，仅应用于 JPEG。长图保存另外支持可选导出宽高，JPEG 单轴上限为 65535 像素。
 - `fly-island-screenshot-settings` 增加兼容可选字段 `scrollEnabled`（默认 true）和 `actions`（撤销 Ctrl+Z、复制 Ctrl+C、保存 Ctrl+S、贴图 Ctrl+P、识别 Ctrl+O、翻译 Ctrl+Q）。操作键在截图界面内处理。
+
+- `fly-island-settings` 新增 `collapsedAdditionalLyrics`（布尔，默认 false，缺失或非布尔值回退 false）：控制收起态歌词的第二行翻译，所有歌词来源通用；不新增存储 key、命令或事件。

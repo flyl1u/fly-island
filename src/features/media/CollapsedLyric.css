@@ -1,4 +1,26 @@
 /* The lyric line on the collapsed island: the todo text's look; a new line replaces the last at once. */
+.collapsed-lyrics {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.collapsed-lyrics > .collapsed-lyric {
+  display: block;
+}
+
+/* Both rows stay inside the existing 28px slot and follow the island's font tokens. */
+.collapsed-lyrics--additional > .collapsed-lyric {
+  font-size: min(12px, calc(var(--island-text-size) * 12 / 13));
+}
+
+.collapsed-lyrics--additional > .collapsed-lyric--additional {
+  font-size: min(10px, calc(var(--island-text-size-secondary) * 10 / 11));
+  font-weight: var(--island-text-weight-secondary);
+  color: var(--text-2);
+}
+
 .collapsed-lyric {
   min-width: 0;
   flex: 1;

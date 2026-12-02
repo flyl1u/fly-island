@@ -47,6 +47,9 @@ test("lyrics are looked up online unless turned off; the folder and global offse
   assert.equal(normalizeSettings({ lyricsOnline: true, lyricsChinese: true }).lyricsChinese, true);
   assert.equal(normalizeSettings({ lyricsOffsetMs: -1200 }).lyricsOffsetMs, 0);
   assert.equal(normalizeSettings({ lyricsFolder: " D:\\Lyrics " }).lyricsFolder, "");
+  assert.equal(settings.collapsedAdditionalLyrics, false);
+  assert.equal(normalizeSettings({ collapsedAdditionalLyrics: true }).collapsedAdditionalLyrics, true);
+  assert.equal(normalizeSettings({ collapsedAdditionalLyrics: "true" }).collapsedAdditionalLyrics, false);
 });
 
 test("enhanced LRC word times become the line's words", () => {

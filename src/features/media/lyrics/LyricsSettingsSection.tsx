@@ -46,6 +46,12 @@ export function LyricsSettingsSection({
           checked={settings.lyricMarquee}
           onChange={(lyricMarquee) => onSettingsChange({ ...settings, lyricMarquee })}
         />
+        <SettingsToggleRow
+          title={text.collapsedAdditional}
+          description={text.collapsedAdditionalHint}
+          checked={settings.collapsedAdditionalLyrics}
+          onChange={(collapsedAdditionalLyrics) => onSettingsChange({ ...settings, collapsedAdditionalLyrics })}
+        />
         <SettingsNumberRow
           title={text.lxPort}
           description={text.lxPortHint}

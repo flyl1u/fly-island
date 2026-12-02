@@ -252,6 +252,8 @@ export type IslandSettings = BatteryPreferences & {
   lyricWordFill: boolean;
   /** Scroll collapsed lyric lines that overflow the lyric slot. */
   lyricMarquee: boolean;
+  /** Show a translated second lyric line on the collapsed island when available. */
+  collapsedAdditionalLyrics: boolean;
   /** With online lyrics, also ask Apple Music for its own word-timed lyrics. */
   lyricsAppleMusic: boolean;
   /** The port of LX Music's local open-api, asked when that player is the media source. */

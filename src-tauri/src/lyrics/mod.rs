@@ -16,6 +16,7 @@ mod kugou_cache;
 mod local;
 mod lrclib;
 mod lxmusic;
+pub(crate) use lxmusic::is_player as is_lx_music_player;
 mod matching;
 mod netease;
 mod online;
@@ -76,6 +77,9 @@ pub struct LyricsQuery {
     /// The port of LX Music's local open-api; the player's default when absent.
     #[serde(default)]
     lx_port: Option<u16>,
+    /// Skip the local API after the frontend's bounded LX wait; online preferences still apply.
+    #[serde(default)]
+    lx_fallback: bool,
     #[serde(default)]
     word_fill: bool,
     #[serde(default)]
@@ -234,14 +238,13 @@ pub async fn get_lyrics(app: AppHandle, query: LyricsQuery) -> Result<Option<Lyr
     // The LX Music player serves its own synced lyrics over a local open-api: the exact lines it
     // displays, with the translation it loaded. They win over any search and need no online
     // toggle — the service listens on this computer only.
-    if lxmusic::is_player(query.source_app_id.as_deref()) {
+    if lxmusic::is_player(query.source_app_id.as_deref()) && !query.lx_fallback {
         let playing = scoring::Playing { title: &query.title, artist: &query.artist, album: &query.album, duration_ms: query.duration_ms };
         let port = query.lx_port.unwrap_or(lxmusic::DEFAULT_PORT);
-        match lxmusic::fetch(&playing, port).await {
-            Ok(Some((found, _))) => return Ok(Some(for_display("lxmusic", found, &query.title, &query.artist))),
-            Ok(None) => {}
-            Err(error) => eprintln!("lx music lyrics unavailable: {error}"),
-        }
+        // Bound each local attempt so a silent player cannot postpone the online fallback.
+        return tokio::time::timeout(Duration::from_millis(800), lxmusic::fetch(&playing, port)).await
+            .map_err(|_| "LX Music lyrics request timed out".to_string())?.map(|answer|
+            answer.map(|(found, _)| for_display("lxmusic", found, &query.title, &query.artist)));
     }
     // Native client caches precede online caches, so a newly downloaded word-timed lyric wins.
     if query.chinese {

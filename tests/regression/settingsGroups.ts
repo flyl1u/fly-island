@@ -18,6 +18,14 @@ const rowsOf = (panel: HTMLElement, title: string) => {
 const titles = (rows: HTMLElement[]) => rows.map((row) => row.querySelector(".settings-row__title")?.textContent ?? "");
 
 export async function checkGroups(category: string, panel: HTMLElement, check: (condition: unknown, message: string) => void) {
+  if (category === "music") {
+    const row = rowsOf(panel, "歌词").find((item) => item.querySelector(".settings-row__title")?.textContent === "收起态附加歌词");
+    const toggle = row?.querySelector<HTMLInputElement>("input[role='switch']");
+    check(toggle && !toggle.checked, "Music: translated collapsed lyrics are opt-in");
+    await act(async () => toggle!.click());
+    check(JSON.parse(localStorage.getItem("fly-island-settings")!).collapsedAdditionalLyrics === true, "Music: additional collapsed lyrics preference is saved");
+    await act(async () => toggle!.click());
+  }
   if (category === "messages") {
     const row = [...panel.querySelectorAll<HTMLElement>(".settings-row")].find(row => row.querySelector(".settings-row__title")?.textContent === "自动复制验证码");
     const toggle = row?.querySelector<HTMLInputElement>("input[role='switch']");
