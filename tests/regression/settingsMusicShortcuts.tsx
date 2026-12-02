@@ -38,7 +38,7 @@ export async function checkMusicShortcuts(check: (value: unknown, message: strin
     await record(1, "P");
     check(document.querySelectorAll(".shortcut-control__error")[0]?.textContent?.includes("播放 / 暂停"), "Music: another music action cannot take the same keys");
     await record(1, "V", { ctrlKey: true, shiftKey: true });
-    check(document.querySelector(".shortcut-control__error")?.textContent?.includes("展开快捷键"), "Music: clipboard keys are refused");
+    check(document.querySelector(".shortcut-control__error")?.textContent?.includes("剪贴板快捷键"), "Music: clipboard keys are refused");
     await openPage("translation");
     await record(0, "P");
     check(document.querySelector(".shortcut-control__error")?.textContent?.includes("播放 / 暂停"), "Translation: music keys are refused in the reverse direction");

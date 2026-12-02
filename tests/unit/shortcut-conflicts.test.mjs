@@ -5,7 +5,7 @@ import { findShortcutOwner, shortcutKey } from "../../src/windows/settings/short
 const owners = [
   { id: "window", label: "打开快捷翻译", shortcut: "Ctrl+Alt+Space" },
   { id: "selection", label: "翻译选中文字", shortcut: "Ctrl+Alt+T" },
-  { id: "clipboard", label: "展开快捷键", shortcut: "Ctrl+Shift+W" },
+  { id: "clipboard", label: "剪贴板快捷键", shortcut: "Ctrl+Shift+W" },
 ];
 
 test("shortcut keys ignore case, spacing and modifier order", () => {

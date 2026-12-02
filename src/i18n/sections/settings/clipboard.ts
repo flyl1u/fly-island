@@ -43,8 +43,8 @@ export const zhCN: SettingsClipboardText = {
   storageMoved: "已移动",
   storageReset: "恢复默认位置",
   storageChoose: "选择剪贴板数据文件夹",
-  shortcut: "展开快捷键",
-  shortcutEnabled: "启用展开快捷键",
+  shortcut: "剪贴板快捷键",
+  shortcutEnabled: "启用剪贴板快捷键",
   pressKeys: "按下组合键",
 };
 
@@ -67,7 +67,7 @@ export const en: SettingsClipboardText = {
   storageMoved: "Moved",
   storageReset: "Use default folder",
   storageChoose: "Choose the clipboard data folder",
-  shortcut: "Expand shortcut",
-  shortcutEnabled: "Enable expand shortcut",
+  shortcut: "Clipboard shortcut",
+  shortcutEnabled: "Enable clipboard shortcut",
   pressKeys: "Press keys",
 };
