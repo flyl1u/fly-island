@@ -7,15 +7,73 @@
   fill: rgb(0 0 0 / 45%);
 }
 
+.screenshot-selection,
 .screenshot-hover {
   position: fixed;
-  /* 用两个轴各自的实际比例，避免 CSS border 把小数宽度取整。 */
+  pointer-events: none;
+  z-index: 4;
+}
+
+:is(.screenshot-selection, .screenshot-hover)::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--screenshot-edge-top) - var(--screenshot-line-y) / 2)
+    calc(var(--screenshot-edge-right) - var(--screenshot-line-x) / 2)
+    calc(var(--screenshot-edge-bottom) - var(--screenshot-line-y) / 2)
+    calc(var(--screenshot-edge-left) - var(--screenshot-line-x) / 2);
   background:
     linear-gradient(var(--screenshot-accent), var(--screenshot-accent)) top / 100% var(--screenshot-line-y),
     linear-gradient(var(--screenshot-accent), var(--screenshot-accent)) bottom / 100% var(--screenshot-line-y),
     linear-gradient(var(--screenshot-accent), var(--screenshot-accent)) left / var(--screenshot-line-x) 100%,
     linear-gradient(var(--screenshot-accent), var(--screenshot-accent)) right / var(--screenshot-line-x) 100%;
   background-repeat: no-repeat;
-  pointer-events: none;
-  z-index: 4;
 }
+
+.screenshot-selection { z-index: 6; }
+
+.screenshot-size {
+  position: absolute;
+  top: -20px;
+  left: 0;
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 75%);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.screenshot-selection-top > .screenshot-size { top: 4px; left: 6px; }
+
+.screenshot-handle {
+  position: absolute;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+}
+
+.screenshot-handle::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--screenshot-accent);
+}
+
+.screenshot-handle-nw, .screenshot-handle-w, .screenshot-handle-sw { left: calc(var(--screenshot-edge-left) - 8px); }
+.screenshot-handle-ne, .screenshot-handle-e, .screenshot-handle-se { right: calc(var(--screenshot-edge-right) - 8px); }
+.screenshot-handle-nw, .screenshot-handle-n, .screenshot-handle-ne { top: calc(var(--screenshot-edge-top) - 8px); }
+.screenshot-handle-sw, .screenshot-handle-s, .screenshot-handle-se { bottom: calc(var(--screenshot-edge-bottom) - 8px); }
+.screenshot-handle-nw, .screenshot-handle-se { cursor: nwse-resize; }
+.screenshot-handle-ne, .screenshot-handle-sw { cursor: nesw-resize; }
+.screenshot-handle-n, .screenshot-handle-s { left: calc(50% - 8px); cursor: ns-resize; }
+.screenshot-handle-w, .screenshot-handle-e { top: calc(50% - 8px); cursor: ew-resize; }
+
+.screenshot-edge { position: absolute; pointer-events: auto; z-index: 1; }
+.screenshot-edge-n { inset: calc(var(--screenshot-edge-top) - 5px) 0 auto; height: 10px; cursor: ns-resize; }
+.screenshot-edge-s { inset: auto 0 calc(var(--screenshot-edge-bottom) - 5px); height: 10px; cursor: ns-resize; }
+.screenshot-edge-w { inset: 0 auto 0 calc(var(--screenshot-edge-left) - 5px); width: 10px; cursor: ew-resize; }
+.screenshot-edge-e { inset: 0 calc(var(--screenshot-edge-right) - 5px) 0 auto; width: 10px; cursor: ew-resize; }

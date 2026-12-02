@@ -33,7 +33,10 @@ export function useAnnotationHistory(materialize: Materialize) {
   const beginChange = useCallback(() => { group.current ??= current.current; }, []);
   const endChange = useCallback(() => {
     const before = group.current; group.current = null;
-    if (before && changed(before, current.current)) retain(before);
+    if (before && changed(before, current.current)) {
+      retain(before);
+      render({ ...current.current });
+    }
   }, [changed, retain]);
   const commitText = useCallback((editing: Editing) => {
     // Moving the same visible text from its input to the canvas is not an extra edit.
@@ -50,5 +53,5 @@ export function useAnnotationHistory(materialize: Materialize) {
     const empty = { items: [], editing: null };
     current.current = empty; render(empty);
   }, []);
-  return { ...state, setItems, setEditing, beginChange, endChange, commitText, undo, reset };
+  return { ...state, canUndo: past.current.length > 0, setItems, setEditing, beginChange, endChange, commitText, undo, reset };
 }

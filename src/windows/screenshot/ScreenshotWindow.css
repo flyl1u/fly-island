@@ -1,7 +1,7 @@
 /* 截图覆盖层：冻结画面、共用遮罩及选区旁的标注工具。 */
 
 .screenshot-overlay {
-  --screenshot-accent: #1aad19;
+  --screenshot-accent: #07c160;
   position: fixed;
   inset: 0;
   cursor: crosshair;
@@ -10,114 +10,13 @@
   outline: none;
 }
 
-.screenshot-selection {
-  position: fixed;
-  pointer-events: none;
-  /* 已确认的选区保留外框和拖拽手柄。 */
-  outline: 2px solid var(--screenshot-accent);
-  background: transparent;
-}
-
-.screenshot-size {
-  position: absolute;
-  top: -26px;
-  left: -2px;
-  padding: 2px 7px;
-  border-radius: 3px;
-  background: rgba(0, 0, 0, 0.72);
-  color: #fff;
-  font-size: 12px;
-  line-height: 18px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-/* 选区贴近屏幕顶边时尺寸标签放进选区里。 */
-.screenshot-selection-top > .screenshot-size { top: 4px; left: 4px; }
-
-.screenshot-handle {
-  position: absolute;
-  pointer-events: auto;
-  z-index: 8;
-  width: 8px;
-  height: 8px;
+.screenshot-surface {
   box-sizing: border-box;
-  border: 1px solid #fff;
-  background: var(--screenshot-accent);
-}
-
-/* 看得见的点只有 8px，可点击范围扩到 20px，拖起来不用瞄准。 */
-.screenshot-handle::before {
-  content: "";
-  position: absolute;
-  inset: -6px;
-}
-
-.screenshot-handle-nw { left: -5px; top: -5px; cursor: nwse-resize; }
-.screenshot-handle-n { left: calc(50% - 4px); top: -5px; cursor: ns-resize; }
-.screenshot-handle-ne { right: -5px; top: -5px; cursor: nesw-resize; }
-.screenshot-handle-e { right: -5px; top: calc(50% - 4px); cursor: ew-resize; }
-.screenshot-handle-se { right: -5px; bottom: -5px; cursor: nwse-resize; }
-.screenshot-handle-s { left: calc(50% - 4px); bottom: -5px; cursor: ns-resize; }
-.screenshot-handle-sw { left: -5px; bottom: -5px; cursor: nesw-resize; }
-.screenshot-handle-w { left: -5px; top: calc(50% - 4px); cursor: ew-resize; }
-
-.screenshot-toolbar {
-  position: fixed;
-  display: flex;
-  gap: 6px;
-  padding: 6px;
-  border-radius: 16px;
-  background: #fffdf7;
-  border: 2px solid #ffe08a;
-  box-shadow: 0 10px 28px rgba(255, 94, 91, 0.28), 0 2px 6px rgba(0, 0, 0, 0.18);
-  z-index: 10;
-}
-
-.screenshot-tool {
-  display: grid;
-  place-items: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
-  border: none;
-  border-radius: 10px;
-  background: #fff3d6;
-  color: #3a2f2a;
-  font-size: 12px;
-  cursor: pointer;
-  transition: transform 0.12s ease, background 0.12s ease;
-}
-
-.screenshot-tool:hover {
-  background: #ffe8b8;
-  transform: translateY(-1px);
-}
-
-.screenshot-tool:active {
-  transform: translateY(0) scale(0.96);
-}
-
-.screenshot-tool:focus-visible {
-  outline: 2px solid #4d96ff;
-  outline-offset: 1px;
-}
-
-.screenshot-tool-active {
-  background: #ff5e5b !important;
-  color: #fff;
-  box-shadow: 0 3px 0 #d84846;
-}
-
-.screenshot-tool-primary {
-  background: #4d96ff;
-  color: #fff;
-  box-shadow: 0 3px 0 #2f6fd0;
-}
-
-.screenshot-tool-primary:hover {
-  background: #6aa8ff;
+  border-radius: 6px;
+  background: #fff;
+  color: #191919;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 18%);
+  color-scheme: light;
 }
 
 .screenshot-hint {
@@ -125,12 +24,14 @@
   left: 50%;
   bottom: 24px;
   transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
   margin: 0;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.55);
   color: #fff;
   font-size: 12px;
+  text-align: center;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 75%);
+  pointer-events: none;
+  z-index: 12;
 }
 
 .screenshot-canvas {
@@ -139,48 +40,6 @@
   z-index: 5;
 }
 
-/* 选区四条边：拖动只改这一边（画布在上面，所以边条要高一层） */
-.screenshot-edge {
-  position: absolute;
-  pointer-events: auto;
-  z-index: 7;
-}
-
-.screenshot-edge-n { left: 0; right: 0; top: -6px; height: 10px; cursor: ns-resize; }
-.screenshot-edge-s { left: 0; right: 0; bottom: -6px; height: 10px; cursor: ns-resize; }
-.screenshot-edge-w { top: 0; bottom: 0; left: -6px; width: 10px; cursor: ew-resize; }
-.screenshot-edge-e { top: 0; bottom: 0; right: -6px; width: 10px; cursor: ew-resize; }
-
-.screenshot-toolbar {
-  flex-wrap: wrap;
-  max-width: 520px;
-}
-
-.screenshot-colors {
-  display: flex;
-  gap: 3px;
-  align-items: center;
-  padding: 0 4px;
-}
-
-.screenshot-color {
-  width: 16px;
-  height: 16px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  cursor: pointer;
-  padding: 0;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
-}
-
-.screenshot-color:hover {
-  transform: scale(1.15);
-}
-
-.screenshot-color-active {
-  outline: 2px solid #ff5e5b;
-  outline-offset: 2px;
-}
 /* 冻结的屏幕底图。 */
 .screenshot-backdrop {
   position: fixed;
@@ -207,169 +66,24 @@
   white-space: pre-wrap;
 }
 
-.screenshot-select,
-.screenshot-number {
-  height: 26px;
-  min-width: 74px;
-  padding: 0 6px;
-  border: 1px solid #ffd98a;
-  border-radius: 8px;
-  background: #fff8e8;
-  color: #3a2f2a;
-  font-size: 12px;
-}
-
-.screenshot-select:focus-visible,
-.screenshot-number:focus-visible {
-  outline: 2px solid #4d96ff;
-  outline-offset: 1px;
-}
-
-.screenshot-number {
-  width: 56px;
-  min-width: 56px;
-  padding: 0 4px;
-}
-
-/* 三行式工具栏：选项行 / 工具行 / 操作行 */
-/* 工具栏贴在选区右下角：right/bottom 由 JS 按选区算好，最少留 8px 不出屏。 */
-.screenshot-rows {
-  position: fixed;
-  right: var(--pin-right, 16px);
-  bottom: var(--pin-bottom, 16px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  z-index: 10;
-  max-width: calc(100vw - 16px);
-  max-height: calc(100vh - 16px);
-  overflow: auto;
-}
-
-.screenshot-row {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  width: fit-content;
-  padding: 6px;
-  border-radius: 16px;
-  background: #fffdf7;
-  border: 2px solid #ffe08a;
-  box-shadow: 0 10px 28px rgba(255, 94, 91, 0.22), 0 2px 6px rgba(0, 0, 0, 0.16);
-}
-
-.screenshot-row-options {
-  background: #fff8ec;
-  border-color: #ffd166;
-}
-
-.screenshot-row-actions {
-  background: #fff6f5;
-  border-color: #ffb3b1;
-}
-
-.screenshot-chip {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 30px;
-  border: none;
-  border-radius: 10px;
-  background: #fff3d6;
-  color: #3a2f2a;
-  cursor: pointer;
-}
-
-.screenshot-chip:hover {
-  background: #ffe8b8;
-}
-
-.screenshot-chip-active {
-  background: #4d96ff;
-  color: #fff;
-  box-shadow: 0 2px 0 #2f6fd0;
-}
-
-.screenshot-chip-dash {
-  width: 42px;
-  color: #3a2f2a;
-}
-
-.screenshot-chip-active.screenshot-chip-dash {
-  color: #fff;
-}
-
-.screenshot-dash-line {
-  display: block;
-  width: 24px;
-  border-top: 2px solid currentColor;
-}
-
-.screenshot-dash-dashed {
-  border-top-style: dashed;
-}
-
-.screenshot-dash-dotted {
-  border-top-style: dotted;
-  border-top-width: 3px;
-}
-
-.screenshot-range {
-  width: 88px;
-  accent-color: #ff5e5b;
-  cursor: pointer;
-}
-
-.screenshot-row-ocr {
-  flex-direction: column;
-  align-items: stretch;
-  width: 340px;
-  gap: 4px;
-}
-
-.screenshot-ocr-text {
-  width: 100%;
-  height: 108px;
-  padding: 6px 8px;
-  border: 1px solid #ffd166;
-  border-radius: 10px;
-  background: #fffdf7;
-  color: #2b2b2b;
-  font-size: 12px;
-  line-height: 1.5;
-  resize: vertical;
-  outline: none;
-}
-
-.screenshot-ocr-actions {
-  display: flex;
-  gap: 4px;
-  justify-content: flex-end;
-}
-
-.screenshot-build {
-  display: grid;
-  place-items: center;
-  padding: 0 6px;
-  font-size: 10px;
-  color: #b0733a;
-  letter-spacing: 0.02em;
-}
-
 .screenshot-failure {
   position: fixed;
   left: 50%;
   top: 12%;
   transform: translateX(-50%);
-  max-width: 70vw;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: #fff1f0;
-  border: 1px solid #ffb3b1;
-  color: #b42318;
-  font-size: 13px;
-  line-height: 1.5;
+  max-width: min(360px, 74vw);
+  width: max-content;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 80%);
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
   z-index: 40;
 }
 
@@ -467,19 +181,3 @@
   height: 8px;
   background: #4d96ff;
 }
-
-/* 全屏框选（Ctrl+A）：框线、控制点和尺寸都收进屏幕内，一眼能看出已经全选，也能从边缘往里拖。 */
-.screenshot-selection-fullscreen { outline-offset: -2px; }
-.screenshot-selection-fullscreen > .screenshot-size { top: 6px; left: 6px; }
-.screenshot-selection-fullscreen .screenshot-handle-nw { left: 0; top: 0; }
-.screenshot-selection-fullscreen .screenshot-handle-n { top: 0; }
-.screenshot-selection-fullscreen .screenshot-handle-ne { right: 0; top: 0; }
-.screenshot-selection-fullscreen .screenshot-handle-e { right: 0; }
-.screenshot-selection-fullscreen .screenshot-handle-se { right: 0; bottom: 0; }
-.screenshot-selection-fullscreen .screenshot-handle-s { bottom: 0; }
-.screenshot-selection-fullscreen .screenshot-handle-sw { left: 0; bottom: 0; }
-.screenshot-selection-fullscreen .screenshot-handle-w { left: 0; }
-.screenshot-selection-fullscreen .screenshot-edge-n { top: 0; }
-.screenshot-selection-fullscreen .screenshot-edge-s { bottom: 0; }
-.screenshot-selection-fullscreen .screenshot-edge-w { left: 0; }
-.screenshot-selection-fullscreen .screenshot-edge-e { right: 0; }

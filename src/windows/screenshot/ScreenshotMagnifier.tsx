@@ -9,7 +9,9 @@ import "./ScreenshotMagnifier.css";
 
 /** 放大后每个物理像素占的 CSS 像素；格数取奇数，光标像素正好在正中。 */
 const CELL = 6;
-const COLUMNS = 25;
+const WIDTH = 128;
+const HEIGHT = 96;
+const COLUMNS = 23;
 const ROWS = 17;
 const OFFSET = 18;
 
@@ -37,7 +39,6 @@ export function ScreenshotMagnifier({ backdropRef, frameRef, scale, scaleY, acti
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const positionRef = useRef<HTMLSpanElement | null>(null);
   const colorRef = useRef<HTMLSpanElement | null>(null);
-  const swatchRef = useRef<HTMLSpanElement | null>(null);
   const point = useRef<Point | null>(start);
   const frameRequest = useRef(0);
   const activeRef = useRef(active);
@@ -55,35 +56,29 @@ export function ScreenshotMagnifier({ backdropRef, frameRef, scale, scaleY, acti
     const px = Math.max(0, Math.min(frame.width - 1, Math.floor(at.x * scale)));
     const py = Math.max(0, Math.min(frame.height - 1, Math.floor(at.y * scaleY)));
     const ratio = window.devicePixelRatio || 1;
-    const width = COLUMNS * CELL, height = ROWS * CELL;
-    if (canvas.width !== Math.round(width * ratio)) { canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); }
+    const pixelWidth = Math.round(WIDTH * ratio), pixelHeight = Math.round(HEIGHT * ratio);
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) { canvas.width = pixelWidth; canvas.height = pixelHeight; }
     const context = canvas.getContext("2d");
     if (context) {
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.setTransform(pixelWidth / WIDTH, 0, 0, pixelHeight / HEIGHT, 0, 0);
       context.imageSmoothingEnabled = false;
       context.fillStyle = "#000";
-      context.fillRect(0, 0, width, height);
+      context.fillRect(0, 0, WIDTH, HEIGHT);
       const left = px - (COLUMNS - 1) / 2, top = py - (ROWS - 1) / 2;
       // 越界的部分留黑；drawImage 只取画布内的那一块，免得边缘像素被拉伸。
       const sx = Math.max(0, left), sy = Math.max(0, top);
       const sw = Math.min(frame.width, left + COLUMNS) - sx, sh = Math.min(frame.height, top + ROWS) - sy;
-      if (sw > 0 && sh > 0) context.drawImage(backdrop, sx, sy, sw, sh, (sx - left) * CELL, (sy - top) * CELL, sw * CELL, sh * CELL);
-      const cx = ((COLUMNS - 1) / 2) * CELL, cy = ((ROWS - 1) / 2) * CELL;
-      context.fillStyle = "rgba(26, 173, 25, 0.35)";
-      context.fillRect(0, cy, width, CELL);
-      context.fillRect(cx, 0, CELL, height);
-      context.strokeStyle = "#fff";
-      context.lineWidth = 1;
-      context.strokeRect(cx + 0.5, cy + 0.5, CELL - 1, CELL - 1);
+      if (sw > 0 && sh > 0) context.drawImage(backdrop, sx, sy, sw, sh,
+        (sx - left) * CELL + (WIDTH - COLUMNS * CELL) / 2,
+        (sy - top) * CELL + (HEIGHT - ROWS * CELL) / 2, sw * CELL, sh * CELL);
     }
     const color = colorAt(frame.data, frame.width, frame.height, px, py);
     const text = formatColor(color, rememberedFormat);
     probe.current.text = rememberedFormat === "rgb" ? `rgb(${text})` : text;
-    if (positionRef.current) positionRef.current.textContent = `(${px}, ${py})`;
+    if (positionRef.current) positionRef.current.textContent = `${px}, ${py}`;
     if (colorRef.current) colorRef.current.textContent = rememberedFormat === "rgb" ? `RGB(${text})` : text;
-    if (swatchRef.current) swatchRef.current.style.background = formatColor(color, "hex");
     // 默认在光标右下；靠近屏幕右/下边时翻到另一侧。
-    const boxWidth = root.offsetWidth || width + 4, boxHeight = root.offsetHeight || height + 48;
+    const boxWidth = root.offsetWidth || WIDTH, boxHeight = root.offsetHeight || HEIGHT + 48;
     const x = at.x + OFFSET + boxWidth > window.innerWidth ? at.x - OFFSET - boxWidth : at.x + OFFSET;
     const y = at.y + OFFSET + boxHeight > window.innerHeight ? at.y - OFFSET - boxHeight : at.y + OFFSET;
     root.style.transform = `translate(${Math.max(0, x)}px, ${Math.max(0, y)}px)`;
@@ -116,11 +111,11 @@ export function ScreenshotMagnifier({ backdropRef, frameRef, scale, scaleY, acti
   useEffect(() => { draw(); }, [active, start, draw]);
 
   return (
-    <div ref={rootRef} className="screenshot-magnifier" style={{ width: COLUMNS * CELL + 4 }} hidden aria-hidden="true">
-      <canvas ref={canvasRef} className="screenshot-magnifier-zoom" style={{ width: COLUMNS * CELL, height: ROWS * CELL }} />
+    <div ref={rootRef} className="screenshot-magnifier screenshot-surface" hidden aria-hidden="true">
+      <div className="screenshot-magnifier-zoom"><canvas ref={canvasRef} /></div>
       <div className="screenshot-magnifier-info">
-        <span ref={positionRef} />
-        <span className="screenshot-magnifier-color"><span ref={swatchRef} className="screenshot-magnifier-swatch" /><span ref={colorRef} /></span>
+        <div className="screenshot-magnifier-row"><span>{t.magnifierPosition}</span><strong ref={positionRef} /></div>
+        <div className="screenshot-magnifier-row screenshot-magnifier-color"><span>{t.magnifierColor}</span><strong ref={colorRef} /></div>
         <span className="screenshot-magnifier-hint">{t.magnifierHint}</span>
       </div>
     </div>

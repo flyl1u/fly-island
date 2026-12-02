@@ -43,7 +43,7 @@ export function ScreenshotDocumentWindow(){
         <button disabled={busy} title={t.copyAndClose} aria-label={t.copyAndClose} onClick={()=>void actions.capture.copy()}><Copy size={17}/></button>
       </>:<button className={crop.active?"active":""} title={s.crop} aria-label={s.crop} onClick={crop.enable}><Crop size={18}/>{s.crop}</button>}
       <button title={s.close} aria-label={s.close} onClick={()=>void getCurrentWindow().close()}><X size={18}/></button></header>
-    {!pinned?<><div className="document-annotation-toolbar" onPointerDown={event=>{editor.rememberTextSelection();if(editor.editing&&(event.target as HTMLElement).closest("button"))event.preventDefault();}}>
+    {!pinned?<><div className="document-annotation-toolbar">
       <ScreenshotToolbar editor={editor} capture={actions.capture} onToolChange={crop.cancel} hideToolSelection={crop.active}/></div>
       {crop.active||crop.crop?<div className="document-crop-tools">
         {crop.active?<button disabled={!crop.draft||crop.draft.width<1||crop.draft.height<1} onClick={crop.apply}>{s.applyCrop}</button>:null}

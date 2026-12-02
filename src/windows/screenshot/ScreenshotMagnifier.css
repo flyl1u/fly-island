@@ -1,51 +1,43 @@
-/* 光标旁的放大镜：像素网格 + 坐标 + 色值。位置由脚本用 transform 直接写。 */
 .screenshot-magnifier {
   position: fixed;
   left: 0;
   top: 0;
   z-index: 30;
-  display: flex;
-  flex-direction: column;
-  border: 2px solid var(--screenshot-accent, #1aad19);
-  border-radius: 4px;
-  box-sizing: border-box;
+  width: 128px;
   overflow: hidden;
-  background: rgba(20, 20, 20, 0.88);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   pointer-events: none;
   will-change: transform;
 }
 
 .screenshot-magnifier[hidden] { display: none; }
 
-.screenshot-magnifier-zoom {
+.screenshot-magnifier-zoom { position: relative; }
+.screenshot-magnifier-zoom canvas {
   display: block;
+  width: 128px;
+  height: 96px;
   image-rendering: pixelated;
 }
 
+.screenshot-magnifier-zoom::before,
+.screenshot-magnifier-zoom::after {
+  content: "";
+  position: absolute;
+  background: var(--screenshot-accent);
+}
+
+.screenshot-magnifier-zoom::before { inset: 0 auto 0 calc(50% - 0.5px); width: 1px; }
+.screenshot-magnifier-zoom::after { inset: calc(50% - 0.5px) 0 auto; height: 1px; }
+
 .screenshot-magnifier-info {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 2px;
-  padding: 4px 6px 5px;
-  color: #fff;
+  padding: 5px 6px;
   font: 11px/1.35 "Segoe UI", "Microsoft YaHei", sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
-.screenshot-magnifier-color {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.screenshot-magnifier-swatch {
-  width: 10px;
-  height: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.7);
-}
-
-.screenshot-magnifier-hint {
-  color: rgba(255, 255, 255, 0.62);
-  overflow-wrap: anywhere;
-}
+.screenshot-magnifier-row { display: flex; justify-content: space-between; gap: 2px; color: #666; }
+.screenshot-magnifier-row strong { font-weight: 400; color: #191919; text-align: right; white-space: nowrap; }
+.screenshot-magnifier-color strong { font-size: 10px; letter-spacing: -0.1px; align-self: center; }
+.screenshot-magnifier-hint { color: #888; overflow-wrap: anywhere; }

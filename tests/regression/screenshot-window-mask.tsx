@@ -49,7 +49,7 @@ const cursor = (type: string, x: number, y: number) => act(async () => {
   overlay.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x / sx, clientY: y / sy }));
 });
 check(readyOnFirstShow, "first frame has the final mask and an exact cutout at a near-edge physical boundary");
-check(hover()?.textContent?.includes("240 × 160") && !hover()?.querySelector(".screenshot-handle"), "candidate reports physical dimensions without handles");
+check(hover()?.textContent?.includes("240 x 160") && !hover()?.querySelector(".screenshot-handle"), "candidate reports physical dimensions without handles");
 const shade = mask();
 await cursor("pointermove", 420, 120);
 check(mask() === shade && dims(30, 60) && !dims(420, 120) && dims(299, 120), "moving changes the cutout to the next source window");
@@ -65,12 +65,12 @@ await act(async () => { await emit("screenshot-escape", initial); });
 const desktopId = await armInAct([]);
 const desktop = hover()!;
 const full = desktop.getBoundingClientRect();
-const line = getComputedStyle(desktop);
+const line = getComputedStyle(desktop, "::before");
 check(full.left === 0 && full.top === 0 && full.right === innerWidth && full.bottom === innerHeight
-  && Math.abs(parseFloat(line.getPropertyValue("--screenshot-line-x")) * sx - 2) < 0.001
-  && Math.abs(parseFloat(line.getPropertyValue("--screenshot-line-y")) * sy - 2) < 0.001
-  && line.backgroundImage.includes("rgb(26, 173, 25)") && line.boxShadow === "none",
-"desktop frame is drawn inside all four edges at two physical pixels per axis");
+  && Math.abs(parseFloat(line.getPropertyValue("--screenshot-line-x")) * sx - Math.max(2, Math.round(sx * 1.5))) < 0.001
+  && Math.abs(parseFloat(line.getPropertyValue("--screenshot-line-y")) * sy - Math.max(2, Math.round(sy * 1.5))) < 0.001
+  && line.backgroundImage.includes("rgb(7, 193, 96)") && line.boxShadow === "none" && parseFloat(line.insetBlockStart) >= 0,
+"desktop frame is drawn inside all four edges with DPI-rounded physical line widths");
 check(!dims(0.5, 0.5) && !dims(width - 0.5, height - 0.5), "full desktop keeps the whole source at original brightness");
 await act(async () => { await emit("screenshot-escape", initial); });
 check(hover() === desktop && dismissed.length === 1, "a stale native Escape cannot close a newly armed session");

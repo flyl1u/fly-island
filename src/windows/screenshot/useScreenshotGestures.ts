@@ -32,7 +32,7 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
     const target = event.target as HTMLElement;
     // 点旋转手柄、框体控制点、或文本框内部都不应该提交
     if (target.dataset.rotate || target.dataset.handle || target.dataset.textbox) return;
-    if (target.closest(".screenshot-text-input, .screenshot-rows, .screenshot-save-mask")) return;
+    if (target.closest(".screenshot-text-input, .screenshot-toolbar-shell, .screenshot-save-mask")) return;
     if (editor.editing) {
       editor.commitText(editor.editing);
       return;
@@ -41,6 +41,7 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
     const hovered = windowRects[editor.hoverIndex];
     editor.pendingSnap.current = hovered && contains(hovered, event.clientX, event.clientY)
       ? hovered : windowRects[windowAt(windowRects, { x: event.clientX, y: event.clientY })] ?? null;
+    editor.setSelectionSource("snap");
     editor.drag.current = { mode: "create", from: { x: event.clientX, y: event.clientY } };
     editor.setDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -57,9 +58,11 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
     const dy = event.clientY - ("from" in current ? current.from.y : 0);
     if (current.mode === "create") {
       // 按下后先不出框：抖动几个像素仍算单击，单击选中鼠标下的窗口。
-      if (!editor.rect && Math.abs(dx) < MIN_SELECTION && Math.abs(dy) < MIN_SELECTION) return;
+      if (!current.selection && Math.abs(dx) < MIN_SELECTION && Math.abs(dy) < MIN_SELECTION) return;
+      editor.setSelectionSource("drag");
       editor.setHoverIndex(-1);
-      editor.setRect(rectFromPoints(current.from, { x: event.clientX, y: event.clientY }, width, height));
+      current.selection = rectFromPoints(current.from, { x: event.clientX, y: event.clientY }, width, height);
+      editor.setRect(current.selection);
     } else if (current.mode === "move") {
       editor.setRect(moveSelection(current.origin, dx, dy, width, height));
     } else if (current.mode === "resize") {
@@ -77,10 +80,10 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
       const snap = editor.pendingSnap.current;
       editor.pendingSnap.current = null;
       editor.setHoverIndex(-1);
-      editor.setRect((value) => {
-        if (value && value.width >= MIN_SELECTION && value.height >= MIN_SELECTION) return fitScreenSelection(value, width, height);
-        return snap ?? null;
-      });
+      const value = current.selection;
+      const dragged = value && value.width >= MIN_SELECTION && value.height >= MIN_SELECTION;
+      editor.setSelectionSource(dragged ? "drag" : "snap");
+      editor.setRect(dragged ? fitScreenSelection(value, width, height) : snap);
     } else if (current.mode === "move" || current.mode === "resize") {
       // 缩放时翻转到极限也保留选区，只把它撑回最小尺寸。
       editor.setRect((value) => value ? fitScreenSelection(ensureMinimum(value, MIN_SELECTION, width, height), width, height) : value);
@@ -202,7 +205,7 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
   };
 
   const onWheel = (event: React.WheelEvent<HTMLElement>, windowRects: ScreenRect[]) => {
-    if (event.target instanceof HTMLElement && event.target.closest(".screenshot-rows, .screenshot-save-mask, .screenshot-text-input")) return;
+    if (event.target instanceof Element && event.target.closest(".screenshot-toolbar-shell, .screenshot-save-mask, .screenshot-text-input")) return;
     if (editor.editing || !event.deltaY) return;
     event.preventDefault();
     const step = event.deltaY < 0 ? 1 : -1;

@@ -35,7 +35,7 @@ import type { Handle } from "../../features/screenshot/selection";
 export type { Handle };
 
 export type Drag =
-  | { mode: "create"; from: Point }
+  | { mode: "create"; from: Point; selection?: ScreenRect }
   | { mode: "move"; from: Point; origin: ScreenRect }
   | { mode: "resize"; handle: Handle; from: Point; origin: ScreenRect }
   | { mode: "draw" }
@@ -44,6 +44,7 @@ export type Drag =
   | { mode: "node"; index: number; key: string; from: Point; origin: Annotation };
 
 export type EditorState = ReturnType<typeof useScreenshotEditor>;
+export type SelectionSource = "snap" | "drag";
 
 /** 选区最小的边长（CSS 像素）：再小就当没选。 */
 export const MIN_SELECTION = 4;
@@ -73,6 +74,7 @@ export function useScreenshotEditor() {
   const [mosaicSize, setMosaicSize] = useState(12);
   const [color, setColor] = useState(COLORS[0]);
   const [rect, setRect] = useState<ScreenRect | null>(null);
+  const [selectionSource, setSelectionSource] = useState<SelectionSource>("snap");
   const history = useAnnotationHistory(applyTextEdit);
   const { items, setItems, editing, setEditing, beginChange, endChange,
     reset: resetHistory, commitText: commitHistoryText, undo: undoHistory } = history;
@@ -115,6 +117,7 @@ export function useScreenshotEditor() {
   const reset = useCallback((cursor: Point | null = null) => {
     setTool("move");
     setRect(null);
+    setSelectionSource("snap");
     resetHistory();
     setDraft(null);
     setSelected(null);
@@ -233,9 +236,13 @@ export function useScreenshotEditor() {
     setColor,
     rect,
     setRect,
+    selectionSource,
+    setSelectionSource,
     items,
     setItems,
+    clearAnnotations: resetHistory,
     undo,
+    canUndo: history.canUndo,
     beginChange,
     endChange,
     draft,

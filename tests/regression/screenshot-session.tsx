@@ -42,8 +42,14 @@ await act(async () => overlay.dispatchEvent(new PointerEvent("pointermove", { bu
 await act(async () => overlay.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 600, clientY: 360, pointerId: 1 })));
 check(!!document.querySelector(".screenshot-selection"), "creates selection");
 const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.getAttribute("aria-label") === label)!;
-await act(async () => button(t.copyAndClose).click());
-check(document.querySelector(".screenshot-failure")?.textContent?.includes("clipboard busy") && dismissed === 0, "clipboard errors keep screenshot editable and display the cause");
+await act(async () => button(t.complete).click());
+const toast = document.querySelector<HTMLElement>(".screenshot-failure")!;
+check(toast.textContent?.includes("clipboard busy") && dismissed === 0, "clipboard errors keep screenshot editable and display the cause");
+const toastBounds = toast.getBoundingClientRect();
+check(toastBounds.bottom === 72 && Math.abs((toastBounds.left + toastBounds.right) / 2 - 340) < 1
+  && getComputedStyle(toast).color === "rgb(255, 255, 255)" && getComputedStyle(toast).borderRadius === "6px"
+  && getComputedStyle(toast).backgroundColor === "rgba(0, 0, 0, 0.8)",
+"failure toast is dark, rounded and centered above the selection");
 await act(async () => { button(t.save).click(); await new Promise((resolve) => setTimeout(resolve, 100)); });
 check(!!document.querySelector(".screenshot-save-dialog"), "opens save dialog");
 const sizeInputs = document.querySelectorAll<HTMLInputElement>(".screenshot-save-size input");
@@ -67,13 +73,16 @@ await act(async () => document.querySelector(".screenshot-save-name input")!.dis
 check(!document.querySelector(`[aria-label="${t.toolMosaic}"].screenshot-tool-active`), "typing a filename does not change annotation tools");
 await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
 check(!document.querySelector(".screenshot-save-dialog") && dismissed === 0, "Escape closes only the save dialog");
-await act(async () => button(t.pin).dispatchEvent(new PointerEvent("pointerover", { bubbles: true })));
-check(document.querySelector('[role="tooltip"]')?.textContent?.includes(t.pinHint), "hovering the pin icon shows its name and usage");
+await act(async () => button(t.pinToDesktop).dispatchEvent(new PointerEvent("pointerover", { bubbles: true })));
+const pinTooltip = document.querySelector('[role="tooltip"]')?.textContent;
+check(pinTooltip?.includes(t.pinToDesktop) && pinTooltip.includes(t.pinHint.split("\n").slice(1).join("\n")), "hovering the pin icon shows its name and usage");
 await act(async () => button(t.toolMosaic).click());
 check(!document.querySelector(".screenshot-colors") && document.querySelector(`[aria-label="${t.grainLabel}"]`), "mosaic offers grain size without an irrelevant color palette");
-await act(async () => { button(t.recognize).click(); await new Promise((resolve) => setTimeout(resolve, 20)); });
+await act(async () => { await new Promise((resolve) => setTimeout(resolve, 3000)); });
+check(!document.querySelector(".screenshot-failure"), "failure toast disappears after three seconds");
+await act(async () => { button(t.extractText).click(); await new Promise((resolve) => setTimeout(resolve, 20)); });
 check(recognition !== null && Reflect.get(recognition, "recognition") === true && !Reflect.get(recognition, "translation"), "recognition opens an independent OCR comparison instead of a plain inline result");
-check(dismissed === 1 && !document.querySelector(".screenshot-selection, .screenshot-rows"), "closing clears selection and toolbar so the hidden window keeps a clean frozen frame");
+check(dismissed === 1 && !document.querySelector(".screenshot-selection, .screenshot-toolbar"), "closing clears selection and toolbar so the hidden window keeps a clean frozen frame");
 await act(async () => { await armScreenshot({ x: -1920, width: innerWidth, height: innerHeight }); });
 await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
 check(dismissed === 2, "single Escape dismisses the next screenshot on the same overlay");

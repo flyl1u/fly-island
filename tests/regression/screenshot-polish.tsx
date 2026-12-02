@@ -47,11 +47,12 @@ const selectionNode = document.querySelector<HTMLElement>(".screenshot-selection
 let selection = selectionNode.getBoundingClientRect();
 check(selection.x === 0 && selection.y === 0 && selection.width === innerWidth && selection.height === innerHeight,
   "Ctrl+A includes all screen edges without a top gap");
-const selectionStyle = getComputedStyle(selectionNode);
-check(selectionStyle.outlineColor === "rgb(26, 173, 25)" && selectionStyle.outlineWidth === "2px" && selectionStyle.outlineOffset === "-2px"
-  && getComputedStyle(selectionNode.querySelector(".screenshot-size")!).display !== "none",
+const selectionStyle = getComputedStyle(selectionNode, "::before");
+const sizeStyle = getComputedStyle(selectionNode.querySelector(".screenshot-size")!);
+check(selectionStyle.backgroundImage.includes("rgb(7, 193, 96)") && parseFloat(selectionStyle.insetBlockStart) >= 0
+  && sizeStyle.color === "rgb(255, 255, 255)" && sizeStyle.backgroundColor === "rgba(0, 0, 0, 0)" && sizeStyle.textShadow !== "none",
   "Ctrl+A full selection shows a visible green border and size inside the screen");
-await click(t.copyAndClose);
+await click(t.complete);
 const image = new Image(); image.src = `data:image/png;base64,${exported}`; await image.decode();
 check(image.width === rawWidth && image.height === rawHeight, "full-screen export includes every physical row and column at this DPI");
 await act(async () => { await arm(); await new Promise((resolve) => setTimeout(resolve, 60)); });
@@ -64,17 +65,17 @@ const mask = document.querySelector<SVGPathElement>(".screenshot-mask path")!;
 check(getComputedStyle(mask).fill === "rgba(0, 0, 0, 0.45)"
   && !mask.isPointInFill(new DOMPoint(innerWidth / 2, innerHeight / 2)),
 "shared mask leaves the full-screen selection clear");
-await click(t.toolShape);
+await click(t.shapeRect);
 const fill = document.querySelector<HTMLInputElement>(`[aria-label="${t.fillShape}"]`)!;
 const label = fill.closest("label")!;
-check(label.textContent?.includes(t.fillShape) && getComputedStyle(label).color === "rgb(58, 47, 42)" && label.getBoundingClientRect().width > fill.getBoundingClientRect().width + 12,
+check(label.textContent?.includes(t.fillShape) && getComputedStyle(label).color === "rgb(25, 25, 25)" && label.getBoundingClientRect().width > fill.getBoundingClientRect().width + 12,
   "fill checkbox has a readable visible label in this theme and language");
 const colors = [...document.querySelectorAll<HTMLElement>(".screenshot-color")];
 await click("#FF5E5B");
 const red = colors[0].getBoundingClientRect(), yellow = colors[1].getBoundingClientRect();
-check(getComputedStyle(colors[0]).borderRadius === "3px" && red.width === red.height, "all palette swatches are square");
+check(getComputedStyle(colors[0]).borderRadius === "2px" && red.width === 16 && red.height === 16, "palette swatches are 16px squares with 2px corners");
 const style = getComputedStyle(colors[0]);
-check(yellow.left - red.right >= 12 && parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset) < yellow.left - red.right,
+check(parseFloat(style.outlineWidth) === 2 && parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset) < yellow.left - red.right,
   "selected color outline never covers its neighboring swatch");
 await click(t.toolArrow);
 const canvas = document.querySelector<HTMLCanvasElement>(".screenshot-canvas")!;
@@ -88,7 +89,7 @@ check(getComputedStyle(node("to")).cursor === "ew-resize" && getComputedStyle(no
 await pointer(canvas, "pointerdown", 200, 180);
 check(getComputedStyle(canvas).cursor === "grabbing", "dragging arrow body uses grabbing cursor");
 await pointer(canvas, "pointerup", 200, 180);
-const mode = document.querySelector<HTMLSelectElement>(`[aria-label="${t.arrowStyle}"]`)!;
+const mode = document.querySelector<HTMLSelectElement>(`select[aria-label="${t.arrowStyle}"]`)!;
 check(mode.options.length === 3 && mode.value === "single", "arrow dropdown offers single, double and no-head modes");
 for (const value of ["double", "none", "single"]) {
   await act(async () => {
@@ -100,13 +101,14 @@ for (const value of ["double", "none", "single"]) {
 await drag(node("to"), 300, 180, 300, 380);
 check(getComputedStyle(node("to")).cursor === "nwse-resize", "endpoint resize cursor follows changed arrow angle");
 if (!query.has("preview")) {
-  await act(async () => document.querySelector(`[aria-label="${t.arrowStyle}"]`)!.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })));
+  const currentMode = document.querySelector(`select[aria-label="${t.arrowStyle}"]`)!;
+  await act(async () => currentMode.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })));
   check(!document.querySelector(".screenshot-node"), "Delete still removes the selected arrow while its style dropdown has focus");
 }
 document.getElementById("results")!.textContent = messages.join("\n");
 document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";
 if (query.has("preview")) {
-  if (query.get("preview") === "shape") await click(t.toolShape);
+  if (query.get("preview") === "shape") await click(t.shapeRect);
   document.getElementById("results")!.style.display = "none";
   const failure = document.querySelector<HTMLElement>(".screenshot-failure");
   if (failure) failure.style.display = "none";

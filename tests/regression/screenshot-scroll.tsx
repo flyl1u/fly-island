@@ -92,15 +92,16 @@ check(thirdCapture&&document.querySelector('.screenshot-overlay')===retainedOver
 if(!secondCapture||!thirdCapture)throw new Error('Reusable screenshot overlay became one-shot after long capture');
 started=null;controls.length=0;
 await drag(document.querySelector(".screenshot-overlay")!,80,80,500,400);
-check(button(t.translate).nextElementSibling===button(s.arm),"scrolling capture is immediately after screenshot translation");
+check(button(t.translate).nextElementSibling===button(t.extractText)&&button(t.extractText).nextElementSibling===button(s.arm),"translation, recognition and scrolling capture appear in order");
 await click(s.arm);check(!!document.querySelector('[role="dialog"].screenshot-scroll-ready canvas'),"long capture remains armed and adjustable before first wheel");
 await act(async()=>document.querySelector('.screenshot-scroll-ready')!.dispatchEvent(new WheelEvent('wheel',{bubbles:true,clientX:100,clientY:100,deltaY:100})));
 check(started===null,"scrolling the ready dialog never starts capture when it overlaps the selected area");
 await drag(document.querySelector(".screenshot-handle-se")!,500,400,540,430);
 check(document.querySelector<HTMLElement>(".screenshot-selection")?.style.width==="460px","armed selection still supports resizing");
 const readyPanel=document.querySelector(".screenshot-scroll-ready");const readyBounds=readyPanel!.getBoundingClientRect();
-const grip=button(s.drag);const bounds=grip.getBoundingClientRect();await drag(grip,bounds.x+5,bounds.y+5,200,200);
-check(document.querySelector<HTMLElement>(".screenshot-rows")?.style.left!=="","toolbar grip sets a draggable position without moving selection");
+const toolbar=document.querySelector(".screenshot-toolbar")!.getBoundingClientRect();
+check(!button(s.drag)&&toolbar.left>=0&&toolbar.right<=innerWidth&&toolbar.top>=0&&toolbar.bottom<=innerHeight,
+  "toolbar stays visible after resizing and has no draggable grip");
 await act(async()=>{document.querySelector(".screenshot-canvas")!.dispatchEvent(new WheelEvent("wheel",{bubbles:true,cancelable:true,clientX:100,clientY:100,deltaY:-100}));await wait();});
 check(document.querySelector(".screenshot-scroll-ready")===readyPanel&&readyPanel!.getBoundingClientRect().height===readyBounds.height,"first wheel reuses the same panel element and height without creating another dialog");
 check(controls.includes('status')&&readyPanel?.querySelector('b')?.textContent==='740 × 2000 px',"panel recovers current dimensions even when no progress event arrives during startup");
@@ -122,16 +123,16 @@ await act(async()=>root.render(<I18nProvider><ScreenshotDocumentWindow/></I18nPr
 check(!!button(s.crop)&&!!button(t.toolMosaic)&&!!button(t.pin)&&!!button(t.recognize),"editor exposes crop, redaction, pin and recognition controls");
 check(document.querySelector<HTMLCanvasElement>(".document-canvas-viewport canvas")!.height<2000,"long image uses a viewport canvas rather than a full bitmap");
 check(nativeImageReads>0,"real file paths use native PNG bytes and origin-clean blob images, without an asset URL shortcut");
-await click(t.toolShape);const host=document.querySelector<HTMLElement>(".document-canvas-viewport")!;const rect=host.getBoundingClientRect();const image=document.querySelector<HTMLCanvasElement>(".document-canvas-viewport canvas")!.getBoundingClientRect();
+await click(t.shapeRect);const host=document.querySelector<HTMLElement>(".document-canvas-viewport")!;const rect=host.getBoundingClientRect();const image=document.querySelector<HTMLCanvasElement>(".document-canvas-viewport canvas")!.getBoundingClientRect();
 await drag(host,image.x+100,rect.y+20,image.x+300,rect.y+80);
 await pointer(host,"pointerdown",image.x+100,rect.y+50);await pointer(host,"pointerup",image.x+100,rect.y+50);
 check(document.querySelectorAll(".document-node").length===8,"long image annotations remain selected and resizable after drawing");
 await act(async()=>host.dispatchEvent(new KeyboardEvent("keydown",{key:"Delete",bubbles:true})));
 check(document.querySelectorAll(".document-node").length===0,"Del deletes a selected long image annotation");
-for(const label of [t.toolMove,t.toolShape,t.toolArrow,t.toolPen,t.toolNumber,t.toolText,t.toolMosaic])check(!!button(label),`shared screenshot tool is available: ${label}`);
+for(const label of [t.shapeRect,t.shapeEllipse,t.toolArrow,t.toolPen,t.toolNumber,t.toolText,t.toolMosaic])check(!!button(label),`shared screenshot tool is available: ${label}`);
 await click(t.toolArrow);await drag(host,image.x+100,rect.y+100,image.x+400,rect.y+200);
 await pointer(host,"pointerdown",image.x+250,rect.y+150);await pointer(host,"pointerup",image.x+250,rect.y+150);
-const heads=document.querySelector<HTMLSelectElement>(`[aria-label="${t.arrowStyle}"]`)!;
+const heads=document.querySelector<HTMLSelectElement>(`select[aria-label="${t.arrowStyle}"]`)!;
 await act(async()=>{heads.value="double";heads.dispatchEvent(new Event("change",{bubbles:true}));});
 check(heads.value==="double"&&heads.options.length===3,"long image uses the same single, double and no-arrow options");
 const endpoint=document.querySelector<HTMLElement>('.document-node[data-node="to"]')!;const oldEndpoint=endpoint.getBoundingClientRect();
@@ -148,7 +149,7 @@ await act(async()=>{font.value="SimSun";font.dispatchEvent(new Event("change",{b
 check(textInput.style.fontFamily.includes("SimSun"),"font changes apply to the active inline text input");
 await act(async()=>textInput.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true})));
 check(!document.querySelector(".screenshot-text-input"),"Enter commits inline text without a separate toolbar text field");
-await click(t.toolMove);const moveOrigin=host.getBoundingClientRect();await pointer(host,"pointerdown",image.x+95,moveOrigin.y+250);await pointer(host,"pointerup",image.x+95,moveOrigin.y+250);
+await click(t.toolText);const moveOrigin=host.getBoundingClientRect();await pointer(host,"pointerdown",image.x+95,moveOrigin.y+250);await pointer(host,"pointerup",image.x+95,moveOrigin.y+250);
 await act(async()=>host.dispatchEvent(new MouseEvent("dblclick",{bubbles:true,clientX:image.x+95,clientY:moveOrigin.y+250})));
 check(!!document.querySelector(".screenshot-text-input"),"existing long image text can be reopened for editing without a toolbar-induced canvas jump");
 await act(async()=>document.querySelector(".screenshot-text-input")!.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true})));

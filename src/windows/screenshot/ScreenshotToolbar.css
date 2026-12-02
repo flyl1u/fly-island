@@ -1,20 +1,161 @@
-/* This toolbar has a light surface even when the island's document theme is dark. */
-.screenshot-row { color: #3a2f2a; color-scheme: light; }
-.screenshot-row .screenshot-option-label {
-  display: inline-flex; align-items: center; gap: 6px; flex: none;
-  color: #3a2f2a; font-size: 12px; line-height: 26px; white-space: nowrap;
+.screenshot-toolbar-shell {
+  --screenshot-accent: #07c160;
+  --screenshot-toolbar-hover: #f0f0f0;
+  --screenshot-toolbar-divider: #e5e5e5;
+  cursor: default;
 }
-.screenshot-row .screenshot-option-label input[type="checkbox"] {
-  width: 15px; height: 15px; margin: 0; accent-color: #4d96ff; cursor: pointer;
+
+.screenshot-toolbar-shell[data-floating] { position: fixed; z-index: 10; }
+
+.screenshot-toolbar {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  height: 40px;
+  padding: 4px;
 }
-.screenshot-row .screenshot-colors { gap: 12px; padding: 5px 7px; flex-wrap: wrap; }
-.screenshot-row .screenshot-color {
-  width: 20px; height: 20px; flex: none; border-radius: 3px;
-  border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25);
+
+.screenshot-tool,
+.screenshot-chip {
+  display: grid;
+  place-items: center;
+  flex: 0 1 32px;
+  min-width: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: #333;
+  background: transparent;
+  cursor: pointer;
 }
-.screenshot-row .screenshot-color:hover { transform: translateY(-1px); }
-.screenshot-row .screenshot-color-active { outline: 2px solid #4d96ff; outline-offset: 3px; }
-.screenshot-row-options { flex-wrap: wrap; max-width: calc(100vw - 32px); }
-.screenshot-rows .screenshot-row { flex-wrap: wrap; max-width: calc(100vw - 32px); }
-.screenshot-overlay .screenshot-hint { z-index: 12; max-width: calc(100vw - 24px); text-align: center; }
-.screenshot-row .screenshot-select-arrow { width: 112px; min-width: 112px; }
+
+.screenshot-tool svg { max-width: 100%; }
+
+:is(.screenshot-tool, .screenshot-chip):enabled:hover,
+.screenshot-tool-active, .screenshot-chip-active { background: var(--screenshot-toolbar-hover); }
+.screenshot-tool-active, .screenshot-chip-active, .screenshot-tool-primary { color: var(--screenshot-accent); }
+.screenshot-tool-cancel { color: #fa5151; }
+.screenshot-tool:disabled { color: #bfbfbf; cursor: default; }
+
+.screenshot-toolbar-shell :is(button, select, input, textarea):focus-visible {
+  outline: 2px solid var(--screenshot-accent);
+  outline-offset: -2px;
+}
+
+.screenshot-tool-separator {
+  flex: 0 0 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--screenshot-toolbar-divider);
+}
+
+.screenshot-properties {
+  position: relative;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  margin-top: 6px;
+}
+
+[data-floating] .screenshot-properties {
+  position: absolute;
+  left: var(--property-left, 0px);
+  top: calc(100% + 6px);
+  margin: 0;
+}
+
+[data-property-side="above"] .screenshot-properties { top: auto; bottom: calc(100% + 6px); }
+
+[data-floating] .screenshot-properties::before {
+  content: "";
+  position: absolute;
+  left: var(--property-anchor, 50%);
+  top: -6px;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top: 0;
+  border-bottom-color: #fff;
+}
+
+[data-property-side="above"] .screenshot-properties::before { top: auto; bottom: -6px; transform: translateX(-50%) rotate(180deg); }
+
+.screenshot-properties-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.screenshot-property-group { display: inline-flex; flex: none; align-items: center; white-space: nowrap; }
+.screenshot-property-group + .screenshot-property-group { border-left: 1px solid var(--screenshot-toolbar-divider); padding-left: 4px; }
+.screenshot-chip { width: 24px; height: 24px; flex: none; font-size: 12px; }
+.screenshot-size-dot { border-radius: 50%; background: currentColor; }
+.screenshot-dash-line { width: 14px; border-top: 1.5px solid currentColor; }
+.screenshot-dash-dashed { border-top-style: dashed; }
+.screenshot-dash-dotted { border-top-style: dotted; }
+
+.screenshot-option-label { display: inline-flex; align-items: center; gap: 6px; height: 24px; font-size: 12px; cursor: pointer; }
+.screenshot-option-label input { width: 14px; height: 14px; margin: 0; accent-color: var(--screenshot-accent); cursor: pointer; }
+
+.screenshot-font-controls { gap: 4px; }
+.screenshot-select, .screenshot-number {
+  box-sizing: border-box;
+  width: 82px;
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--screenshot-toolbar-divider);
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font-size: 12px;
+}
+.screenshot-number { width: 44px; }
+.screenshot-chip [data-format="bold"] { font-weight: 700; }
+.screenshot-chip [data-format="italic"] { font-style: italic; }
+.screenshot-chip [data-format="underline"] { text-decoration: underline; }
+.screenshot-chip [data-format="strike"] { text-decoration: line-through; }
+
+.screenshot-colors { gap: 5px; padding: 4px; }
+.screenshot-color {
+  box-sizing: border-box;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+  cursor: pointer;
+}
+.screenshot-color-active { outline: 2px solid var(--screenshot-accent); outline-offset: 1px; }
+.screenshot-toolbar-shell .screenshot-color:focus-visible { outline-offset: 1px; }
+
+.screenshot-ocr-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(340px, calc(100vw - 16px));
+  max-height: var(--ocr-space, none);
+  padding: 6px;
+  overflow: auto;
+}
+[data-floating] .screenshot-ocr-panel { position: absolute; left: var(--ocr-left); top: calc(100% + var(--ocr-gap)); }
+[data-ocr-side="above"] .screenshot-ocr-panel { top: auto; bottom: calc(100% + var(--ocr-gap)); }
+.screenshot-ocr-text {
+  box-sizing: border-box;
+  width: 100%;
+  height: 108px;
+  padding: 6px 8px;
+  border: 1px solid var(--screenshot-toolbar-divider);
+  border-radius: 6px;
+  background: #fff;
+  color: #191919;
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.screenshot-ocr-actions { display: flex; gap: 4px; justify-content: flex-end; }

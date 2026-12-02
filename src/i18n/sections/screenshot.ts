@@ -45,6 +45,8 @@ export type ScreenshotText = {
   displayNotReady: string;
   /** 放大镜底部的快捷键说明。 */
   magnifierHint: string;
+  magnifierPosition: string;
+  magnifierColor: string;
   fillShape: string;
   shapeRect: string;
   shapeEllipse: string;
@@ -65,11 +67,13 @@ export type ScreenshotText = {
   formatUnderline: string;
   formatStrike: string;
   recognize: string;
+  extractText: string;
   translate: string;
   translateHint: string;
   undo: string;
   undoHint: string;
   pin: string;
+  pinToDesktop: string;
   save: string;
   copy: string;
   copied: string;
@@ -78,6 +82,7 @@ export type ScreenshotText = {
   copyFailed: string;
   copyHint: string;
   copyAndClose: string;
+  complete: string;
   cancel: string;
   cancelHint: string;
   copyOcr: string;
@@ -120,7 +125,7 @@ export const zhCN: ScreenshotText = {
   ocrLine: "文字行", ocrLoading: "正在识别文字…", ocrReady: "识别完成", ocrLayoutHint: "按原图位置和行高排版，Ctrl + 滚轮同步缩放", imageLoadFailed: "原图加载失败",
   minimizeWindow: "最小化", maximizeWindow: "最大化 / 还原", zoomIn: "放大", zoomOut: "缩小", fitImage: "适应窗口",
   resizeWheelHint: "在预览或尺寸区域滚动鼠标滚轮，直观调整大小", imageScaleLabel: "图像大小", pinHint: "桌面贴图\n将截图悬浮在桌面，滚轮缩放，拖动移动",
-  arrowStyle: "箭头",
+  arrowStyle: "箭头样式",
   arrowSingle: "单箭头 →",
   arrowDouble: "双箭头 ↔",
   arrowNone: "无箭头 —",
@@ -151,10 +156,12 @@ export const zhCN: ScreenshotText = {
   toolText: "文字",
   toolMosaic: "马赛克",
   displayNotReady: "显示器缩放布局尚未就绪，请按 Esc 后重试截图",
-  magnifierHint: "Ctrl+C 复制色值 · Shift 切换格式",
+  magnifierHint: "按 Ctrl+C 复制色值",
+  magnifierPosition: "坐标",
+  magnifierColor: "色值",
   fillShape: "填充",
-  shapeRect: "方框",
-  shapeEllipse: "椭圆框",
+  shapeRect: "矩形",
+  shapeEllipse: "椭圆",
   dashSolid: "实线",
   dashDashed: "虚线",
   dashDotted: "点线",
@@ -170,11 +177,13 @@ export const zhCN: ScreenshotText = {
   formatUnderline: "下划线",
   formatStrike: "删除线",
   recognize: "识别文字 · 图文对照",
+  extractText: "提取文字",
   translate: "翻译",
   translateHint: "截图翻译 (Ctrl+Q)：图文对照，切换原图与译图",
   undo: "撤销",
   undoHint: "撤销 (Ctrl+Z)",
   pin: "桌面贴图",
+  pinToDesktop: "钉在桌面",
   save: "保存图片",
   copy: "复制图片",
   copied: "已复制",
@@ -183,6 +192,7 @@ export const zhCN: ScreenshotText = {
   copyFailed: "复制失败",
   copyHint: "复制图片 (Enter)",
   copyAndClose: "复制并关闭",
+  complete: "完成",
   cancel: "取消",
   cancelHint: "取消 (Esc)",
   copyOcr: "复制识别结果",
@@ -224,7 +234,7 @@ export const en: ScreenshotText = {
   ocrLine: "Text line", ocrLoading: "Recognizing text…", ocrReady: "Recognition complete", ocrLayoutHint: "Positions and line heights follow the image. Ctrl + wheel zooms both panels.", imageLoadFailed: "Unable to load the original image",
   minimizeWindow: "Minimize", maximizeWindow: "Maximize / restore", zoomIn: "Zoom in", zoomOut: "Zoom out", fitImage: "Fit to window",
   resizeWheelHint: "Scroll over the preview or size controls to resize visually", imageScaleLabel: "Image size", pinHint: "Pin to desktop\nKeep the image floating; wheel to zoom, drag to move",
-  arrowStyle: "Arrow",
+  arrowStyle: "Arrow style",
   arrowSingle: "Single →",
   arrowDouble: "Double ↔",
   arrowNone: "No heads —",
@@ -255,7 +265,9 @@ export const en: ScreenshotText = {
   toolText: "Text",
   toolMosaic: "Mosaic",
   displayNotReady: "Display scaling is not ready. Press Esc and try capturing again.",
-  magnifierHint: "Ctrl+C copy color · Shift switch format",
+  magnifierHint: "Ctrl+C to copy color",
+  magnifierPosition: "Position",
+  magnifierColor: "Color",
   fillShape: "Fill",
   shapeRect: "Rectangle",
   shapeEllipse: "Ellipse",
@@ -274,11 +286,13 @@ export const en: ScreenshotText = {
   formatUnderline: "Underline",
   formatStrike: "Strikethrough",
   recognize: "Recognize text · Compare with image",
+  extractText: "Extract text",
   translate: "Translate",
   translateHint: "Screenshot translation (Ctrl+Q): compare text, original and translated image",
   undo: "Undo",
   undoHint: "Undo (Ctrl+Z)",
   pin: "Pin to desktop",
+  pinToDesktop: "Pin to desktop",
   save: "Save image",
   copy: "Copy image",
   copied: "Copied",
@@ -287,6 +301,7 @@ export const en: ScreenshotText = {
   copyFailed: "Copy failed",
   copyHint: "Copy image (Enter)",
   copyAndClose: "Copy and close",
+  complete: "Done",
   cancel: "Cancel",
   cancelHint: "Cancel (Esc)",
   copyOcr: "Copy recognized text",

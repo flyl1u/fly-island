@@ -6,18 +6,14 @@
 .document-window button:disabled{opacity:.5;cursor:wait}.document-window button:focus-visible,.document-window input:focus-visible{outline:2px solid #74b9ff}
 .document-annotation-toolbar{padding:8px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid #42454c;height:112px;box-sizing:border-box;overflow:hidden;flex-shrink:0}
 /* Keep the image stationary when selecting text reveals its formatting controls. */
-.document-annotation-toolbar .screenshot-row{flex-wrap:nowrap;max-width:100%;min-height:44px;box-sizing:border-box;overflow-x:auto;flex-shrink:0;order:0}
-.document-annotation-toolbar .screenshot-row-options{order:1}
-.document-annotation-toolbar .screenshot-colors{flex-wrap:nowrap}
+.document-annotation-toolbar :is(.screenshot-toolbar,.screenshot-properties){max-width:100%;overflow-x:auto;scrollbar-width:none}
+.document-annotation-toolbar .screenshot-toolbar-shell{--screenshot-accent:#74b9ff;--screenshot-toolbar-divider:#51545e;--screenshot-toolbar-hover:#414954}
 /* Reuse screenshot interactions while matching this dialog's existing dark controls. */
-.document-annotation-toolbar .screenshot-row{width:100%;padding:0;gap:7px;background:transparent;border:0;border-radius:0;box-shadow:none;color:#f1f1f1;color-scheme:dark}
-.document-annotation-toolbar :is(.screenshot-tool,.screenshot-chip){height:34px;min-width:36px;background:#30333a;color:#f1f1f1;border:1px solid #51545e;border-radius:6px;box-shadow:none;flex-shrink:0}
-.document-annotation-toolbar :is(.screenshot-tool,.screenshot-chip):hover{background:#414954;transform:none}
-.document-annotation-toolbar :is(.screenshot-tool-active,.screenshot-chip-active,.screenshot-tool-primary){background:#346aa6!important;color:#fff;border-color:#5689bd;box-shadow:none}
-.document-annotation-toolbar .screenshot-row .screenshot-option-label{color:#f1f1f1}
+.document-annotation-toolbar :is(.screenshot-toolbar,.screenshot-properties){background:transparent;box-shadow:none;color:#f1f1f1;color-scheme:dark}
+.document-annotation-toolbar :is(.screenshot-tool,.screenshot-chip){color:#f1f1f1;flex-shrink:0}
+.document-annotation-toolbar :is(.screenshot-tool-active,.screenshot-chip-active,.screenshot-tool-primary){background:#346aa6;color:#fff}
+.document-annotation-toolbar .screenshot-tool:disabled{color:#787b82}
 .document-annotation-toolbar :is(.screenshot-select,.screenshot-number){background:#16171b;color:#f1f1f1;border:1px solid #555;border-radius:4px;color-scheme:dark}
-.document-annotation-toolbar .screenshot-range,.document-annotation-toolbar .screenshot-row .screenshot-option-label input[type=checkbox]{accent-color:#74b9ff}
-.document-annotation-toolbar .screenshot-row .screenshot-color{border-color:#ddd;box-shadow:none}
 .document-crop-tools{flex-wrap:wrap}.document-crop-tools small{line-height:1.5}
 .document-body{display:flex;flex:1;min-height:0;overflow:hidden}.document-canvas-wrap{display:flex;flex-direction:column;min-width:0;flex:1}.document-canvas-viewport{flex:1;min-height:0;position:relative;background:#101114;overflow:hidden;touch-action:none;user-select:none}
 .document-scrollbar{width:calc(100% - 24px);height:18px;margin:4px 12px;accent-color:#74b9ff}

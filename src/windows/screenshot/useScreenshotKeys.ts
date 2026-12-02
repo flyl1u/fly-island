@@ -20,7 +20,7 @@ type Options = {
   saving: boolean;
   closeSave: () => void;
   probe: React.RefObject<ColorProbe>;
-  /** 放大镜正在显示：Ctrl+C 复制色值而不是截图。 */
+  /** 还未选区时 Ctrl+C 复制色值而不是截图。 */
   picking: boolean;
 };
 
@@ -70,9 +70,10 @@ export function useScreenshotKeys(options: Options) {
         event.preventDefault();
         editor.drag.current = null;
         editor.setDragging(false);
-        editor.setItems([]);
+        editor.clearAnnotations();
         editor.setSelected(null);
         editor.setHoverIndex(-1);
+        editor.setSelectionSource("snap");
         editor.setRect({ x: 0, y: 0, width: window.innerWidth, height: window.innerHeight });
         return;
       }

@@ -1,394 +1,161 @@
-import type { ArrowHeads } from "../../features/screenshot/arrowGeometry";
-import "./ScreenshotToolbar.css";
+import { useLayoutEffect, useRef } from "react";
+import { copyScreenshotText, type ScreenRect } from "../../features/screenshot/api";
+import type { Shape, Tool } from "../../features/screenshot/annotations";
 import { useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
-// 截图覆盖层的工具条：属性行（形状/线型/线宽/序号/马赛克/文字/颜色）、工具行、操作行和 OCR 结果。
-import {
-  ArrowUpRight,
-  GripVertical, GalleryVerticalEnd,
-  Circle,
-  Copy,
-  Download,
-  Grid3x3,
-  Hash,
-  Languages,
-  MousePointer2,
-  Pencil,
-  Pin,
-  ScanText,
-  Square,
-  Type,
-  Undo2,
-  X,
-} from "lucide-react";
-import { copyScreenshotText } from "../../features/screenshot/api";
-import { COLORS, type Dash, type NumberStyle, type Tool } from "../../features/screenshot/annotations";
 import { useTranslation } from "../../i18n";
-import type { ScreenshotText } from "../../i18n/sections/screenshot";
+import { ScreenshotToolbarProperties } from "./ScreenshotToolbarProperties";
+import { ScreenshotTooltips } from "./ScreenshotTooltips";
+import { ToolbarIcon, type ToolbarIconName } from "./toolbarIcons";
+import { clampToViewport, placeToolbar, placeToolbarPanel } from "./toolbarPlacement";
 import type { CaptureState } from "./useScreenshotCapture";
 import type { EditorState } from "./useScreenshotEditor";
-import { ScreenshotTooltips } from "./ScreenshotTooltips";
-import type { useToolbarDrag } from "./useToolbarDrag";
+import "./ScreenshotToolbar.css";
 
-/** 只要译文里能直接当按钮标题的字段（不含带参数的函数）。 */
-type LabelKey = { [K in keyof ScreenshotText]: ScreenshotText[K] extends string ? K : never }[keyof ScreenshotText];
+const TOOLS = [
+  { tool: "shape", shape: "rect", label: "shapeRect", icon: "rect" },
+  { tool: "shape", shape: "ellipse", label: "shapeEllipse", icon: "ellipse" },
+  { tool: "arrow", label: "toolArrow", icon: "arrow" },
+  { tool: "pen", label: "toolPen", icon: "pen" },
+  { tool: "number", label: "toolNumber", icon: "number" },
+  { tool: "mosaic", label: "toolMosaic", icon: "mosaic" },
+  { tool: "text", label: "toolText", icon: "text" },
+] as const;
 
-const TOOLS: { id: Tool; label: LabelKey; Icon: typeof Square }[] = [
-  { id: "move", label: "toolMove", Icon: MousePointer2 },
-  { id: "shape", label: "toolShape", Icon: Square },
-  { id: "arrow", label: "toolArrow", Icon: ArrowUpRight },
-  { id: "pen", label: "toolPen", Icon: Pencil },
-  { id: "number", label: "toolNumber", Icon: Hash },
-  { id: "text", label: "toolText", Icon: Type },
-  { id: "mosaic", label: "toolMosaic", Icon: Grid3x3 },
-];
+export type ToolbarCapture = Pick<CaptureState, "fonts" | "recognize" | "translateInline" | "ocrBusy" | "pin" |
+  "save" | "close" | "copy" | "ocrText" | "setOcrText" | "setFailure">;
 
-const DASHES: { id: Dash; label: LabelKey }[] = [
-  { id: "solid", label: "dashSolid" },
-  { id: "dashed", label: "dashDashed" },
-  { id: "dotted", label: "dashDotted" },
-];
+type ToolbarProps = {
+  editor: EditorState;
+  capture: ToolbarCapture;
+  scroll?: { armed: boolean; arm: () => void };
+  selection?: ScreenRect;
+  workArea?: ScreenRect | null;
+  onToolChange?: () => void;
+  hideToolSelection?: boolean;
+};
 
-const FORMATS: { key: keyof EditorState["textFormat"]; label: string; title: LabelKey }[] = [
-  { key: "bold", label: "B", title: "formatBold" },
-  { key: "italic", label: "I", title: "formatItalic" },
-  { key: "underline", label: "U", title: "formatUnderline" },
-  { key: "strike", label: "S", title: "formatStrike" },
-];
+function ToolButton({ icon, label, title = label, active, disabled, onClick, className = "" }: {
+  icon: ToolbarIconName; label: string; title?: string; active?: boolean; disabled?: boolean;
+  onClick: () => void; className?: string;
+}) {
+  return <button type="button" className={`screenshot-tool${active ? " screenshot-tool-active" : ""} ${className}`}
+    aria-label={label} title={title} aria-pressed={active} disabled={disabled} onClick={onClick}>
+    <ToolbarIcon name={icon} />
+  </button>;
+}
 
-const NUMBER_STYLES: { id: NumberStyle; sample: string; title: string }[] = [
-  { id: "arabic", sample: "1", title: "1 2 3" },
-  { id: "alpha", sample: "a", title: "a b c" },
-  { id: "roman", sample: "i", title: "i ii iii" },
-];
+function Separator() {
+  return <span className="screenshot-tool-separator" aria-hidden="true" />;
+}
 
-export type ToolbarCapture=Pick<CaptureState,"fonts"|"recognize"|"translateInline"|"ocrBusy"|"pin"|"save"|"close"|"copy"|"ocrText"|"setOcrText"|"setFailure">;
-type ToolbarProps = { editor: EditorState; capture: ToolbarCapture; scroll?:{armed:boolean;arm:()=>void}; toolbarDrag?:ReturnType<typeof useToolbarDrag>; onToolChange?:()=>void;hideToolSelection?:boolean };
-
-export function ScreenshotToolbar({ editor, capture, scroll, toolbarDrag, onToolChange, hideToolSelection }: ToolbarProps) {
+export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea = null, onToolChange, hideToolSelection }: ToolbarProps) {
   const { screenshot: t } = useTranslation();
-  const preferences = useScreenshotSettings();
-  const { actions } = preferences;
+  const { actions, scrollEnabled } = useScreenshotSettings();
+  const shellRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
   const selected = editor.selectedItem;
-  const optionTool = editor.editing ? "text" : selected
-    ? (selected.kind === "rect" || selected.kind === "ellipse" ? "shape" : selected.kind) : editor.tool;
-  const shape = selected?.kind === "rect" || selected?.kind === "ellipse" ? selected.kind : editor.shape;
-  const dash = selected && "dash" in selected ? selected.dash ?? "solid" : editor.dash;
-  const width = selected && "width" in selected ? selected.width : editor.strokeWidth;
-  const filled = selected?.kind === "rect" || selected?.kind === "ellipse" ? !!selected.filled : editor.filled;
-  const color = editor.editing?.color ?? (selected && "color" in selected ? selected.color : editor.color);
-  const numberSize = selected?.kind === "number" ? selected.size : editor.numberSize;
-  const numberStyle = selected?.kind === "number" ? selected.style : editor.numberStyle;
-  const mosaicSize = selected?.kind === "mosaic" ? selected.size : editor.mosaicSize;
-  const arrowHeads = selected?.kind === "arrow" ? selected.heads ?? "single" : editor.arrowHeads;
-  const strokeable = optionTool === "shape" || optionTool === "arrow" || optionTool === "pen";
+  const selectedShape = selected?.kind === "rect" || selected?.kind === "ellipse" ? selected.kind : null;
+  const shape = selectedShape ?? editor.shape;
+  const kind = selected?.kind;
+  const selectedTool = kind === "rect" || kind === "ellipse" ? "shape" : kind;
+  const optionTool = hideToolSelection ? "move" : editor.editing ? "text" : selectedTool ?? editor.tool;
+  const showScroll = !!scroll && scrollEnabled;
+  const { selectionSource } = editor;
+  const recognizeLabel = selection ? t.extractText : t.recognize;
+  const pinLabel = selection ? t.pinToDesktop : t.pin;
+  const completeLabel = selection ? t.complete : t.copyAndClose;
 
-  /** 文字属性：编辑中改编辑态，选中改选中的文字，否则改下一段的默认样式。 */
-  const patchFormat = (key: keyof EditorState["textFormat"]) => {
-    if (editor.editing) editor.setEditing({ ...editor.editing, [key]: !editor.editing[key] });
-    else if (editor.selectedText) editor.patchText({ [key]: !editor.selectedText[key] });
-    else editor.setTextFormat({ ...editor.textFormat, [key]: !editor.textFormat[key] });
+  useLayoutEffect(() => {
+    const shell = shellRef.current, row = rowRef.current;
+    if (!selection || !shell || !row) return;
+    const panel = shell.querySelector<HTMLElement>(".screenshot-properties");
+    const update = () => {
+      const width = row.offsetWidth, height = row.offsetHeight;
+      const active = row.querySelector<HTMLElement>("[aria-pressed=true]");
+      const anchor = active ? active.offsetLeft + active.offsetWidth / 2 : width / 2;
+      const panelWidth = panel?.offsetWidth ?? 0, panelHeight = panel?.offsetHeight ?? 0;
+      const viewport = { width: innerWidth, height: innerHeight };
+      const { left, top, side } = placeToolbar(selection, selectionSource, { width, height }, viewport, workArea);
+      const panelSide = placeToolbarPanel(side, panelHeight, top, innerHeight - top - height);
+      const panelLeft = clampToViewport(left + anchor - panelWidth / 2, panelWidth, innerWidth);
+      const panelSpace = panelHeight ? panelHeight + 6 : 0;
+      const above = top - (panelSide === "above" ? panelSpace : 0);
+      const below = innerHeight - top - height - (panelSide === "below" ? panelSpace : 0);
+      const ocrSide = placeToolbarPanel(side, 160, above, below);
+      const ocrWidth = Math.min(340, innerWidth - 16);
+
+      shell.style.left = `${left}px`;
+      shell.style.top = `${top}px`;
+      shell.style.setProperty("--property-left", `${panelLeft - left}px`);
+      shell.style.setProperty("--property-anchor", `${left + anchor - panelLeft}px`);
+      shell.style.setProperty("--ocr-left", `${clampToViewport(left + width - ocrWidth, ocrWidth, innerWidth) - left}px`);
+      shell.style.setProperty("--ocr-gap", `${6 + (ocrSide === panelSide ? panelSpace : 0)}px`);
+      shell.style.setProperty("--ocr-space", `${Math.max(0, (ocrSide === "above" ? above : below) - 6)}px`);
+      shell.dataset.propertySide = panelSide;
+      shell.dataset.ocrSide = ocrSide;
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    if (panel) observer.observe(panel);
+    window.addEventListener("resize", update);
+    return () => { observer.disconnect(); window.removeEventListener("resize", update); };
+  }, [selection, selectionSource, workArea, optionTool, shape, showScroll]);
+
+  const chooseTool = (tool: Tool, nextShape?: Shape) => {
+    onToolChange?.();
+    if (editor.editing) editor.commitText(editor.editing);
+    if (tool === optionTool && (!nextShape || nextShape === shape)) {
+      editor.setSelected(null);
+      editor.setTool("move");
+      return;
+    }
+    if (nextShape) editor.setShape(nextShape);
+    if (nextShape && selectedShape) editor.patchSelected({ shape: nextShape });
+    else editor.setSelected(null);
+    editor.setTool(tool);
   };
 
-  const pickColor = (value: string) => {
-    if (editor.editing) {
-      editor.setEditing({ ...editor.editing, color: value });
-      return;
-    }
-    if (editor.selectedText) {
-      editor.patchText({ color: value });
-      return;
-    }
-    if (editor.selected !== null) {
-      editor.setItems((list) => list.map((item, index) => (index === editor.selected && "color" in item ? { ...item, color: value } : item)));
-      return;
-    }
-    editor.setColor(value);
-  };
-
-  return (
+  return <div ref={shellRef} className="screenshot-toolbar-shell" data-floating={selection ? "" : undefined}
+    onPointerDown={(event) => {
+      if (selection) event.stopPropagation();
+      editor.rememberTextSelection();
+      if (editor.editing && (event.target as Element).closest("button")) event.preventDefault();
+    }}>
     <ScreenshotTooltips>
-      {optionTool !== "move" ? (
-        <div className="screenshot-row screenshot-row-options">
-          {optionTool === "shape" ? (
-            <>
-              <button
-                type="button"
-                className={`screenshot-chip ${shape === "rect" ? "screenshot-chip-active" : ""}`}
-                title={t.shapeRect}
-                aria-label={t.shapeRect}
-                onClick={() => { editor.setShape("rect"); editor.patchSelected({ shape: "rect" }); }}
-              >
-                <Square size={18} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className={`screenshot-chip ${shape === "ellipse" ? "screenshot-chip-active" : ""}`}
-                title={t.shapeEllipse}
-                aria-label={t.shapeEllipse}
-                onClick={() => { editor.setShape("ellipse"); editor.patchSelected({ shape: "ellipse" }); }}
-              >
-                <Circle size={18} aria-hidden />
-              </button>
-              <label className="screenshot-option-label">
-                <input type="checkbox" checked={filled} aria-label={t.fillShape}
-                  onChange={(event) => { editor.setFilled(event.target.checked); editor.patchSelected({ filled: event.target.checked }); }} />
-                {t.fillShape}
-              </label>
-            </>
-          ) : null}
-
-          {optionTool === "arrow" ? (
-            <label className="screenshot-option-label">{t.arrowStyle}
-              <select className="screenshot-select screenshot-select-arrow" value={arrowHeads} aria-label={t.arrowStyle}
-                onChange={(event) => { const next = event.target.value as ArrowHeads; editor.setArrowHeads(next); editor.patchSelected({ arrowHeads: next }); }}>
-                <option value="single">{t.arrowSingle}</option><option value="double">{t.arrowDouble}</option><option value="none">{t.arrowNone}</option>
-              </select>
-            </label>
-          ) : null}
-          {strokeable ? (
-            <>
-              {DASHES.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`screenshot-chip screenshot-chip-dash ${dash === item.id ? "screenshot-chip-active" : ""}`}
-                  title={t[item.label]}
-                  aria-label={t[item.label]}
-                  onClick={() => { editor.setDash(item.id); editor.patchSelected({ dash: item.id }); }}
-                >
-                  <span className={`screenshot-dash-line screenshot-dash-${item.id}`} />
-                </button>
-              ))}
-              <input
-                className="screenshot-range"
-                type="range"
-                min={1}
-                max={24}
-                value={width}
-                title={t.lineWidth(width)}
-                aria-label={t.lineWidthLabel}
-                onChange={(event) => { editor.setStrokeWidth(Number(event.target.value)); editor.patchSelected({ width: Number(event.target.value) }); }}
-              />
-            </>
-          ) : null}
-
-          {optionTool === "number" ? (
-            <>
-              {NUMBER_STYLES.map((style) => (
-                <button
-                  key={style.id}
-                  type="button"
-                  className={`screenshot-chip ${numberStyle === style.id ? "screenshot-chip-active" : ""}`}
-                  title={style.title}
-                  aria-label={style.title}
-                  onClick={() => {
-                    editor.counters.current[style.id] = 1;
-                    editor.setNumberStyle(style.id);
-                    editor.patchSelected({ numberStyle: style.id });
-                  }}
-                >
-                  {style.sample}
-                </button>
-              ))}
-              <input
-                className="screenshot-range"
-                type="range"
-                min={12}
-                max={120}
-                value={numberSize}
-                aria-label={t.numberSizeLabel}
-                onChange={(event) => { editor.setNumberSize(Number(event.target.value)); editor.patchSelected({ size: Number(event.target.value) }); }}
-              />
-            </>
-          ) : null}
-
-          {optionTool === "mosaic" ? (
-            <label className="screenshot-option-label">
-              {t.grain}
-              <input
-                className="screenshot-range"
-                type="range"
-                min={4}
-                max={40}
-                value={mosaicSize}
-                aria-label={t.grainLabel}
-                onChange={(event) => { editor.setMosaicSize(Number(event.target.value)); editor.patchSelected({ size: Number(event.target.value) }); }}
-              />
-            </label>
-          ) : null}
-
-          {optionTool === "text" ? (
-            <>
-              <select
-                className="screenshot-select"
-                aria-label={t.fontFamilyLabel}
-                value={editor.editing?.font ?? editor.selectedText?.font ?? editor.textFont}
-                onChange={(event) => {
-                  if (editor.editing) editor.setEditing({ ...editor.editing, font: event.target.value });
-                  else if (editor.selectedText) editor.patchText({ font: event.target.value });
-                  else editor.setTextFont(event.target.value);
-                  if (editor.editing) editor.restoreTextSelection();
-                }}
-              >
-                {(() => {
-                  const current = editor.editing?.font ?? editor.selectedText?.font ?? editor.textFont;
-                  return capture.fonts.includes(current) ? null : <option value={current}>{current}</option>;
-                })()}
-                {capture.fonts.map((font) => (
-                  <option key={font} value={font}>
-                    {font}
-                  </option>
-                ))}
-              </select>
-              <input
-                className="screenshot-number"
-                type="number"
-                min={8}
-                max={160}
-                value={editor.editing?.size ?? editor.selectedText?.size ?? editor.textSize}
-                aria-label={t.fontSizeLabel}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && editor.editing) {
-                    event.preventDefault();
-                    editor.restoreTextSelection();
-                  }
-                }}
-                onChange={(event) => {
-                  const next = Math.max(8, Math.min(160, Number(event.target.value)));
-                  if (editor.editing) editor.setEditing({ ...editor.editing, size: next });
-                  else if (editor.selectedText) editor.patchText({ size: next });
-                  else editor.setTextSize(next);
-                }}
-              />
-              {FORMATS.map((format) => (
-                <button
-                  key={format.key}
-                  type="button"
-                  className={`screenshot-chip ${(editor.editing ?? editor.selectedText ?? editor.textFormat)[format.key] ? "screenshot-chip-active" : ""}`}
-                  title={t[format.title]}
-                  aria-label={t[format.title]}
-                  onClick={() => patchFormat(format.key)}
-                >
-                  <span
-                    style={{
-                      fontSize: 15,
-                      lineHeight: 1,
-                      fontWeight: format.key === "bold" ? 800 : 500,
-                      fontFamily: format.key === "italic" ? "Georgia, Times New Roman, serif" : undefined,
-                      fontStyle: format.key === "italic" ? "italic" : "normal",
-                      textDecoration:
-                        format.key === "underline" ? "underline" : format.key === "strike" ? "line-through" : "none",
-                    }}
-                  >
-                    {format.label}
-                  </span>
-                </button>
-              ))}
-            </>
-          ) : null}
-
-          {optionTool !== "mosaic" ? <span className="screenshot-colors">
-            {COLORS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-label={value}
-                title={value}
-                className={`screenshot-color ${color === value ? "screenshot-color-active" : ""}`}
-                style={{ background: value }}
-                onClick={() => pickColor(value)}
-              />
-            ))}
-          </span> : null}
-        </div>
-      ) : null}
-
-      <div className="screenshot-row">
-        {toolbarDrag ? <button type="button" className="screenshot-tool" style={{cursor:"grab",touchAction:"none"}} title={t.scroll.drag} aria-label={t.scroll.drag} onPointerDown={toolbarDrag.down} onPointerMove={toolbarDrag.move} onPointerUp={toolbarDrag.up} onPointerCancel={toolbarDrag.up}><GripVertical size={18}/></button> : null}
-        {TOOLS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`screenshot-tool ${!hideToolSelection&&optionTool === item.id ? "screenshot-tool-active" : ""}`}
-            title={t[item.label]}
-            aria-label={t[item.label]}
-            onClick={() => {
-              onToolChange?.();
-              if (editor.editing) editor.commitText(editor.editing);
-              editor.setSelected(null); editor.setTool(item.id);
-            }}
-          >
-            <item.Icon size={19} aria-hidden />
-          </button>
-        ))}
-        <button type="button" className="screenshot-tool" title={t.recognize + " (" + actions.recognize + ")"} aria-label={t.recognize} onClick={() => void capture.recognize()}>
-          <ScanText size={19} aria-hidden />
-        </button>
-        <button
-          type="button"
-          className="screenshot-tool"
-          title={t.translateHint.replace("Ctrl+Q", actions.translate)}
-          aria-label={t.translate}
-          onClick={() => void capture.translateInline()}
-          disabled={capture.ocrBusy}
-        >
-          <Languages size={19} aria-hidden />
-        </button>
-        {scroll && preferences.scrollEnabled ? <button type="button" className={`screenshot-tool ${scroll.armed?"screenshot-tool-active":""}`} title={t.scroll.arm} aria-label={t.scroll.arm} onClick={()=>{if(editor.editing)editor.commitText(editor.editing);scroll.arm();}}><GalleryVerticalEnd size={19}/></button> : null}
-        <button
-          type="button"
-          className="screenshot-tool"
-          title={t.undoHint.replace("Ctrl+Z", actions.undo)}
-          aria-label={t.undo}
-          onClick={editor.undo}
-        >
-          <Undo2 size={19} aria-hidden />
-        </button>
-        {/* 贴图 / 保存图像 / 关闭 / 复制并关闭：跟在划词翻译后面同一排。 */}
-        <button type="button" className="screenshot-tool" title={t.pinHint + " (" + actions.pin + ")"} aria-label={t.pin} onClick={() => capture.pin()}>
-          <Pin size={19} aria-hidden />
-        </button>
-        <button type="button" className="screenshot-tool" title={t.save + " (" + actions.save + ")"} aria-label={t.save} onClick={() => capture.save()}>
-          <Download size={19} aria-hidden />
-        </button>
-        <button type="button" className="screenshot-tool" title={t.cancelHint} aria-label={t.cancel} onClick={capture.close}>
-          <X size={19} aria-hidden />
-        </button>
-        <button
-          type="button"
-          className="screenshot-tool screenshot-tool-primary"
-          title={t.copyHint + " / " + actions.copy}
-          aria-label={t.copyAndClose}
-          onClick={() => void capture.copy()}
-        >
-          <Copy size={19} aria-hidden />
-        </button>
+      <div ref={rowRef} className="screenshot-toolbar screenshot-surface">
+        {TOOLS.map((item) => {
+          const nextShape = "shape" in item ? item.shape : undefined;
+          return <ToolButton key={item.icon} icon={item.icon} label={t[item.label]}
+            active={optionTool === item.tool && (!nextShape || nextShape === shape)} onClick={() => chooseTool(item.tool, nextShape)} />;
+        })}
+        <Separator />
+        <ToolButton icon="translate" label={t.translate} title={t.translateHint.replace("Ctrl+Q", actions.translate)}
+          disabled={capture.ocrBusy} onClick={() => void capture.translateInline()} />
+        <ToolButton icon="recognize" label={recognizeLabel} title={`${recognizeLabel} (${actions.recognize})`} onClick={() => void capture.recognize()} />
+        {showScroll && <ToolButton icon="scroll" label={t.scroll.arm} active={scroll.armed}
+          onClick={() => { if (editor.editing) editor.commitText(editor.editing); scroll.arm(); }} />}
+        <Separator />
+        <ToolButton icon="undo" label={t.undo} title={t.undoHint.replace("Ctrl+Z", actions.undo)} disabled={!editor.canUndo} onClick={editor.undo} />
+        <ToolButton icon="save" label={t.save} title={`${t.save} (${actions.save})`} onClick={capture.save} />
+        <ToolButton icon="pin" label={pinLabel} title={`${t.pinHint.replace(/^[^\n]+/, pinLabel)} (${actions.pin})`} onClick={capture.pin} />
+        <Separator />
+        <ToolButton icon="cancel" label={t.cancel} title={t.cancelHint} className="screenshot-tool-cancel" onClick={capture.close} />
+        <ToolButton icon="done" label={completeLabel} title={`${completeLabel}\n${t.copyHint} / ${actions.copy}`}
+          className="screenshot-tool-primary" onClick={() => void capture.copy()} />
       </div>
 
-      {capture.ocrText !== null ? (
-        <div className="screenshot-row screenshot-row-ocr">
-          <textarea
-            className="screenshot-ocr-text"
-            value={capture.ocrText}
-            spellCheck={false}
-            onChange={(event) => capture.setOcrText(event.target.value)}
-          />
-          <div className="screenshot-ocr-actions">
-            <button
-              type="button"
-              className="screenshot-tool"
-              title={t.copyOcr}
-              aria-label={t.copyOcr}
-              onClick={() => void copyScreenshotText(capture.ocrText ?? "").catch((error) => capture.setFailure(`${t.copyFailed}: ${String(error)}`))}
-            >
-              <Copy size={17} aria-hidden />
-            </button>
-            <button type="button" className="screenshot-tool" title={t.close} aria-label={t.close} onClick={() => capture.setOcrText(null)}>
-              <X size={17} aria-hidden />
-            </button>
-          </div>
+      {optionTool !== "move" && <ScreenshotToolbarProperties editor={editor} fonts={capture.fonts} tool={optionTool} />}
+
+      {capture.ocrText !== null ? <div className="screenshot-ocr-panel screenshot-surface">
+        <textarea className="screenshot-ocr-text" value={capture.ocrText} spellCheck={false}
+          onChange={(event) => capture.setOcrText(event.target.value)} />
+        <div className="screenshot-ocr-actions">
+          <ToolButton icon="copy" label={t.copyOcr} onClick={() => void copyScreenshotText(capture.ocrText ?? "")
+            .catch((error) => capture.setFailure(`${t.copyFailed}: ${String(error)}`))} />
+          <ToolButton icon="cancel" label={t.close} onClick={() => capture.setOcrText(null)} />
         </div>
-      ) : null}
+      </div> : null}
     </ScreenshotTooltips>
-  );
+  </div>;
 }

@@ -57,8 +57,8 @@ async function runCase(item: Case) {
   await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })));
   const selection = document.querySelector<HTMLElement>(".screenshot-selection")!.getBoundingClientRect();
   check(selection.x === 0 && selection.y === 0 && selection.width === innerWidth && selection.height === innerHeight, "full selection has no edge gap");
-  check(document.querySelector(".screenshot-selection .screenshot-size")!.textContent?.trim() === `${item.width} × ${item.height}`, "size label reports physical pixels");
-  await click(t.copyAndClose);
+  check(document.querySelector(".screenshot-selection .screenshot-size")!.textContent?.trim() === `${item.width} x ${item.height}`, "size label reports physical pixels");
+  await click(t.complete);
   const image = new Image(); image.src = `data:image/png;base64,${exported}`; await image.decode();
   check(image.width === item.width && image.height === item.height, "export dimensions match native pixels on both axes");
   const output = document.createElement("canvas"); output.width = image.width; output.height = image.height;
@@ -67,7 +67,7 @@ async function runCase(item: Case) {
   check(color(Math.floor(item.width / 2), 0) === "17,43,89,255", "first physical row is preserved");
   check(color(Math.floor(item.width / 2), item.height - 1) === "91,127,163,255", "last physical row is preserved");
   check(color(0, Math.floor(item.height / 2)) === "101,111,121,255" && color(item.width - 1, Math.floor(item.height / 2)) === "61,71,81,255", "first and last columns are preserved");
-  await click(t.toolShape);
+  await click(t.shapeRect);
   const canvas = document.querySelector<HTMLCanvasElement>(".screenshot-canvas")!;
   await pointer(canvas, "pointerdown", 20, 20); await pointer(canvas, "pointermove", 120, 80); await pointer(canvas, "pointerup", 120, 80);
   await pointer(canvas, "pointerdown", 20, 50); await pointer(canvas, "pointerup", 20, 50);
@@ -76,9 +76,9 @@ async function runCase(item: Case) {
   if (!fill.checked) await act(async () => fill.click());
   const pixel = [...canvas.getContext("2d")!.getImageData(Math.round(40 * item.width / innerWidth), Math.round(40 * item.height / innerHeight), 1, 1).data];
   check(pixel.join(",") === "255,94,91,255", "filled annotation aligns in the native backing canvas");
-  const toolbar = document.querySelector<HTMLElement>(".screenshot-rows")!.getBoundingClientRect();
-  check(toolbar.left >= 0 && toolbar.top >= 0 && toolbar.right <= innerWidth && toolbar.bottom <= innerHeight, "wrapped toolbar stays within viewport");
-  const controls = [...document.querySelectorAll<HTMLElement>(".screenshot-rows button, .screenshot-rows input, .screenshot-rows select")];
+  const toolbar = document.querySelector<HTMLElement>(".screenshot-toolbar")!.getBoundingClientRect();
+  check(toolbar.left >= 0 && toolbar.top >= 0 && toolbar.right <= innerWidth && toolbar.bottom <= innerHeight, "single-row toolbar stays within viewport");
+  const controls = [...document.querySelectorAll<HTMLElement>(".screenshot-toolbar button, .screenshot-properties :is(button, input, select)")];
   check(controls.every((control) => { const rect = control.getBoundingClientRect(); return rect.x >= 0 && rect.right <= innerWidth && rect.y >= 0 && rect.bottom <= innerHeight; }), "all property and action controls stay reachable");
   await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
   const passed = messages.every((line) => line.startsWith("PASS"));

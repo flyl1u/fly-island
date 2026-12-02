@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import { SCREENSHOT_SETTINGS_KEY } from "../../src/features/screenshot/storage";
-import { I18nProvider } from "../../src/i18n";
+import { I18nProvider, TRANSLATIONS } from "../../src/i18n";
 import { ScreenshotWindow } from "../../src/windows/screenshot/ScreenshotWindow";
 import { armScreenshot, takeFrame } from "./screenshotArm";
 
@@ -16,6 +16,8 @@ localStorage.setItem("fly-island-locale", "zh-CN");
 // Pages on one worker share a browser profile; screenshot-plugin turns the magnifier off there.
 localStorage.removeItem(SCREENSHOT_SETTINGS_KEY);
 mockWindows("screenshot");
+const t = TRANSLATIONS["zh-CN"].screenshot;
+const monitorOrigin = { x: -innerWidth, y: -100 };
 let dismissed = 0, activated = 0, copiedText = "", copiedImage = 0;
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
@@ -25,6 +27,9 @@ mockIPC((command, payload) => {
   if (command === "screenshot_copy_text") { copiedText = String(args.text); return null; }
   if (command === "screenshot_copy_png") { copiedImage++; return Promise.reject("keep open"); }
   if (command === "screenshot_fonts") return ["Segoe UI"];
+  if (command === "plugin:window|current_monitor") return { name: "Secondary", scaleFactor: 1,
+    position: monitorOrigin, size: { width: innerWidth, height: innerHeight },
+    workArea: { position: monitorOrigin, size: { width: innerWidth, height: innerHeight - 40 } } };
   return null;
 }, { shouldMockEvents: true });
 HTMLElement.prototype.setPointerCapture = () => {};
@@ -41,10 +46,16 @@ const key = async (value: string, init: KeyboardEventInit = {}) => {
   await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true, ...init })); await frame(); });
 };
 const selection = () => document.querySelector<HTMLElement>(".screenshot-selection");
+const bar = () => document.querySelector<HTMLElement>(".screenshot-toolbar")!;
+const button = (label: string) => bar().querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+const click = (label: string) => act(async () => button(label).click());
+const visible = ({ left, right, top, bottom }: DOMRect) => left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight;
 const geometry = () => { const node = selection()!; return [node.style.left, node.style.top, node.style.width, node.style.height].join(" "); };
 const arm = async (cursor: [number, number]) => {
   await act(async () => {
-    await armScreenshot({ width: innerWidth, height: innerHeight, cursor, windows: [[100, 80, 500, 380]] });
+    const { x, y } = monitorOrigin;
+    await armScreenshot({ x, y, width: innerWidth, height: innerHeight, cursor: [x + cursor[0], y + cursor[1]],
+      windows: [[x + 100, y + 80, x + 700, y + 380]] });
     await frame();
   });
 };
@@ -55,12 +66,17 @@ await arm([150, 120]);
 const overlay = document.querySelector<HTMLElement>(".screenshot-overlay")!;
 const hover = document.querySelector<HTMLElement>(".screenshot-hover");
 check(activated === 1 && hover?.style.left === "100px" && !selection(), "window under the frozen cursor is highlighted immediately");
-check(getComputedStyle(hover!).backgroundImage.includes("rgb(26, 173, 25)"), "candidate window uses the screenshot theme green");
+const hoverBorder = getComputedStyle(hover!, "::before").backgroundImage;
+check(hoverBorder.includes("rgb(7, 193, 96)"), "candidate window uses the screenshot theme green");
 const magnifier = document.querySelector<HTMLElement>(".screenshot-magnifier")!;
-check(!magnifier.hidden && magnifier.textContent?.includes("(150, 120)") && magnifier.textContent.includes("#DCDCDC"),
+check(!magnifier.hidden && magnifier.textContent?.includes(`${t.magnifierPosition}150, 120`) && magnifier.textContent.includes(`${t.magnifierColor}#DCDCDC`),
   "magnifier shows physical coordinates and color before the mouse moves");
+const zoom = magnifier.querySelector(".screenshot-magnifier-zoom")!;
+check(magnifier.offsetWidth === 128 && zoom.getBoundingClientRect().height === 96
+  && getComputedStyle(zoom, "::before").backgroundColor === "rgb(7, 193, 96)" && getComputedStyle(zoom, "::after").height === "1px"
+  && magnifier.textContent?.includes(t.magnifierHint), "magnifier has the 128 by 96 zoom, green crosshair and localized copy hint");
 await pointer(overlay, "pointermove", 640, 420);
-check(magnifier.textContent?.includes("(640, 420)"), "magnifier follows the pointer");
+check(magnifier.textContent?.includes("640, 420"), "magnifier follows the pointer");
 await key("Shift", { shiftKey: true });
 check(magnifier.textContent?.includes("RGB(220, 220, 220)"), "Shift switches the color format");
 await key("c", { ctrlKey: true });
@@ -70,7 +86,36 @@ await key("Shift", { shiftKey: true });
 await arm([600, 500]);
 await drag(overlay, 200, 200, 400, 300);
 check(geometry() === "200px 200px 200px 100px" && magnifier.hidden, "dragging creates a selection and hides the magnifier");
-check(getComputedStyle(selection()!).outlineWidth === "2px", "selection border is 2px");
+const handle = document.querySelector(".screenshot-handle")!;
+check(getComputedStyle(selection()!, "::before").backgroundImage === hoverBorder
+  && getComputedStyle(selection()!, "::before").backgroundSize === "100% 2px, 100% 2px, 2px 100%, 2px 100%",
+"confirmed selection has the same two-physical-pixel frame as hover");
+check(handle.getBoundingClientRect().width === 16 && getComputedStyle(handle, "::before").width === "6px"
+  && getComputedStyle(handle, "::before").borderRadius === "1px" && getComputedStyle(handle, "::before").borderWidth === "0px",
+"selection handle is a 6px square with no border inside a 16px hit box");
+check(bar().getBoundingClientRect().top === 306 && bar().getBoundingClientRect().left === 0 && visible(bar().getBoundingClientRect()),
+  "narrow drag places the toolbar 6px below and clamps it to the left screen edge");
+const toolButtons = [...bar().querySelectorAll<HTMLButtonElement>("button")];
+const toolLabels = [t.shapeRect, t.shapeEllipse, t.toolArrow, t.toolPen, t.toolNumber, t.toolMosaic, t.toolText,
+  t.translate, t.extractText, t.scroll.arm, t.undo, t.save, t.pinToDesktop, t.cancel, t.complete];
+check(toolButtons.map((item) => item.getAttribute("aria-label")).join("|") === toolLabels.join("|")
+  && bar().querySelectorAll(".screenshot-tool-separator").length === 3, "single row has the specified tool order and three separators");
+check(bar().offsetHeight === 40 && toolButtons.every((item) => item.offsetWidth === 32 && item.offsetHeight === 32
+  && item.querySelector("svg")?.getAttribute("viewBox") === "0 0 24 24"), "toolbar has 40px height and 32px tools with custom 24-unit icons");
+check(button(t.undo).disabled && getComputedStyle(button(t.undo)).color === "rgb(191, 191, 191)", "undo is grey and disabled with no history");
+await click(t.shapeRect);
+const properties = document.querySelector<HTMLElement>(".screenshot-properties")!;
+const panel = properties.getBoundingClientRect(), rectButton = button(t.shapeRect).getBoundingClientRect();
+check(panel.top === bar().getBoundingClientRect().bottom + 6 && visible(panel)
+  && panel.x + parseFloat(getComputedStyle(properties, "::before").left) === rectButton.x + rectButton.width / 2,
+"properties appear below the toolbar with their triangle pointing to the active tool");
+await drag(document.querySelector(".screenshot-canvas")!, 220, 220, 330, 270);
+check(!button(t.undo).disabled, "drawing enables undo");
+await click(t.undo);
+check(button(t.undo).disabled, "undo disables again after exhausting the history");
+await click(t.shapeRect);
+check(button(t.shapeRect).getAttribute("aria-pressed") === "false" && !document.querySelector(".screenshot-properties"),
+  "clicking the active tool returns to move and hides its properties");
 await drag(document.querySelector(".screenshot-edge-e")!, 400, 250, 460, 280);
 check(geometry() === "200px 200px 260px 100px", "right edge changes only the width");
 await drag(document.querySelector(".screenshot-edge-s")!, 300, 300, 330, 360);
@@ -92,12 +137,38 @@ check(dismissed === 2, "native Escape ends the screenshot even without keyboard 
 await arm([20, 20]);
 const desktop = document.querySelector<HTMLElement>(".screenshot-hover")!;
 check(desktop.getBoundingClientRect().width === innerWidth && desktop.getBoundingClientRect().height === innerHeight
-  && getComputedStyle(desktop).backgroundSize === "100% 2px, 100% 2px, 2px 100%, 2px 100%",
+  && getComputedStyle(desktop, "::before").backgroundSize === "100% 2px, 100% 2px, 2px 100%, 2px 100%",
 "full-desktop candidate shows a 2px inset frame on all four viewport edges");
 await key("a", { ctrlKey: true });
 check(selection()?.classList.contains("screenshot-selection-fullscreen") && geometry() === `0px 0px ${innerWidth}px ${innerHeight}px`, "Ctrl+A selects the whole screen");
+check(bar().getBoundingClientRect().right === innerWidth - 8 && bar().getBoundingClientRect().bottom === innerHeight - 8,
+  "Ctrl+A puts the toolbar inside the bottom-right corner with 8px insets");
 await drag(document.querySelector(".screenshot-edge-w")!, 0, 300, 200, 300);
 check(geometry() === `200px 0px ${innerWidth - 200}px ${innerHeight}px`, "a full-screen selection can be narrowed from its edge");
+
+await arm([150, 120]);
+await pointer(overlay, "pointerdown", 150, 120);
+await pointer(overlay, "pointerup", 150, 120);
+check(bar().getBoundingClientRect().right === 692 && bar().getBoundingClientRect().bottom === 372 && visible(bar().getBoundingClientRect()),
+  "a clicked window keeps the toolbar inside, even with ample room below");
+await arm([20, 20]);
+await drag(overlay, innerWidth - 180, 0, innerWidth, 100);
+check(bar().getBoundingClientRect().right === innerWidth && bar().getBoundingClientRect().top === 106 && visible(bar().getBoundingClientRect()),
+  "a top/right-edge drag keeps the toolbar below and within the screen");
+await arm([20, 20]);
+await pointer(overlay, "pointerdown", innerWidth - 600, innerHeight - 180);
+await pointer(overlay, "pointermove", innerWidth, innerHeight - 60);
+check(!bar(), "toolbar stays hidden mid-drag");
+await pointer(overlay, "pointerup", innerWidth, innerHeight - 60);
+check(bar().getBoundingClientRect().bottom === innerHeight - 186 && bar().getBoundingClientRect().right === innerWidth
+  && visible(bar().getBoundingClientRect()), "taskbar work area forces the toolbar above a bottom/right-edge drag");
+await click(t.shapeEllipse);
+check(document.querySelector(".screenshot-properties")!.getBoundingClientRect().bottom === bar().getBoundingClientRect().top - 6,
+  "properties open upward when the toolbar is above the selection");
+await arm([20, 20]);
+await drag(overlay, 0, 0, innerWidth, innerHeight);
+check(bar().getBoundingClientRect().right === innerWidth - 8 && bar().getBoundingClientRect().bottom === innerHeight - 8,
+  "a full-screen drag falls back inside when neither outside position fits");
 
 document.getElementById("results")!.textContent = messages.join("\n");
 document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";
