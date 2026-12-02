@@ -66,9 +66,11 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 ## 其他文档
 
-截图插件的 `features/screenshot/` 提供标注算法、类型化 IPC、坐标换算、有界翻译队列及 OCR 自然行模型；`windows/screenshot/` 组合覆盖层并提供自适应文字行，`windows/pinned-image/` 组合桌面贴图，`windows/screenshot-translation/` 提供原图与逐段原文/译文对照，`windows/screenshot-ocr/` 提供原图与可编辑顺序文字的独立窗口。文字行根据内容和可用宽度增长，不按图像坐标定位文字。Rust 的 `screenshot/` 持有抓屏、OCR、快捷键与窗口生命周期，Windows API 仍位于 `win32/`。翻译通过 `features/translation/index.ts` 复用现有设置和请求，没有平行服务。见 [截图插件](../plugins/screenshot.md)。
+截图插件的 `features/screenshot/` 提供标注算法、类型化 IPC、坐标换算、有界翻译队列及 OCR 自然行模型；`scroll/` 负责长图分块绘制、条带导出、裁剪坐标和采集协议。`windows/screenshot/` 组合覆盖层并提供自适应文字行，`windows/pinned-image/` 组合桌面贴图，`windows/screenshot-translation/` 提供原图与逐段原文/译文对照，`windows/screenshot-ocr/` 提供原图与可编辑顺序文字的独立窗口；`windows/screenshot-scroll/` 与 `windows/screenshot-document/` 分别组合采集预览和长图视口编辑。准备与采集复用同一个面板，长图标注复用普通截图的工具栏、文字编辑器及交互历史。文字行根据内容和可用宽度增长，不按图像坐标定位文字。翻译通过 `features/translation/index.ts` 复用现有服务、凭据和 25 种语言选择，没有平行服务。见 [截图插件](../plugins/screenshot.md)。
 
-截图以 `native/screenshot` 安装状态独立门控，插件卡片打开 `ScreenshotPluginSettings`；`useIslandScreenshot` 将安装开关和快捷键偏好同步到 Rust `screenshot/runtime.rs`，关闭和卸载保留偏好。截图相关窗口前端通过动态导入按需加载，原生窗口首次创建使用就绪握手，空闲 30 秒释放。抓屏 worker 与 OCR 模型分别在空闲后释放重资源，未安装不预建窗口或预热驱动。`screenshot_capabilities` 与 `screenshot_start_task` 为长截图/录屏预留能力版本和统一入口，未实现时明确不可用。见 [资源与扩展规划](../plugins/screenshot-roadmap.md)。
+截图以 `native/screenshot` 安装状态独立门控，插件卡片打开 `ScreenshotPluginSettings`；`useIslandScreenshot` 将安装开关和快捷键偏好同步到 Rust `screenshot/runtime.rs`，关闭和卸载保留偏好。截图相关窗口前端通过动态导入按需加载，原生窗口首次创建使用就绪握手，空闲 30 秒释放。抓屏 worker 与增强 OCR 模型分别在空闲后释放重资源，未安装不预建窗口或预热驱动。OCR 默认系统离线识别，可选资源只有用户显式下载后才安装和加载；不随宿主打包。`screenshot_capabilities` 协议 v1 提供普通截图与长截图，录屏继续返回不可用。见 [资源与扩展规划](../plugins/screenshot-roadmap.md)。
+
+Rust `screenshot/scroll_*` 处理双向配准、固定区域、自动滚轮和采集生命周期；`document_*` 持有随机会话的磁盘分块、带重叠的条带识别与 PNG/JPG 有界行编码。前端只绘制可见分块，标注更新合成缓存底图；保存预览读取可见原图并按 DPR 绘制，既不放大缩略图，也不分配整张长图的画布。保存尺寸只影响输出文件，原图及标注坐标不变。窗口激活、DXGI/GDI 抓屏、短期滚轮观察、遮罩和面板恢复的 Windows API 仍在 `win32/`；资源读取按调用窗口绑定会话，清理限定生成的缓存子目录。
 
 - [data-storage.md](data-storage.md)：每项数据存在哪里、由哪个模块负责
 - [contracts.md](contracts.md)：对外契约清单（localStorage key、事件、命令与文件格式）

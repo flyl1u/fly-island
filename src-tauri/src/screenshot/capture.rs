@@ -79,9 +79,7 @@ fn grab(slot: &mut Option<((i32, i32), Duplication)>, region: ScreenRect) -> Sho
                         return Err("选区超出当前显示器，请在同一显示器内截图".into());
                     }
                     let mut rgba = read.bgra;
-                    for pixel in rgba.as_chunks_mut::<4>().0 {
-                        pixel.swap(0, 2);
-                    }
+                    crate::win32::screen_capture::opaque_rgba(&mut rgba);
                     return Ok((read.width, read.height, rgba));
                 }
                 Ok(None) => continue,
@@ -103,9 +101,7 @@ fn grab(slot: &mut Option<((i32, i32), Duplication)>, region: ScreenRect) -> Sho
     match crate::win32::gdi_capture::capture_region(region) {
         Ok((width, height, bgra)) => {
             let mut rgba = bgra;
-            for pixel in rgba.as_chunks_mut::<4>().0 {
-                pixel.swap(0, 2);
-            }
+            crate::win32::screen_capture::opaque_rgba(&mut rgba);
             Ok((width, height, rgba))
         }
         Err(fallback_error) => Err(format!(
@@ -120,6 +116,13 @@ pub(crate) fn capture_rgba(region: ScreenRect) -> Result<(u32, u32, Vec<u8>), St
 
 pub(crate) fn capture_rgba_fresh(region: ScreenRect) -> Shot {
     request(region, true)
+}
+
+/// Hidden overlay path: copy once without GPU initialization; retain duplication as a fallback.
+pub(crate) fn capture_rgba_hidden(region: ScreenRect) -> Shot {
+    crate::win32::screen_capture::capture(region).or_else(|primary| {
+        capture_rgba_fresh(region).map_err(|fallback| format!("{primary}; {fallback}"))
+    })
 }
 
 fn request(region: ScreenRect, fresh: bool) -> Shot {
@@ -221,6 +224,9 @@ mod tests {
 
 /// Encode according to the chosen suffix, rejecting accidental arbitrary-file writes.
 pub(crate) fn save_image_to(bytes: &[u8], target: &std::path::Path) -> Result<(), String> {
+    save_image_to_quality(bytes,target,None)
+}
+pub(crate) fn save_image_to_quality(bytes: &[u8], target: &std::path::Path,quality:Option<u8>) -> Result<(), String> {
     if !target.is_absolute() { return Err("请选择完整的保存路径".into()); }
     let suffix = target.extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase();
     let format = match suffix.as_str() {
@@ -233,7 +239,10 @@ pub(crate) fn save_image_to(bytes: &[u8], target: &std::path::Path) -> Result<()
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(|error| format!("无法创建保存目录：{error}"))?;
     }
-    image.save_with_format(target, format).map_err(|error| format!("无法保存图片：{error}"))
+    if format==image::ImageFormat::Jpeg{
+        let file=std::fs::File::create(target).map_err(|e|e.to_string())?;
+        image::codecs::jpeg::JpegEncoder::new_with_quality(file,quality.unwrap_or(90).clamp(1,100)).encode_image(&image).map_err(|e|e.to_string())
+    }else{image.save_with_format(target, format).map_err(|error| format!("无法保存图片：{error}"))}
 }
 
 #[cfg(test)]

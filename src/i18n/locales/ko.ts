@@ -1,3 +1,4 @@
+import { ko as screenshotScroll } from "../sections/screenshotScroll.ts";
 import type { Translations } from "../types";
 
 const ko: Translations = {
@@ -939,7 +940,13 @@ const ko: Translations = {
     },
   },
   screenshot: {
+    captureStartFailed: "캡처를 시작할 수 없어 취소했습니다. 이 메시지를 닫고 다시 시도하세요.",
+    scroll: screenshotScroll,
+    selectedTranslation: "Google로 선택한 텍스트 번역",
     plugin: {
+      actions: "캡처 중 작업 단축키",
+      actionsHint: "캡처 화면에서만 적용됩니다. 예: 실행 취소를 Alt+Z로 설정할 수 있습니다. 전역 단축키를 점유하지 않습니다.",
+      actionsConflict: "이 키 조합은 다른 캡처 작업에서 사용 중입니다. 다른 조합을 선택하세요.",
       ocrModel: "향상된 텍스트 인식",
       ocrDownloadHint: "기본적으로 Windows 오프라인 OCR을 사용합니다. 선택적으로 오프라인 사용을 위해 약 30MB의 중국어/영어 모델을 다운로드합니다.",
       ocrInstalled: "향상된 모델이 준비되어 있으며 인식에 사용됩니다.",
@@ -1072,6 +1079,10 @@ const ko: Translations = {
     saveResize: "크기 조정",
     saveSize: "크기",
     saveEstimate: "예상 파일 크기",
+    saveWidth: "이미지 너비",
+    saveHeight: "이미지 높이",
+    saveQuality: "JPEG 품질",
+    saveJpegLimit: "JPEG의 가로와 세로는 최대 65535픽셀입니다. PNG를 선택하거나 크기를 줄이세요.",
     saveUseDialog: "시스템 저장 대화 상자 사용",
     saveChooseFolder: "폴더 선택",
     saveFailed: (message) => `저장 실패: ${message}`,

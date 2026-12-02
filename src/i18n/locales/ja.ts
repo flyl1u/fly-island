@@ -1,3 +1,4 @@
+import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
 import type { Translations } from "../types";
 
 const ja: Translations = {
@@ -939,7 +940,13 @@ const ja: Translations = {
     },
   },
   screenshot: {
+    captureStartFailed: "撮影を開始できなかったためキャンセルしました。このメッセージを閉じて再試行してください。",
+    scroll: screenshotScroll,
+    selectedTranslation: "選択した文字をGoogleで翻訳",
     plugin: {
+      actions: "撮影中の操作ショートカット",
+      actionsHint: "撮影画面でのみ有効です。例：Alt+Zを元に戻す操作に設定できます。他のアプリのグローバルキーは占有しません。",
+      actionsConflict: "このキーの組み合わせは別の撮影操作で使用されています。他の組み合わせを選んでください。",
       ocrModel: "強化されたテキスト認識",
       ocrDownloadHint: "デフォルトで Windows オフライン OCR を使用します。オプションで、オフラインで使用するために約 30 MB の中国語/英語モデルをダウンロードします。",
       ocrInstalled: "拡張モデルの準備ができており、認識に使用されます。",
@@ -1072,6 +1079,10 @@ const ja: Translations = {
     saveResize: "サイズ変更",
     saveSize: "サイズ",
     saveEstimate: "推定ファイルサイズ",
+    saveWidth: "画像の幅",
+    saveHeight: "画像の高さ",
+    saveQuality: "JPEG画質",
+    saveJpegLimit: "JPEGの縦横は65535ピクセルまでです。PNGを選ぶかサイズを縮小してください。",
     saveUseDialog: "システム保存ダイアログを使用する",
     saveChooseFolder: "フォルダーを選択してください",
     saveFailed: (message) => `保存に失敗しました: ${message}`,

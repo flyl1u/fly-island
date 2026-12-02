@@ -6,6 +6,7 @@ import { useTranslation } from "../../i18n";
 import { useOcrDocument } from "./useOcrDocument";
 import { ScreenshotTooltips } from "../screenshot/ScreenshotTooltips";
 import { ScreenshotTextLine } from "../screenshot/ScreenshotTextLine";
+import { ScreenshotSelectedTranslation } from "../screenshot/ScreenshotSelectedTranslation";
 import "./ScreenshotOcrWindow.css";
 
 export function ScreenshotOcrWindow() {
@@ -75,12 +76,12 @@ export function ScreenshotOcrWindow() {
         <h2><FileText size={15} />{t.ocrResult}<small>{t.plainLinesHint}</small></h2>
         <div className="shot-ocr-scroll">
           {doc.busy ? <p className="shot-ocr-status" role="status">{t.ocrLoading}</p> : !doc.lines.length ? <p className="shot-ocr-status">{t.nothingFound}</p> :
-            <div className="shot-ocr-lines">
+            <ScreenshotSelectedTranslation><div className="shot-ocr-lines">
               {doc.lines.map((line) => <ScreenshotTextLine key={line.id} lineId={line.id} ariaLabel={t.ocrLine + " " + (line.id + 1)}
                 value={line.text} fontSize={readingSize} className={"shot-ocr-edit-line" + (active === line.id ? " active" : "")}
                 onFocus={() => { setActive(line.id); document.querySelector('[data-source-line="' + line.id + '"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); }}
                 onChange={(text) => doc.edit(line.id, text)} />)}
-            </div>}
+            </div></ScreenshotSelectedTranslation>}
         </div>
       </section>
     </div>

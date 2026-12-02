@@ -1,0 +1,4 @@
+.screenshot-selected-translation { min-width: 0; }
+.screenshot-selected-translation-result { margin-bottom: 12px; padding: 10px; border: 1px solid #8885; border-radius: 6px; }
+.screenshot-selected-translation-result p { margin: 8px 0 0; font-size: 16px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.screenshot-selected-translation-result [role=alert] { color: #e76666; }

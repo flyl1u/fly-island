@@ -39,7 +39,9 @@ function local(event: React.PointerEvent): Point {
   return { x: event.clientX - box.left, y: event.clientY - box.top };
 }
 
-export function useScreenshotGestures(editor: EditorState) {
+export function useScreenshotGestures(editor: EditorState, point?: (event:{clientX:number;clientY:number})=>Point) {
+  const canvasPoint=(event:React.PointerEvent)=>point?point(event):local(event);
+  const screenPoint=(event:{clientX:number;clientY:number})=>point?point(event):{x:event.clientX,y:event.clientY};
   const [canvasCursor, setCanvasCursor] = useState("crosshair");
   /** 慢速拖动才出放大镜：速度快时认为是「扫」，不打扰。 */
   const updateMagnifier = (x: number, y: number) => {
@@ -125,9 +127,9 @@ export function useScreenshotGestures(editor: EditorState) {
     }
   };
 
-  const onCanvasDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const onCanvasDown = (event: React.PointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
-    const at = local(event);
+    const at = canvasPoint(event);
     event.stopPropagation();
     if (editor.editing) { editor.commitText(editor.editing); return; }
     const hit = hitAnnotation(editor.items, at);
@@ -143,6 +145,7 @@ export function useScreenshotGestures(editor: EditorState) {
     editor.setSelected(null);
     if (editor.tool === "text") { editor.startNewText(at); return; }
     if (editor.tool === "move") {
+      if(point)return;
       if (!editor.rect) return;
       editor.drag.current = { mode: "move", from: { x: event.clientX, y: event.clientY }, origin: editor.rect };
       editor.setDragging(true);
@@ -167,20 +170,20 @@ export function useScreenshotGestures(editor: EditorState) {
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
-  const onCanvasMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const onCanvasMove = (event: React.PointerEvent<HTMLElement>) => {
     const current = editor.drag.current;
     if (!current) {
-      setCanvasCursor(hitAnnotation(editor.items, local(event)) !== null || editor.tool === "move" ? "move" : "crosshair");
+      setCanvasCursor(hitAnnotation(editor.items, canvasPoint(event)) !== null || editor.tool === "move" ? "move" : "crosshair");
       return;
     }
     if (current.mode === "annotation") {
-      const at = local(event);
+      const at = canvasPoint(event);
       editor.setItems((list) => list.map((item, index) => index === current.index
         ? moveAnnotation(current.origin, at.x - current.from.x, at.y - current.from.y) : item));
       return;
     }
     if (current.mode === "text") {
-      const at = local(event);
+      const at = canvasPoint(event);
       editor.setItems((list) =>
         list.map((item, index) =>
           index === current.index && item.kind === "text"
@@ -191,7 +194,7 @@ export function useScreenshotGestures(editor: EditorState) {
       return;
     }
     if (current.mode !== "draw") return;
-    const at = local(event);
+    const at = canvasPoint(event);
     editor.setDraft((value) => {
       if (!value) return value;
       if (value.kind === "pen") {
@@ -278,7 +281,7 @@ export function useScreenshotGestures(editor: EditorState) {
     if (event.button !== 0 || editor.selected === null || !editor.selectedItem) return;
     event.stopPropagation();
     editor.drag.current = { mode: "node", index: editor.selected, key,
-      from: { x: event.clientX, y: event.clientY }, origin: editor.selectedItem };
+      from: screenPoint(event), origin: editor.selectedItem };
     editor.setDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -286,8 +289,9 @@ export function useScreenshotGestures(editor: EditorState) {
   const onNodeMove = (event: React.PointerEvent<HTMLSpanElement>) => {
     const current = editor.drag.current;
     if (!current || current.mode !== "node") return;
-    const dx = event.clientX - current.from.x;
-    const dy = event.clientY - current.from.y;
+    const at=screenPoint(event);
+    const dx = at.x - current.from.x;
+    const dy = at.y - current.from.y;
     editor.setItems((list) =>
       list.map((item, index) => {
         if (index !== current.index) return item;

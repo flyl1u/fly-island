@@ -12,6 +12,8 @@ src/
 │   ├── settings/            # 设置窗口
 │   ├── clipboard/           # 剪贴板历史独立窗口：自绘标题栏（拖动、图钉置顶、关闭），内容复用 features/clipboard 的面板
 │   ├── screenshot/          # 按需加载的截图覆盖层、标注交互、保存弹窗及自适应文字行
+│   ├── screenshot-scroll/   # 长截图控制窗口与缩略预览；准备与采集也可复用普通截图窗口中的同一面板
+│   ├── screenshot-document/ # 长图视口编辑、裁剪、条带识别结果及原图可见区域保存预览；标注复用普通截图工具
 │   ├── screenshot-ocr/      # 独立识别结果：原图对照、顺序文字、逐行编辑与纯文本复制
 │   ├── pinned-image/        # 桌面贴图、OCR 文本层与原生菜单动作
 │   ├── screenshot-translation/ # 原图与逐段原文/译文对照、布局切换
@@ -27,7 +29,7 @@ src/
 │   ├── agent-status/        # AI 代理状态；sounds/ 为 Agent 音效：内置音效播放、设置 → 声音页、导入音效包
 │   ├── appearance/          # 外观设置、布局编辑器、预设；岛屿设置（fly-island-settings）的范围在 settingsLimits.ts、首次启动值在 settingsDefaults.ts、读取按领域在 normalizeLayout / Agent / BehaviorSettings.ts，新设置加在这几个文件里，settings.ts 只做入口
 │   ├── translation/         # 快捷翻译：服务与模型设置、凭据、快捷键的类型化封装，请求与自动翻译 hook，岛内翻译页
-│   ├── screenshot/          # 截图 IPC、独立插件偏好、能力查询、标注算法、显示器坐标换算与翻译请求队列
+│   ├── screenshot/          # 截图 IPC、独立插件偏好、可选 OCR 下载、能力查询、标注算法、显示器坐标换算与翻译队列；scroll/ 为长图协议、分块绘制/导出及裁剪坐标
 │   ├── weather/             # 时间与天气内置插件：城市设置/缓存、Open-Meteo IPC、WMO映射、叶子时间与天气、共享低频刷新
 │   ├── centered-clock/      # 居中时钟内置插件：本地格式化、独立偏好、设置控件和叶子显示
 │   └── updater/             # 自动更新

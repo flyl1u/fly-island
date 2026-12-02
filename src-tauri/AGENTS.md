@@ -35,7 +35,9 @@ src-tauri/src/
 ├── wechat_reminders/        # source.rs 统一微信进程解析、窗口选择和任务栏提醒（被示例复用）；可选的 UI Automation 摘要与 Qt 标志恢复
 ├── weather/                 # 时间与天气：Open-Meteo 城市搜索与当前天气异步命令，不自动定位、不写原生数据文件
 ├── translation/             # 快捷翻译：窗口、全局快捷键、凭据与翻译请求（mod.rs）
-├── screenshot/              # runtime.rs：可选插件门控与扩展能力；全分辨率抓屏、空闲 OCR 缓存、保存、快捷键、按需覆盖层与贴图/翻译窗口生命周期
+├── screenshot/              # runtime.rs：可选插件门控与能力查询；capture/window/hotkey：全分辨率抓屏、连续唤醒、按需覆盖层与贴图生命周期
+│                            #   scroll_*：双向采集、配准、固定区域处理、自动输入及控制框恢复；document_*：磁盘分块、条带识别和有界行保存
+│                            #   ocr_resources：显式下载并校验可选模型；无资源时使用系统 OCR，增强模型按需加载与空闲释放
 ├── settings_window/         # 设置窗口：按需创建与显示（mod.rs）；sizing.rs 按屏幕缩放窗口尺寸，剪贴板窗口共用
 ├── clipboard_window/        # 剪贴板历史独立窗口：按需创建、显示、关闭与位置记忆
 ├── legacy_migration/        # 改名前安装的一次性迁移（数据目录、自启、凭据、日志名、Hook 文本），在 tauri::Builder 前运行；唯一允许出现旧产品名的 Rust 模块
@@ -46,6 +48,7 @@ src-tauri/src/
                              # com（COM / WinRT 初始化守卫）、audio、fonts（DirectWrite 字体列表）、ole（文件拖出）、process / process_times、process_job（插件进程树退出清理）、registry、
                              # notification_state（前台是否有全屏程序）、shell_open（不弹系统错误框地打开协议）、
                              # task_switcher（让主窗口不进 Alt+Tab）、known_folder（下载文件夹等已知文件夹）、
+                             # desktop_duplication / gdi_capture / screen_capture（抓屏与兜底）、capture_activation（遮蔽与前台交接）、scroll_input / scroll_panel / scroll_panel_snapshot（采集期间输入、遮罩与面板切换）、
                              # icon、chinese、process_env / process_tree / process_memory、file_version（exe 文件版本）、std_handle（重定向标准错误、本地时间）、uia_tabs / uia_list、caption_close、taskbar
 ```
 

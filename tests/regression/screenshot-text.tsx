@@ -7,10 +7,13 @@ import { emit } from "@tauri-apps/api/event";
 import { I18nProvider, TRANSLATIONS } from "../../src/i18n";
 import { ScreenshotWindow } from "../../src/windows/screenshot/ScreenshotWindow";
 import { drawAnnotation } from "../../src/features/screenshot/annotations";
+import { loadScreenshotSettings } from "../../src/features/screenshot/storage";
+import { updateScreenshotSettings } from "../../src/features/screenshot/useScreenshotSettings";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 Object.defineProperty(window, "devicePixelRatio", { value: 1, configurable: true });
 const lang = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh-CN";
+localStorage.removeItem("fly-island-screenshot-settings");
 localStorage.setItem("fly-island-locale", lang);
 const t = TRANSLATIONS[lang].screenshot;
 mockWindows("screenshot");
@@ -45,8 +48,8 @@ const pressButton = async (label: string) => {
   await pointer(target, "pointerdown");
   await act(async () => target.click());
 };
-const key = async (target: EventTarget, value: string, ctrlKey = false) => {
-  await act(async () => target.dispatchEvent(new KeyboardEvent("keydown", { key: value, ctrlKey, bubbles: true })));
+const key = async (target: EventTarget, value: string, ctrlKey = false, altKey = false) => {
+  await act(async () => target.dispatchEvent(new KeyboardEvent("keydown", { key: value, ctrlKey, altKey, bubbles: true })));
 };
 const setValue = async (target: HTMLTextAreaElement | HTMLInputElement | HTMLSelectElement, value: string) => {
   await act(async () => {
@@ -123,5 +126,49 @@ check(!document.querySelector(".screenshot-text-input"), "changing tools commits
 await pointer(document.querySelector(".screenshot-canvas")!, "pointerdown", 135, 135);
 await pointer(document.querySelector(".screenshot-canvas")!, "pointerup", 135, 135);
 check(document.querySelector<HTMLSelectElement>(`[aria-label="${t.fontFamilyLabel}"]`)?.value === "Consolas", "committed text retains the chosen font when selected again");
+const annotationPixels = () => document.querySelector<HTMLCanvasElement>(".screenshot-canvas")!.toDataURL();
+const rotateText = async () => {
+  const handle = document.querySelector(".screenshot-rotate")!;
+  const box = document.querySelector(".screenshot-textbox")!.getBoundingClientRect();
+  const x = box.x + (box.width - 10) / 2, y = box.y + (box.height - 6) / 2;
+  await pointer(handle, "pointerdown", x, y - 30);
+  for (const [dx, dy] of [[20, -20], [30, -10], [40, 0]]) await pointer(handle, "pointermove", x + dx, y + dy);
+  await pointer(handle, "pointerup", x + 40, y);
+};
+const unrotatedPixels = annotationPixels();
+await rotateText();
+check(annotationPixels() !== unrotatedPixels, "committed text visibly rotates throughout the gesture");
+await pressButton(t.undo);
+check(annotationPixels() === unrotatedPixels, "one undo restores the complete rotation gesture instead of deleting text or undoing one pointer sample");
+const canvas = document.querySelector(".screenshot-canvas")!;
+await pointer(canvas, "pointerdown", 135, 135);
+await pointer(canvas, "pointermove", 160, 150);
+await pointer(canvas, "pointermove", 210, 170);
+await pointer(canvas, "pointerup", 210, 170);
+check(annotationPixels() !== unrotatedPixels, "text movement is rendered while dragging");
+await key(window, "z", true);
+check(annotationPixels() === unrotatedPixels, "keyboard undo restores the previous position while retaining the text");
+await pressButton(t.toolText);
+await pointer(canvas, "pointerdown", 400, 300);
+const rotatingInput = document.querySelector<HTMLTextAreaElement>(".screenshot-text-input")!;
+await setValue(rotatingInput, "Keep this text after undo");
+await rotateText();
+await key(rotatingInput, "z", true);
+check(document.querySelector<HTMLTextAreaElement>(".screenshot-text-input")?.value === "Keep this text after undo"
+  && document.querySelector<HTMLTextAreaElement>(".screenshot-text-input")?.style.transform === "rotate(0deg)", "Ctrl+Z inside the text input undoes rotation without removing the typed text");
+await rotateText();
+await key(document.querySelector(".screenshot-text-input")!, "Enter");
+await pressButton(t.undo);
+check(document.querySelector<HTMLTextAreaElement>(".screenshot-text-input")?.value === "Keep this text after undo"
+  && document.querySelector<HTMLTextAreaElement>(".screenshot-text-input")?.style.transform === "rotate(0deg)", "committing rotated text adds no artificial deletion step to undo history");
+await act(async () => { updateScreenshotSettings({ actions: { ...loadScreenshotSettings().actions, undo: "Alt+Z" } }); });
+await rotateText();
+const customInput = document.querySelector<HTMLTextAreaElement>(".screenshot-text-input")!;
+const rotatedStyle = customInput.style.transform;
+await key(customInput, "z", true);
+check(customInput.style.transform === rotatedStyle && rotatedStyle !== "rotate(0deg)", "changing undo to Alt+Z leaves the previous Ctrl+Z binding inactive");
+await key(customInput, "z", false, true);
+check(customInput.value === "Keep this text after undo" && customInput.style.transform === "rotate(0deg)", "configured Alt+Z undoes a text rotation while the input keeps focus");
+await act(async () => { updateScreenshotSettings({ actions: { ...loadScreenshotSettings().actions, undo: "Ctrl+Z" } }); });
 document.getElementById("results")!.textContent = messages.join("\n");
 document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

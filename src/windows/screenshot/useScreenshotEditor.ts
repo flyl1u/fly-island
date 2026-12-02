@@ -16,6 +16,7 @@ import {
 import type { ScreenRect } from "../../features/screenshot/api";
 import { FALLBACK_FONTS } from "./useScreenshotCapture";
 import { patchAnnotation, type AnnotationStylePatch } from "../../features/screenshot/annotationEditing";
+import { useAnnotationHistory } from "./useAnnotationHistory";
 
 export type TextFormat = { bold: boolean; italic: boolean; underline: boolean; strike: boolean };
 
@@ -45,6 +46,16 @@ export type EditorState = ReturnType<typeof useScreenshotEditor>;
 /** 选区最小的边长（CSS 像素）：再小就当没选。 */
 export const MIN_SELECTION = 4;
 
+/** Shared by inline editing and long-image export, including an uncommitted text input. */
+export function applyTextEdit(list:Annotation[],state:Editing):Annotation[]{
+  const text=state.value.trim();
+  if(!text)return state.index===null?list:list.filter((_,index)=>index!==state.index);
+  const item:Extract<Annotation,{kind:"text"}>={kind:"text",at:state.at,text,size:state.size,font:state.font,
+    color:state.color,bold:state.bold,italic:state.italic,underline:state.underline,strike:state.strike,angle:state.angle,
+    w:measureText(text,state.size,state.font,state.bold,state.italic),h:measureHeight(text,state.size)};
+  return state.index===null?[...list,item]:list.map((old,index)=>index===state.index?item:old);
+}
+
 export function useScreenshotEditor() {
   const [tool, setTool] = useState<Tool>("move");
   const [shape, setShape] = useState<Shape>("rect");
@@ -60,14 +71,19 @@ export function useScreenshotEditor() {
   const [mosaicSize, setMosaicSize] = useState(12);
   const [color, setColor] = useState(COLORS[0]);
   const [rect, setRect] = useState<ScreenRect | null>(null);
-  const [items, setItems] = useState<Annotation[]>([]);
+  const history = useAnnotationHistory(applyTextEdit);
+  const { items, setItems, editing, setEditing, beginChange, endChange,
+    reset: resetHistory, commitText: commitHistoryText, undo: undoHistory } = history;
   const [draft, setDraft] = useState<Annotation | null>(null);
-  const [editing, setEditing] = useState<Editing | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [hoverIndex, setHoverIndex] = useState(-1);
   const [magnifier, setMagnifier] = useState<Point | null>(null);
   /** 正在拖选区/拖控制点：工具栏要藏起来，松手再显示，避免挡住拖拽。 */
-  const [dragging, setDragging] = useState(false);
+  const [dragging, updateDragging] = useState(false);
+  const setDragging = useCallback((value: boolean) => {
+    if (value) beginChange(); else endChange();
+    updateDragging(value);
+  }, [beginChange, endChange]);
 
   const textInputRef = useRef<HTMLTextAreaElement | null>(null);
   const textSelection = useRef<{ start: number; end: number; direction: "forward" | "backward" | "none" } | null>(null);
@@ -97,9 +113,8 @@ export function useScreenshotEditor() {
   const reset = useCallback(() => {
     setTool("move");
     setRect(null);
-    setItems([]);
+    resetHistory();
     setDraft(null);
-    setEditing(null);
     setSelected(null);
     setHoverIndex(-1);
     setMagnifier(null);
@@ -109,55 +124,18 @@ export function useScreenshotEditor() {
     pendingSnap.current = null;
     lastMove.current = null;
     textSelection.current = null;
-  }, []);
+  }, [resetHistory, setDragging]);
 
-  const addItems = useCallback((extra: Annotation[]) => setItems((list) => [...list, ...extra]), []);
+  const addItems = useCallback((extra: Annotation[]) => setItems((list) => [...list, ...extra]), [setItems]);
 
   const commitText = useCallback((state: Editing) => {
-    const value = state.value.trim();
-    const size = { w: measureText(value, state.size, state.font, state.bold, state.italic), h: measureHeight(value, state.size) };
-    setItems((list) => {
-      if (state.index !== null) {
-        if (!value) return list.filter((_, index) => index !== state.index);
-        return list.map((item, index) =>
-          index === state.index && item.kind === "text"
-            ? {
-                ...item,
-                text: value,
-                size: state.size,
-                font: state.font,
-                color: state.color,
-                bold: state.bold,
-                italic: state.italic,
-                underline: state.underline,
-                strike: state.strike,
-                angle: state.angle,
-                ...size,
-              }
-            : item,
-        );
-      }
-      if (!value) return list;
-      return [
-        ...list,
-        {
-          kind: "text",
-          color: state.color,
-          size: state.size,
-          font: state.font,
-          at: state.at,
-          text: value,
-          bold: state.bold,
-          italic: state.italic,
-          underline: state.underline,
-          strike: state.strike,
-          angle: state.angle,
-          ...size,
-        },
-      ];
-    });
-    setEditing(null);
-  }, []);
+    commitHistoryText(state);
+  }, [commitHistoryText]);
+
+  const undo = () => {
+    undoHistory(); setDraft(null); setSelected(null); updateDragging(false);
+    drag.current = null; rotateCenter.current = null; textResize.current = null;
+  };
 
   /** 改文字属性：编辑中就改编辑态，否则改选中的那条文字。 */
   const patchText = useCallback(
@@ -176,7 +154,7 @@ export function useScreenshotEditor() {
         }),
       );
     },
-    [editing, selected],
+    [editing, selected, setEditing, setItems],
   );
 
   /** 点已有的文字：带着它当前的样式进入编辑。 */
@@ -256,6 +234,9 @@ export function useScreenshotEditor() {
     setRect,
     items,
     setItems,
+    undo,
+    beginChange,
+    endChange,
     draft,
     setDraft,
     editing,

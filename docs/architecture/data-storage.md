@@ -87,7 +87,7 @@ DSH（issue #51）：`agent_status/dsh_sessions.rs` 只读 `%APPDATA%/dsh-deskto
 
 WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插件 id，`fly-island-native-plugins-disabled` 记录已安装但手动关闭的 id。旧配置缺少关闭清单时，已安装的插件均启用。关闭仅暂停功能，保留插件的设置；卸载清除对应的关闭标记，重装时默认启用。
 
-截图使用上述清单的 `screenshot` id，默认未安装。`fly-island-screenshot-settings` 保存快捷键（默认 Alt+A）、快捷键开关、放大镜、窗口自动框选和操作提示，缺失和损坏字段回退安全默认值；关闭或卸载不删除偏好。不新增原生配置文件或密钥，主窗口按偏好同步原生运行状态，截图和识别资源仅在使用时创建。热键注册失败时在同一记录保存 `shortcutIssue: { shortcut, reason }`，修复成功清除；停用时仅为修复保留设置入口。长截图与录屏暂不保存可启用配置。
+截图使用上述清单的 `screenshot` id，默认未安装。`fly-island-screenshot-settings` 保存快捷键（默认 Alt+A）、快捷键开关、放大镜、窗口自动框选和操作提示，兼容增加长截图开关 `scrollEnabled`（缺失默认 true）及 `actions`（撤销、复制、保存、贴图、识别、翻译的快捷键，逐项回退默认值）。缺失和损坏字段回退安全默认值；关闭或卸载不删除偏好。不新增原生配置文件或密钥，主窗口按偏好同步原生运行状态，截图和识别资源仅在使用时创建。热键注册失败时在同一记录保存 `shortcutIssue: { shortcut, reason }`，修复成功清除；停用时仅为修复保留设置入口。录屏仍为禁用入口，不保存可启用配置。
 
 ## 插件 API v1
 
@@ -138,3 +138,5 @@ Antigravity 额度缓存升级为版本 2，在原字段外增加 `fiveHour`、`
 Apple Music 媒体令牌保存在凭据 service `com.flyisland.app.apple-music-lyrics`、account `media-user-token`。`lyricsAppleMusic` 布尔开关沿用 `fly-island-settings`，缺失默认 false。歌词仍缓存于 `lyrics-cache/`，使用令牌 SHA-256 区分账号；不保存原始令牌到文件。
 
 增强 OCR 资源仅在显式下载后写入 `app_data_dir()/screenshot-ocr/ppocr-v4-ort-1.22/`，固定模型、字典、DLL 和许可证；`.download` 是未完成的暂存目录，完整校验后一次改名生效。卸载插件保留下载，模型不进入安装包，识别图片不上传。截图贴图临时 PNG 沿用 `app_data_dir()/pinned-images/`，关闭窗口清理。
+
+长截图临时内容位于 `app_cache_dir()/screenshot-documents/<随机会话 id>/`：`capture-*.png` 为原图分块，`preview-*.png` 为采集缩略图，`edge-top.png` / `edge-bottom.png` 用于固定区域处理，`original.png` / `edited-*.png` 为需要时生成的导出。窗口销毁或取消采集后释放会话；删除前校验随机目录名和规范化父目录，只清理本会话生成的应用缓存。异常退出可能留下缓存，不用作截图历史或启动恢复。前端读取仅允许调用窗口所属会话的已知图块，不开放任意路径。保存通过临时同目录文件编码后再替换目标，输出宽高不写回原图信息。

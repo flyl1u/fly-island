@@ -44,10 +44,7 @@ const click = async (label: string) => { await act(async () => button(label).cli
 const root = createRoot(document.getElementById("root")!);
 await act(async () => root.render(<I18nProvider><ScreenshotWindow /></I18nProvider>));
 await act(async () => { await emit("screenshot-arm"); await new Promise((resolve) => setTimeout(resolve, 60)); });
-const dim = document.querySelector<HTMLElement>(".screenshot-dim")!;
-const dimRect = dim.getBoundingClientRect();
-check(dimRect.x === 0 && dimRect.y === 0 && dimRect.width === innerWidth && dimRect.height === innerHeight
-  && getComputedStyle(dim).backgroundColor === "rgba(0, 0, 0, 0.45)", "entire screen is dimmed before any pointer click");
+check(!document.querySelector(".screenshot-dim"), "no full-screen dark layer covers the candidate before clicking");
 await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })));
 let selection = document.querySelector<HTMLElement>(".screenshot-selection")!.getBoundingClientRect();
 check(selection.x === 0 && selection.y === 0 && selection.width === innerWidth && selection.height === innerHeight,
@@ -56,7 +53,7 @@ await click(t.copyAndClose);
 const image = new Image(); image.src = `data:image/png;base64,${exported}`; await image.decode();
 check(image.width === rawWidth && image.height === rawHeight, "full-screen export includes every physical row and column at this DPI");
 await act(async () => { await emit("screenshot-arm"); await new Promise((resolve) => setTimeout(resolve, 60)); });
-check(!!document.querySelector(".screenshot-dim"), "repeated shortcut activation restores dimming immediately");
+check(!document.querySelector(".screenshot-dim"), "repeated activation keeps the fresh desktop clear");
 await drag(document.querySelector(".screenshot-overlay")!, 0, 1, innerWidth - 1, innerHeight - 1);
 selection = document.querySelector<HTMLElement>(".screenshot-selection")!.getBoundingClientRect();
 check(selection.x === 0 && selection.y === 0 && selection.width === innerWidth && selection.height === innerHeight,

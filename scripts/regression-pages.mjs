@@ -1,7 +1,30 @@
 // The browser regression pages that run-regression.mjs runs.
+import { SCREENSHOT_SCALING_PAGES } from "./screenshot-scaling-cases.mjs";
 
 /** Each page with the query that starts its automated checks. */
 export const PAGES = [
+  ...SCREENSHOT_SCALING_PAGES,
+  "screenshot-preview.html?dpr=2",
+  "screenshot-preview.html?lang=en&dpr=1.25",
+  "screenshot-save.html",
+  "screenshot-save.html?lang=en",
+  "screenshot-scroll.html",
+  "screenshot-scroll.html?lang=en",
+  "screenshot-document-live.html",
+  "screenshot-response.html",
+  "screenshot-polish.html?lang=en&theme=light&scale=1.5&dpr=1.5",
+  "screenshot-shapes.html?lang=en",
+  "screenshot-session.html?cold=1",
+  "screenshot-plugin.html?viewportWidth=512&viewportHeight=480&dpr=2",
+  "screenshot-text.html?lang=en",
+  "screenshot-ocr.html?dense=1",
+  "screenshot-ocr.html?lang=en&theme=light",
+  "screenshot-ocr.html?viewportWidth=512&viewportHeight=288&dpr=3",
+  "screenshot-ocr.html?viewportWidth=455&viewportHeight=256&dpr=3&lang=en",
+  "screenshot-translation.html?theme=light&lang=en",
+  "screenshot-translation.html?viewportWidth=512&viewportHeight=288&dpr=3",
+  "screenshot-translation.html?viewportWidth=455&viewportHeight=256&dpr=3&lang=en",
+
   "screenshot-plugin.html",
   "screenshot-plugin.html?lang=en&theme=light",
   "screenshot-ocr.html",

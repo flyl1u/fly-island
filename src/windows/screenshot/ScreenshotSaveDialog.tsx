@@ -1,5 +1,5 @@
 // 保存图像弹窗：预览 + 保存位置/文件名/格式/尺寸 + 系统保存对话框入口。
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { join, downloadDir } from "@tauri-apps/api/path";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, ImageDown, LockKeyhole, UnlockKeyhole, RotateCcw, X } from "lucide-react";
@@ -10,9 +10,11 @@ import { imageScaleSize } from "../../features/screenshot/imageResize";
 import { ScreenshotResizePreview } from "./ScreenshotResizePreview";
 import { ScreenshotTooltips } from "./ScreenshotTooltips";
 
+export type ImageSaveOptions = { width:number; height:number; format:"png"|"jpg"; quality:number };
 type Props = {
   /** 标注合成后的 PNG（base64，无 data URI 前缀）。 */
-  png: string;
+  png?: string;
+  source?:{width:number;height:number;preview:ReactNode;save:(path:string,options:ImageSaveOptions)=>Promise<void>};
   onDone: (path: string) => void;
   onClose: () => void;
 };
@@ -21,9 +23,10 @@ const FORMATS = ["png", "jpg"] as const;
 type Format = (typeof FORMATS)[number];
 
 /** data URI 交给浏览器解码，尺寸从图片本身读。 */
-function usePngSize(png: string) {
+function usePngSize(png?: string) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
+    if(!png)return;
     const image = new Image();
     image.onload = () => setSize({ width: image.naturalWidth, height: image.naturalHeight });
     image.src = `data:image/png;base64,${png}`;
@@ -31,9 +34,10 @@ function usePngSize(png: string) {
   return size;
 }
 
-export function ScreenshotSaveDialog({ png, onDone, onClose }: Props) {
+export function ScreenshotSaveDialog({ png, source, onDone, onClose }: Props) {
   const { screenshot: t } = useTranslation();
-  const original = usePngSize(png);
+  const pngSize = usePngSize(png);
+  const original = source??pngSize;
   const stamp = useMemo(() => {
     const now = new Date();
     const pad = (value: number) => String(value).padStart(2, "0");
@@ -41,6 +45,7 @@ export function ScreenshotSaveDialog({ png, onDone, onClose }: Props) {
   }, []);
   const [name, setName] = useState(`FlyIsland_${stamp}`);
   const [format, setFormat] = useState<Format>("png");
+  const [quality,setQuality]=useState(90);
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
   const [locked, setLocked] = useState(true);
@@ -53,7 +58,8 @@ export function ScreenshotSaveDialog({ png, onDone, onClose }: Props) {
   const scalePercent = original.width ? width / original.width * 100 : 100;
   const resizeTo = (percent: number) => {
     if (!original.width || !original.height) return;
-    const next = imageScaleSize(original.width, original.height, percent);
+    const scale=Math.max(.05,Math.min(4,percent/100));
+    const next = source?{width:Math.max(1,Math.round(original.width*scale)),height:Math.max(1,Math.round(original.height*scale))}:imageScaleSize(original.width, original.height, percent);
     setWidth(next.width); setHeight(next.height);
   };
   const wheelResize = (delta: number) => resizeTo(scalePercent * (delta < 0 ? 1.1 : 1 / 1.1));
@@ -75,8 +81,9 @@ export function ScreenshotSaveDialog({ png, onDone, onClose }: Props) {
 
   const validName = !!name.trim() && !/[<>:"/\\|?*\x00-\x1f]/.test(name) && !/[. ]$/.test(name) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name);
   const validSize = Number.isInteger(width) && Number.isInteger(height) && width > 0 && height > 0
-    && width <= 16384 && height <= 16384 && width * height <= 64_000_000;
-  const estimate = `${Math.max(1, Math.round((png.length * 3) / 4 / 1024 * (width && original.width ? (width / original.width) ** 2 : 1)))} KB`;
+    && (source?width<=2_147_483_647&&height<=2_147_483_647:width <= 16384 && height <= 16384 && width * height <= 64_000_000)
+    && (format==='png'||(width<=65535&&height<=65535));
+  const estimate = `${Math.max(1, Math.round((png?png.length*3/4*(width&&original.width?width*height/(original.width*original.height):1):width*height*(format==='png'?.5:.06+quality/500))/1024))} KB`;
 
   const pickFolder = async () => {
     const picked = await openDialog({ title: t.saveChooseFolder, directory: true, multiple: false });
@@ -87,6 +94,8 @@ export function ScreenshotSaveDialog({ png, onDone, onClose }: Props) {
     setBusy(true);
     setError("");
     try {
+      if(source){await source.save(path,{width,height,format,quality});onDone(path);return;}
+      if(!png)throw new Error(t.imageLoadFailed);
       let payload = png;
       if (resize && width && height && (width !== original.width || height !== original.height)) {
         // 缩放用离屏 canvas：只在用户真的改了尺寸时做。
@@ -106,7 +115,7 @@ export function ScreenshotSaveDialog({ png, onDone, onClose }: Props) {
         });
         payload = result;
       }
-      const saved = path ? await saveScreenshotPngTo(payload, path) : await saveScreenshotPng(payload);
+      const saved = path ? await saveScreenshotPngTo(payload, path,format==='jpg'?quality:undefined) : await saveScreenshotPng(payload);
       onDone(saved);
     } catch (cause) {
       setError(t.saveFailed(String(cause)));
@@ -149,7 +158,7 @@ export function ScreenshotSaveDialog({ png, onDone, onClose }: Props) {
           <button type="button" className="screenshot-save-close" aria-label={t.close} onClick={onClose}><X size={16} /></button>
         </header>
         <div className="screenshot-save-body">
-          <ScreenshotResizePreview png={png} width={width} height={height} original={original} label={t.resizeWheelHint} onWheel={wheelResize} />
+          <ScreenshotResizePreview png={png} width={width} height={height} original={original} label={t.resizeWheelHint} onWheel={wheelResize}>{source?.preview}</ScreenshotResizePreview>
           <div className="screenshot-save-settings">
             <label className="screenshot-save-field">
               <span>{t.saveLocation}</span>
@@ -176,10 +185,10 @@ export function ScreenshotSaveDialog({ png, onDone, onClose }: Props) {
                   onChange={(event) => resizeTo(Number(event.target.value))} />
               </label>
               <div className="screenshot-save-size">
-                <label>W <input type="number" min={1} value={width || ""} onChange={(event) => onWidth(Number(event.target.value))}
+                <label>W <input type="number" aria-label={t.saveWidth} min={1} value={width || ""} onChange={(event) => onWidth(Number(event.target.value))}
                   onPointerDown={(event) => event.stopPropagation()} /></label>
                 <span>×</span>
-                <label>H <input type="number" min={1} value={height || ""} onChange={(event) => onHeight(Number(event.target.value))}
+                <label>H <input type="number" aria-label={t.saveHeight} min={1} value={height || ""} onChange={(event) => onHeight(Number(event.target.value))}
                   onPointerDown={(event) => event.stopPropagation()} /></label>
                 <button type="button" className={locked ? "locked" : ""} onClick={() => setLocked((value) => !value)} aria-label={t.lockAspect}>
                   {locked ? <LockKeyhole size={14} /> : <UnlockKeyhole size={14} />}
@@ -189,6 +198,8 @@ export function ScreenshotSaveDialog({ png, onDone, onClose }: Props) {
               <small>{t.originalSize} {original.width} × {original.height} px</small>
               <small>{t.resizeWheelHint}</small>
             </div>
+            {format==='jpg'?<label className="screenshot-save-field">{t.saveQuality} {quality}%<input aria-label={t.saveQuality} type="range" min={1} max={100} value={quality} onChange={e=>setQuality(Number(e.target.value))}/></label>:null}
+            {format==='jpg'&&(width>65535||height>65535)?<small role="alert">{t.saveJpegLimit}</small>:null}
             <p className="screenshot-save-estimate">{t.saveEstimate}：<b>{estimate}</b></p>
             {error ? <p className="screenshot-save-error" role="alert">{error}</p> : null}
             <button type="button" className="screenshot-save-primary" disabled={busy || !validSize || !validName} onClick={onQuickSave}>

@@ -32,7 +32,7 @@ mockIPC((command, payload) => {
     if (config.enabled && (config.shortcut === "Ctrl+Alt+J" || blockDefault && config.shortcut === "Alt+A")) return Promise.reject("Shortcut occupied by another app");
     enabled = config.enabled; shortcut = enabled ? config.shortcut : ""; return shortcut;
   }
-  if (command === "screenshot_capabilities") return { version: 1, screenshot: true, scroll: false, recording: false };
+  if (command === "screenshot_capabilities") return { version: 1, screenshot: true, scroll: true, recording: false };
   if (command === "screenshot_ocr_installed") return ocrInstalled;
   if (command === "install_screenshot_ocr") {
     if (++ocrDownloads === 1) return Promise.reject("Download interrupted");
@@ -80,7 +80,20 @@ check(!!document.querySelector('[role="alert"]') && !ocrInstalled, "an interrupt
 await click(textButton(p.ocrDownload));
 check(ocrInstalled && textButton(p.ocrInstalledAction).disabled, "successful OCR download is shown as installed");
 const disabledSwitches = [...document.querySelectorAll<HTMLInputElement>('input[role="switch"]:disabled')];
-check(disabledSwitches.length === 2 && document.body.textContent?.includes(p.longCapture) && document.body.textContent?.includes(p.recording) && document.body.textContent?.includes(p.developing), "scrolling capture and recording have disabled In development switches");
+check(disabledSwitches.length === 1 && document.body.textContent?.includes(p.longCapture) && document.body.textContent?.includes(p.recording) && document.body.textContent?.includes(p.developing), "scrolling capture is configurable; recording remains In development");
+const actionRows = [...document.querySelectorAll<HTMLElement>(".shortcut-row")];
+const undoRow = actionRows.find((row) => row.textContent?.includes(t.screenshot.undo))!;
+const nativeBeforeAction = configurations.length;
+await click(undoRow.querySelector<HTMLButtonElement>(".shortcut-record-button")!);
+await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", code: "KeyZ", altKey: true, bubbles: true })));
+await settle();
+check(loadScreenshotSettings().actions.undo === "Alt+Z" && configurations.length === nativeBeforeAction && shortcut === "Alt+A",
+  "local undo shortcut saves independently without registering another global hotkey");
+await click(undoRow.querySelector<HTMLButtonElement>(".shortcut-record-button")!);
+await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "c", code: "KeyC", ctrlKey: true, bubbles: true })));
+await settle();
+check(loadScreenshotSettings().actions.undo === "Alt+Z" && document.querySelector('[role="alert"]')?.textContent?.includes(p.actionsConflict),
+  "duplicate local action shortcut reports the conflict and retains the previous binding");
 const record = async (key: string, code: string, ctrlKey = true, shiftKey = false, altKey = false) => {
   await click(document.querySelector<HTMLButtonElement>(".shortcut-record-button")!);
   await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key, code, ctrlKey, shiftKey, altKey, bubbles: true })));

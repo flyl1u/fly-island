@@ -54,7 +54,7 @@ async function runCase(item: Case) {
   const check = (ok: unknown, label: string) => messages.push(`${ok ? "PASS" : "FAIL"} ${item.name}: ${label}`);
   await act(async () => { await emit("screenshot-arm"); await new Promise((resolve) => setTimeout(resolve, 70)); });
   check(!document.querySelector(".screenshot-failure"), "new display metrics are accepted");
-  check(document.querySelector(".screenshot-dim")!.getBoundingClientRect().height === innerHeight, "dimming covers this viewport immediately");
+  check(!document.querySelector(".screenshot-dim"), "source remains clear before candidate selection at this scale");
   await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })));
   const selection = document.querySelector<HTMLElement>(".screenshot-selection")!.getBoundingClientRect();
   check(selection.x === 0 && selection.y === 0 && selection.width === innerWidth && selection.height === innerHeight, "full selection has no edge gap");

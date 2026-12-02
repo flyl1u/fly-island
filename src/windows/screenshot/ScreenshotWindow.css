@@ -1,10 +1,10 @@
-/* 截图覆盖层：全屏半透明遮罩 + 可调整的选区 + 选区旁的工具栏。 */
+/* 截图覆盖层：冻结画面、窗口预选、选区外遮罩与标注工具栏。 */
 
 .screenshot-overlay {
   position: fixed;
   inset: 0;
   cursor: crosshair;
-  background: rgba(0, 0, 0, 0.35);
+  background: transparent;
   user-select: none;
 }
 
@@ -180,17 +180,6 @@
   pointer-events: none;
 }
 
-.screenshot-overlay {
-  background: transparent;
-}
-
-.screenshot-dim {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  z-index: 1;
-}
 .screenshot-node.screenshot-node-arrow { border-radius: 50%; }
 .screenshot-text-input {
     font-synthesis: weight style;
@@ -352,7 +341,8 @@
 .screenshot-hover {
   position: fixed;
   border: 2px solid #4d96ff;
-  /* 候选窗口只描边；整屏变灰由独立遮罩负责。 */
+  /* Match the confirmed selection: candidate stays clear; only its outside is shaded. */
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
   pointer-events: none;
   z-index: 4;
 }

@@ -18,15 +18,14 @@ pub(crate) fn require_enabled() -> Result<(), String> {
 }
 fn require_available(mode: CaptureMode) -> Result<(), String> {
     match mode {
-        CaptureMode::Screenshot => Ok(()),
-        CaptureMode::Scroll => Err("长截图开发中。".into()),
+        CaptureMode::Screenshot | CaptureMode::Scroll => Ok(()),
         CaptureMode::Recording => Err("录屏开发中。".into()),
     }
 }
 
 #[tauri::command]
 pub(crate) fn screenshot_capabilities() -> CaptureCapabilities {
-    CaptureCapabilities { version: 1, screenshot: true, scroll: false, recording: false }
+    CaptureCapabilities { version: 1, screenshot: true, scroll: true, recording: false }
 }
 
 #[tauri::command]
@@ -38,11 +37,14 @@ pub(crate) fn screenshot_start_task(app: AppHandle, mode: CaptureMode) -> Result
 
 #[tauri::command]
 pub(crate) async fn configure_screenshot_plugin(app: AppHandle, enabled: bool, shortcut: String) -> Result<String, String> {
+    eprintln!("screenshot configuration requested: enabled={enabled}, shortcut={shortcut:?}");
     let _configuration = CONFIGURATION.lock().await;
     // Register first: a conflicting replacement must leave the previous working binding intact.
     let shortcut = if enabled { shortcut } else { String::new() };
     let registered = tauri::async_runtime::spawn_blocking(move || super::hotkey::set_shortcut(shortcut))
-        .await.map_err(|error| error.to_string())??;
+        .await.map_err(|error| error.to_string())?;
+    eprintln!("screenshot shortcut registration returned: {registered:?}");
+    let registered=registered?;
     ENABLED.store(enabled, Ordering::Release);
     if !enabled {
         super::window::shutdown(&app).await?;
@@ -58,10 +60,10 @@ mod tests {
     #[test]
     fn future_modes_are_advertised_but_cannot_start() {
         let caps = screenshot_capabilities();
-        assert!(caps.screenshot && !caps.scroll && !caps.recording);
+        assert!(caps.screenshot && caps.scroll && !caps.recording);
         assert_eq!(caps.version, 1);
         assert!(require_available(CaptureMode::Screenshot).is_ok());
-        assert!(require_available(CaptureMode::Scroll).unwrap_err().contains("开发中"));
+        assert!(require_available(CaptureMode::Scroll).is_ok());
         assert!(require_available(CaptureMode::Recording).unwrap_err().contains("开发中"));
     }
 }

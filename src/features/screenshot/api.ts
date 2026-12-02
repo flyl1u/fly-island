@@ -1,5 +1,6 @@
 // 截图插件的 IPC 收口：命令名与参数名对应 src-tauri/src/screenshot/mod.rs。
 import { invoke } from "@tauri-apps/api/core";
+import { cursorPosition } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 
 /** 覆盖层被叫醒时 Rust 发出的事件名（与 screenshot/window.rs 的 ARM_EVENT 一致）。 */
@@ -82,8 +83,8 @@ export async function saveScreenshotPng(pngBase64: string): Promise<string> {
 }
 
 /** 写到用户在保存弹窗里指定的路径。 */
-export async function saveScreenshotPngTo(pngBase64: string, path: string): Promise<string> {
-  return invoke<string>("screenshot_save_png_to", { pngBase64, path });
+export async function saveScreenshotPngTo(pngBase64: string, path: string, quality?: number): Promise<string> {
+  return invoke<string>("screenshot_save_png_to", { pngBase64, path, quality });
 }
 
 /** 把截图钉到桌面，返回贴图窗口 label。origin 是框选区在屏幕上的逻辑坐标（CSS 像素）。 */
@@ -201,7 +202,14 @@ export async function activateScreenshot(): Promise<void> {
 export async function dismissScreenshot(): Promise<void> {
   await invoke("screenshot_dismiss");
 }
+/** Cancel a failed startup and explain the error in a small native dialog. */
+export async function failScreenshot(title: string, message: string): Promise<void> {
+  await invoke("screenshot_failed", { title, message });
+}
 /** Open an image/text comparison using the current pinned image. */
 export function translatePinnedImage(): Promise<string> {
   return invoke<string>("screenshot_pin_translate");
 }
+
+/** Desktop physical pointer position, used for the first preselection before mouse movement. */
+export const screenshotCursorPosition = cursorPosition;

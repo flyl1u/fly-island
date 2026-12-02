@@ -10,6 +10,13 @@ test("missing or corrupted screenshot settings retain safe defaults", () => {
   assert.deepEqual(normalizeScreenshotSettings({ shortcut: " Ctrl+Shift+F9 ", showMagnifier: false, windowSnapping: false, showHints: false, recording: true }),
     { ...DEFAULT_SCREENSHOT_SETTINGS, shortcut: "Ctrl+Shift+F9", showMagnifier: false, windowSnapping: false, showHints: false });
 });
+test("old preferences acquire local actions without changing the installed global hotkey", () => {
+  const settings = normalizeScreenshotSettings({ shortcut: "Ctrl+Shift+F9", actions: { undo: "Alt+Z", copy: 45, unused: "Ctrl+B" } });
+  assert.equal(settings.shortcut, "Ctrl+Shift+F9");
+  assert.equal(settings.actions.undo, "Alt+Z");
+  assert.equal(settings.actions.copy, "Ctrl+C");
+  assert.equal("unused" in settings.actions, false);
+});
 test("screenshot installation and enable flags are independent of other plugins and preserve preferences", (t) => {
   const values = new Map([[NATIVE_PLUGINS_KEY, '["clockWeather"]']]);
   const previous = globalThis.window;

@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-export function ScreenshotResizePreview({ png, width, height, original, label, onWheel }: {
-  png: string; width: number; height: number; original: { width: number; height: number }; label: string;
+export function ScreenshotResizePreview({ png, children, width, height, original, label, onWheel }: {
+  png?: string; children?:ReactNode; width: number; height: number; original: { width: number; height: number }; label: string;
   onWheel: (deltaY: number) => void;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -17,8 +17,8 @@ export function ScreenshotResizePreview({ png, width, height, original, label, o
     element.addEventListener("wheel", resize, { passive: false });
     return () => { observer.disconnect(); element.removeEventListener("wheel", resize); };
   }, []);
-  const fit = Math.min(1, space.width / original.width || 1, space.height / original.height || 1);
+  const fit = Math.min(1, space.width / original.width || 1, children?1:space.height / original.height || 1);
   return <div className="screenshot-save-preview" ref={ref} title={label}>
-    <img src={`data:image/png;base64,${png}`} alt={label} style={{ width: Math.max(1, width * fit), height: Math.max(1, height * fit) }} />
+    {children?<div className="screenshot-save-preview-content" style={{width:Math.max(1,width*fit),height:Math.max(1,height*fit)}}>{children}</div>:<img src={`data:image/png;base64,${png}`} alt={label} style={{ width: Math.max(1, width * fit), height: Math.max(1, height * fit) }} />}
   </div>;
 }
