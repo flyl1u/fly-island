@@ -53,6 +53,26 @@ export async function checkTodoIcons(panel: Element, check: (value: unknown, mes
   const loaded = loadSettings();
   check(loaded.todoIconStyle === "custom" && loaded.customTodoIconSvg === template,
     "todo icon: reopening the app's settings reads the original SVG without its source file");
+  const deleteButton = () => [...panel.querySelectorAll<HTMLButtonElement>(".todo-icon-settings__actions button")]
+    .find((button) => button.textContent === "删除 SVG");
+  check(deleteButton() && !custom.closest(".settings-row")?.querySelector(".settings-row__description"),
+    "todo icon: a saved custom icon can be deleted and the storage notice is gone");
+  const chooseDelete = async (label: string) => {
+    await act(async () => deleteButton()!.click());
+    const action = [...panel.querySelectorAll<HTMLButtonElement>(".settings-dialog[open] button")].find((button) => button.textContent === label)!;
+    await act(async () => action.click());
+  };
+  await chooseDelete("取消");
+  check(saved().customTodoIconSvg === template && saved().todoIconStyle === "custom", "todo icon: cancelling keeps the uploaded icon");
+  await chooseDelete("删除");
+  check(!deleteButton() && !panel.querySelector(".todo-icon-settings__option--custom")
+    && loadSettings().customTodoIconSvg === "" && saved().todoIconStyle === "G",
+    "todo icon: deleting the active SVG removes it from storage and restores the default");
+  await upload(template);
+  await act(async () => choices[5].click());
+  await chooseDelete("删除");
+  check(saved().customTodoIconSvg === "" && saved().todoIconStyle === "N" && choices[5].getAttribute("aria-pressed") === "true",
+    "todo icon: deleting an inactive SVG keeps the chosen built-in style");
   check(panel.scrollWidth <= panel.clientWidth, "todo icon: selections and upload fit the narrow window");
 
   const badges = [0, 17, 103].map((n) => {

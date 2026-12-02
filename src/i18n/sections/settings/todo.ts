@@ -3,7 +3,9 @@ export type SettingsTodoText = {
   iconCustom: string;
   iconUpload: string;
   iconTemplate: string;
-  iconCustomStorage: string;
+  iconDelete: string;
+  iconDeleteTitle: string;
+  cancel: string;
   iconTemplateSaved: (path: string) => string;
   iconTemplateFailed: string;
   iconTooLarge: string;
@@ -40,7 +42,9 @@ export const zhCN: SettingsTodoText = {
   iconCustom: "自定义 SVG",
   iconUpload: "上传 SVG",
   iconTemplate: "下载模板",
-  iconCustomStorage: "上传的 SVG 保存在本机，更新应用或切换样式后仍可使用。",
+  iconDelete: "删除 SVG",
+  iconDeleteTitle: "删除自定义 SVG？",
+  cancel: "取消",
   iconTemplateSaved: (path) => `模板已保存到 ${path}`,
   iconTemplateFailed: "无法保存 SVG 模板，请选择可写入的位置。",
   iconTooLarge: "SVG 文件须在 24 KB 以内。",
@@ -76,7 +80,9 @@ export const en: SettingsTodoText = {
   iconCustom: "Custom SVG",
   iconUpload: "Upload SVG",
   iconTemplate: "Download template",
-  iconCustomStorage: "Uploaded SVGs stay on this computer across app updates and style changes.",
+  iconDelete: "Delete SVG",
+  iconDeleteTitle: "Delete the custom SVG?",
+  cancel: "Cancel",
   iconTemplateSaved: (path) => `Template saved to ${path}`,
   iconTemplateFailed: "The SVG template could not be saved. Choose a location you can write to.",
   iconTooLarge: "Choose an SVG up to 24 KB.",

@@ -1,22 +1,30 @@
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import { SettingsRow } from "../../../components/settings/SettingsRow";
 import { SettingsLinkButton } from "../../../components/settings/SettingsLinkButton";
+import { SettingsDialog } from "../../../components/settings/SettingsDialog";
 import { useTranslation } from "../../../i18n";
 import { TodoNotebookIcon } from "./TodoNotebookIcon";
 import { parseTodoSvg } from "./customTodoSvg";
-import { BUILT_IN_TODO_ICONS, MAX_TODO_SVG_BYTES, type TodoIconSettings } from "./todoIconSettings";
+import { BUILT_IN_TODO_ICONS, DEFAULT_TODO_ICON, MAX_TODO_SVG_BYTES, type TodoIconSettings } from "./todoIconSettings";
 import { saveTodoIconTemplate } from "../api";
 import "./TodoIconSettingsRows.css";
 
 export function TodoIconSettingsRows({ value, onChange }: { value: TodoIconSettings; onChange: (value: TodoIconSettings) => void }) {
-  const t = useTranslation().settings.todo;
+  const { todo, settings: { todo: t } } = useTranslation();
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<"size" | "invalid" | null>(null);
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedPath, setSavedPath] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const validCustom = useMemo(() => Boolean(parseTodoSvg(value.svg)), [value.svg]);
+
+  const deleteCustom = () => {
+    setConfirmingDelete(false);
+    setError(null);
+    onChange({ style: value.style === "custom" ? DEFAULT_TODO_ICON : value.style, svg: "" });
+  };
 
   const saveTemplate = async () => {
     setSaving(true);
@@ -62,7 +70,7 @@ export function TodoIconSettingsRows({ value, onChange }: { value: TodoIconSetti
         ))}
       </div>
     </SettingsRow>
-    <SettingsRow title={t.iconCustom} description={t.iconCustomStorage}>
+    <SettingsRow title={t.iconCustom}>
       <div className="todo-icon-settings__actions">
         {validCustom && <button type="button" className="todo-icon-settings__option todo-icon-settings__option--custom"
           aria-pressed={value.style === "custom"} onClick={() => onChange({ ...value, style: "custom" })}>
@@ -72,7 +80,12 @@ export function TodoIconSettingsRows({ value, onChange }: { value: TodoIconSetti
         <input ref={fileInput} type="file" accept=".svg,image/svg+xml" hidden onChange={(event) => { void upload(event); }} />
         <SettingsLinkButton disabled={reading} onClick={() => fileInput.current?.click()}>{t.iconUpload}</SettingsLinkButton>
         <SettingsLinkButton disabled={saving} onClick={() => void saveTemplate()}>{t.iconTemplate}</SettingsLinkButton>
+        {value.svg && <SettingsLinkButton tone="danger" disabled={reading} onClick={() => setConfirmingDelete(true)}>{t.iconDelete}</SettingsLinkButton>}
       </div>
+      {confirmingDelete && value.svg && <SettingsDialog title={t.iconDeleteTitle} onClose={() => setConfirmingDelete(false)} actions={<>
+        <SettingsLinkButton onClick={() => setConfirmingDelete(false)}>{t.cancel}</SettingsLinkButton>
+        <button type="button" className="settings-dialog__primary" onClick={deleteCustom}>{todo.delete}</button>
+      </>}>{null}</SettingsDialog>}
       {error && <span className="todo-icon-settings__error" role="alert">{error === "size" ? t.iconTooLarge : t.iconInvalid}</span>}
       {saveFailed && <span className="todo-icon-settings__error" role="alert">{t.iconTemplateFailed}</span>}
       {savedPath && <span className="todo-icon-settings__saved" role="status">{t.iconTemplateSaved(savedPath)}</span>}
