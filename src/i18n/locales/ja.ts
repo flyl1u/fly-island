@@ -1824,7 +1824,7 @@ const ja: Translations = {
       sessionTitleHint: "Shows the agent icon and session title, then the todo again 3 seconds after it finishes.タイトルは、Claude Code、Codex、DSH、WorkBuddy、およびプラグイン マーケットからインストールされたエージェントのローカル セッション レコードから読み取られるため、フックは必要ありません。",
       sessionList: {
         title: "セッションリスト",
-        visibleRows: "展開時に表示するセッション数",
+        visibleRows: "最大表示セッション数",
         sort: "並べ替え",
         group: "グループ",
         sortOptions: {

@@ -93,7 +93,24 @@ test("the Agent page fits the session rows set in Settings", async () => {
   // Cards (62px, 6px apart) and compact rows (34px, 4px apart) size the page by their own rows.
   assert.equal(getAgentPageExpandedHeight(4, 0, "cards") - getAgentPageExpandedHeight(3, 0, "cards"), 68);
   assert.equal(getAgentPageExpandedHeight(4, 0, "compact") - getAgentPageExpandedHeight(3, 0, "compact"), 38);
-  assert.equal(getAgentPageExpandedHeight(1, 0, "cards"), getAgentPageExpandedHeight(0, 0, "cards") + 62 + 6 - 6 + 6);
+  // Fewer listed sessions than the setting shrink the panel to the actual count; more cap at maxRows.
+  assert.equal(getAgentPageExpandedHeight(5, 0, "list", 1, 2), getAgentPageExpandedHeight(2, 0, "list", 1));
+  assert.equal(getAgentPageExpandedHeight(5, 0, "list", 1, 5), getAgentPageExpandedHeight(5, 0, "list", 1));
+  assert.equal(getAgentPageExpandedHeight(5, 0, "list", 1, 8), getAgentPageExpandedHeight(5, 0, "list", 1));
+  assert.equal(getAgentPageExpandedHeight(5, 1, "list", 1.2, 2), getAgentPageExpandedHeight(2, 1, "list", 1.2));
+  assert.equal(getAgentPageExpandedHeight(5, 0, "cards", 1, 1), 140);
+  assert.equal(getAgentPageExpandedHeight(5, 0, "cards", 1, 2), getAgentPageExpandedHeight(2, 0, "cards", 1));
+  assert.equal(getAgentPageExpandedHeight(5, 0, "cards", 1, 5), getAgentPageExpandedHeight(5, 0, "cards", 1));
+  assert.equal(getAgentPageExpandedHeight(5, 0, "cards", 1, 7), getAgentPageExpandedHeight(5, 0, "cards", 1));
+  assert.equal(getAgentPageExpandedHeight(5, 1, "cards", 1, 2), getAgentPageExpandedHeight(2, 1, "cards", 1));
+  assert.equal(getAgentPageExpandedHeight(5, 0, "compact", 1, 2), getAgentPageExpandedHeight(2, 0, "compact", 1));
+  // Zero sessions use the empty-state height (chrome 78 + empty 118 = 196), regardless of maxRows or view.
+  assert.equal(getAgentPageExpandedHeight(5, 0, "list", 1, 0), 196);
+  assert.equal(getAgentPageExpandedHeight(5, 0, "cards", 1, 0), 196);
+  assert.equal(getAgentPageExpandedHeight(5, 0, "compact", 1, 0), 196);
+  assert.equal(getAgentPageExpandedHeight(0, 0, "cards"), 196);
+  assert.equal(getAgentPageExpandedHeight(5, 1, "list", 1.2, 0), 226);
+  assert.equal(getAgentPageExpandedHeight(5, 1, "cards", 1, 0), 226);
   // Flat rows are the view; the view, archive motion and card effects are no longer settings,
   // so whatever an older version saved loads as the default.
   assert.equal(DEFAULT_SETTINGS.agentSessionView, "list");

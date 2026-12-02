@@ -84,6 +84,8 @@ export function getTodoVisualRows(todoList: TodoItem[]) {
 // the bottom padding (20) the list runs on through, then the list's top padding (4) and room
 // below the last row (8). Keep in step with AgentSessionsPanel.css.
 const AGENT_PAGE_CHROME_HEIGHT = 78;
+// Empty state (.agent-sessions__empty): min-height 118px in AgentSessionsPanel.css.
+const AGENT_EMPTY_HEIGHT = 118;
 // Each view's row and the gap below it: the tallest flat row (78, a two-line reply in
 // AgentSessionsPanel.css; shorter replies and folded rows leave room for more sessions), a card
 // (62) or a compact row (34) in AgentSessionCard.css. Keep in step with those files.
@@ -96,14 +98,26 @@ const AGENT_ROWS: Record<AgentSessionView, { height: number; gap: number }> = {
 const AGENT_USAGE_HEIGHT = 30;
 
 /**
- * Expanded height that fits exactly `rows` Agent sessions, shown as `view`, below `usageLines`
+ * Expanded height for the Agent page: fits up to `maxRows` sessions (shrinking to `sessionCount`
+ * when fewer are listed, or to the empty state when none are), shown as `view`, below `usageLines`
  * usage lines (true: one).
  */
-export function getAgentPageExpandedHeight(rows: number, usageLines: number | boolean = 0, view: AgentSessionView = "list", fontScale = 1) {
+export function getAgentPageExpandedHeight(
+  maxRows: number,
+  usageLines: number | boolean = 0,
+  view: AgentSessionView = "list",
+  fontScale = 1,
+  sessionCount?: number,
+) {
+  const usageHeight = Number(usageLines) * AGENT_USAGE_HEIGHT;
+  const visibleRows = Math.max(0, sessionCount === undefined ? maxRows : Math.min(sessionCount, maxRows));
+  if (visibleRows === 0) {
+    return AGENT_PAGE_CHROME_HEIGHT + usageHeight + AGENT_EMPTY_HEIGHT;
+  }
   const { height, gap } = AGENT_ROWS[view];
   // List rows can have a title and two lines of reply. Reserve the extra leading for larger text.
   const textGrowth = view === "list" ? Math.ceil(60 * Math.max(0, fontScale - 1)) : 0;
-  return AGENT_PAGE_CHROME_HEIGHT + Number(usageLines) * AGENT_USAGE_HEIGHT + rows * (height + gap + textGrowth) - gap;
+  return AGENT_PAGE_CHROME_HEIGHT + usageHeight + visibleRows * (height + gap + textGrowth) - gap;
 }
 
 /** Expanded height around an alert's one-session card, whose row measured `rowHeight`. */

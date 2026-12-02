@@ -176,6 +176,7 @@ export function IslandApp() {
     clipboardVisibleRows: settings.clipboardVisibleRows,
     todoVisibleRows: settings.todoVisibleRows,
     agentVisibleRows: settings.agentVisibleRows,
+    agentSessionCount: listedAgentSessions.length,
     agentSessionView: settings.agentSessionView,
     fontScale: settings.islandFontPercent / 100,
     agentUsageLines: settings.agentShowUsage ? usageLineCount(agentUsages) : 0,

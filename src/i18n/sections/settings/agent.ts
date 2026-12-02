@@ -93,7 +93,7 @@ export const zhCN: SettingsAgentText = {
   sessionTitleHint: "显示 Agent 图标和会话标题，结束 3 秒后恢复待办。标题直接读取 Claude Code、Codex、DSH、WorkBuddy 和插件市场里装上的 Agent 的本地会话记录，不需要安装钩子。",
   sessionList: {
     title: "会话列表",
-    visibleRows: "展开后显示条数",
+    visibleRows: "最多显示条数",
     sort: "排序",
     group: "分组",
     sortOptions: { status: "状态优先", recent: "最近活动", firstSeen: "首次出现" },
@@ -238,7 +238,7 @@ export const en: SettingsAgentText = {
   sessionTitleHint: "Shows the agent icon and session title, then the todo again 3 seconds after it finishes. Titles are read from the local session records of Claude Code, Codex, DSH, WorkBuddy and the agents installed from the plugin market, so no hooks are needed.",
   sessionList: {
     title: "Session list",
-    visibleRows: "Visible sessions when expanded",
+    visibleRows: "Max visible sessions",
     sort: "Sort",
     group: "Group",
     sortOptions: { status: "Status", recent: "Recent", firstSeen: "First seen" },
