@@ -32,7 +32,7 @@ type CollapsedLyricsSettings = LyricsSettings & {
 /**
  * The line being sung, for the collapsed island; the song's title and artist when it has no
  * lyrics or between lines. It wakes on its own for each line, so only this leaf re-renders while a
- * song plays; new lyric lines slide up independently from the horizontal marquee.
+ * song plays; the next line replaces the current one in place.
  * Keep prefetching while expanded; only the visible leaf drives the line-change clock.
  */
 export function CollapsedLyric({
@@ -59,8 +59,7 @@ export function CollapsedLyric({
   const line = lines && index >= 0 ? lines[index] : null;
   const words = lyricsSettings.lyricWordFill === true && line?.text ? line.words : undefined;
   const marqueeEnabled = lyricsSettings.lyricMarquee === true;
-  const entryKey = line?.text ? `line:${index}:${line.timeMs}:${line.text}` : `song:${song}`;
-  const lineKey = `${entryKey}:${marqueeEnabled}`;
+  const lineKey = `${line?.text ? `line:${index}:${line.timeMs}:${line.text}` : `song:${song}`}:${marqueeEnabled}`;
   const lineDurationMs = line?.text ? lyricLineDurationMs(lines, index, mediaState.durationMs) : null;
   const fontTrigger = `${lyricsSettings.fontFamily ?? ""}:${lyricsSettings.localFontFamily ?? ""}:${lyricsSettings.islandFontPercent ?? ""}`;
   const marquee = useLyricMarquee({ containerRef, trackRef, enabled: marqueeEnabled, lineKey, lineDurationMs, fontTrigger });
@@ -84,14 +83,12 @@ export function CollapsedLyric({
   } as CSSProperties) : undefined;
 
   return (
-    <span className={containerClass}>
-      <span ref={containerRef} key={entryKey} className={line?.text ? "collapsed-lyric__entry collapsed-lyric__entry--new-line" : "collapsed-lyric__entry"}>
-        <span ref={trackRef} key={lineKey} className={trackClass} style={trackStyle} onAnimationEnd={marquee.onAnimationEnd}>
-          {words ? <CollapsedSungWords
-            key={`${index}:${mediaState.updatedAt}:${offsetMs}:${active}:${playing}`}
-            words={words} mediaState={mediaState} offsetMs={offsetMs} playing={running}
-          /> : line?.text || song}
-        </span>
+    <span ref={containerRef} className={containerClass}>
+      <span ref={trackRef} key={lineKey} className={trackClass} style={trackStyle} onAnimationEnd={marquee.onAnimationEnd}>
+        {words ? <CollapsedSungWords
+          key={`${index}:${mediaState.updatedAt}:${offsetMs}:${active}:${playing}`}
+          words={words} mediaState={mediaState} offsetMs={offsetMs} playing={running}
+        /> : line?.text || song}
       </span>
     </span>
   );

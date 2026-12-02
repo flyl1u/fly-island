@@ -89,7 +89,8 @@ function check(condition: unknown, label: string) {
 }
 
 const view = () => document.querySelector<HTMLElement>(".lyrics-view");
-const lines = () => [...document.querySelectorAll<HTMLElement>(".lyrics-view__line")].map((line) => line.textContent);
+const visibleRows = () => [...document.querySelectorAll<HTMLElement>(".lyrics-view__line:not([data-lyric-offscreen])")];
+const lines = () => visibleRows().map((line) => line.textContent);
 
 const settle = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 // Layout size: a paused cover is drawn a little smaller (scale), which getBoundingClientRect includes.
@@ -123,8 +124,14 @@ if (new URLSearchParams(location.search).get("view") === "diagnostic") {
   const fill = () => getComputedStyle(document.querySelector(".music-progress__fill")!).backgroundColor;
   check(fill() !== "rgb(236, 236, 242)", "进度条用封面的颜色");
 
+  const nextLine = visibleRows()[2];
+  const nextCenter = nextLine.getBoundingClientRect().top + nextLine.getBoundingClientRect().height / 2;
   await render(track("晴天", 10_000));
   const long = document.querySelector<HTMLElement>(".lyrics-view__line--current")!;
+  check(long === nextLine && visibleRows()[0] === current, "换句时下一句向上滑到中间，当前句滑到上一行");
+  await settle(360);
+  const currentCenter = long.getBoundingClientRect().top + long.getBoundingClientRect().height / 2;
+  check(nextCenter - currentCenter > 20, "展开歌词页中的下一句沿同一列向上移动一行");
   check(long.scrollWidth > long.clientWidth && fixture.scrollWidth <= fixture.clientWidth, "长句单行省略，不撑宽页面");
   const card = box(".music-player");
   check(box(".music-player__head").bottom <= box(".music-player__lyrics").top && box(".music-player__lyrics").bottom <= box(".music-progress").top &&
@@ -256,7 +263,7 @@ if (new URLSearchParams(location.search).get("view") === "diagnostic") {
     "装好后提示重启，不再显示一键启用");
   await act(async () => document.querySelector<HTMLButtonElement>(".media-notice__inline-action")!.click());
   check(closes.join() === "false,true" && document.querySelector(".media-notice [role=status]")?.textContent?.includes("已重启"), "立即重启网易云：结束后重新打开");
-  const buttons = [...document.querySelectorAll<HTMLButtonElement>("button.lyrics-view__line--clickable")];
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("button.lyrics-view__line--clickable:not([inert])")];
   check(buttons.length === 3 && buttons.every((button) => button.getAttribute("aria-label")?.startsWith("校准进度到")), "估算歌词每行可用键盘操作且有校准标签");
   await act(async () => buttons[0].click());
   check(calibrations[calibrations.length - 1] === 1000, "点击歌词按行时间校准本地秒表");

@@ -40,7 +40,6 @@ async function render(state: Partial<MediaState> = {}, active = true, fill = tru
 }
 const words = () => [...document.querySelectorAll<HTMLElement>(".collapsed-lyric__word")];
 const text = () => document.querySelector<HTMLElement>(".collapsed-lyric")!;
-const entry = () => text().querySelector<HTMLElement>(".collapsed-lyric__entry")!;
 const tick = () => act(async () => { await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))); });
 function check(ok: unknown, label: string) {
   if (!ok) throw new Error(label);
@@ -82,14 +81,11 @@ if (preview) {
   check(words().every((word) => word.style.animationPlayState === "paused"), "折叠歌词不可见时停掉填充");
   await render({ positionMs: 2000, updatedAt: Date.now() }, true, false);
   check(words().length === 0 && text().textContent === "逐字歌词填充", "关闭设置只显示原来的行级文字");
-  const previousEntry = entry();
+  const previousBar = text();
   await render({ positionMs: 9500, updatedAt: Date.now() });
   check(words().length === 0 && text().textContent === "普通歌词", "没有逐字数据时仍显示普通歌词");
-  check(entry() !== previousEntry && getComputedStyle(entry()).animationName === (reduced ? "none" : "collapsed-lyric-line-in"),
-    "下一句歌词从下方向上滑入，减少动态效果时直接切换");
-  const currentEntry = entry();
-  await render({ positionMs: 9700, updatedAt: Date.now() });
-  check(entry() === currentEntry, "同一句内的播放位置变化不重播入场动画");
+  check(text() === previousBar && text().getAnimations({ subtree: true }).length === 0,
+    "收起岛原位置直接换句，不播放竖向入场动画");
   await render({ trackId: "QQ-new", positionMs: 2000 });
   check(queries.some((query) => query.trackId === "QQ-new" && query.wordFill === true)
     && queries.some((query) => query.trackId === "QQ-97773" && query.wordFill === false), "歌曲 ID 和逐字开关变化会触发对应查询");

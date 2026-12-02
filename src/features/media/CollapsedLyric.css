@@ -1,4 +1,4 @@
-/* Clip both the new line's vertical entry and the long line's horizontal scroll. */
+/* The collapsed island replaces the current lyric in place. */
 .collapsed-lyric {
   min-width: 0;
   flex: 1;
@@ -13,20 +13,6 @@
 
 .collapsed-lyric__track {
   display: inline;
-}
-
-.collapsed-lyric__entry {
-  display: block;
-  overflow: hidden;
-  text-overflow: inherit;
-}
-
-.collapsed-lyric__entry--new-line {
-  animation: collapsed-lyric-line-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes collapsed-lyric-line-in {
-  from { transform: translateY(100%); }
 }
 
 .collapsed-lyric--scrolling {
@@ -69,7 +55,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .collapsed-lyric__entry--new-line { animation: none; }
   .collapsed-lyric__word { animation-timing-function: step-start; }
   .collapsed-lyric--scrolling {
     text-overflow: ellipsis;

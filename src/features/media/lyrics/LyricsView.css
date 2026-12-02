@@ -5,27 +5,33 @@
  * lyrics area (MusicPlayerPanel.css).
  */
 .lyrics-view {
+  --lyrics-step: calc(23px * var(--island-font-scale, 1));
+  position: relative;
   width: 100%;
   min-width: 0;
-  display: grid;
-  grid-template-rows: auto auto auto;
-  align-content: center;
-  row-gap: 5px;
-  /* Clear of the song's offset control, which appears at the top right on hover. */
-  padding: 0 60px;
+  height: calc(3 * var(--lyrics-step));
+  overflow: hidden;
   text-align: center;
   -webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0.35), #000 34%, #000 66%, rgba(0, 0, 0, 0.35));
   mask-image: linear-gradient(rgba(0, 0, 0, 0.35), #000 34%, #000 66%, rgba(0, 0, 0, 0.35));
 }
 
-/* An empty line still holds its row, so the lines never shift into another one's place. */
+/* Keep a row beyond each edge so the outgoing and incoming lines share the same motion. */
 .lyrics-view__line {
-  min-height: 1.35em;
-  max-width: 100%;
+  position: absolute;
+  top: 50%;
+  inset-inline: 60px;
+  transform: translateY(calc(var(--lyrics-slot) * var(--lyrics-step) - 50%));
+  transition: transform 320ms cubic-bezier(0.25, 0.75, 0.25, 1), font-size 260ms ease, color 260ms ease, opacity 260ms ease;
   overflow: hidden;
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.lyrics-view__line[data-lyric-offscreen] {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .lyrics-view__line--side {
@@ -42,7 +48,6 @@
   color: var(--text-1);
   font-size: calc(18px * var(--island-font-scale, 1));
   font-weight: 600;
-  animation: lyrics-line-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* The mask changes opacity over the word's time while the glyphs keep their native color. */
@@ -57,17 +62,9 @@
   }
 }
 
-/* A new line rises into place from where the next line was. */
-@keyframes lyrics-line-in {
-  from {
-    opacity: 0.4;
-    transform: translateY(8px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .lyrics-view__line--current {
-    animation: none;
+  .lyrics-view__line {
+    transition: none;
   }
 
   /* The word still lights when it is sung, all at once instead of filling. */
@@ -117,7 +114,6 @@
 }
 .lyrics-view__line--clickable {
   display: block;
-  width: 100%;
   padding: 0;
   border: 0;
   background: transparent;

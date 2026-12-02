@@ -39,25 +39,30 @@ export function LyricsView({ lines, mediaState, offsetMs, onPosition, wordFillEn
   // Before the first line (the intro) and in breaks, a note holds the middle row, so the first
   // line waits below it rather than standing alone.
   const current = (index >= 0 && text(index)) || "♪";
-  const row = (at: number, className: string, content: ReactNode, translation = false) => {
+  const row = (at: number, slot: number, content: ReactNode, kind = "side", offscreen = Math.abs(slot) > 1) => {
     const line = lines[at];
     const clickable = onPosition && line?.text;
+    const key = `${at}:${kind === "translation"}`;
+    const props = { className: `lyrics-view__line lyrics-view__line--${kind}${clickable ? " lyrics-view__line--clickable" : ""}`,
+      style: { "--lyrics-slot": slot } as CSSProperties, "data-lyric-offscreen": offscreen || undefined };
     // 校准落在歌词时刻加偏移的位置，和当前歌词时钟保持同一坐标系。
-    return clickable ? <button type="button" key={`${at}:${translation}`} className={`lyrics-view__line ${className} lyrics-view__line--clickable`}
+    return clickable ? <button type="button" key={key} {...props} inert={offscreen}
       aria-label={(hasTimeline(mediaState) ? t.music.seekLine : t.music.calibrateLine)(line.text)}
       onClick={() => onPosition(Math.max(0, line.timeMs + offsetMs))}>{content}</button>
-      : <span key={`${at}:${translation}`} className={`lyrics-view__line ${className}`} aria-hidden={className.endsWith("--side") ? true : undefined}>{content}</span>;
+      : <span key={key} {...props} aria-hidden={offscreen || kind === "side" || undefined}>{content}</span>;
   };
+  const translation = lines[index]?.translation;
+  const previousTranslation = lines[index - 1]?.translation;
 
   return (
     <div className="lyrics-view" aria-label={t.music.lyricsLabel}>
-      {row(index - 1, "lyrics-view__line--side", text(index - 1))}
-      {row(index, "lyrics-view__line--current", words ? <SungWords key={`${mediaState.updatedAt}:${offsetMs}`} words={words} positionMs={position} playing={playing} /> : current)}
-      {index >= 0 && lines[index].translation ? (
-        row(index, "lyrics-view__line--translation", lines[index].translation, true)
-      ) : (
-        row(index + 1, "lyrics-view__line--side", text(index + 1))
-      )}
+      {row(index - 2, -2, text(index - 2))}
+      {row(index - 1, -1, text(index - 1))}
+      {previousTranslation && row(index - 1, 0, previousTranslation, "translation", true)}
+      {row(index, 0, words ? <SungWords key={`${mediaState.updatedAt}:${offsetMs}`} words={words} positionMs={position} playing={playing} /> : current, "current")}
+      {translation && row(index, 1, translation, "translation")}
+      {row(index + 1, translation ? 2 : 1, text(index + 1))}
+      {!translation && row(index + 2, 2, text(index + 2))}
     </div>
   );
 }
