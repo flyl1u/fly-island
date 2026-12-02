@@ -128,6 +128,7 @@ pub fn run() {
             }
             if let Ok(window) = island::main_window(app.handle()) {
                 island::start_taskbar_tracking(window.clone());
+                island::start_gpu_adapter_watch(window.clone());
                 if let Err(error) = island::apply_stage_geometry(
                     &window,
                     island::IslandWindowState::default(),
