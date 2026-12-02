@@ -1,5 +1,5 @@
 //! Desktop identities and independent stores; captions are never used for identification.
-use std::{collections::HashMap, sync::{Mutex, PoisonError}, time::SystemTime, fs::File, io::{Read, Seek, SeekFrom}, path::{Path, PathBuf}};
+use std::{collections::HashMap, sync::{Mutex, PoisonError}, time::{Duration, Instant, SystemTime}, fs::File, io::{Read, Seek, SeekFrom}, path::{Path, PathBuf}};
 use serde_json::Value;
 use crate::win32;
 
@@ -110,10 +110,27 @@ pub(super) fn preferred_window(windows: &[(String, u32)], owner: Option<&str>) -
 
 pub(super) fn exe_for(owner: &str, windows: &[(String, u32)]) -> Option<String> {
     windows.iter().find(|(exe, _)| owns(owner, exe))
-        .map(|(exe, _)| exe.clone()).or_else(|| {
-            APPS.iter().flat_map(|app| win32::process_tree::process_ids_named(&format!("{app}.exe")))
-                .filter_map(win32::process::image_path).find(|exe| owns(owner, exe))
-        })
+        .map(|(exe, _)| exe.clone()).or_else(|| running_exes().into_iter().find(|exe| owns(owner, exe)))
+}
+
+/// How long the windowless fallback below is reused. Sessions are listed every second, and with
+/// a store left behind but DSH closed, a fresh snapshot per poll was the island's main idle CPU
+/// cost (#147); a DSH started without a window is still found within this.
+const PROCESS_SCAN_TTL: Duration = Duration::from_secs(5);
+static RUNNING: Mutex<Option<(Instant, Vec<String>)>> = Mutex::new(None);
+
+/// Executables of the running DSH processes, from one process snapshot for every name and root.
+fn running_exes() -> Vec<String> {
+    let mut cache = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((_, exes)) = cache.as_ref().filter(|(scanned, _)| scanned.elapsed() < PROCESS_SCAN_TTL) {
+        return exes.clone();
+    }
+    let names: Vec<String> = APPS.iter().map(|app| format!("{app}.exe")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let exes: Vec<String> = win32::process_tree::process_ids_named_any(&names).into_iter()
+        .filter_map(win32::process::image_path).collect();
+    *cache = Some((Instant::now(), exes.clone()));
+    exes
 }
 
 #[cfg(test)]

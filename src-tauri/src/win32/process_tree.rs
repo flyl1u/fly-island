@@ -33,6 +33,12 @@ pub(crate) fn parent_process_ids() -> HashMap<u32, u32> {
 /// Ids of the running processes whose executable file name is `exe_name` ("codex.exe"), matched
 /// case-insensitively. Empty when the snapshot cannot be taken.
 pub(crate) fn process_ids_named(exe_name: &str) -> Vec<u32> {
+    process_ids_named_any(&[exe_name])
+}
+
+/// As [`process_ids_named`] for several names, from one snapshot: a snapshot of every process
+/// costs milliseconds of kernel time on a busy PC, so one per name adds up in a poll.
+pub(crate) fn process_ids_named_any(exe_names: &[&str]) -> Vec<u32> {
     let mut ids = Vec::new();
     // SAFETY: as in parent_process_ids.
     let Ok(snapshot) = (unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }).map(ProcessHandle) else {
@@ -43,7 +49,8 @@ pub(crate) fn process_ids_named(exe_name: &str) -> Vec<u32> {
     let mut more = unsafe { Process32FirstW(snapshot.0, &mut entry) }.is_ok();
     while more {
         let length = entry.szExeFile.iter().position(|&unit| unit == 0).unwrap_or(entry.szExeFile.len());
-        if String::from_utf16_lossy(&entry.szExeFile[..length]).eq_ignore_ascii_case(exe_name) {
+        let name = String::from_utf16_lossy(&entry.szExeFile[..length]);
+        if exe_names.iter().any(|wanted| wanted.eq_ignore_ascii_case(&name)) {
             ids.push(entry.th32ProcessID);
         }
         // SAFETY: as for Process32FirstW.
@@ -68,5 +75,6 @@ mod tests {
         let exe = exe.unwrap_or_default();
         assert!(process_ids_named(&exe).contains(&std::process::id()));
         assert!(process_ids_named("fly-island-surely-not-running.exe").is_empty());
+        assert!(process_ids_named_any(&["fly-island-surely-not-running.exe", &exe]).contains(&std::process::id()));
     }
 }
