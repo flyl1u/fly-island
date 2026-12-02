@@ -8,6 +8,7 @@ mod diagnostics;
 mod follow;
 mod geometry;
 mod glass;
+mod gpu_adapter;
 pub(crate) mod memory;
 pub(crate) mod outside_click;
 pub(crate) mod passthrough;
@@ -37,6 +38,7 @@ use crate::win32;
 use state::{mutate_window_state, read_window_state, window_state, CornerShape, IslandMode, MonitorFollow};
 
 pub(crate) use geometry::{apply_stage_geometry, start_taskbar_tracking};
+pub(crate) use gpu_adapter::start_gpu_adapter_watch;
 pub(crate) use follow::start_monitor_follow_loop;
 pub(crate) use passthrough::start_cursor_passthrough_loop;
 pub(crate) use state::{record_dragged_position, IslandPosition, IslandWindowState};
