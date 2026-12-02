@@ -5,9 +5,10 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
-import { availableParallelism, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { browserWorkers, machine, yieldToDesktop } from "./machine-budget.mjs";
 import { PAGES } from "./regression-pages.mjs";
 import { capturePixelProbe } from "./regression-pixels.mjs";
 
@@ -44,12 +45,13 @@ export function passedChecks(text) {
 }
 
 /**
- * How many pages run at once: what was asked for, else one per four logical cores up to six
- * (so a small CI runner stays serial). Performance pages measure timing, so they never share.
+ * How many pages run at once: what was asked for, else one per four logical cores up to six,
+ * fewer when memory is short (see machine-budget.mjs), so a small CI runner stays serial.
+ * Performance pages measure timing, so they never share.
  */
-export function workerCount({ requested, cores, serial = false }) {
+export function workerCount({ requested, cores, memoryGb, serial = false }) {
   if (serial) return 1;
-  if (requested === undefined || requested === "") return Math.max(1, Math.min(6, Math.floor(cores / 4)));
+  if (requested === undefined || requested === "") return browserWorkers({ cores, memoryGb });
   const count = Number(requested);
   if (!Number.isInteger(count) || count < 1) throw new Error(`--workers needs a whole number of 1 or more, not ${requested}.`);
   return count;
@@ -318,9 +320,10 @@ async function main() {
   const candidates = filters.includes("shapePerf") ? SHAPE_PERF_PAGES : PAGES;
   const pages = candidates.filter((page) => filters.length === 0 || filters.some((word) => page.includes(word)));
   if (pages.length === 0) throw new Error(`No regression page matches ${filters.join(", ")}.`);
+  yieldToDesktop();
   const workers = workerCount({
     requested: option?.slice("--workers=".length) ?? process.env.REGRESSION_WORKERS,
-    cores: availableParallelism(),
+    ...machine(),
     serial: filters.includes("shapePerf"),
   });
   const started = Date.now();

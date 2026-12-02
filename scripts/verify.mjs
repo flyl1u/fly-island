@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
-import { availableParallelism } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { cargoJobs, machine, parallelCargo, yieldToDesktop } from "./machine-budget.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const pnpm = process.env.npm_execpath;
@@ -13,7 +13,9 @@ if ([...groups].some((name) => !allowed.includes(name))) {
   throw new Error(`Expected one or more of: ${allowed.join(", ")}`);
 }
 const selected = (name) => groups.size === 0 || groups.has(name);
-const jobs = String(Math.max(1, Math.floor(availableParallelism() / 4)));
+const budget = machine();
+yieldToDesktop();
+const jobs = String(cargoJobs(budget));
 const cargoEnv = { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? jobs };
 const sharedTargetRoot = process.env.FLY_ISLAND_VERIFY_TARGET_ROOT;
 const targetDirectory = (group, ...local) => sharedTargetRoot
@@ -60,11 +62,23 @@ if (selected("frontend")) {
   if (!selected("desktop")) tasks.push(runPnpm("Frontend build", ["build"]));
 }
 if (selected("regression")) tasks.push(runPnpm("Browser regressions", ["test:regression"]));
+const cargoTasks = [];
 if (selected("native")) {
-  tasks.push(nativeTests());
-  tasks.push(run("Plugin tests", "cargo", ["test", "--locked", "--manifest-path", "plugins/Cargo.toml", "--workspace"], pluginsEnv));
+  cargoTasks.push(nativeTests);
+  cargoTasks.push(() => run("Plugin tests", "cargo", ["test", "--locked", "--manifest-path", "plugins/Cargo.toml", "--workspace"], pluginsEnv));
 }
-if (selected("desktop")) tasks.push(runPnpm("Desktop build", ["tauri", "build", "--no-bundle"], desktopEnv));
+if (selected("desktop")) cargoTasks.push(() => runPnpm("Desktop build", ["tauri", "build", "--no-bundle"], desktopEnv));
+if (parallelCargo(budget)) {
+  tasks.push(...cargoTasks.map((task) => task()));
+} else {
+  // Each Cargo build holds several gigabytes; side by side they push a 16 GB PC into swap.
+  tasks.push((async () => {
+    const results = [];
+    for (const task of cargoTasks) results.push(await task());
+    return results.flat();
+  })());
+}
+console.log(`[Verify] ${budget.cores} cores, ${budget.memoryGb.toFixed(0)} GB: ${jobs} Cargo jobs, Cargo builds ${parallelCargo(budget) ? "side by side" : "one after another"}`);
 
 const results = (await Promise.all(tasks)).flat();
 const failures = results.filter((result) => !result.passed).map((result) => result.label);

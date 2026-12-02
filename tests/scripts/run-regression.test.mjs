@@ -35,6 +35,9 @@ test("workers default by core count, can be asked for, and performance pages sta
   assert.equal(workerCount({ cores: 32 }), 6);
   assert.equal(workerCount({ cores: 12 }), 3);
   assert.equal(workerCount({ cores: 4 }), 1);
+  // Memory caps the browsers too: a 32-core PC with 16 GB runs two, not six.
+  assert.equal(workerCount({ cores: 32, memoryGb: 15.2 }), 2);
+  assert.equal(workerCount({ cores: 32, memoryGb: 64 }), 6);
   assert.equal(workerCount({ requested: "8", cores: 4 }), 8);
   assert.equal(workerCount({ requested: "8", cores: 32, serial: true }), 1);
   for (const bad of ["0", "1.5", "many"]) assert.throws(() => workerCount({ requested: bad, cores: 8 }), /--workers/);
