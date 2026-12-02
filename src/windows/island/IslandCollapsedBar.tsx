@@ -37,6 +37,8 @@ import { isCenteredClockPosition } from "../../features/appearance/collapsedLayo
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import { isTodoTimerEndingSoon, type TodoTimer } from "../../features/todos/timer";
 import { CollapsedTodoContent, type TodoRotationDisplay } from "./CollapsedTodoContent";
+import { TodoNotebookIcon } from "../../features/todos/icons/TodoNotebookIcon";
+import type { TodoIconDisplay } from "../../features/todos/icons/todoIconSettings";
 import { CollapsedPresence } from "./CollapsedPresence";
 import type { IslandPage } from "./types";
 import { useWindowDragGesture } from "./useWindowDragGesture";
@@ -64,6 +66,7 @@ type IslandCollapsedBarProps = {
   todoTimer?: TodoTimer | null;
   todoRotation?: TodoRotationDisplay | null;
   collapsedTodoCount: number | null;
+  todoBadge?: TodoIconDisplay | null;
   /** Which of the agent, the lyric line and a todo the text shows (Settings → Appearance), if any. */
   collapsedItem: CollapsedItem | null;
   collapsedLyrics?: LyricLine[] | null;
@@ -122,6 +125,7 @@ export function IslandCollapsedBar({
   todoTimer = null,
   todoRotation = null,
   collapsedTodoCount,
+  todoBadge,
   collapsedItem,
   collapsedLyrics = null,
   collapsedLayout,
@@ -234,7 +238,8 @@ export function IslandCollapsedBar({
           type="button"
           aria-label={preview
             ? t.messages.openPreview(messagePreviewText(preview, t.messages), t.messages.sourceLabels[preview.source])
-            : t.messages.expand(collapsedLabel)}
+            : t.messages.expand(todoBadge && collapsedTaskTitle && !quotaAlert && !batteryAlert
+              ? `${collapsedLabel} · ${t.island.pendingTodos(todoBadge.count)}` : collapsedLabel)}
           aria-expanded={preview ? undefined : isExpanded}
           aria-controls={preview ? undefined : "island-panel"}
           onPointerDown={prepareWindowDrag}
@@ -257,6 +262,7 @@ export function IslandCollapsedBar({
             {quotaAlert ? (
               <QuotaAlertPopup alert={quotaAlert} />
             ) : batteryAlert ? <BatteryAlertPopup alert={batteryAlert} /> : <>
+            {todoBadge && <TodoNotebookIcon settings={todoBadge.settings} count={todoBadge.count} />}
             {showCollapsedText && brandText !== null && collapsedItem !== "centeredClock" && (
               <span className="island__brand">{brandText}</span>
             )}

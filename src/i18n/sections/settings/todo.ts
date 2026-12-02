@@ -1,6 +1,15 @@
 export type SettingsTodoText = {
+  iconTitle: string;
+  iconCustom: string;
+  iconUpload: string;
+  iconTemplate: string;
+  iconTooLarge: string;
+  iconInvalid: string;
+  iconStyles: Record<"G" | "H" | "I" | "B" | "F" | "N", string>;
   collapsedTitle: string;
+  rotationTitle: string;
   rotateTodos: string;
+  rotationDescription: string;
   rotationMode: string;
   switchMode: string;
   scrollMode: string;
@@ -24,7 +33,16 @@ export type SettingsTodoText = {
 
 export const zhCN: SettingsTodoText = {
   collapsedTitle: "折叠岛屿",
-  rotateTodos: "轮换显示",
+  iconTitle: "待办图标",
+  iconCustom: "自定义 SVG",
+  iconUpload: "上传 SVG",
+  iconTemplate: "下载模板",
+  iconTooLarge: "SVG 文件须在 24 KB 以内。",
+  iconInvalid: "无法读取这个图标。请用模板检查数字标记和 SVG 格式。",
+  iconStyles: { G: "线圈红圈本", H: "简洁线圈本", I: "单色线圈本", B: "横线红圈本", F: "单色侧装本", N: "书签线圈本" },
+  rotationTitle: "任务显示",
+  rotateTodos: "待办任务轮换显示",
+  rotationDescription: "收起岛会轮换显示已开始且未完成的待办任务。",
   rotationMode: "轮换方式",
   switchMode: "切换",
   scrollMode: "滚动",
@@ -48,7 +66,16 @@ export const zhCN: SettingsTodoText = {
 
 export const en: SettingsTodoText = {
   collapsedTitle: "Collapsed island",
-  rotateTodos: "Rotate todos",
+  iconTitle: "Todo icon",
+  iconCustom: "Custom SVG",
+  iconUpload: "Upload SVG",
+  iconTemplate: "Download template",
+  iconTooLarge: "Choose an SVG up to 24 KB.",
+  iconInvalid: "Could not read this icon. Check the count marker and SVG format against the template.",
+  iconStyles: { G: "Spiral with red circle", H: "Simple spiral", I: "Monochrome spiral", B: "Ruled with red circle", F: "Monochrome side-bound", N: "Spiral with bookmark" },
+  rotationTitle: "Task display",
+  rotateTodos: "Rotate active todos",
+  rotationDescription: "The collapsed island cycles through tasks you’ve started and haven’t completed.",
   rotationMode: "Rotation mode",
   switchMode: "Switch",
   scrollMode: "Scroll",

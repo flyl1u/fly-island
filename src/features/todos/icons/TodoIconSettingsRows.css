@@ -1,0 +1,64 @@
+.todo-icon-settings__choices {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.todo-icon-settings__option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 2px;
+  border: 1px solid var(--color-white-a12);
+  border-radius: var(--corner-md);
+  color: var(--color-text);
+  background: var(--color-white-a06);
+  font: inherit;
+  font-size: calc(12px * var(--island-font-scale, 1));
+  cursor: pointer;
+}
+
+.todo-icon-settings__option > .todo-notebook-icon {
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.todo-icon-settings__option:hover {
+  background: var(--color-white-a12);
+}
+
+.todo-icon-settings__option[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.todo-icon-settings__option:focus-visible,
+.todo-icon-settings__template:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.todo-icon-settings__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.todo-icon-settings__option--custom {
+  padding-inline: var(--space-sm);
+  gap: var(--space-sm);
+}
+
+.todo-icon-settings__template {
+  text-decoration: none;
+}
+
+.todo-icon-settings__error {
+  color: var(--color-danger);
+  font-size: calc(12px * var(--island-font-scale, 1));
+}

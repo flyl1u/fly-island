@@ -122,7 +122,7 @@ export function IslandApp() {
   // Eye Care's break time opens the island when the screen time is up and keeps it open.
   usePluginAlerts(features, openIslandPage, collapseIsland, game.quiet);
   const collapsed = mode === "collapsed" && !isTucked;
-  const { collapsedTaskTitle, collapsedTodoCount, collapsedItem, peekedAgent, switchCollapsedItem, collapsedIslandWidth: collapsedWidthTarget, statusFit, idleDisplay, todoRotation, collapsedTimer } =
+  const { collapsedTaskTitle, collapsedTodoCount, todoBadge, collapsedItem, peekedAgent, switchCollapsedItem, collapsedIslandWidth: collapsedWidthTarget, statusFit, idleDisplay, todoRotation, collapsedTimer } =
     useCollapsedTodo(
       settings.todoEnabled ? todos : NO_TODOS,
       settings.todoEnabled ? activeTodoId : null,
@@ -278,6 +278,7 @@ export function IslandApp() {
         todoRotation={todoRotation}
         todoTimer={settings.todoEnabled ? collapsedTimer : null}
         collapsedTodoCount={collapsedTodoCount}
+        todoBadge={todoBadge}
         collapsedItem={collapsedItem}
         onSwitchCollapsedItem={switchCollapsedItem}
         collapsedLyrics={collapsedLyrics}

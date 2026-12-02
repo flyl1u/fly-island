@@ -36,6 +36,11 @@
   corner-shape: var(--island-corner-shape, round);
 }
 
+.island__summary-row > .todo-notebook-icon {
+  flex: none;
+  object-fit: contain;
+}
+
 .island__pulse {
   width: 9px;
   height: 9px;

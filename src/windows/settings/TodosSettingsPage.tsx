@@ -7,6 +7,7 @@ import { SettingsChoice } from "../../components/settings/SettingsChoice";
 import { TODO_ROTATION_SECONDS, TODO_SCROLL_SPEED, TODO_VISIBLE_ROWS } from "../../features/appearance/settingsLimits";
 import type { IslandSettings } from "../../features/appearance/types";
 import { SavePathSettingsSection } from "../../features/todos/SavePathSettingsSection";
+import { TodoIconSettingsRows } from "../../features/todos/icons/TodoIconSettingsRows";
 import type { useSaveDirectorySetting } from "../../features/todos/useSaveDirectorySetting";
 import { useTranslation } from "../../i18n";
 import { ModuleSwitchSection } from "./ModuleSwitchSection";
@@ -19,7 +20,7 @@ export function TodosSettingsPage({
 }: {
   settings: IslandSettings;
   saveDirectory: ReturnType<typeof useSaveDirectorySetting>;
-  onSettingsChange: (settings: IslandSettings) => void;
+  onSettingsChange: (settings: IslandSettings | ((current: IslandSettings) => IslandSettings)) => void;
 }) {
   const t = useTranslation();
 
@@ -76,7 +77,11 @@ export function TodosSettingsPage({
         />}
       </SettingsGroup>
       <SettingsGroup title={t.settings.todo.collapsedTitle}>
-        <SettingsToggleRow title={t.settings.todo.rotateTodos} checked={settings.rotateTodos}
+        <TodoIconSettingsRows value={{ style: settings.todoIconStyle, svg: settings.customTodoIconSvg }}
+          onChange={({ style, svg }) => onSettingsChange((current) => ({ ...current, todoIconStyle: style, customTodoIconSvg: svg }))} />
+      </SettingsGroup>
+      <SettingsGroup title={t.settings.todo.rotationTitle}>
+        <SettingsToggleRow title={t.settings.todo.rotateTodos} description={t.settings.todo.rotationDescription} checked={settings.rotateTodos}
           onChange={(rotateTodos) => onSettingsChange({ ...settings, rotateTodos })} />
         {settings.rotateTodos && <>
           <SettingsRow title={t.settings.todo.rotationMode} indent control={

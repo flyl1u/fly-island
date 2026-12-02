@@ -19,7 +19,7 @@ src/
 │   ├── screenshot-translation/ # 原图与逐段原文/译文对照、布局切换
 │   └── translation/         # 快捷翻译窗口
 ├── features/                # 业务领域，每个领域自包含
-│   ├── todos/               # 待办、每日笔记、归档、Markdown 导出及可选反向同步
+│   ├── todos/               # 待办、每日笔记、归档、Markdown 导出及可选反向同步；icons/ 为待办图标和自定义 SVG
 │   ├── media/               # 媒体控制、全局快捷键（useMusicShortcuts）、波形、播放器诊断卡片与兼容性设置；lyrics/ 为同步歌词（解析 LRC、跟随进度、点击校准、设置项）
 │   ├── clipboard/           # 剪贴板历史、快捷键
 │   ├── config-transfer/     # 配置备份 / 迁移：格式校验、前缀过滤、批量存储恢复、原生对话框与启动恢复

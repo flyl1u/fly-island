@@ -25,6 +25,7 @@ English: backups cover app storage and explicitly selected user-data files, impo
 | 数据 | 位置 | 负责方 |
 |---|---|---|
 | 待办行为设置 | 现有 `fly-island-settings`：`todoTimerEnabled` 默认 false；`enableTodoReorder` 默认 true，`todoReorderVersion: 1` 表示已迁移；无标记的旧数据开启拖拽，有标记才读取保存的布尔值。关闭番茄钟清除本轮计时，保留进行中 ID | `features/appearance/settingsDefaults.ts`、`normalizeBehaviorSettings.ts`；沿用跨窗口 storage 同步 |
+| 待办图标 | `fly-island-settings` 的 `todoIconStyle` 和 `customTodoIconSvg`。直接保存自定义 SVG 的内容，包含在设置备份中 | `features/todos/icons/` 校验及渲染，沿用跨窗口 storage 同步 |
 | Windows 通知捕获 | `notification-capture.json` 保存开关和各应用的过滤规则，`notification-history.json` 保存最近 200 条已选择应用的通知，自定义提示音保存为 `capture-sound.*`。文件位于本机应用数据目录 | `notification_capture/` |
 | 设置、预设、各功能开关、语言 | WebView2 的 `localStorage` | 前端各 feature 的 `storage.ts` |
 | 音乐全局快捷键 | 同一 localStorage：`fly-island-music-shortcuts` 保存 `{ playPause, previous, next }`，默认均为空；主窗口启动和修改后同步到 Rust，注册结果仅在原生内存保存 | `features/media/storage.ts`、`useMusicShortcuts.ts`；原生 `media_control/hotkeys.rs` |

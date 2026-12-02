@@ -1,5 +1,6 @@
 import type { BatteryPreferences } from "../battery/preferences";
 import type { TodoPendingDisplay } from "./idleText.ts";
+import type { TodoIconSettings } from "../todos";
 export type TranslationTarget = "window" | "island";
 
 /**
@@ -151,6 +152,8 @@ export type IslandSettings = BatteryPreferences & {
   showTitle: boolean;
   showCollapsedText: boolean;
   showIdleTodoCount: boolean;
+  todoIconStyle: TodoIconSettings["style"];
+  customTodoIconSvg: string;
   /** Custom text for the idle collapsed island; empty keeps "fly-island" (idleText.ts). */
   idleText: string;
   /** What shows when todos are pending but none is started. */

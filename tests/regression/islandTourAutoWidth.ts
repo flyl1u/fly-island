@@ -6,7 +6,7 @@ const SCALE = 0.92;
 const MIN = 160;
 const MAX = 280;
 
-// The reported island: a two-character task, the waveform and the weather, with the lower limit
+// A two-character task and its notebook beside the waveform and weather, with the lower limit
 // at 160. Run with ?autoWidth=1 on the real island.
 export async function checkIslandAutoWidth({ mount, unmount, settle, check }: {
   mount: () => void;
@@ -45,19 +45,22 @@ export async function checkIslandAutoWidth({ mount, unmount, settle, check }: {
       return rect.width === 0 || (rect.left >= box.left + 8 && rect.right <= box.right - 8);
     });
   };
-  check(text()?.textContent === "阅读" && document.querySelector(".music-wave-button") && document.querySelector(".collapsed-weather"),
-    `收起岛显示两个字的待办、音乐波形和天气（${parts()}）`);
-  check(Math.abs(shown() - MIN * SCALE) <= 4 * SCALE + 0.5, `短内容正好是最短长度 160 × 缩放（${shown().toFixed(1)}px；${parts()}）`);
-  check(text()!.scrollWidth <= text()!.clientWidth && fits(), "最短长度下文字不省略，内容都在岛内");
+  const notebook = () => document.querySelector(".island__summary-layer:last-child .todo-notebook-icon");
+  check(text()?.textContent === "阅读" && notebook() && document.querySelector(".music-wave-button") && document.querySelector(".collapsed-weather"),
+    `收起岛显示两字待办、小本子、音乐波形和天气（${parts()}）`);
+  const shortWithNotebook = shown();
+  check(shortWithNotebook > MIN * SCALE && shortWithNotebook <= (MIN + 34) * SCALE,
+    `自动长度为小本子和间距补足空间（${shown().toFixed(1)}px；${parts()}）`);
+  check(text()!.scrollWidth <= text()!.clientWidth && fits(), "加入小本子后文字仍完整，内容都在岛内");
 
   // Live: one more status slot, then none again. The width must come back, not stay where it was.
   await act(async () => setClockWeatherSettings({ showClock: true }));
   await rest();
   const withClock = shown();
-  check(withClock > (MIN + 8) * SCALE && withClock < MAX * SCALE && fits(), `打开时间后按时间的宽度加长（${withClock.toFixed(1)}px；${parts()}）`);
+  check(withClock > shortWithNotebook + 8 * SCALE && withClock < MAX * SCALE && fits(), `打开时间后按时间的宽度加长（${withClock.toFixed(1)}px；${parts()}）`);
   await act(async () => setClockWeatherSettings({ showClock: false }));
   await rest();
-  check(Math.abs(shown() - MIN * SCALE) <= 4 * SCALE + 0.5, `关掉时间后回到最短长度（${shown().toFixed(1)}px；${parts()}）`);
+  check(Math.abs(shown() - shortWithNotebook) <= 4 * SCALE + 0.5, `关掉时间后回到显示待办图标所需的长度（${shown().toFixed(1)}px；${parts()}）`);
 
   // The island only reads its todos when it starts, so each other title is a fresh start.
   const restart = async (title: string) => {
@@ -69,7 +72,7 @@ export async function checkIslandAutoWidth({ mount, unmount, settle, check }: {
   };
   await restart("阅读两章设计心理学");
   const middle = shown();
-  check(middle > (MIN + 8) * SCALE && middle < MAX * SCALE && text()!.scrollWidth <= text()!.clientWidth && fits(),
+  check(middle > shortWithNotebook + 8 * SCALE && middle < MAX * SCALE && text()!.scrollWidth <= text()!.clientWidth && fits(),
     `标题变长后岛按内容加长，文字完整（${middle.toFixed(1)}px）`);
   await restart("阅读两章设计心理学并整理笔记发给大家一起讨论一下下周的安排");
   check(Math.abs(shown() - MAX * SCALE) <= 4 * SCALE + 0.5 && fits(), `很长的标题停在最长长度（${shown().toFixed(1)}px）`);

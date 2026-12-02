@@ -31,6 +31,7 @@ import { usePageFadeIn } from "./usePageFadeIn";
 import type { LyricsSettings } from "../../features/media/lyrics/useLyrics";
 import type { TodoTimer } from "../../features/todos/timer";
 import type { TodoRotationDisplay } from "./CollapsedTodoContent";
+import type { TodoIconDisplay } from "../../features/todos/icons/todoIconSettings";
 import type { NoticeSize } from "./noticeLayout";
 import "./IslandShell.css";
 import "./IslandPageText.css";
@@ -66,7 +67,6 @@ type IslandShellProps = {
   islandShape?: IslandShape;
   islandCornerShape?: IslandCornerShape;
   showTitle: boolean;
-  /** The collapsed bar's title text (idleText.ts), or null for none. */
   /** The collapsed width changed while collapsed: the shape glides to it (IslandShell.css). */
   widthMoving?: boolean;
   brandText: string | null;
@@ -77,6 +77,7 @@ type IslandShellProps = {
   todoTimer?: TodoTimer | null;
   todoRotation?: TodoRotationDisplay | null;
   collapsedTodoCount: number | null;
+  todoBadge?: TodoIconDisplay | null;
   /** Which of the agent, the lyric line and a todo the collapsed island's text shows, if any. */
   collapsedItem: CollapsedItem | null;
   /** Scrolling over the collapsed island: the next (1) or previous (-1) item for its text. */
@@ -169,6 +170,7 @@ export function IslandShell({
   todoTimer = null,
   todoRotation = null,
   collapsedTodoCount,
+  todoBadge,
   collapsedItem,
   onSwitchCollapsedItem,
   collapsedLyrics,
@@ -246,7 +248,7 @@ export function IslandShell({
   if (showCollapsedText && collapsedItem === "todo") {
     if (todoTimer) collapsedLabel = t.todo.actionOnTask(todoTimer.notified ? t.todo.timeUp : t.todo.countdown, collapsedTaskTitle ?? "");
     else if (collapsedTaskTitle) collapsedLabel = t.messages.collapsedTask(collapsedTaskTitle);
-    else if (collapsedTodoCount !== null) collapsedLabel = t.island.pendingTodos(collapsedTodoCount);
+    else if (todoBadge || collapsedTodoCount !== null) collapsedLabel = t.island.pendingTodos(todoBadge?.count ?? collapsedTodoCount ?? 0);
   } else if (showCollapsedText && collapsedItem === "agent" && agentSession) {
     collapsedLabel = t.island.agentSession(agentSession.label, agentSession.title);
   } else if (showCollapsedText && collapsedItem === "lyrics") {
@@ -332,6 +334,7 @@ export function IslandShell({
             todoTimer={todoTimer}
             todoRotation={todoRotation}
             collapsedTodoCount={collapsedTodoCount}
+            todoBadge={todoBadge}
             collapsedItem={collapsedItem}
             collapsedLyrics={collapsedLyrics}
             collapsedLayout={collapsedLayout}

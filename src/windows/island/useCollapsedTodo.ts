@@ -25,8 +25,8 @@ const AGENT_ICON_TEXT = "MM";
 // than resizing with each line.
 const LYRICS_WIDTH_TEXT = "♪".repeat(24);
 const NO_RUNNING_AGENTS: readonly RunningAgent[] = [];
-// The song's cover (22px) and the gap after it.
-const COVER_WIDTH = 30;
+// A cover or notebook (22px) and the gap after it.
+const ARTWORK_WIDTH = 30;
 // An alert's icon and the spacing round its parts.
 const ALERT_CHROME = 30;
 // A countdown pill beside the todo title: gap, padding and about 7px a digit (12px a CJK glyph).
@@ -41,7 +41,7 @@ function timerPillWidth(text: string, fontScale: number) {
  * of those that have something to show (`collapsedItem`); a todo only claims its rank once one is
  * started (pickCollapsedItem). The wheel can choose another; an agent task that starts then shows
  * for a moment over that choice (`peekedAgent`, useAgentPeek). Also the width that needs, with room
- * for the song's cover beside the lyric line when `coverWanted`.
+ * for the artwork beside a lyric line or a todo.
  */
 export function useCollapsedTodo(
   todos: TodoItem[],
@@ -71,10 +71,8 @@ export function useCollapsedTodo(
   // Only the automatic width is measured; a manual width is the whole island.
   const chrome = useCollapsedChrome(settings.collapsedAutoWidth, settings.islandFontPercent / 100,
     `${settings.fontFamily}:${settings.localFontFamily}`);
-  const pendingTodoIds = useMemo(
-    () => todos.filter((todo) => !todo.completed && !isUpdateTodo(todo)).map((todo) => todo.id),
-    [todos],
-  );
+  const regularTodos = useMemo(() => todos.filter((todo) => !isUpdateTodo(todo)), [todos]);
+  const pendingTodoIds = useMemo(() => regularTodos.filter((todo) => !todo.completed).map((todo) => todo.id), [regularTodos]);
   const rotationTodos = useMemo(() => selectRotatingTodos(todos, activeIds ?? (activeTodoId ? [activeTodoId] : [])), [todos, activeIds, activeTodoId]);
   const rotationIds = useMemo(() => rotationTodos.map((todo) => todo.id), [rotationTodos]);
   const rotating = settings.rotateTodos && rotationTodos.length > 0;
@@ -102,8 +100,7 @@ export function useCollapsedTodo(
     );
     return activeTodo?.title ?? null;
   }, [displayedTodoId, todos]);
-  // "0 todos left" is not worth a hint; with nothing pending the bar shows what it
-  // would without a todo count.
+  // Only the notebook marks completion, with the idle text alongside it.
   const pendingTodoCount = pendingTodoIds.length;
   const collapsedTodoCount = settings.showIdleTodoCount && !collapsedTaskTitle && pendingTodoCount > 0
     ? pendingTodoCount
@@ -123,7 +120,11 @@ export function useCollapsedTodo(
     allowed: agentPeekAllowed && settings.showCollapsedText && alertText === null,
     overChoice: selection.choice !== null && selection.choice !== "agent",
   });
-  const collapsedItem = peekedAgent ? "agent" : selection.item;
+  const allTodosDone = settings.showIdleTodoCount && regularTodos.length > 0 && pendingTodoCount === 0;
+  const collapsedItem = peekedAgent ? "agent" : selection.item ?? (allTodosDone ? "todo" : null);
+  const todoBadge = settings.showCollapsedText && collapsedItem === "todo" ? {
+    settings: { style: settings.todoIconStyle, svg: settings.customTodoIconSvg }, count: pendingTodoCount,
+  } : null;
   const shownAgentTitle = peekedAgent?.title ?? agentTitle;
   const switchCollapsedItem = (direction: 1 | -1) => {
     if (!settings.showCollapsedText) return;
@@ -133,7 +134,7 @@ export function useCollapsedTodo(
     if (next !== null) setChoice(next);
   };
   const idleDisplay = idleTextDisplay(settings, {
-    itemShown: collapsedItem !== null,
+    itemShown: collapsedItem !== null && !(allTodosDone && collapsedItem === "todo"),
     pendingLine: collapsedItem === "todo" && !collapsedTaskTitle && collapsedTodoCount !== null,
   });
   const fontScale = settings.islandFontPercent / 100;
@@ -162,15 +163,15 @@ export function useCollapsedTodo(
 
   const statusFit = fitClockWeather(settings.collapsedAutoWidth ? settings.collapsedAutoWidthMax : settings.collapsedWidth,
     clockOn, weather !== null, fontScale);
-  const coverWidth = coverWanted && collapsedItem === "lyrics" ? COVER_WIDTH : 0;
+  const coverWidth = coverWanted && collapsedItem === "lyrics" ? ARTWORK_WIDTH : 0;
   const replacement = notice ?? (alertText === null ? null : { text: alertText, extraWidth: ALERT_CHROME });
   const collapsedIslandWidth = collapsedWidthTarget({
     manual: settings.collapsedWidth,
     range: settings.collapsedAutoWidth ? { min: settings.collapsedAutoWidthMin, max: settings.collapsedAutoWidthMax } : null,
-    content: { ...content, extraWidth: content.extraWidth + coverWidth },
+    content: { ...content, extraWidth: content.extraWidth + coverWidth + (todoBadge ? ARTWORK_WIDTH : 0) },
     preview: replacement && { ...replacement, extraWidth: replacement.extraWidth + coverWidth },
     fontScale, chrome: chrome.width, measure: chrome.measure,
     stageWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio,
   });
-  return { collapsedTaskTitle, collapsedTodoCount, collapsedItem, peekedAgent, switchCollapsedItem, collapsedIslandWidth, statusFit, idleDisplay, todoRotation, collapsedTimer };
+  return { collapsedTaskTitle, collapsedTodoCount, todoBadge, collapsedItem, peekedAgent, switchCollapsedItem, collapsedIslandWidth, statusFit, idleDisplay, todoRotation, collapsedTimer };
 }

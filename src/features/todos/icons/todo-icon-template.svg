@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <rect x="4" y="4.5" width="16" height="17" rx="2" fill="#f4efe2" stroke="#d9772b" stroke-width="1.2"/>
+  <path d="M8 6V2.8 M12 6V2.8 M16 6V2.8" stroke="#64605a" stroke-width="1.4" stroke-linecap="round"/>
+  <text data-todo-count="true" x="12" y="14" text-anchor="middle" dominant-baseline="central"
+    font-family="Segoe UI, sans-serif" font-size="7" font-weight="700" fill="#69321e">3</text>
+</svg>
