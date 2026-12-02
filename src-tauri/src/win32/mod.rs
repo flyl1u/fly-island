@@ -38,6 +38,7 @@ pub(crate) mod std_handle;
 pub(crate) mod task_switcher;
 pub(crate) mod taskbar;
 pub(crate) mod taskbar_edge;
+pub(crate) mod tree_watch;
 pub(crate) mod uia_list;
 pub(crate) mod uia_tabs;
 pub(crate) mod window;

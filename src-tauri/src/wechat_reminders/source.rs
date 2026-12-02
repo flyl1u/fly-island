@@ -4,6 +4,7 @@ use crate::win32::{
 };
 use std::{
     cell::RefCell,
+    collections::HashMap,
     path::{Path, PathBuf},
 };
 use windows::Win32::{
@@ -165,12 +166,15 @@ pub(crate) fn preferred_window(windows: &[WeChatWindow]) -> Option<&WeChatWindow
         .min_by_key(|window| (!window.visible, window.process.started_at))
 }
 
-fn find_wechat_window(search: &mut WindowSearch, window: HWND) {
+/// `checked`: whether each process seen so far in this search is WeChat. Most of the hundreds
+/// of top-level windows belong to a few processes, and opening a process to read its path for
+/// every window was a measurable part of the idle CPU (#147).
+fn find_wechat_window(search: &mut WindowSearch, checked: &mut HashMap<u32, bool>, window: HWND) {
     let process_id = process::window_process_id(window);
-    let Some(path) = process::image_path(process_id) else {
-        return;
-    };
-    if !is_wechat_executable(&path) {
+    let is_wechat = *checked
+        .entry(process_id)
+        .or_insert_with(|| process::image_path(process_id).is_some_and(|path| is_wechat_executable(&path)));
+    if !is_wechat {
         return;
     }
     let started_at = process_times::start_time(process_id).unwrap_or(u64::MAX);
@@ -198,7 +202,8 @@ pub(crate) fn existing_wechat_windows() -> Result<WindowSearch, String> {
         found: Vec::new(),
         running: false,
     };
-    window::for_each_top_level_window(|window| find_wechat_window(&mut search, window))
+    let mut checked = HashMap::new();
+    window::for_each_top_level_window(|window| find_wechat_window(&mut search, &mut checked, window))
         .map_err(|error| format!("无法查找已运行的微信窗口：{error}"))?;
     Ok(search)
 }
