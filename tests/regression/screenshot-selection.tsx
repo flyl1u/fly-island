@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
+import { SCREENSHOT_SETTINGS_KEY } from "../../src/features/screenshot/storage";
 import { I18nProvider } from "../../src/i18n";
 import { ScreenshotWindow } from "../../src/windows/screenshot/ScreenshotWindow";
 import { armScreenshot, takeFrame } from "./screenshotArm";
@@ -12,6 +13,8 @@ import { armScreenshot, takeFrame } from "./screenshotArm";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 Object.defineProperty(window, "devicePixelRatio", { value: 1, configurable: true });
 localStorage.setItem("fly-island-locale", "zh-CN");
+// Pages on one worker share a browser profile; screenshot-plugin turns the magnifier off there.
+localStorage.removeItem(SCREENSHOT_SETTINGS_KEY);
 mockWindows("screenshot");
 let dismissed = 0, activated = 0, copiedText = "", copiedImage = 0;
 mockIPC((command, payload) => {
