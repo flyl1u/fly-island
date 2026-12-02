@@ -199,3 +199,24 @@ After merge, the maintainer builds and publishes ZIPs/index with `scripts/releas
 `panel` adds a host-rendered island page. The optional manifest `panel.icon` selects battery / heart-pulse / activity / timer / gauge / puzzle from host lucide icons. A `number` setting requires integer `min` / `max`; defaults and saved values remain bounded integer strings.
 
 `panel` 提供小岛原生页面；清单可用 `panel.icon` 选择上述宿主图标，不传图片或样式。`number` 设置必须声明整数 min / max，默认与保存值为范围内整数字符串；宿主自动保存有效输入，兼容既有存储。
+
+## 字体与字重 / Typography and font weight
+
+插件在岛上（收起岛状态位、居中位以及展开态插件页）呈现的所有文字必须继承宿主的「自定义字体」设置（系统默认、像素字体或本地字体），**不得写死 `font-family`**（代码、命令等明确等宽内容除外）。
+
+All text a plugin renders on the island (collapsed status slots, centered slot and expanded plugin pages) must inherit the host's custom font setting (system, pixel or local font) and **must not hardcode `font-family`** (except explicit monospace code/command text).
+
+- **统一排版 token（`src/styles/tokens.css`）**：宿主在 `.stage` 上维护下列变量并在像素 / 本地字体模式下自动覆盖，原生插件和宿主渲染的第三方插件面板须统一使用：
+  - `--island-font-family`：跟随用户自定义字体设置（默认 `--font-ui`）
+  - `--island-text-size`：收起岛主文字字号（默认 `calc(13px * var(--island-font-scale, 1))`，像素字体下为 `14px * scale`）
+  - `--island-text-weight`：收起岛主文字字重（默认 `600`，像素字体下为 `400`）
+  - `--island-text-line-height`：收起岛主文字行高（`1.2`）
+  - `--island-text-size-secondary`：收起岛徽章、角标及次要说明字号（`calc(11px * var(--island-font-scale, 1))`）
+  - `--island-text-weight-secondary`：收起岛次要元素字重（默认 `600`，像素字体下为 `400`）
+  - `--island-clock-size`：居中时钟时间数字字号（`clamp(10px, calc(16px * var(--island-font-scale, 1)), 17px)`），字重仍使用 `--island-text-weight`
+- **数字对齐**：时间、倒计时、电量、计数等变动数字必须使用 `font-variant-numeric: tabular-nums`。
+- **禁止额外字重与负字距装饰**：收起岛上不得自行使用 `700` 加粗、`400/500` 变细或负 `letter-spacing` 破坏同行对齐；展开态页面保留既有字号层级，但字体与字重须沿用上述 token。
+
+- **Unified typography tokens (`src/styles/tokens.css`)**: The host sets and overrides these variables on `.stage` for system, pixel and local fonts. Native plugins and host-rendered plugin panels must use them: `--island-font-family`, `--island-text-size`, `--island-text-weight`, `--island-text-line-height`, `--island-text-size-secondary`, `--island-text-weight-secondary`, and `--island-clock-size` (centered clock time only, keeping `--island-text-weight`).
+- **Tabular digits**: Changing numbers (clocks, countdowns, battery percentages, counts) must set `font-variant-numeric: tabular-nums`.
+- **No decorative weights or tracking**: Do not introduce ad-hoc `700` bold, `400/500` thin weights or negative `letter-spacing` on the collapsed island. Expanded pages may keep their size hierarchy while inheriting `--island-font-family` and host weights.

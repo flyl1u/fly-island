@@ -337,9 +337,9 @@
   corner-shape: var(--corner-shape);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
   white-space: nowrap;
-  font-size: calc(11px * var(--island-font-scale, 1));
-  font-weight: 600;
-  line-height: 1.2;
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  line-height: var(--island-text-line-height);
   opacity: 0;
   pointer-events: none;
   translate: -50% 0;

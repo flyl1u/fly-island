@@ -9,7 +9,7 @@ export function createCollapsedTextMeasure(family: string, pixelFont: boolean, f
   const context = document.createElement("canvas").getContext("2d");
   const fonts = {
     label: `${pixelFont ? 400 : 600} ${(pixelFont ? 14 : 13) * fontScale}px ${family}`,
-    brand: `${pixelFont ? 400 : 700} ${(pixelFont ? 14 : 15) * fontScale}px ${family}`,
+    brand: `${pixelFont ? 400 : 600} ${(pixelFont ? 14 : 15) * fontScale}px ${family}`,
   };
   return (text, role) => {
     if (!context) return 0;

@@ -25,8 +25,9 @@
   min-width: 0;
   flex: 1;
   overflow: hidden;
-  font-size: calc(13px * var(--island-font-scale, 1));
-  font-weight: 600;
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
+  line-height: var(--island-text-line-height);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

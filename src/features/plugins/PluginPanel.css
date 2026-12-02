@@ -7,6 +7,7 @@
   min-height: 0;
   padding: 16px 0 18px;
   color: var(--text-1);
+  font-family: var(--island-font-family);
 }
 
 /* The headline states the current phase; the note describes what the plugin is watching. */
@@ -34,7 +35,7 @@
   margin: 3px 0 0;
   color: var(--text-3);
   font-size: calc(12px * var(--island-font-scale, 1));
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.4;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -73,8 +74,8 @@
   flex: 1;
   overflow: hidden;
   color: var(--text-1);
-  font-size: calc(13px * var(--island-font-scale, 1));
-  font-weight: 600;
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -83,9 +84,9 @@
 .plugin-panel__value {
   flex: 0 0 auto;
   color: var(--text-2);
-  font-size: calc(13px * var(--island-font-scale, 1));
+  font-size: var(--island-text-size);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: var(--island-text-weight);
 }
 
 .plugin-panel__value--countdown {
@@ -95,8 +96,8 @@
 .plugin-panel__detail {
   margin-top: 1px;
   color: var(--text-3);
-  font-size: calc(11px * var(--island-font-scale, 1));
-  font-weight: 500;
+  font-size: var(--island-text-size-secondary);
+  font-weight: 400;
   line-height: 1.35;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -141,7 +142,7 @@
   margin: 0;
   color: var(--text-3);
   font-size: calc(12px * var(--island-font-scale, 1));
-  font-weight: 600;
+  font-weight: var(--island-text-weight-secondary);
   text-align: center;
 }
 
@@ -161,7 +162,7 @@
   border-radius: var(--radius-pill);
   font: inherit;
   font-size: calc(12px * var(--island-font-scale, 1));
-  font-weight: 600;
+  font-weight: var(--island-text-weight-secondary);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -190,8 +191,8 @@
 .plugin-panel__error {
   margin: 0;
   color: var(--color-error-text);
-  font-size: calc(11px * var(--island-font-scale, 1));
-  font-weight: 600;
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
   overflow-wrap: anywhere;
   white-space: normal;
 }

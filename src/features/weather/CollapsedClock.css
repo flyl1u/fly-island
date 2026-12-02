@@ -3,10 +3,10 @@
   display: inline-block;
   width: 5ch;
   color: var(--task-text-color);
-  font-size: calc(13px * var(--island-font-scale, 1));
-  font-weight: 600;
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
+  line-height: var(--island-text-line-height);
   text-align: center;
   white-space: nowrap;
 }

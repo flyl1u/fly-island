@@ -218,8 +218,9 @@ async function runChecks() {
     await act(async () => { changeTask("完成今日设计评审"); changeTitle(true); changeFont(true); });
     await notify("qqMail", true);
     await settle();
+    const pixelStageStyle = getComputedStyle(document.querySelector(".stage")!);
     const pixelMessageStyle = getComputedStyle(summary().querySelector(".island-message-preview")!);
-    check(!pixelMessageStyle.fontFamily.includes("Fusion Pixel") && Number(pixelMessageStyle.fontWeight) >= 600, "像素主题中的消息仍使用清晰的系统中粗字体");
+    check(pixelMessageStyle.fontFamily === pixelStageStyle.fontFamily && pixelMessageStyle.fontFamily.includes("Fusion Pixel") && pixelMessageStyle.fontWeight === "400", "像素主题中的消息统一继承岛屿像素字体与字重");
     await act(async () => button().click());
     await settle();
     check(incoming().textContent?.includes("fly-island") && incoming().textContent?.includes("完成今日设计评审"), "像素字体和标题开启时恢复当前专注任务");

@@ -12,7 +12,10 @@
   border-radius: var(--radius-pill);
   color: var(--mail-otp-ink);
   background: color-mix(in srgb, var(--color-success) 12%, transparent);
-  font: 600 calc(12px * var(--island-font-scale, 1)) / 1.5 var(--font-ui);
+  font-family: var(--island-font-family);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: pointer;

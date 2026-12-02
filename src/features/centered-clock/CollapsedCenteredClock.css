@@ -18,9 +18,8 @@
 .collapsed-centered-clock__date { display: inline-flex; align-items: center; }
 .collapsed-centered-clock__time-group { flex: 0 0 auto; gap: 5px; line-height: 1.05; }
 .collapsed-centered-clock__time {
-  font-size: clamp(10px, calc(16px * var(--island-font-scale, 1)), 17px);
-  font-weight: 700;
-  letter-spacing: -0.045em;
+  font-size: var(--island-clock-size);
+  font-weight: var(--island-text-weight);
 }
 .collapsed-centered-clock__precision {
   display: inline-flex;
@@ -30,7 +29,7 @@
   gap: 1px;
   color: var(--color-accent);
   font-size: clamp(7px, calc(8px * var(--island-font-scale, 1)), 9px);
-  font-weight: 600;
+  font-weight: var(--island-text-weight-secondary);
   line-height: 1;
 }
 .collapsed-centered-clock__seconds::before { content: ":"; margin-inline-end: 1px; color: var(--text-2); }
@@ -40,13 +39,13 @@
   gap: 5px;
   color: var(--text-2);
   font-size: clamp(7px, calc(8px * var(--island-font-scale, 1)), 9px);
-  font-weight: 600;
+  font-weight: var(--island-text-weight-secondary);
   line-height: 1;
 }
 .collapsed-centered-clock__weekday { flex: 0 0 auto; color: var(--color-accent); }
 .collapsed-centered-clock__date-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .collapsed-centered-clock--date-only .collapsed-centered-clock__date {
-  font-size: clamp(10px, calc(12px * var(--island-font-scale, 1)), 13px);
+  font-size: clamp(10px, var(--island-text-size), 13px);
 }
 .centered-clock-settings-preview {
   width: 196px;

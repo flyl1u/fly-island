@@ -11,6 +11,12 @@ export function checkCenteredClockIsland(check: (condition: unknown, message: st
     check(Math.abs((box.left + box.right) / 2 - (island.left + island.right) / 2) < 1
       && Math.abs((box.top + box.bottom) / 2 - (island.top + island.bottom) / 2) < 1,
     "时钟位于折叠岛几何中心");
+    const stage = bar.closest<HTMLElement>(".stage")!;
+    const time = clock.querySelector<HTMLElement>(".collapsed-centered-clock__time")!;
+    const timeStyle = getComputedStyle(time);
+    check(timeStyle.fontFamily === getComputedStyle(stage).fontFamily
+      && timeStyle.fontWeight === "600" && timeStyle.letterSpacing === "normal",
+    "居中时钟时间继承岛屿字体、使用统一字重且无负字距");
   }
   check(!bar.querySelector(".collapsed-clock"), "居中时钟不与时间天气的原时间位重叠");
 }

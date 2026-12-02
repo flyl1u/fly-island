@@ -48,13 +48,10 @@
   --summary-travel: 3px;
   gap: 7px;
   color: color-mix(in srgb, #1c1c22 calc(var(--is-light) * 100%), #f5f5f7);
-  font-family: var(--font-ui);
-  font-size: calc(13px * var(--island-font-scale, 1));
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: -.15px;
-  -webkit-font-smoothing: antialiased;
-  -webkit-text-stroke: 0;
+  font-family: var(--island-font-family);
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
+  line-height: var(--island-text-line-height);
 }
 
 .island__summary-row--animated.island-message-preview > .message-brand-icon {
@@ -87,7 +84,7 @@
   flex: 0 1 auto;
   max-width: 42%;
   color: var(--color-fg-strong);
-  font-weight: 600;
+  font-weight: var(--island-text-weight);
 }
 
 .island-message-preview__separator {

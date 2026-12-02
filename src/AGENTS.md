@@ -138,4 +138,4 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 **硬性规则：插件在收起岛上独立展示的内容，必须接入「外观 → 岛上的排列」。** 为它提供可拖动、可隐藏的布局位，并验证真实岛按布局渲染。隐藏状态与插件安装、启用、独立页面和后台功能分开；旧布局保留原有顺序。复用收起岛的宽度测量与布局规则，验证手动窄宽度、自动宽度及文字缩放。插件若复用已有宿主显示位，也必须服从该位的布局开关。
 
-插件 API v1：`features/plugins/` 保存协议类型与共享快照；额度/会话适配在 agent-status 中，插件消息在 messages 中；新增界面仍复用 SettingsRow 与岛屿原生组件。
+插件 API v1：`features/plugins/` 保存协议类型与共享快照；额度/会话适配在 agent-status 中，插件消息在 messages 中；新增界面仍复用 SettingsRow 与岛屿原生组件。插件在岛上渲染的所有文字必须继承 `--island-font-family` 并使用 `tokens.css` 中的 `--island-text-*` 排版变量，不得写死字体或偏离字重规范（详见 `docs/plugins/specification.md` 与 `docs/plugins/design.md`）。

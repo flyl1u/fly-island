@@ -47,6 +47,12 @@ v1 offers no custom-icon uploads or image URLs. Sessions use the host's generic 
 
 Any separately agreed host UI work must reuse lucide-react, semantic color tokens, existing fonts/radii and components. Follow island icon sizing (16/14px, 1.5 stroke). Colors express data/state, not a separate plugin theme. Let host lights express error/waiting/running/completed instead of inserting colored squares or status emoji into titles.
 
+## 字体与字重 / Typography and font weight
+
+岛上所有文字（内置功能、原生插件和宿主渲染的第三方插件面板）统一继承用户在「外观 → 文字」所选字体，**不得在组件样式里写死 `font-family`**。样式须使用 `src/styles/tokens.css` 中的岛屿排版 token：`--island-font-family`、`--island-text-size`、`--island-text-weight`、`--island-text-line-height`、`--island-text-size-secondary`、`--island-text-weight-secondary`（居中时钟时间数字使用 `--island-clock-size`，字重仍用 `--island-text-weight`）。变动数字统一加 `font-variant-numeric: tabular-nums`；不在收起岛上另行加粗（如 `700`）、变细（如 `400/500`）或添加负 `letter-spacing`。
+
+All text rendered on the island (built-in features, native plugins and host-rendered third-party plugin panels) must inherit the user's selected font from Appearance → Text and **never hardcode `font-family`**. Use the island typography tokens in `src/styles/tokens.css`: `--island-font-family`, `--island-text-size`, `--island-text-weight`, `--island-text-line-height`, `--island-text-size-secondary`, `--island-text-weight-secondary` (centered clock time uses `--island-clock-size` with `--island-text-weight`). Always apply `font-variant-numeric: tabular-nums` to numeric readouts, and do not add decorative bold/thin weights or negative `letter-spacing` on the collapsed bar.
+
 ## 额度、会话与消息 / Quota, sessions and messages
 
 额度一律传**剩余**百分比，外内环含义需在 PR/插件说明中讲清。按量钱包没有可靠分母时显示余额，不捏造百分比；未知百分比为 null，空 balance 用 null。传真实重置时间，过期后更新而非等宿主抹去旧数据。当前 hover card 只支持 API 列出的内容，不能附加营销说明或完整账单。

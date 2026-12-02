@@ -21,7 +21,8 @@ test("installed fonts preserve legacy modes and safely fall back for missing gly
   assert.equal(custom.localFontFamily, "Microsoft YaHei");
   assert.deepEqual(localIslandFontStyle(custom), {
     "--font-ui": '"Microsoft YaHei", var(--font-system)',
-    fontFamily: "var(--font-ui)",
+    "--island-font-family": '"Microsoft YaHei", var(--font-system)',
+    fontFamily: "var(--island-font-family)",
   });
   const quoted = normalizeSettings({ fontFamily: "local", localFontFamily: 'Family", Something' });
   assert.equal(localIslandFontStyle(quoted)["--font-ui"], String.raw`"Family\", Something", var(--font-system)`);

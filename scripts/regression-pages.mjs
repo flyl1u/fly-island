@@ -37,6 +37,7 @@ export const PAGES = [
   "screenshot-text.html",
   "screenshot-translation.html",
   "island-tour.html?test=1&centeredClock=1&features=enabled",
+  "island-typography.html",
   "island-tour.html?test=1&battery=normal&batteryAuto=1",
   "island-tour.html?test=1&battery=normal&batterySamples=1",
   "island-tour.html?test=1&battery=normal&batteryDisplay=remaining&notch=1&font=120&lang=en&theme=light",

@@ -9,6 +9,7 @@
   min-height: 0;
   padding: 12px 0 14px;
   color: var(--text-1);
+  font-family: var(--island-font-family);
 }
 
 .off-work-countdown__card {
@@ -43,7 +44,7 @@
   margin: 0;
   color: var(--color-accent);
   font-size: calc(36px * var(--island-font-scale, 1));
-  font-weight: 600;
+  font-weight: var(--island-text-weight);
   letter-spacing: -0.02em;
   line-height: 42px;
   font-variant-numeric: tabular-nums;
@@ -79,8 +80,8 @@
 .off-work-countdown__value {
   flex: 0 0 auto;
   color: var(--text-1);
-  font-size: calc(13px * var(--island-font-scale, 1));
-  font-weight: 600;
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
   font-variant-numeric: tabular-nums;
   line-height: 18px;
 }
@@ -99,9 +100,12 @@
   gap: 4px;
   border: 0;
   background: transparent;
-  color: var(--text-1);
-  font-size: calc(12px * var(--island-font-scale, 1));
+  color: var(--task-text-color, var(--text-1));
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
+  line-height: var(--island-text-line-height);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   cursor: pointer;
   padding: 0;
 }

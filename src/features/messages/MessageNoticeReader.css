@@ -9,8 +9,7 @@
   height: 100%;
   padding: 10px 0;
   color: var(--color-fg-strong);
-  font-family: var(--font-ui);
-  -webkit-font-smoothing: antialiased;
+  font-family: var(--island-font-family);
   animation: messageNoticeEnter 320ms cubic-bezier(.2, .75, .25, 1) 120ms backwards;
 }
 
@@ -29,8 +28,8 @@
   min-width: 0;
   overflow: hidden;
   color: var(--color-fg-strong);
-  font-size: calc(13px * var(--island-font-scale, 1));
-  font-weight: 600;
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -69,8 +68,8 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  font-size: calc(13px * var(--island-font-scale, 1));
-  font-weight: 500;
+  font-size: var(--island-text-size);
+  font-weight: 400;
   line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -85,7 +84,7 @@
   mask-image: linear-gradient(180deg, #000 calc(100% - 14px), transparent);
 }
 
-.message-notice__status { margin: 4px 0 0; color: var(--text-2); font-size: 12px; white-space: normal; }
+.message-notice__status { margin: 4px 0 0; color: var(--text-2); font-size: var(--island-text-size-secondary); white-space: normal; }
 
 @keyframes messageNoticeEnter {
   from { opacity: 0; transform: translateY(3px); }

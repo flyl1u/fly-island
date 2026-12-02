@@ -4,6 +4,12 @@
   --font-system: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
   --font-ui: var(--font-system);
 
+  /* Island typography (baseline: collapsed todo text; pixel/local modes override on .stage). */
+  --island-font-family: var(--font-ui);
+  --island-text-weight: 600;
+  --island-text-line-height: 1.2;
+  --island-text-weight-secondary: 600;
+
   /* Todo notebook paper */
   --color-ink: #1f1b16;
   --color-ink-muted: rgba(31, 27, 22, 0.58);
@@ -45,6 +51,13 @@
   --space-lg: 10px;
   --space-xl: 12px;
   --space-2xl: 14px;
+}
+
+/* Declared on every scope that sets --island-font-scale, because custom properties resolve where declared. */
+:where(:root, .stage, [style*="--island-font-scale"]) {
+  --island-text-size: calc(13px * var(--island-font-scale, 1));
+  --island-text-size-secondary: calc(11px * var(--island-font-scale, 1));
+  --island-clock-size: clamp(10px, calc(16px * var(--island-font-scale, 1)), 17px);
 }
 
 :root,

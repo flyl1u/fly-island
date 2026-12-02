@@ -3,8 +3,8 @@
   flex: none;
   align-items: center;
   gap: 1.5px;
-  font-size: calc(11px * var(--island-font-scale, 1));
-  font-weight: 600;
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
@@ -24,8 +24,6 @@
 
 .battery-readout[data-style="badge"] {
   color: var(--battery-badge-ink);
-  font-family: var(--font-system);
-  font-weight: 700;
   --battery-outline: var(--battery-badge-rim);
   --battery-charge: var(--battery-badge-fill, var(--battery-badge-neutral));
   --battery-badge-surface: var(--battery-badge-state-track, var(--battery-badge-track));

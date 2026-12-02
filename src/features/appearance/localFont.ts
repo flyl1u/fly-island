@@ -11,8 +11,10 @@ export function normalizeLocalFontFamily(value: unknown): string {
 /** Quote the name as one CSS family and keep the usual fallback for missing fonts or glyphs. */
 export function localIslandFontStyle(settings: Pick<IslandSettings, "fontFamily" | "localFontFamily">) {
   if (settings.fontFamily !== "local" || !settings.localFontFamily) return undefined;
+  const family = `${JSON.stringify(settings.localFontFamily)}, var(--font-system)`;
   return {
-    "--font-ui": `${JSON.stringify(settings.localFontFamily)}, var(--font-system)`,
-    fontFamily: "var(--font-ui)",
+    "--font-ui": family,
+    "--island-font-family": family,
+    fontFamily: "var(--island-font-family)",
   } as CSSProperties;
 }
