@@ -250,6 +250,8 @@ export type IslandSettings = BatteryPreferences & {
   lyricsChinese: boolean;
   /** Fill word-timed lyrics as they are sung, in both island states. */
   lyricWordFill: boolean;
+  /** Scroll collapsed lyric lines that overflow the lyric slot. */
+  lyricMarquee: boolean;
   /** With online lyrics, also ask Apple Music for its own word-timed lyrics. */
   lyricsAppleMusic: boolean;
   /** The port of LX Music's local open-api, asked when that player is the media source. */

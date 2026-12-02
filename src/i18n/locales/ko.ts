@@ -1508,6 +1508,7 @@ const ko: Translations = {
     },
     lyrics: {
       wordFill: "단어별 가사 채우기",
+      marquee: "긴 가사 스크롤 표시",
       lxPort: "LX Music 로컬 API 포트",
       lxPortHint: "LX Music이 재생되면 자체 로컬 오픈 API가 표시되는 가사와 번역을 제공합니다. 온라인 조회도 없고 아무 것도 전송되지 않습니다. 포트는 LX Music의 설정 → Open API에 있습니다. 기본값은 23330입니다.",
       title: "가사",

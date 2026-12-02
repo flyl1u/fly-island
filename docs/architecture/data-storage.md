@@ -29,6 +29,7 @@ English: backups cover app storage and explicitly selected user-data files, impo
 | 设置、预设、各功能开关、语言 | WebView2 的 `localStorage` | 前端各 feature 的 `storage.ts` |
 | 音乐全局快捷键 | 同一 localStorage：`fly-island-music-shortcuts` 保存 `{ playPause, previous, next }`，默认均为空；主窗口启动和修改后同步到 Rust，注册结果仅在原生内存保存 | `features/media/storage.ts`、`useMusicShortcuts.ts`；原生 `media_control/hotkeys.rs` |
 | 折叠岛波形显示 | `fly-island-settings.musicWaveformPlayingOnly`，默认关闭，沿用跨窗口同步 | `features/appearance/storage.ts` |
+| 折叠岛歌词滚动 | `fly-island-settings.lyricMarquee`，默认关闭，缺失或非布尔值回退为 false，沿用跨窗口同步 | `features/media/lyrics/lyricsSettings.ts`、`features/appearance/storage.ts` |
 | 托盘图标可见性 | 同一 localStorage：`fly-island-tray-visible`，默认显示；主窗口启动时同步到 Rust，托盘菜单隐藏时由事件回写 | `windows/settings/storage.ts`、`windows/island/useTrayIntegration.ts`；原生 `tray.rs` |
 | 岛屿字体、字号、刘海基准尺寸、额度环筛选 | `fly-island-settings`。字体模式为 `fontFamily`，本机字体名称为 `localFontFamily`。其他字段见 [对外契约](contracts.md) | `features/appearance/` |
 | 笔记本电池读数样式 | `fly-island-settings.batteryReadoutStyle`，缺省为经典反色。沿用跨窗口同步，不新增文件或存储 key | `features/battery/preferences.ts`、`features/appearance/storage.ts` |

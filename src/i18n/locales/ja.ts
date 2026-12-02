@@ -1508,6 +1508,7 @@ const ja: Translations = {
     },
     lyrics: {
       wordFill: "単語ごとに歌詞を埋めていく",
+      marquee: "長い歌詞をスクロール表示",
       lxPort: "LX ミュージックのローカル API ポート",
       lxPortHint: "LX Music が再生されると、独自のローカル オープン API が表示される歌詞と翻訳を提供します。オンライン検索や何も送信されません。ポートは LX Music の [設定] → [API を開く] にあります。デフォルトは 23330 です。",
       title: "歌詞",

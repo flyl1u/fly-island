@@ -11,6 +11,39 @@
   white-space: nowrap;
 }
 
+.collapsed-lyric__track {
+  display: inline;
+}
+
+.collapsed-lyric--scrolling {
+  text-overflow: clip;
+}
+
+.collapsed-lyric--scrolling .collapsed-lyric__track {
+  display: inline-block;
+}
+
+.collapsed-lyric__track--scrolling {
+  animation: collapsed-lyric-scroll var(--lyric-scroll-duration, 0ms) linear var(--lyric-scroll-delay, 0ms) 1 both;
+}
+
+.collapsed-lyric__track--returning {
+  transform: translateX(var(--lyric-scroll-x, 0px));
+  animation: collapsed-lyric-return 360ms ease var(--lyric-end-hold, 1000ms) 1 both;
+}
+
+@keyframes collapsed-lyric-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--lyric-scroll-x, 0px)); }
+}
+
+@keyframes collapsed-lyric-return {
+  0% { transform: translateX(var(--lyric-scroll-x, 0px)); opacity: 1; }
+  45% { transform: translateX(var(--lyric-scroll-x, 0px)); opacity: 0; }
+  55% { transform: translateX(0); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
 .collapsed-lyric__word {
   color: transparent;
   background: linear-gradient(90deg, var(--text-1) 50%, color-mix(in srgb, var(--text-1) 38%, transparent) 50%) 100% 0 / 200% 100% no-repeat;
@@ -25,6 +58,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .collapsed-lyric__word { animation-timing-function: step-start; }
+  .collapsed-lyric--scrolling {
+    text-overflow: ellipsis;
+  }
+  .collapsed-lyric--scrolling .collapsed-lyric__track { display: inline; }
+  .collapsed-lyric__track--scrolling,
+  .collapsed-lyric__track--returning {
+    transform: none;
+    animation: none;
+  }
 }
 
 /* The song's cover beside it, when Appearance → Collapsed island asks for it. */

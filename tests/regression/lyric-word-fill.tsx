@@ -17,7 +17,11 @@ Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: !preview })
 const root = createRoot(document.getElementById("fixture")!);
 const results = document.getElementById("results")!;
 const passed: string[] = [];
-const lrc = "[00:01.00]<00:01.00>逐字<00:03.00><00:04.00>歌词填充<00:08.00>\n[00:09.00]普通歌词";
+const lrc = [
+  "[00:01.00]<00:01.00>逐字<00:03.00><00:04.00>歌词填充<00:08.00>",
+  "[00:09.00]普通歌词",
+  "[00:14.00]<00:14.00>这是一句非常非常长的逐字填色歌词，用来验证在窄小岛上同时开启逐字填充与超长滚动时互不干扰<00:22.00>",
+].join("\n");
 const queries: Array<Record<string, unknown>> = [];
 mockIPC((command, payload) => {
   if (command !== "get_lyrics") return null;
@@ -28,10 +32,10 @@ mockIPC((command, payload) => {
 const base: MediaState = { ...DEFAULT_MEDIA_STATE, title: "逐字测试", artist: "歌手", available: true,
   sourceApp: "QQMusic.exe", trackId: "QQ-97773", playbackStatus: "paused", positionMs: 2000, durationMs: 60_000, updatedAt: Date.now() };
 
-async function render(state: Partial<MediaState> = {}, active = true, fill = true, offset = 0) {
+async function render(state: Partial<MediaState> = {}, active = true, fill = true, offset = 0, marquee = false) {
   await act(async () => {
     root.render(<StrictMode><CollapsedLyric active={active} mediaState={{ ...base, ...state }}
-      lyricsSettings={{ lyricsFolder: "", lyricsOnline: true, lyricsChinese: true, lyricsOffsetMs: offset, lyricWordFill: fill }} /></StrictMode>);
+      lyricsSettings={{ lyricsFolder: "", lyricsOnline: true, lyricsChinese: true, lyricsOffsetMs: offset, lyricWordFill: fill, lyricMarquee: marquee }} /></StrictMode>);
   });
 }
 const words = () => [...document.querySelectorAll<HTMLElement>(".collapsed-lyric__word")];
@@ -92,6 +96,62 @@ if (preview) {
   check(toggle?.checked === false, "音乐设置复用现有开关行，默认关闭");
   await act(async () => toggle?.click());
   check(saved.lyricWordFill === true, "设置开关传回明确开启值");
+  const marqueeRow = [...document.querySelectorAll<HTMLElement>(".settings-row")].find((r) => r.querySelector("label")?.textContent === "歌词过长时滚动显示");
+  const marqueeToggle = marqueeRow?.querySelector<HTMLInputElement>("[role='switch']");
+  check(marqueeToggle?.checked === false && marqueeRow?.previousElementSibling === row, "超长歌词滚动开关紧邻逐字填充，默认关闭");
+  await act(async () => marqueeToggle?.click());
+  check(saved.lyricMarquee === true, "切换超长歌词滚动开关传回开启值");
+
+  // Collapsed lyric marquee: off keeps ellipsis, on scrolls only overflowing lines, pauses cleanly, and coexists with word fill.
+  const fixture = document.getElementById("fixture")!;
+  const track = () => document.querySelector<HTMLElement>(".collapsed-lyric__track")!;
+  await render({ positionMs: 14_500, playbackStatus: "playing", updatedAt: Date.now() }, true, false, 0, false); await tick();
+  check(!text().classList.contains("collapsed-lyric--scrolling") && getComputedStyle(text()).textOverflow === "ellipsis",
+    "关闭滚动开关时，超长歌词保持省略截断不滚动");
+  await render({ positionMs: 14_500, playbackStatus: "playing", updatedAt: Date.now() }, true, true, 0, true); await tick();
+  const longWord = words()[0];
+  check(text().classList.contains("collapsed-lyric--scrolling") && track().classList.contains("collapsed-lyric__track--scrolling"),
+    "开启滚动开关后，超长行带滚动类名与动画");
+  check(Number.parseFloat(track().style.getPropertyValue("--lyric-scroll-x")) < -50 && Number.parseFloat(track().style.getPropertyValue("--lyric-scroll-duration")) > 0,
+    "超长行写入负向滚动距离与正向动画时长");
+  check(getComputedStyle(text()).maskImage === "none" && (reduced ? getComputedStyle(track()).animationName === "none"
+    : getComputedStyle(track()).animationName === "collapsed-lyric-scroll"),
+  "正常模式下超长行启用平移动画、两端不加渐隐，减少动态效果时不滚动");
+  await act(async () => { longWord.dispatchEvent(new AnimationEvent("animationend", { animationName: "collapsed-lyric-word-fill", bubbles: true })); });
+  check(track().classList.contains("collapsed-lyric__track--scrolling") && words()[0] === longWord,
+    "逐字填色动画结束事件不会打断或重置滚动与逐字节点");
+  await render({ positionMs: 14_500, playbackStatus: "paused", updatedAt: Date.now() }, true, true, 0, true); await tick();
+  check(text().classList.contains("collapsed-lyric--paused") && track().style.animationPlayState === "paused",
+    "暂停播放时同步暂停滚动");
+  await render({ positionMs: 9500, playbackStatus: "playing", updatedAt: Date.now() }, true, false, 0, true); await tick();
+  check(!text().classList.contains("collapsed-lyric--scrolling"), "短歌词行保持静止，不加滚动类名");
+  // Narrowing the island or scaling font triggers ResizeObserver re-measurement.
+  fixture.style.width = "36px";
+  await tick();
+  check(text().classList.contains("collapsed-lyric--scrolling"), "岛屿变窄后重新测量，原本放得下的短行开始滚动");
+  fixture.style.width = "56px";
+  await tick();
+  check(!text().classList.contains("collapsed-lyric--scrolling"), "岛屿变宽恢复后停止滚动");
+  fixture.style.setProperty("--island-font-scale", "1.2");
+  await tick();
+  check(text().classList.contains("collapsed-lyric--scrolling"), "字号放大导致溢出后重新测量并开始滚动");
+  fixture.style.removeProperty("--island-font-scale");
+  fixture.style.width = "260px";
+  await tick();
+  check(!text().classList.contains("collapsed-lyric--scrolling"), "恢复默认字号与宽度后停止滚动");
+  // Untimed fallback (long title · artist) scrolls once and rests on its tail: no repeat.
+  await act(async () => {
+    root.render(<StrictMode><CollapsedLyric active lines={null}
+      mediaState={{ ...base, title: "这是一首没有同步歌词的超长曲目名称用于验证兜底标题滚动一次后停在开头", artist: "超长演奏乐团", playbackStatus: "playing", updatedAt: Date.now() }}
+      lyricsSettings={{ lyricsFolder: "", lyricsOnline: false, lyricsOffsetMs: 0, lyricMarquee: true }} /></StrictMode>);
+  });
+  await tick();
+  check(text().classList.contains("collapsed-lyric--scrolling") && track().classList.contains("collapsed-lyric__track--scrolling"),
+    "无时间信息的超长歌名兜底文字开启滚动");
+  await act(async () => { track().dispatchEvent(new AnimationEvent("animationend", { animationName: "collapsed-lyric-scroll", bubbles: true })); });
+  check(track().classList.contains("collapsed-lyric__track--scrolling") && !track().classList.contains("collapsed-lyric__track--returning"),
+    "兜底文字滚到行尾后停在行尾，不回到开头重复滚动");
+
   results.dataset.result = "passed"; results.textContent = passed.join("\n");
 } catch (error) {
   results.dataset.result = "failed"; results.textContent = `${passed.join("\n")}\nFAIL ${String(error)}`;

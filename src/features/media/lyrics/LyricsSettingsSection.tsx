@@ -41,6 +41,11 @@ export function LyricsSettingsSection({
           checked={settings.lyricWordFill}
           onChange={(lyricWordFill) => onSettingsChange({ ...settings, lyricWordFill })}
         />
+        <SettingsToggleRow
+          title={text.marquee}
+          checked={settings.lyricMarquee}
+          onChange={(lyricMarquee) => onSettingsChange({ ...settings, lyricMarquee })}
+        />
         <SettingsNumberRow
           title={text.lxPort}
           description={text.lxPortHint}
