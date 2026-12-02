@@ -42,9 +42,9 @@ OCR 坐标用于阅读顺序和原图定位，识别和翻译结果按普通流�
 
 ## 接入点
 
-- `src/main.tsx`：`screenshot`、`pinned-image`、`screenshot-ocr`、`screenshot-translation`、`screenshot-document` 和 `screenshot-scroll` 窗口入口。
-- `src/features/screenshot/`：类型化 IPC、标注算法、显示器坐标换算和有界翻译队列。
-- `src/windows/screenshot/`、`pinned-image/`、`screenshot-translation/`：三个窗口的组合和交互。
+- `src/main.tsx`：`screenshot`、`pinned-image`、`screenshot-ocr`、`screenshot-document` 和 `screenshot-scroll` 窗口入口。
+- `src/features/screenshot/`：类型化 IPC、标注算法、显示器坐标换算、统一 OCR 拼接规则、原位翻译渲染和有界翻译队列。
+- `src/windows/screenshot/`、`pinned-image/`、`screenshot-ocr/`：截图覆盖层、贴图与提取文字窗口的组合和交互。
 - `src/features/translation/index.ts`：向结果窗口公开既有翻译服务和设置读取。
 - `src-tauri/src/lib.rs`：命令模块、截图初始化、保存对话框插件、贴图销毁清理。
 - `src-tauri/src/screenshot/` 与 `win32/`：全分辨率抓屏、OCR、快捷键、窗口管理及原生菜单。

@@ -1,3 +1,5 @@
+import { joinOcrFragments } from "./ocrText.ts";
+
 /** Geometry is used for reading order and source highlights, never for text positioning. */
 export type OcrDocumentLine = { text: string; x: number; y: number; width: number; height: number };
 export type DocumentLine = OcrDocumentLine & { id: number };
@@ -31,7 +33,7 @@ export function naturalTextLines(lines: OcrDocumentLine[]): OcrDocumentLine[] {
   });
   return documentRows(valid).map((row) => {
     const x = Math.min(...row.map((line) => line.x)), y = Math.min(...row.map((line) => line.y));
-    return { text: row.map((line) => line.text).join(" "), x, y,
+    return { text: joinOcrFragments(row.map((line) => line.text)), x, y,
       width: Math.max(...row.map((line) => line.x + line.width)) - x,
       height: Math.max(...row.map((line) => line.y + line.height)) - y };
   });

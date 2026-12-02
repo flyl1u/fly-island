@@ -24,6 +24,7 @@ import { overlayWindows } from "../../features/screenshot/geometry";
 import { waitForScreenshotViewport } from "../../features/screenshot/displayMetrics";
 import { drawAnnotation, measureHeight, measureText, type Point } from "../../features/screenshot/annotations";
 import type { Editing } from "./useScreenshotEditor";
+import { useInlineTranslation } from "./useInlineTranslation";
 import { loadScreenshotSettings } from "../../features/screenshot/storage";
 
 /** 系统字体列表取不到时的兜底。 */
@@ -37,6 +38,8 @@ type CaptureOptions = {
   editing: Editing | null;
   /** 标注层画布，导出时叠在底图上。 */
   canvasRef: RefObject<HTMLCanvasElement | null>;
+  /** 原位译文层画布，位于底图与标注层之间。 */
+  translationCanvasRef: RefObject<HTMLCanvasElement | null>;
   /** 底图画布：OCR 与导出都从这里裁。 */
   backdropRef: RefObject<HTMLCanvasElement | null>;
   /** 冻结帧像素：放大镜取色用，会话结束时释放。 */
@@ -57,6 +60,7 @@ export function useScreenshotCapture({
   rect,
   editing,
   canvasRef,
+  translationCanvasRef,
   backdropRef,
   frameRef,
   windowRects,
@@ -70,8 +74,9 @@ export function useScreenshotCapture({
   const [scaleY, setScaleY] = useState(1);
   const [fonts, setFonts] = useState<string[]>(FALLBACK_FONTS);
   const [failure, setFailure] = useState<string | null>(null);
-  const [ocrText, setOcrText] = useState<string | null>(null);
   const [ocrBusy, setOcrBusy] = useState(false);
+  const translation = useInlineTranslation({ rect, scale, scaleY, backdropRef, translationCanvasRef, setFailure });
+  const resetTranslation = translation.reset;
   const busy = useRef<number | null>(null);
   const latest = useRef(0);
   const monitor = useRef<Point | null>(null);
@@ -114,9 +119,9 @@ export function useScreenshotCapture({
       flushSync(() => {
         setScale(ratio);
         setScaleY(ratioY);
-        setOcrText(null);
         setOcrBusy(false);
         setFailure(null);
+        resetTranslation();
         onArm({ x: (payload.cursor[0] - payload.x) / ratio, y: (payload.cursor[1] - payload.y) / ratioY }, payload.id);
       });
       await activateScreenshot(payload.id);
@@ -132,7 +137,7 @@ export function useScreenshotCapture({
       await failScreenshot(payload.id, t.screenshot.captureStartFailed, String(error))
         .catch(() => dismissScreenshot(payload.id).catch(() => {}));
     }
-  }, [backdropRef, frameRef, onArm, windowRects, t]);
+  }, [backdropRef, frameRef, onArm, resetTranslation, windowRects, t]);
 
   useEffect(() => {
     let dispose: (() => void) | undefined;
@@ -176,6 +181,9 @@ export function useScreenshotCapture({
     const context = output.getContext("2d");
     if (!context) return null;
     context.drawImage(backdrop, Math.round(rect.x * scale), Math.round(rect.y * scaleY), width, height, 0, 0, width, height);
+    if (translation.active && translationCanvasRef.current) {
+      context.drawImage(translationCanvasRef.current, 0, 0, width, height);
+    }
     context.drawImage(annotation, 0, 0);
     if (editing?.value.trim()) {
       const text = editing.value.trim();
@@ -187,7 +195,7 @@ export function useScreenshotCapture({
       context.restore();
     }
     return output.toDataURL("image/png").split(",")[1] ?? null;
-  }, [backdropRef, canvasRef, rect, editing, scale, scaleY]);
+  }, [backdropRef, canvasRef, translationCanvasRef, translation.active, rect, editing, scale, scaleY]);
 
   const copy = useCallback(async () => {
     const id = latest.current;
@@ -241,7 +249,7 @@ export function useScreenshotCapture({
     if (!png || ocrBusy) return;
     setOcrBusy(true);
     try {
-      await pinScreenshotPng(png, undefined, false, true);
+      await pinScreenshotPng(png, undefined, true);
       onClose(id);
     } catch (error) {
       if (latest.current === id) setFailure(t.screenshot.ocrFailed(String(error)));
@@ -250,21 +258,8 @@ export function useScreenshotCapture({
     }
   }, [cropRaw, ocrBusy, onClose, t]);
 
-  /** 翻译结果在独立图文窗口显示，复用 Fly Island 的服务设置。 */
-  const translateInline = useCallback(async () => {
-    const id = latest.current;
-    const png = cropRaw();
-    if (!png || busy.current === id) return;
-    busy.current = id;
-    try {
-      await pinScreenshotPng(png, rect ?? undefined, true);
-      onClose(id);
-    } catch (error) {
-      if (latest.current === id) setFailure(t.screenshot.translateFailed(String(error)));
-    } finally {
-      if (busy.current === id) busy.current = null;
-    }
-  }, [cropRaw, onClose, rect, t]);
+  /** 原位翻译：直接画在选区译文层上，再点切回原图。 */
+  const translateInline = translation.toggle;
 
   const recognizeAndCopy = useCallback(async () => {
     const id = latest.current;
@@ -290,5 +285,9 @@ export function useScreenshotCapture({
       Math.round((selection.y + selection.height) * scaleY) - top,
     ];
   };
-  return { scale, scaleY, physicalRect, fonts, failure, setFailure, ocrText, setOcrText, ocrBusy, copy, save, pin, recognize, translateInline, recognizeAndCopy, close: () => onClose() };
+  return {
+    scale, scaleY, physicalRect, fonts, failure, setFailure, ocrBusy,
+    translationActive: translation.active, translationBusy: translation.busy, resetTranslation,
+    copy, save, pin, recognize, translateInline, recognizeAndCopy, close: () => onClose(),
+  };
 }

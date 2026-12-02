@@ -32,12 +32,14 @@ export function ScreenshotWindow() {
   const editor = useScreenshotEditor();
   const gestures = useScreenshotGestures(editor);
   const backdropRef = useRef<HTMLCanvasElement | null>(null);
+  const translationCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef<RawFrame | null>(null);
   const probe = useRef<ColorProbe>({ text: "" });
   const windowRects = useRef<ScreenRect[]>([]);
   const failureRef = useRef<HTMLParagraphElement>(null);
   const resetScroll = useRef<() => void>(() => {});
+  const resetTranslation = useRef<() => void>(() => {});
 
   const [savePng, setSavePng] = useState<string | null>(null);
   const [monitor, setMonitor] = useState<Monitor | null>(null);
@@ -50,6 +52,7 @@ export function ScreenshotWindow() {
     // 先清掉选区和标注：没有整屏遮罩后，剩下的冻结画面和真实桌面一样，隐藏前不会闪。
     resetEditor();
     resetScroll.current();
+    resetTranslation.current();
     setSavePng(null);
     const frame = frameRef.current;
     void dismissScreenshot(id).catch(() => {})
@@ -76,6 +79,7 @@ export function ScreenshotWindow() {
     rect: editor.rect,
     editing: editor.editing,
     canvasRef,
+    translationCanvasRef,
     backdropRef,
     frameRef,
     windowRects,
@@ -84,6 +88,7 @@ export function ScreenshotWindow() {
     onSaveRequest: setSavePng,
     onPinError: handlePinError,
   });
+  resetTranslation.current = capture.resetTranslation;
 
   const { rect, items, draft, editing, hoverIndex } = editor;
   const workArea = useMemo(() => monitorWorkArea(monitor, capture.scale, capture.scaleY), [monitor, capture.scale, capture.scaleY]);
@@ -223,6 +228,11 @@ export function ScreenshotWindow() {
 
       {rect && !scroll.capturing ? (
         <>
+          <canvas
+            ref={translationCanvasRef}
+            className="screenshot-translation-canvas"
+            style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+          />
           <canvas
             ref={canvasRef}
             className="screenshot-canvas"

@@ -113,7 +113,7 @@ pub(crate) fn recognize_lines(png: &[u8], dir: &Path) -> Result<Vec<Line>, Strin
     let mut lines = Vec::new();
     for quad in boxes {
         if let Ok(text) = recognize_box(&engine, &image, quad) {
-            let text = text.trim().to_string();
+            let text = super::ocr::normalize_ocr_line(&text);
             if text.is_empty() {
                 continue;
             }
@@ -131,12 +131,32 @@ pub(crate) fn recognize_lines(png: &[u8], dir: &Path) -> Result<Vec<Line>, Strin
     Ok(lines)
 }
 
-/// 拼接所有行文字。
+/// 拼接所有行文字：按视觉行归组并用统一规则合并同行的片段。
 pub(crate) fn recognize_text(png: &[u8], dir: &Path) -> Result<String, String> {
-    let lines = recognize_lines(png, dir)?;
-    Ok(lines
+    let mut lines = recognize_lines(png, dir)?;
+    lines.sort_by_key(|line| (line.y, line.x));
+    let mut rows: Vec<Vec<Line>> = Vec::new();
+    for line in lines {
+        let same_row = rows.last().and_then(|row| row.first()).is_some_and(|first| {
+            let limit = (first.height.min(line.height).max(1) as f32) * 0.4;
+            (first.y - line.y).abs() as f32 <= limit
+        });
+        if same_row {
+            if let Some(row) = rows.last_mut() {
+                row.push(line);
+            }
+        } else {
+            rows.push(vec![line]);
+        }
+    }
+    Ok(rows
         .into_iter()
-        .map(|line| line.text)
+        .map(|mut row| {
+            row.sort_by_key(|line| line.x);
+            let parts: Vec<&str> = row.iter().map(|line| line.text.as_str()).collect();
+            super::ocr::join_ocr_fragments(&parts)
+        })
+        .filter(|line| !line.is_empty())
         .collect::<Vec<_>>()
         .join("\n"))
 }

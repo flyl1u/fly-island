@@ -68,7 +68,7 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 ## 其他文档
 
-截图插件的 `features/screenshot/` 提供标注算法、类型化 IPC、坐标换算、有界翻译队列及 OCR 自然行模型；`windows/screenshot/` 组合覆盖层并提供自适应文字行，`windows/pinned-image/` 组合桌面贴图，`windows/screenshot-translation/` 提供原图与逐段原文/译文对照，`windows/screenshot-ocr/` 提供原图与可编辑顺序文字的独立窗口。文字行根据内容和可用宽度增长，不按图像坐标定位文字。Rust 的 `screenshot/` 持有抓屏、OCR、快捷键与窗口生命周期，Windows API 仍位于 `win32/`。翻译通过 `features/translation/index.ts` 复用现有设置和请求，没有平行服务。见 [截图插件](../plugins/screenshot.md)。
+截图插件的 `features/screenshot/` 提供标注算法、类型化 IPC、坐标换算、统一 OCR 拼接规则、原位翻译配色与排版、有界翻译队列及 OCR 自然行模型；`windows/screenshot/` 组合覆盖层（含选区内原位译文层）并提供自适应文字行，`windows/pinned-image/` 组合桌面贴图，`windows/screenshot-ocr/` 提供对标微信的浅色提取文字结果窗口（左侧原图按比例完整显示与行悬停高亮，右侧 280px 可编辑纯文本与单项复制）。Rust 的 `screenshot/` 持有抓屏、OCR、快捷键与窗口生命周期，Windows API 仍位于 `win32/`。翻译通过 `features/translation/index.ts` 复用现有设置和请求，没有平行服务。见 [截图插件](../plugins/screenshot.md)。
 
 截图以 `native/screenshot` 安装状态独立门控，插件卡片打开 `ScreenshotPluginSettings`；`useIslandScreenshot` 将安装开关和快捷键偏好同步到 Rust `screenshot/runtime.rs`，关闭和卸载保留偏好。截图相关窗口前端通过动态导入按需加载；启用后预建并常驻隐藏的截图覆盖层（首次创建使用就绪握手），快捷键线程先用 GDI 冻结屏幕（`screenshot/frame.rs`）再显示覆盖层。OCR 模型空闲后释放，未安装不预建窗口。`screenshot_capabilities` 与 `screenshot_start_task` 为长截图/录屏预留能力版本和统一入口，未实现时明确不可用。见 [资源与扩展规划](../plugins/screenshot-roadmap.md)。
 

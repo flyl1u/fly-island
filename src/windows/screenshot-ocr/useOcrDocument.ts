@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { copyScreenshotText, destroyPinnedImage, pinnedImageSrc, pinOcrLines, revealPinnedImage } from "../../features/screenshot/api";
@@ -14,11 +14,14 @@ export function useOcrDocument() {
   const [copied, setCopied] = useState(false);
   const job = useRef<Promise<OcrDocumentLine[]> | null>(null);
   const revealed = useRef(false);
-  const reveal = () => {
+  const copiedTimer = useRef<number | null>(null);
+
+  const reveal = useCallback(() => {
     if (revealed.current) return;
     revealed.current = true;
     void revealPinnedImage(label).catch((cause) => setError(String(cause)));
-  };
+  }, [label]);
+
   useEffect(() => {
     let alive = true;
     void pinnedImageSrc(label).then((path) => { if (alive) setSrc(convertFileSrc(path)); })
@@ -30,19 +33,34 @@ export function useOcrDocument() {
     const timer = window.setTimeout(() => {
       if (!revealed.current) { revealed.current = true; void revealPinnedImage(label).catch(() => {}); }
     }, 1500);
-    return () => { alive = false; window.clearTimeout(timer); };
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
+    };
   }, [label]);
-  const lines = documentLines(rows, natural.width, natural.height);
-  const edit = (id: number, text: string) => {
-    setRows((list) => list.map((line, index) => index === id ? { ...line, text } : line));
-    setCopied(false);
-  };
-  const copy = async () => {
+
+  const lines = useMemo(
+    () => documentLines(rows, natural.width, natural.height),
+    [rows, natural.width, natural.height],
+  );
+
+  const copy = useCallback(async (text?: string) => {
+    const content = text ?? documentPlainText(lines);
+    if (!content) return;
     try {
-      await copyScreenshotText(documentPlainText(lines));
+      await copyScreenshotText(content);
       setCopied(true);
-    } catch (cause) { setError(String(cause)); }
-  };
-  const close = () => void destroyPinnedImage(label).catch((cause) => setError(String(cause)));
-  return { src, lines, natural, setNatural, busy, error, copied, edit, copy, close, reveal, setError };
+      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
+      copiedTimer.current = window.setTimeout(() => setCopied(false), 1800);
+    } catch (cause) {
+      setError(String(cause));
+    }
+  }, [lines]);
+
+  const close = useCallback(() => {
+    void destroyPinnedImage(label).catch((cause) => setError(String(cause)));
+  }, [label]);
+
+  return { src, rows, lines, natural, setNatural, busy, error, copied, copy, close, reveal, setError };
 }

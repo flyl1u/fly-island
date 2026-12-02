@@ -134,28 +134,20 @@
 .screenshot-color-active { outline: 2px solid var(--screenshot-accent); outline-offset: 1px; }
 .screenshot-toolbar-shell .screenshot-color:focus-visible { outline-offset: 1px; }
 
-.screenshot-ocr-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: min(340px, calc(100vw - 16px));
-  max-height: var(--ocr-space, none);
-  padding: 6px;
-  overflow: auto;
-}
-[data-floating] .screenshot-ocr-panel { position: absolute; left: var(--ocr-left); top: calc(100% + var(--ocr-gap)); }
-[data-ocr-side="above"] .screenshot-ocr-panel { top: auto; bottom: calc(100% + var(--ocr-gap)); }
-.screenshot-ocr-text {
+.screenshot-tool-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgb(7 193 96 / 22%);
+  border-top-color: currentColor;
+  border-radius: 50%;
   box-sizing: border-box;
-  width: 100%;
-  height: 108px;
-  padding: 6px 8px;
-  border: 1px solid var(--screenshot-toolbar-divider);
-  border-radius: 6px;
-  background: #fff;
-  color: #191919;
-  font-size: 12px;
-  line-height: 1.5;
-  resize: vertical;
+  animation: screenshot-tool-spin 0.75s linear infinite;
 }
-.screenshot-ocr-actions { display: flex; gap: 4px; justify-content: flex-end; }
+
+@keyframes screenshot-tool-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screenshot-tool-spinner { animation: none; }
+}

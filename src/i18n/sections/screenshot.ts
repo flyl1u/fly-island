@@ -5,7 +5,7 @@ export type ScreenshotText = {
   captureStartFailed: string;
   scroll: ScrollText;
   plugin: ScreenshotPluginText;
-  plainLinesHint: string; bilingualResult: string; copyBilingual: string;
+  plainLinesHint: string; copyBilingual: string;
   resultLayout: string; readableLayout: string; sourceLayout: string; readingFontSize: string; readableHint: string;
   ocrTitle: string; ocrResult: string; editableResult: string; showOriginal: string; keepLayout: string; copyLayout: string;
   ocrLine: string; ocrLoading: string; ocrReady: string; ocrLayoutHint: string; imageLoadFailed: string;
@@ -19,13 +19,7 @@ export type ScreenshotText = {
   resizeShapeHint: string;
 
   pinFailed: string;
-  translationTitle: string;
-  resultView: string;
-  textAndImage: string;
-  imageOnly: string;
-  textOnly: string;
   originalImage: string;
-  translatedImage: string;
   lockAspect: string;
   resetSize: string;
   originalSize: string;
@@ -119,7 +113,7 @@ export const zhCN: ScreenshotText = {
   captureStartFailed: "本次截图未能启动，已取消。请关闭提示后重试。",
   scroll: scrollZh,
   plugin: pluginZh,
-  plainLinesHint: "按行显示，长句自动换行", bilingualResult: "原文 / 译文对照", copyBilingual: "复制对照",
+  plainLinesHint: "按行显示，长句自动换行", copyBilingual: "复制对照",
   resultLayout: "文字排版", readableLayout: "阅读排版", sourceLayout: "原图排版", readingFontSize: "阅读字号", readableHint: "正常字号，可编辑；文字不会随原图缩小",
   ocrTitle: "识别文字 · 图文对照", ocrResult: "识别结果", editableResult: "可编辑", showOriginal: "显示原图", keepLayout: "还原排版", copyLayout: "复制排版",
   ocrLine: "文字行", ocrLoading: "正在识别文字…", ocrReady: "识别完成", ocrLayoutHint: "按原图位置和行高排版，Ctrl + 滚轮同步缩放", imageLoadFailed: "原图加载失败",
@@ -133,13 +127,7 @@ export const zhCN: ScreenshotText = {
   resizeShapeHint: "拖动控制点调整大小",
 
   pinFailed: "贴图失败",
-  translationTitle: "截图翻译",
-  resultView: "结果显示方式",
-  textAndImage: "原图与中英对照",
-  imageOnly: "仅原图",
-  textOnly: "仅中英对照",
   originalImage: "原图",
-  translatedImage: "译图",
   lockAspect: "锁定宽高比",
   resetSize: "恢复原始大小",
   originalSize: "原始大小",
@@ -179,7 +167,7 @@ export const zhCN: ScreenshotText = {
   recognize: "识别文字 · 图文对照",
   extractText: "提取文字",
   translate: "翻译",
-  translateHint: "截图翻译 (Ctrl+Q)：图文对照，切换原图与译图",
+  translateHint: "翻译 (Ctrl+Q)：在原图上替换译文，再按切回原图",
   undo: "撤销",
   undoHint: "撤销 (Ctrl+Z)",
   pin: "桌面贴图",
@@ -195,7 +183,7 @@ export const zhCN: ScreenshotText = {
   complete: "完成",
   cancel: "取消",
   cancelHint: "取消 (Esc)",
-  copyOcr: "复制识别结果",
+  copyOcr: "复制",
   close: "关闭",
   rotate: "拖动旋转",
   ocrFailed: (message) => `识别失败：${message}`,
@@ -228,7 +216,7 @@ export const en: ScreenshotText = {
   captureStartFailed: "This capture could not start and has been cancelled. Close this message and try again.",
   scroll: scrollEn,
   plugin: pluginEn,
-  plainLinesHint: "Line by line, with automatic wrapping", bilingualResult: "Original / Translation", copyBilingual: "Copy bilingual text",
+  plainLinesHint: "Line by line, with automatic wrapping", copyBilingual: "Copy bilingual text",
   resultLayout: "Text layout", readableLayout: "Reading layout", sourceLayout: "Original layout", readingFontSize: "Reading font size", readableHint: "Readable, editable text; image zoom does not shrink text",
   ocrTitle: "Recognize text · Image comparison", ocrResult: "Recognized text", editableResult: "Editable", showOriginal: "Show original", keepLayout: "Preserve layout", copyLayout: "Copy formatting",
   ocrLine: "Text line", ocrLoading: "Recognizing text…", ocrReady: "Recognition complete", ocrLayoutHint: "Positions and line heights follow the image. Ctrl + wheel zooms both panels.", imageLoadFailed: "Unable to load the original image",
@@ -242,13 +230,7 @@ export const en: ScreenshotText = {
   resizeShapeHint: "Drag handle to resize",
 
   pinFailed: "Unable to pin image",
-  translationTitle: "Screenshot translation",
-  resultView: "Result view",
-  textAndImage: "Original and bilingual text",
-  imageOnly: "Original only",
-  textOnly: "Bilingual text only",
   originalImage: "Original",
-  translatedImage: "Translation",
   lockAspect: "Lock aspect ratio",
   resetSize: "Reset size",
   originalSize: "Original size",
@@ -288,7 +270,7 @@ export const en: ScreenshotText = {
   recognize: "Recognize text · Compare with image",
   extractText: "Extract text",
   translate: "Translate",
-  translateHint: "Screenshot translation (Ctrl+Q): compare text, original and translated image",
+  translateHint: "Translate (Ctrl+Q): replace text in place, press again for original",
   undo: "Undo",
   undoHint: "Undo (Ctrl+Z)",
   pin: "Pin to desktop",
@@ -304,7 +286,7 @@ export const en: ScreenshotText = {
   complete: "Done",
   cancel: "Cancel",
   cancelHint: "Cancel (Esc)",
-  copyOcr: "Copy recognized text",
+  copyOcr: "Copy",
   close: "Close",
   rotate: "Drag to rotate",
   ocrFailed: (message) => `Text recognition failed: ${message}`,

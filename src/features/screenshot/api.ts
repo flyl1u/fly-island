@@ -78,9 +78,9 @@ export async function saveScreenshotPngTo(pngBase64: string, path: string, quali
   return invoke<string>("screenshot_save_png_to", { pngBase64, path, quality });
 }
 
-/** 把截图钉到桌面，返回贴图窗口 label。origin 是框选区在屏幕上的逻辑坐标（CSS 像素）。 */
-export async function pinScreenshotPng(pngBase64: string, origin?: { x: number; y: number }, translation = false, recognition = false): Promise<string> {
-  return invoke<string>("screenshot_pin_image", { pngBase64, translation, recognition, origin: origin ? { x: origin.x, y: origin.y } : null });
+/** 把截图钉到桌面（或打开提取文字结果窗口），返回窗口 label。origin 是框选区在屏幕上的逻辑坐标（CSS 像素）。 */
+export async function pinScreenshotPng(pngBase64: string, origin?: { x: number; y: number }, recognition = false): Promise<string> {
+  return invoke<string>("screenshot_pin_image", { pngBase64, recognition, origin: origin ? { x: origin.x, y: origin.y } : null });
 }
 
 /** Rich text is escaped and formatted by the OCR document model before copying. */
@@ -186,8 +186,4 @@ export async function dismissScreenshot(id?: number): Promise<void> {
 
 export async function failScreenshot(id: number, title: string, message: string): Promise<void> {
   await invoke("screenshot_failed", { id, title, message });
-}
-/** Open an image/text comparison using the current pinned image. */
-export function translatePinnedImage(): Promise<string> {
-  return invoke<string>("screenshot_pin_translate");
 }

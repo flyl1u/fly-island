@@ -70,33 +70,75 @@ pub(crate) fn recognize(png: &[u8]) -> Result<String, String> {
         }
     }
 
-    Ok(cleanup(&best))
+    Ok(normalize_ocr_text(&best))
 }
 
-/// 去掉汉字之间被引擎插进来的空格；英文单词之间的空格要保留。
-fn cleanup(text: &str) -> String {
-    let characters: Vec<char> = text.chars().collect();
+/// 汉字（含扩展/兼容区）、全角/中文标点、日文假名、韩文：两侧不留空格。
+fn is_cjk_no_space(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x1100..=0x11FF   // Hangul Jamo
+        | 0x2E80..=0x2FDF // CJK Radicals Supplement & Kangxi Radicals
+        | 0x3001..=0x303F // CJK Symbols and Punctuation (excluding U+3000 space)
+        | 0x3040..=0x309F // Hiragana
+        | 0x30A0..=0x30FF // Katakana
+        | 0x3100..=0x312F // Bopomofo
+        | 0x3130..=0x318F // Hangul Compatibility Jamo
+        | 0x31A0..=0x31FF // Bopomofo Extended, CJK Strokes, Katakana Phonetic Ext
+        | 0x3400..=0x4DBF // CJK Unified Ideographs Extension A
+        | 0x4E00..=0x9FFF // CJK Unified Ideographs
+        | 0xA960..=0xA97F // Hangul Jamo Extended-A
+        | 0xAC00..=0xD7FF // Hangul Syllables & Jamo Extended-B
+        | 0xF900..=0xFAFF // CJK Compatibility Ideographs
+        | 0xFE10..=0xFE1F // Vertical Forms
+        | 0xFE30..=0xFE6F // CJK Compatibility Forms & Small Form Variants
+        | 0xFF01..=0xFF9F // Fullwidth ASCII/punctuation & Halfwidth CJK/Katakana
+        | 0xFFE0..=0xFFEE // Fullwidth symbol variants
+        | 0x20000..=0x323AF // CJK Extensions B-I & Compatibility Supplement
+    )
+}
+
+/// 统一的单行 OCR 空格清理：CJK/假名/韩文/全角标点相邻处去空格，其余空白折叠为单个空格。
+pub(crate) fn normalize_ocr_line(text: &str) -> String {
     let mut output = String::with_capacity(text.len());
-    for (index, character) in characters.iter().enumerate() {
-        if *character != ' ' && *character != '\u{3000}' {
-            output.push(*character);
+    let mut prev: Option<char> = None;
+    let mut pending_space = false;
+    for ch in text.chars() {
+        if ch.is_whitespace() {
+            if prev.is_some() {
+                pending_space = true;
+            }
             continue;
         }
-        let before = characters[..index].iter().rev().find(|value| !value.is_whitespace());
-        let after = characters[index + 1..].iter().find(|value| !value.is_whitespace());
-        let cjk = |value: &char| (0x4E00..=0x9FFF).contains(&(*value as u32));
-        // 汉字、中文标点两侧的空格都删掉；英文单词之间的空格保留。
-        let punctuation = |value: &char| {
-            matches!(*value, '，' | '。' | '！' | '？' | '：' | '；' | '、' | '（' | '）' | '《' | '》')
-        };
-        if let (Some(left), Some(right)) = (before, after) {
-            if (cjk(left) || punctuation(left)) && (cjk(right) || punctuation(right)) {
-                continue;
+        if pending_space {
+            if let Some(left) = prev {
+                if !is_cjk_no_space(left) && !is_cjk_no_space(ch) {
+                    output.push(' ');
+                }
             }
+            pending_space = false;
         }
-        output.push(*character);
+        output.push(ch);
+        prev = Some(ch);
     }
-    output.trim().to_string()
+    output
+}
+
+/// 保留换行的多行 OCR 空格清理。
+pub(crate) fn normalize_ocr_text(text: &str) -> String {
+    text.replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .split('\n')
+        .map(normalize_ocr_line)
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_string()
+}
+
+/// 按同一规则拼接同一视觉行的多个片段。
+pub(crate) fn join_ocr_fragments(fragments: &[&str]) -> String {
+    normalize_ocr_line(&fragments.join(" "))
 }
 
 
@@ -150,8 +192,8 @@ pub(crate) fn recognize_lines(png: &[u8]) -> Result<Vec<OcrLine>, String> {
         let mut found = Vec::new();
         for line in &lines {
             let Ok(text) = line.Text() else { continue };
-            let text = text.to_string_lossy();
-            if text.trim().is_empty() {
+            let text = normalize_ocr_line(&text.to_string_lossy());
+            if text.is_empty() {
                 continue;
             }
             let Ok(words) = line.Words() else { continue };
@@ -172,7 +214,7 @@ pub(crate) fn recognize_lines(png: &[u8]) -> Result<Vec<OcrLine>, String> {
             }
             let scale_back = factor as f32;
             found.push(OcrLine {
-                text: text.trim().to_string(),
+                text,
                 x: (left / scale_back) as i32,
                 y: (top / scale_back) as i32,
                 width: ((right - left) / scale_back) as i32,
@@ -326,5 +368,27 @@ mod tests {
     #[test]
     fn score_prefers_real_text() {
         assert!(super::score("PS-XAYT-Vertex-IQ200") > super::score("PS · 、 仃 已 已 02 開"));
+    }
+
+    #[test]
+    fn normalize_and_join_ocr_spacing_matches_spec() {
+        assert_eq!(super::normalize_ocr_line("微 信 电 脑 端"), "微信电脑端");
+        assert_eq!(super::normalize_ocr_line("Hello world"), "Hello world");
+        assert_eq!(super::normalize_ocr_line("Hello   world"), "Hello world");
+        assert_eq!(super::normalize_ocr_line("使用 Windows 系统"), "使用Windows系统");
+        assert_eq!(super::normalize_ocr_line("第 1 章 2026 年"), "第1章2026年");
+        assert_eq!(super::join_ocr_fragments(&["电脑端", "截图"]), "电脑端截图");
+        assert_eq!(super::join_ocr_fragments(&["Hello", "world"]), "Hello world");
+        assert_eq!(super::join_ocr_fragments(&["使用", "Windows", "系统"]), "使用Windows系统");
+        // 扩展区与兼容区汉字
+        assert_eq!(super::normalize_ocr_line("㐀 㐁 𠀀 𠀁 豈 更"), "㐀㐁𠀀𠀁豈更");
+        // 日文假名、韩文、全角/中文标点与全角空格
+        assert_eq!(super::normalize_ocr_line("こ ん に ち は 世 界"), "こんにちは世界");
+        assert_eq!(super::normalize_ocr_line("テ ス ト 123"), "テスト123");
+        assert_eq!(super::normalize_ocr_line("한 글 테 스 트"), "한글테스트");
+        assert_eq!(super::normalize_ocr_line("你好 ， 世界 ！ （ 测 试 ）"), "你好，世界！（测试）");
+        assert_eq!(super::normalize_ocr_line("Hello ， 世界"), "Hello，世界");
+        assert_eq!(super::normalize_ocr_line("微\u{3000}信 Hello\u{3000}world"), "微信Hello world");
+        assert_eq!(super::normalize_ocr_text("微 信\r\nHello  world"), "微信\nHello world");
     }
 }
