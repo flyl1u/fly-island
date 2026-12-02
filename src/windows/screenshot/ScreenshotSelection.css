@@ -1,0 +1,21 @@
+.screenshot-mask {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: rgb(0 0 0 / 45%);
+}
+
+.screenshot-hover {
+  position: fixed;
+  /* 用两个轴各自的实际比例，避免 CSS border 把小数宽度取整。 */
+  background:
+    linear-gradient(var(--screenshot-accent), var(--screenshot-accent)) top / 100% var(--screenshot-line-y),
+    linear-gradient(var(--screenshot-accent), var(--screenshot-accent)) bottom / 100% var(--screenshot-line-y),
+    linear-gradient(var(--screenshot-accent), var(--screenshot-accent)) left / var(--screenshot-line-x) 100%,
+    linear-gradient(var(--screenshot-accent), var(--screenshot-accent)) right / var(--screenshot-line-x) 100%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 4;
+}

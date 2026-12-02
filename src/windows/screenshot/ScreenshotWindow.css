@@ -1,5 +1,4 @@
-/* 截图覆盖层：冻结的整屏画面 + 选区（绿色框，外侧压暗）+ 选区旁的工具栏。
-   还没框选时画面保持原样不压暗，和微信截图一致。 */
+/* 截图覆盖层：冻结画面、共用遮罩及选区旁的标注工具。 */
 
 .screenshot-overlay {
   --screenshot-accent: #1aad19;
@@ -14,9 +13,8 @@
 .screenshot-selection {
   position: fixed;
   pointer-events: none;
-  /* 框线画在选区外侧，不盖住要截的像素；外侧整圈压暗。 */
+  /* 已确认的选区保留外框和拖拽手柄。 */
   outline: 2px solid var(--screenshot-accent);
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
   background: transparent;
 }
 
@@ -183,7 +181,7 @@
   outline: 2px solid #ff5e5b;
   outline-offset: 2px;
 }
-/* 冻结的屏幕底图；选区外侧的压暗由选区阴影负责。 */
+/* 冻结的屏幕底图。 */
 .screenshot-backdrop {
   position: fixed;
   inset: 0;
@@ -350,16 +348,6 @@
   justify-content: flex-end;
 }
 
-.screenshot-hover {
-  position: fixed;
-  /* 候选窗口只描绿框，不压暗屏幕。 */
-  outline: 2px solid var(--screenshot-accent);
-  outline-offset: -2px;
-  pointer-events: none;
-  z-index: 4;
-}
-
-.screenshot-hover > .screenshot-size { top: 4px; left: 4px; }
 .screenshot-build {
   display: grid;
   place-items: center;

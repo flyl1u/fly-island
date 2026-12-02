@@ -1,6 +1,6 @@
 # 截图插件：安装、配置与后续能力
 
-2026-11-26 用户确认：截图在插件市场独立安装、独立启停，安装后提供设置入口；默认 Alt+A，支持改键。长截图和录屏只标注“开发中”。本阶段不实现这两种捕获能力。
+截图在插件市场独立安装、独立启停，安装后提供设置入口。默认 Alt+A，支持改键。长截图已接入截图工具栏，录屏仍在规划中。
 
 ## 安装与入口
 
@@ -27,7 +27,8 @@
 | 全局鼠标手势、所有快捷键重绑、动作脚本 | 本阶段不加入 | 保持常规编辑键，避免全局鼠标钩子和与其他软件争抢输入。 |
 | 音效、动画、EXIF、水印 | 本阶段不加入 | 当前操作直接、轻量，图片不额外写入个人元数据。 |
 | 配置导入导出、云同步 | 复用主项目本地备份 | 新偏好使用既有 `fly-island-` 备份范围；不增加云账号、后台同步或第二套配置文件。 |
-| 长截图、录屏 | 显示不可操作的“开发中”开关 | 预留统一能力查询与任务入口，不启动空任务、不申请音频或捕获资源。 |
+| 长截图 | 默认开启，可在截图设置中关闭 | 双向滚动、可暂停的自动下滚、分块拼接及长图编辑。 |
+| 录屏 | “开发中”入口 | 能力查询返回不可用。 |
 
 ## 生命周期与资源预算
 
@@ -40,20 +41,20 @@
 
 30/60 秒是本阶段的平衡默认值，真实内存峰值、OCR 延迟和不同显卡表现仍需实测。OCR 限制线程和关闭自旋的设计依据见 [ONNX Runtime 线程管理](https://onnxruntime.ai/docs/performance/tune-performance/threading.html)。
 
-## 预留协议 v1
+## 能力协议 v1
 
 原生命令与前端类型化封装一一对应：
 
-- `screenshot_capabilities()` → `{ version: 1, screenshot: true, scroll: false, recording: false }`。
-- `screenshot_start_task(mode)`，`mode` 为 `screenshot | scroll | recording`；后两种明确返回“开发中”，不会分配捕获设备。
+- `screenshot_capabilities()` → `{ version: 1, screenshot: true, scroll: true, recording: false }`。
+- `screenshot_start_task(mode)` 中的 `screenshot` 和 `scroll` 打开截图覆盖层，用户先确定选区，再从工具栏进入长截图。 `recording` 返回“开发中”。
 - `configure_screenshot_plugin(enabled, shortcut)` 管理功能生命周期和实际热键；空字符串仅停用全局热键，仍可点立即截图。功能关闭时释放插件窗口和缓存。
 - `screenshot_ready()` 只允许截图窗口调用，完成首次加载握手。已有 `screenshot_open`、窗口 label、事件和其他命令继续兼容。
 
-偏好保存在 `fly-island-screenshot-settings`；安装和停用记录沿用 `fly-island-native-plugins` / `fly-island-native-plugins-disabled`。不新增密钥，不改变已有数据结构；长截图与录屏暂不写可启用的偏好。
+偏好保存在 `fly-island-screenshot-settings`，长截图开关及操作键为兼容可选字段。安装与停用记录沿用 `fly-island-native-plugins` 和 `fly-island-native-plugins-disabled`。
 
-## 长截图的下一阶段
+## 长截图的存储与拼接
 
-优先手动滚动捕获，再做可中止的自动滚动。复用现有选择区域与导出，不对每帧 OCR；按变化和滚动结果捕获，增量匹配接缝，去掉固定页头/页脚。采用分块拼接和临时文件，限制总像素与临时空间，避免整张巨图反复复制到前端。提供预览、撤销最后一段、完成和取消；失败时保留已获取片段供用户处理。能力实现并验证后才开放开关。
+采集工作线程按滚动结果匹配帧，保留一份固定页头和页脚，并按观察到的移动区域处理静止侧栏。缓存按会话保存原图分块及缩略图，编辑、保存预览和 OCR 都按视口或条带读取。点击识别后才运行 OCR。PNG 的总长度受图像格式、磁盘及设备资源限制。
 
 ## 录屏的下一阶段
 

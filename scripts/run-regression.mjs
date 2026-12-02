@@ -196,8 +196,14 @@ export async function runPage(session, url) {
   session.errors.length = 0;
   const query = new URL(url).searchParams;
   const dpr = Number(query.get("dpr"));
+  const width = Number(query.get("viewportWidth"));
+  const height = Number(query.get("viewportHeight"));
   const forcedColors = query.has("forcedColors");
-  if (dpr) await session.send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 800, deviceScaleFactor: dpr, mobile: false });
+  if (dpr || width || height) {
+    await session.send("Emulation.setDeviceMetricsOverride", { width: width || 1200, height: height || 800, deviceScaleFactor: dpr || 1, mobile: false });
+  } else {
+    await session.send("Emulation.clearDeviceMetricsOverride");
+  }
   const deadline = Date.now() + PAGE_TIMEOUT_MS;
   let state = {};
   let reloaded = false;

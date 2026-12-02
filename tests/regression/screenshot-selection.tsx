@@ -9,7 +9,7 @@ import { I18nProvider } from "../../src/i18n";
 import { ScreenshotWindow } from "../../src/windows/screenshot/ScreenshotWindow";
 import { armScreenshot, takeFrame } from "./screenshotArm";
 
-// 微信式选区：不压暗地挑窗口、放大镜坐标与色值、Ctrl+C 复制色值、边/角缩放可翻转、右键与原生 Esc。
+// Window highlighting, physical pixel probe, selection resizing, and exit controls.
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 Object.defineProperty(window, "devicePixelRatio", { value: 1, configurable: true });
 localStorage.setItem("fly-island-locale", "zh-CN");
@@ -54,8 +54,8 @@ await act(async () => root.render(<I18nProvider><ScreenshotWindow /></I18nProvid
 await arm([150, 120]);
 const overlay = document.querySelector<HTMLElement>(".screenshot-overlay")!;
 const hover = document.querySelector<HTMLElement>(".screenshot-hover");
-check(activated === 1 && hover?.style.left === "100px" && !selection(), "window under the frozen cursor is outlined immediately, without dimming");
-check(getComputedStyle(hover!).outlineColor === "rgb(26, 173, 25)", "candidate window uses the green frame");
+check(activated === 1 && hover?.style.left === "100px" && !selection(), "window under the frozen cursor is highlighted immediately");
+check(getComputedStyle(hover!).backgroundImage.includes("rgb(26, 173, 25)"), "candidate window uses the screenshot theme green");
 const magnifier = document.querySelector<HTMLElement>(".screenshot-magnifier")!;
 check(!magnifier.hidden && magnifier.textContent?.includes("(150, 120)") && magnifier.textContent.includes("#DCDCDC"),
   "magnifier shows physical coordinates and color before the mouse moves");
@@ -90,6 +90,10 @@ await act(async () => { await emit("screenshot-escape"); await frame(); });
 check(dismissed === 2, "native Escape ends the screenshot even without keyboard focus");
 
 await arm([20, 20]);
+const desktop = document.querySelector<HTMLElement>(".screenshot-hover")!;
+check(desktop.getBoundingClientRect().width === innerWidth && desktop.getBoundingClientRect().height === innerHeight
+  && getComputedStyle(desktop).backgroundSize === "100% 2px, 100% 2px, 2px 100%, 2px 100%",
+"full-desktop candidate shows a 2px inset frame on all four viewport edges");
 await key("a", { ctrlKey: true });
 check(selection()?.classList.contains("screenshot-selection-fullscreen") && geometry() === `0px 0px ${innerWidth}px ${innerHeight}px`, "Ctrl+A selects the whole screen");
 await drag(document.querySelector(".screenshot-edge-w")!, 0, 300, 200, 300);

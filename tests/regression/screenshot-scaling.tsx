@@ -52,7 +52,8 @@ async function runCase(item: Case) {
     await new Promise((resolve) => setTimeout(resolve, 70));
   });
   check(dismissed === dismissedBefore && !document.querySelector(".screenshot-failure"), "new display metrics are accepted");
-  check(!document.querySelector(".screenshot-selection, .screenshot-dim"), "screen stays undimmed until a region is selected");
+  check(!document.querySelector(".screenshot-selection") && !!document.querySelector(".screenshot-mask path"),
+    "preselection mask is ready before a region is confirmed");
   await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })));
   const selection = document.querySelector<HTMLElement>(".screenshot-selection")!.getBoundingClientRect();
   check(selection.x === 0 && selection.y === 0 && selection.width === innerWidth && selection.height === innerHeight, "full selection has no edge gap");

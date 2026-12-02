@@ -6,7 +6,7 @@
 //! 快捷键本身存在前端（`localStorage`），启动时由前端回填，和翻译一致。
 
 use std::{
-    sync::{atomic::{AtomicBool, Ordering}, mpsc, Mutex, OnceLock},
+    sync::{atomic::{AtomicBool, AtomicU64, Ordering}, mpsc, Mutex, OnceLock},
     thread,
     time::{Duration, Instant},
 };
@@ -14,7 +14,7 @@ use std::{
 use tauri::AppHandle;
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
-    UI::WindowsAndMessaging::{WM_APP, WM_HOTKEY},
+    UI::WindowsAndMessaging::{WM_APP, WM_HOTKEY, WM_TIMER},
 };
 
 use crate::{
@@ -32,6 +32,41 @@ const ESCAPE_ON: u32 = WM_APP + 41;
 const ESCAPE_OFF: u32 = WM_APP + 42;
 const VK_ESCAPE: u32 = 0x1B;
 const WINDOW_CLASS: &str = "Fly Island Screenshot Hotkey";
+const HIDE_ANCHOR: u32 = WM_APP + 43;
+const RELEASE_TIMER: usize = 0x5303;
+static ANCHOR_SESSION: AtomicU64 = AtomicU64::new(0);
+static RELEASE_GATE: Mutex<ReleaseGate> = Mutex::new(ReleaseGate(None));
+
+// MOD_NOREPEAT handles normal captures. Recording a shortcut can introduce
+// a held key that Windows did not observe under this registration.
+struct ReleaseGate(Option<u32>);
+
+impl ReleaseGate {
+    fn prime(&mut self, key: Option<u32>, key_down: impl Fn(u32) -> bool) {
+        self.0 = key.filter(|key| key_down(*key));
+    }
+    fn observe(&mut self, key_down: impl Fn(u32) -> bool) -> bool {
+        self.0 = self.0.filter(|key| key_down(*key));
+        self.0.is_some()
+    }
+}
+
+pub(super) fn prepare_activation(hwnd: HWND, id: u64) {
+    ANCHOR_SESSION.store(id, Ordering::Release);
+    if let Err(error) = crate::win32::capture_activation::prepare(hwnd) {
+        eprintln!("failed to prepare screenshot focus: {error}");
+    }
+}
+
+pub(super) fn release_activation(id: u64) {
+    if let Some(hwnd) = WINDOW.lock().ok().and_then(|value| *value) {
+        let _ = message_window::post_message_with_wparam(HWND(hwnd as *mut _), HIDE_ANCHOR, id as usize);
+    }
+}
+
+pub(super) fn is_activation_window(id: isize) -> bool {
+    WINDOW.lock().ok().and_then(|value| *value) == Some(id)
+}
 
 type Pending = (Option<ShortcutBinding>, mpsc::Sender<Result<String, String>>);
 
@@ -120,8 +155,9 @@ fn run_loop() -> Result<(), String> {
     let instance = message_window::module_instance().map_err(|error| error.to_string())?;
     message_window::register_class::<ScreenshotHotkeyWindow>(instance, WINDOW_CLASS)
         .map_err(|_| "无法注册截图快捷键窗口。".to_string())?;
-    let hwnd = message_window::create_message_only_window(instance, WINDOW_CLASS, "Fly Island Screenshot Hotkey")
+    let anchor = crate::win32::capture_activation::HotkeyAnchor::new(instance, WINDOW_CLASS)
         .map_err(|error| error.to_string())?;
+    let hwnd = anchor.hwnd();
     if let Ok(mut window) = WINDOW.lock() {
         *window = Some(hwnd.0 as isize);
     }
@@ -137,6 +173,7 @@ fn apply_pending(hwnd: HWND) {
     let previous = ACTIVE.lock().ok().and_then(|mut value| value.take());
     if binding.as_ref().map(|value| &value.label) == previous.as_ref().map(|value| &value.label) {
         let label = previous.as_ref().map(|value| value.label.clone()).unwrap_or_default();
+        prime_release_gate(hwnd, previous.as_ref());
         if let Ok(mut active) = ACTIVE.lock() { *active = previous; }
         let _ = sender.send(Ok(label));
         return;
@@ -145,20 +182,28 @@ fn apply_pending(hwnd: HWND) {
         let _ = hotkey::unregister(hwnd, HOTKEY_ID);
     }
     let Some(binding) = binding else {
+        prime_release_gate(hwnd, None);
         let _ = sender.send(Ok(String::new()));
         return;
     };
     let result = hotkey::register(hwnd, HOTKEY_ID, binding.modifiers, binding.key_code)
         .map(|()| binding.label.clone())
         .map_err(|error| format!("快捷键 {} 已被占用或无法注册：{error}", binding.label));
-    if let Ok(mut active) = ACTIVE.lock() {
-        *active = if result.is_ok() {
-            Some(binding)
-        } else {
-            previous.and_then(|old| hotkey::register(hwnd, HOTKEY_ID, old.modifiers, old.key_code).ok().map(|()| old))
-        };
-    }
+    let selected = if result.is_ok() {
+        Some(binding)
+    } else {
+        previous.and_then(|old| hotkey::register(hwnd, HOTKEY_ID, old.modifiers, old.key_code).ok().map(|()| old))
+    };
+    prime_release_gate(hwnd, selected.as_ref());
+    if let Ok(mut active) = ACTIVE.lock() { *active = selected; }
     let _ = sender.send(result);
+}
+
+fn prime_release_gate(hwnd: HWND, binding: Option<&ShortcutBinding>) {
+    if let Ok(mut gate) = RELEASE_GATE.lock() {
+        gate.prime(binding.map(|binding| binding.key_code), hotkey::key_down);
+        hotkey::release_timer(hwnd, RELEASE_TIMER, gate.0.is_some());
+    }
 }
 
 struct ScreenshotHotkeyWindow;
@@ -166,8 +211,11 @@ struct ScreenshotHotkeyWindow;
 impl WindowMessages for ScreenshotHotkeyWindow {
     fn handle(hwnd: HWND, message: u32, wparam: WPARAM, _: LPARAM) -> Option<LRESULT> {
         if message == WM_HOTKEY && wparam.0 == HOTKEY_ID as usize {
+            if RELEASE_GATE.lock().is_ok_and(|gate| gate.0.is_some()) {
+                return Some(LRESULT(0));
+            }
             if let Some(app) = APP.get() {
-                if let Err(error) = crate::screenshot::window::show_overlay(app) {
+                if let Err(error) = crate::screenshot::window::show_from_hotkey(app, hwnd) {
                     eprintln!("failed to open the screenshot overlay: {error}");
                 }
             }
@@ -180,7 +228,35 @@ impl WindowMessages for ScreenshotHotkeyWindow {
             let _ = hotkey::unregister(hwnd, ESCAPE_ID);
         } else if message == REBIND_MESSAGE {
             apply_pending(hwnd);
+        } else if message == HIDE_ANCHOR {
+            if ANCHOR_SESSION.compare_exchange(wparam.0 as u64, 0, Ordering::AcqRel, Ordering::Acquire).is_ok() {
+                crate::win32::capture_activation::hide_anchor(hwnd);
+            }
+        } else if message == WM_TIMER && wparam.0 == RELEASE_TIMER
+            && !RELEASE_GATE.lock().is_ok_and(|mut gate| gate.observe(hotkey::key_down))
+        {
+            hotkey::release_timer(hwnd, RELEASE_TIMER, false);
         }
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::ReleaseGate;
+
+    #[test]
+    fn rebind_blocks_only_while_the_trigger_is_held() {
+        let mut gate = ReleaseGate(None);
+        gate.prime(Some(65), |key| key == 65);
+        assert!(gate.observe(|key| key == 65));
+        assert!(!gate.observe(|_| false));
+        assert!(!gate.observe(|_| true), "a fresh press after release must pass");
+        gate.prime(None, |_| true);
+        assert!(!gate.observe(|_| true));
+    }
+}
+
+#[cfg(test)]
+#[path = "hotkey_tests.rs"]
+mod desktop_tests;

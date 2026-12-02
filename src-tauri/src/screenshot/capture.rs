@@ -93,7 +93,7 @@ mod tests {
 }
 
 /// Encode according to the chosen suffix, rejecting accidental arbitrary-file writes.
-pub(crate) fn save_image_to(bytes: &[u8], target: &std::path::Path) -> Result<(), String> {
+pub(crate) fn save_image_to(bytes: &[u8], target: &std::path::Path, quality: Option<u8>) -> Result<(), String> {
     if !target.is_absolute() { return Err("请选择完整的保存路径".into()); }
     let suffix = target.extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase();
     let format = match suffix.as_str() {
@@ -105,6 +105,11 @@ pub(crate) fn save_image_to(bytes: &[u8], target: &std::path::Path) -> Result<()
     let image = if format == image::ImageFormat::Jpeg { image::DynamicImage::ImageRgb8(image.to_rgb8()) } else { image };
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(|error| format!("无法创建保存目录：{error}"))?;
+    }
+    if let (image::ImageFormat::Jpeg, Some(quality)) = (format, quality) {
+        let file = std::fs::File::create(target).map_err(|error| format!("无法保存图片：{error}"))?;
+        return image::codecs::jpeg::JpegEncoder::new_with_quality(file, quality.clamp(1, 100))
+            .encode_image(&image).map_err(|error| format!("无法保存图片：{error}"));
     }
     image.save_with_format(target, format).map_err(|error| format!("无法保存图片：{error}"))
 }
@@ -120,15 +125,15 @@ mod save_tests {
         let root = std::env::temp_dir().join(format!("fly-island-save-test-{}", std::process::id()));
         for (suffix, format) in [("png", image::ImageFormat::Png), ("jpg", image::ImageFormat::Jpeg)] {
             let target = root.join(format!("shot.{suffix}"));
-            save_image_to(bytes.get_ref(), &target).unwrap();
+            save_image_to(bytes.get_ref(), &target, (suffix == "jpg").then_some(85)).unwrap();
             let saved = std::fs::read(&target).unwrap();
             assert_eq!(image::guess_format(&saved).unwrap(), format);
             let decoded = image::load_from_memory(&saved).unwrap();
             assert_eq!((decoded.width(), decoded.height()), (13, 7));
         }
-        assert!(save_image_to(bytes.get_ref(), &root.join("invalid.exe")).is_err());
+        assert!(save_image_to(bytes.get_ref(), &root.join("invalid.exe"), None).is_err());
         assert!(!root.join("invalid.exe").exists());
-        assert!(save_image_to(bytes.get_ref(), std::path::Path::new("relative.png")).is_err());
+        assert!(save_image_to(bytes.get_ref(), std::path::Path::new("relative.png"), None).is_err());
         let _ = std::fs::remove_dir_all(root);
     }
 }

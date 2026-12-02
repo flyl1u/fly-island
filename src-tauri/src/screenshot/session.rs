@@ -1,52 +1,90 @@
-//! 一次截图会话的状态：空闲 → 进行中 → 关闭中 → 空闲。
-//!
-//! 进行中和关闭中再按快捷键一律忽略，不排队：排队的触发会在关闭后连着弹出好几次，
-//! 每次都抓一整屏，连按时电脑会被拖住。
-use std::sync::atomic::{AtomicU8, Ordering};
-const IDLE: u8 = 0;
-const ACTIVE: u8 = 1;
-const CLOSING: u8 = 2;
+//! Capture callbacks carry a generation so that only their own overlay can be closed.
+use std::sync::atomic::{AtomicU64, Ordering};
 
-pub(super) struct CaptureSession(AtomicU8);
+const IDLE: u64 = 0;
+const ACTIVE: u64 = 1;
+const CLOSING: u64 = 2;
+const PHASE_MASK: u64 = 3;
+
+pub(super) struct CaptureSession(AtomicU64);
+
 impl CaptureSession {
-    pub(super) const fn new() -> Self { Self(AtomicU8::new(IDLE)) }
-    /// 只有空闲时才能开始新会话。
-    pub(super) fn open(&self) -> bool {
-        self.0.compare_exchange(IDLE, ACTIVE, Ordering::AcqRel, Ordering::Acquire).is_ok()
+    pub(super) const fn new() -> Self {
+        Self(AtomicU64::new(IDLE))
     }
-    pub(super) fn active(&self) -> bool { self.0.load(Ordering::Acquire) == ACTIVE }
-    pub(super) fn begin_close(&self) -> bool {
-        self.0.compare_exchange(ACTIVE, CLOSING, Ordering::AcqRel, Ordering::Acquire).is_ok()
+
+    pub(super) fn open(&self) -> Option<u64> {
+        let idle = self.0.load(Ordering::Acquire);
+        if idle & PHASE_MASK != IDLE {
+            return None;
+        }
+        let id = (idle >> 2) + 1;
+        self.transition(idle, (id << 2) | ACTIVE).then_some(id)
     }
-    pub(super) fn finish_close(&self) {
-        let _ = self.0.compare_exchange(CLOSING, IDLE, Ordering::AcqRel, Ordering::Acquire);
+
+    pub(super) fn active_id(&self) -> Option<u64> {
+        let state = self.0.load(Ordering::Acquire);
+        (state & PHASE_MASK == ACTIVE).then_some(state >> 2)
     }
-    pub(super) fn cancel(&self) { self.0.store(IDLE, Ordering::Release); }
+
+    pub(super) fn begin_close(&self, id: u64) -> bool {
+        self.transition((id << 2) | ACTIVE, (id << 2) | CLOSING)
+    }
+
+    pub(super) fn finish_close(&self, id: u64) {
+        self.transition((id << 2) | CLOSING, (id << 2) | IDLE);
+    }
+
+    pub(super) fn is_closing(&self, id: u64) -> bool {
+        self.0.load(Ordering::Acquire) == (id << 2) | CLOSING
+    }
+
+    pub(super) fn invalidate(&self) {
+        self.0.fetch_and(!PHASE_MASK, Ordering::AcqRel);
+    }
+
+    fn transition(&self, before: u64, after: u64) -> bool {
+        self.0
+            .compare_exchange(before, after, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
-    fn presses_during_a_session_or_its_close_are_dropped() {
+    fn trigger_during_close_is_dropped_and_next_trigger_opens() {
         let session = CaptureSession::new();
-        assert!(session.open()); assert!(!session.open());
-        assert!(session.begin_close()); assert!(!session.begin_close());
-        assert!(!session.open(), "a press while closing must not queue another capture");
-        session.finish_close();
-        assert!(!session.active());
-        assert!(session.open());
+        let id = session.open().unwrap();
+        assert_eq!(session.open(), None);
+        assert!(session.begin_close(id));
+        assert_eq!(session.open(), None);
+        session.finish_close(id);
+        assert!(session.open().is_some());
     }
+
     #[test]
-    fn failed_capture_can_rearm() {
+    fn delayed_escape_and_activation_cannot_close_a_new_capture() {
         let session = CaptureSession::new();
-        assert!(session.open()); session.cancel(); assert!(session.open());
+        let old = session.open().unwrap();
+        assert!(session.begin_close(old));
+        assert!(!session.begin_close(old));
+        session.finish_close(old);
+        let new = session.open().unwrap();
+        assert!(!session.begin_close(old));
+        session.finish_close(old);
+        assert_eq!(session.active_id(), Some(new));
     }
+
     #[test]
-    fn finishing_twice_does_not_end_a_new_session() {
+    fn watchdog_and_shutdown_allow_rearming_without_reusing_the_id() {
         let session = CaptureSession::new();
-        assert!(session.open()); assert!(session.begin_close()); session.finish_close();
-        assert!(session.open()); session.finish_close();
-        assert!(session.active());
+        let old = session.open().unwrap();
+        session.invalidate();
+        let new = session.open().unwrap();
+        assert_ne!(old, new);
+        assert!(!session.begin_close(old));
     }
 }

@@ -1298,6 +1298,7 @@ dependencies = [
  "native-tls",
  "ndarray",
  "ort",
+ "png 0.18.1",
  "pollster",
  "regex",
  "reqwest",

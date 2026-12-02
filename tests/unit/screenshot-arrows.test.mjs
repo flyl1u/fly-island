@@ -37,11 +37,12 @@ test("endpoint cursor follows horizontal, vertical and diagonal resizing directi
   assert.equal(arrowEndpointCursor(arrow.from, { x: 100, y: -100 }), "nesw-resize");
   assert.equal(resizeAnnotation({ ...arrow, heads: "double" }, "to", 20, 40).heads, "double");
 });
-test("full-screen edge snaps include top and bottom rows, including fractional DPI", () => {
+test("drag selection snaps to the display edges while native window bounds keep their pixel margins", () => {
   assert.deepEqual(fitScreenSelection({ x: 0, y: 1, width: 1919, height: 1078 }, 1920, 1080),
     { x: 0, y: 0, width: 1920, height: 1080 });
   assert.deepEqual(overlayWindows([{ x: -1919, y: 101, width: 1918, height: 1078 }],
-    { x: -1920, y: 100, width: 1920, height: 1080 }, 1.5), [{ x: 0, y: 0, width: 1280, height: 720 }]);
+    { x: -1920, y: 100, width: 1920, height: 1080 }, 1.5),
+  [{ x: 1 / 1.5, y: 1 / 1.5, width: 1918 / 1.5, height: 1078 / 1.5 }]);
   assert.deepEqual(fitScreenSelection({ x: 100, y: 100, width: 500, height: 300 }, 1920, 1080),
     { x: 100, y: 100, width: 500, height: 300 });
 });

@@ -7,6 +7,7 @@ import {
   copyScreenshotPng,
   copyScreenshotText,
   dismissScreenshot,
+  failScreenshot,
   ocrScreenshotPng,
   onScreenshotArm,
   screenshotFrame,
@@ -43,9 +44,9 @@ type CaptureOptions = {
   /** 窗口矩形缓存，框选时用来吸附。 */
   windowRects: RefObject<ScreenRect[]>;
   /** 新的冻结帧画好后清空标注层；`cursor` 是冻结时光标在覆盖层里的位置。 */
-  onArm: (cursor: Point) => void;
+  onArm: (cursor: Point, id: number) => void;
   /** 导出完成或取消后收起覆盖层。 */
-  onClose: () => void;
+  onClose: (id?: number) => void;
   /** 点保存时把合成后的 PNG 交给弹窗（base64）。 */
   onSaveRequest: (png: string) => void;
   /** 贴图失败时给用户的提示。 */
@@ -71,13 +72,15 @@ export function useScreenshotCapture({
   const [failure, setFailure] = useState<string | null>(null);
   const [ocrText, setOcrText] = useState<string | null>(null);
   const [ocrBusy, setOcrBusy] = useState(false);
-  const busy = useRef(false);
+  const busy = useRef<number | null>(null);
   const latest = useRef(0);
+  const monitor = useRef<Point | null>(null);
   const fontJob = useRef<Promise<string[]> | null>(null);
 
   /** 取走冻结帧画进底图（窗口此时仍隐藏），然后显示并抢到前台。 */
   const arm = useCallback(async (payload: ArmPayload) => {
     // 只处理最新一次；迟到的旧事件直接丢掉。
+    if (payload.id <= latest.current) return;
     latest.current = payload.id;
     const region = { x: payload.x, y: payload.y, width: payload.width, height: payload.height };
     try {
@@ -90,6 +93,7 @@ export function useScreenshotCapture({
       const frame = await pending;
       if (latest.current !== payload.id) return;
       if (!viewport) throw new Error(t.screenshot.displayNotReady);
+      if (frame.width !== region.width || frame.height !== region.height) throw new Error(t.screenshot.displayNotReady);
       const canvas = backdropRef.current;
       const context = canvas?.getContext("2d");
       if (!canvas || !context) throw new Error("backdrop canvas unavailable");
@@ -99,6 +103,7 @@ export function useScreenshotCapture({
       }
       context.putImageData(new ImageData(frame.data, frame.width, frame.height), 0, 0);
       frameRef.current = frame;
+      monitor.current = region;
       const ratio = frame.width / viewport.width, ratioY = frame.height / viewport.height;
       const physical = loadScreenshotSettings().windowSnapping
         ? payload.windows.map(([left, top, right, bottom]) => ({ x: left, y: top, width: right - left, height: bottom - top }))
@@ -110,10 +115,11 @@ export function useScreenshotCapture({
         setScale(ratio);
         setScaleY(ratioY);
         setOcrText(null);
+        setOcrBusy(false);
         setFailure(null);
-        onArm({ x: (payload.cursor[0] - payload.x) / ratio, y: (payload.cursor[1] - payload.y) / ratioY });
+        onArm({ x: (payload.cursor[0] - payload.x) / ratio, y: (payload.cursor[1] - payload.y) / ratioY }, payload.id);
       });
-      await activateScreenshot();
+      await activateScreenshot(payload.id);
       fontJob.current ??= screenshotFonts();
       fontJob.current.then((installed) => { if (installed.length > 0) setFonts(installed); })
         .catch(() => { fontJob.current = null; });
@@ -123,7 +129,8 @@ export function useScreenshotCapture({
       // 不显示一张没有画面的覆盖层：直接结束会话，再按一次快捷键即可。
       void traceScreenshot(`arm failed: ${String(error)}`);
       frameRef.current = null;
-      await dismissScreenshot().catch(() => {});
+      await failScreenshot(payload.id, t.screenshot.captureStartFailed, String(error))
+        .catch(() => dismissScreenshot(payload.id).catch(() => {}));
     }
   }, [backdropRef, frameRef, onArm, windowRects, t]);
 
@@ -183,40 +190,43 @@ export function useScreenshotCapture({
   }, [backdropRef, canvasRef, rect, editing, scale, scaleY]);
 
   const copy = useCallback(async () => {
+    const id = latest.current;
+    if (busy.current === id) return;
     const png = compose();
-    if (!png || busy.current) return;
-    busy.current = true;
+    if (!png) return;
+    busy.current = id;
     try {
       await copyScreenshotPng(png);
-      onClose();
+      onClose(id);
     } catch (error) {
-      setFailure(`${t.screenshot.copyFailed}: ${String(error)}`);
+      if (latest.current === id) setFailure(`${t.screenshot.copyFailed}: ${String(error)}`);
     } finally {
-      busy.current = false;
+      if (busy.current === id) busy.current = null;
     }
   }, [compose, onClose, t]);
 
   /** 贴图：把合成后的 PNG 钉到桌面，成功就收起截图覆盖层；失败把错误亮在覆盖层上，别只进控制台。 */
   const pin = useCallback(() => {
+    const id = latest.current;
     void traceScreenshot(`fe: pin clicked rect=${rect ? `${Math.round(rect.width)}x${Math.round(rect.height)}` : "null"}`);
     const png = compose();
     if (!png) {
       setFailure(t.screenshot.pinFailed);
       return;
     }
-    if (busy.current) {
+    if (busy.current === id) {
       void traceScreenshot("fe: pin skipped (busy)");
       return;
     }
-    busy.current = true;
+    busy.current = id;
     setFailure(null);
     void pinScreenshotPng(png, rect ?? undefined)
-      .then(() => onClose())
+      .then(() => onClose(id))
       .catch((error) => {
-        setFailure(`${t.screenshot.pinFailed}: ${String(error)}`);
+        if (latest.current === id) setFailure(`${t.screenshot.pinFailed}: ${String(error)}`);
         onPinError(String(error));
       })
-      .finally(() => { busy.current = false; });
+      .finally(() => { if (busy.current === id) busy.current = null; });
   }, [compose, onClose, onPinError, rect, t]);
 
   /** 保存改为交给弹窗：先合成 PNG，让用户选路径/尺寸/格式。 */
@@ -226,46 +236,59 @@ export function useScreenshotCapture({
   }, [compose, onSaveRequest]);
 
   const recognize = useCallback(async () => {
+    const id = latest.current;
     const png = cropRaw();
     if (!png || ocrBusy) return;
     setOcrBusy(true);
     try {
       await pinScreenshotPng(png, undefined, false, true);
-      onClose();
+      onClose(id);
     } catch (error) {
-      setFailure(t.screenshot.ocrFailed(String(error)));
+      if (latest.current === id) setFailure(t.screenshot.ocrFailed(String(error)));
     } finally {
-      setOcrBusy(false);
+      if (latest.current === id) setOcrBusy(false);
     }
   }, [cropRaw, ocrBusy, onClose, t]);
 
   /** 翻译结果在独立图文窗口显示，复用 Fly Island 的服务设置。 */
   const translateInline = useCallback(async () => {
+    const id = latest.current;
     const png = cropRaw();
-    if (!png || busy.current) return;
-    busy.current = true;
+    if (!png || busy.current === id) return;
+    busy.current = id;
     try {
       await pinScreenshotPng(png, rect ?? undefined, true);
-      onClose();
+      onClose(id);
     } catch (error) {
-      setFailure(t.screenshot.translateFailed(String(error)));
+      if (latest.current === id) setFailure(t.screenshot.translateFailed(String(error)));
     } finally {
-      busy.current = false;
+      if (busy.current === id) busy.current = null;
     }
   }, [cropRaw, onClose, rect, t]);
 
   const recognizeAndCopy = useCallback(async () => {
+    const id = latest.current;
     const png = cropRaw();
     if (!png) return;
     try {
       const text = await ocrScreenshotPng(png);
       if (!text.trim()) return;
       await copyScreenshotText(text);
-      onClose();
+      onClose(id);
     } catch (error) {
-      setFailure(t.screenshot.ocrFailed(String(error)));
+      if (latest.current === id) setFailure(t.screenshot.ocrFailed(String(error)));
     }
   }, [cropRaw, onClose, t]);
 
-  return { scale, scaleY, fonts, failure, setFailure, ocrText, setOcrText, ocrBusy, copy, save, pin, recognize, translateInline, recognizeAndCopy, close: onClose };
+  const physicalRect = (selection: ScreenRect) => {
+    const left = Math.round(selection.x * scale);
+    const top = Math.round(selection.y * scaleY);
+    return [
+      (monitor.current?.x ?? 0) + left,
+      (monitor.current?.y ?? 0) + top,
+      Math.round((selection.x + selection.width) * scale) - left,
+      Math.round((selection.y + selection.height) * scaleY) - top,
+    ];
+  };
+  return { scale, scaleY, physicalRect, fonts, failure, setFailure, ocrText, setOcrText, ocrBusy, copy, save, pin, recognize, translateInline, recognizeAndCopy, close: () => onClose() };
 }

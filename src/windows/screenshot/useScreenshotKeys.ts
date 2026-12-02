@@ -2,26 +2,21 @@
 // Esc 另有原生热键转发（WebView 没拿到键盘焦点时也能退出），两条路走同一个处理。
 import { useEffect, useRef } from "react";
 import { copyScreenshotText, onScreenshotEscape } from "../../features/screenshot/api";
-import type { Tool } from "../../features/screenshot/annotations";
+import { buildShortcutFromEvent } from "../../features/clipboard/shortcut";
+import { CAPTURE_ACTIONS, type ScreenshotSettings } from "../../features/screenshot/storage";
+import { TOOL_SHORTCUTS } from "../../features/screenshot/toolShortcuts";
 import type { CaptureState } from "./useScreenshotCapture";
 import type { EditorState } from "./useScreenshotEditor";
 import type { ColorProbe } from "./ScreenshotMagnifier";
 
-/** 工具的单键快捷键。 */
-const SHORTCUTS: Record<string, Tool> = {
-  v: "move",
-  r: "shape",
-  a: "arrow",
-  p: "pen",
-  n: "number",
-  t: "text",
-  m: "mosaic",
-};
-
 type Options = {
   editor: EditorState;
   capture: CaptureState;
-  close: () => void;
+  close: (id?: number) => void;
+  sessionId: React.RefObject<number | null>;
+  actions: ScreenshotSettings["actions"];
+  escapeScroll: () => boolean;
+  scrolling: boolean;
   saving: boolean;
   closeSave: () => void;
   probe: React.RefObject<ColorProbe>;
@@ -37,21 +32,31 @@ export function useScreenshotKeys(options: Options) {
   latest.current = options;
 
   useEffect(() => {
-    const escape = () => {
-      const { editor, close, saving, closeSave } = latest.current;
+    const escape = (id?: number) => {
+      const { editor, close, saving, closeSave, sessionId, escapeScroll } = latest.current;
+      if (sessionId.current === null || (id != null && id !== sessionId.current)) return;
       if (saving) { closeSave(); return; }
       // 编辑时先取消编辑；否则单次 Esc 结束截图。
       if (editor.editing) { editor.setEditing(null); return; }
-      close();
+      if (!escapeScroll()) close(id);
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      const { editor, capture, close, saving, probe, picking } = latest.current;
+      const { editor, capture, close, saving, probe, picking, sessionId, actions, scrolling } = latest.current;
+      const id = sessionId.current;
+      if (id === null) return;
       const target = event.target;
-      if (event.key === "Escape") { event.preventDefault(); escape(); return; }
-      if (saving) return;
-      if (target instanceof HTMLElement && target.closest(TEXT_TARGET)) return;
-      if ((event.key === "Delete" || event.key === "Backspace") && editor.selected !== null && !editor.editing) {
+      if (event.key === "Escape") { event.preventDefault(); if (!event.repeat) escape(); return; }
+      if (saving || scrolling) return;
+      const pressed = buildShortcutFromEvent(event);
+      if (target instanceof HTMLElement && target.closest(TEXT_TARGET)) {
+        if (target.matches(".screenshot-text-input") && pressed === actions.undo) {
+          event.preventDefault();
+          editor.undo();
+        }
+        return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && !pressed && editor.selected !== null && !editor.editing) {
         event.preventDefault();
         const index = editor.selected;
         editor.setItems((list) => list.filter((_, position) => position !== index));
@@ -61,7 +66,7 @@ export function useScreenshotKeys(options: Options) {
       if (target instanceof HTMLElement && target.closest("select")) return;
       const key = event.key.toLowerCase();
       const command = event.ctrlKey || event.metaKey;
-      if (command && key === "a" && !editor.editing) {
+      if (command && key === "a" && !event.altKey && !event.shiftKey && !editor.editing) {
         event.preventDefault();
         editor.drag.current = null;
         editor.setDragging(false);
@@ -71,21 +76,30 @@ export function useScreenshotKeys(options: Options) {
         editor.setRect({ x: 0, y: 0, width: window.innerWidth, height: window.innerHeight });
         return;
       }
-      if (command && key === "c" && !editor.editing) {
+      if (command && key === "c" && !event.altKey && !event.shiftKey && !editor.editing && picking) {
         event.preventDefault();
-        if (picking) {
-          const text = probe.current.text;
-          if (text) void copyScreenshotText(text).then(close).catch((error) => capture.setFailure(String(error)));
-        } else if (editor.rect) {
-          void capture.copy();
-        }
+        const text = probe.current.text;
+        if (text) void copyScreenshotText(text).then(() => close(id)).catch((error) => {
+          if (sessionId.current === id) capture.setFailure(String(error));
+        });
         return;
       }
-      if (command && key === "q") { event.preventDefault(); void capture.translateInline(); return; }
-      if (!editor.editing && !command && !event.altKey && SHORTCUTS[key]) {
+      const action = CAPTURE_ACTIONS.find((name) => actions[name] === pressed);
+      if (action && !editor.editing) {
+        event.preventDefault();
+        if (event.repeat) return;
+        if (action === "undo") editor.undo();
+        else if (action === "copy") void capture.copy();
+        else if (action === "save") capture.save();
+        else if (action === "pin") capture.pin();
+        else if (action === "recognize") void capture.recognize();
+        else void capture.translateInline();
+        return;
+      }
+      if (!editor.editing && !command && !event.altKey && !event.shiftKey && TOOL_SHORTCUTS[key]) {
         event.preventDefault();
         editor.setSelected(null);
-        editor.setTool(SHORTCUTS[key]);
+        editor.setTool(TOOL_SHORTCUTS[key]);
         return;
       }
       if (event.key === "Enter" && !editor.editing) {
@@ -95,13 +109,9 @@ export function useScreenshotKeys(options: Options) {
         } else {
           void capture.copy();
         }
-      } else if (event.shiftKey && key === "c" && !editor.editing) {
+      } else if (event.shiftKey && !command && !event.altKey && key === "c" && !editor.editing) {
         event.preventDefault();
         void capture.recognizeAndCopy();
-      } else if (command && key === "z" && !editor.editing) {
-        event.preventDefault();
-        editor.setSelected(null);
-        editor.setItems((value) => value.slice(0, -1));
       }
     };
 

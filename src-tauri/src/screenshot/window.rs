@@ -8,12 +8,13 @@
 //! 覆盖层在插件启用后预先创建并一直保留：冷启动一个 WebView 要大半秒，
 //! 每次截图都现建就做不到「按下即出」。空闲时它只是一个隐藏窗口，画面像素在页面里释放。
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use super::frame::ArmPayload;
+use crate::win32::{capture_activation as activation, scroll_panel};
 
 /// 窗口 label，同时也是 `?window=` 参数值（对外契约，不要改）。
 pub(crate) const WINDOW_LABEL: &str = "screenshot";
@@ -26,12 +27,11 @@ pub const ESCAPE_EVENT: &str = "screenshot-escape";
 static SESSION: super::session::CaptureSession = super::session::CaptureSession::new();
 static RESTORE_MAIN: AtomicBool = AtomicBool::new(false);
 static READY: AtomicBool = AtomicBool::new(false);
-/// 每次开始会话加一；看门狗和迟到的回调靠它判断自己是否过期。
-static REVISION: AtomicU64 = AtomicU64::new(0);
-static SHOWN_REVISION: AtomicU64 = AtomicU64::new(0);
+static SHOWN_ID: AtomicU64 = AtomicU64::new(0);
+static PREVIOUS_FOREGROUND: AtomicIsize = AtomicIsize::new(0);
 /// 页面还没加载完时先存着，`screenshot_ready` 取走。
 static PENDING: Mutex<Option<ArmPayload>> = Mutex::new(None);
-static LAST_ESCAPE: Mutex<Option<Instant>> = Mutex::new(None);
+static LAST_ESCAPE: Mutex<Option<(u64, Instant)>> = Mutex::new(None);
 
 fn build(app: &AppHandle) -> Result<WebviewWindow, String> {
     READY.store(false, Ordering::Release);
@@ -53,6 +53,7 @@ fn build(app: &AppHandle) -> Result<WebviewWindow, String> {
     if let Ok(handle) = window.hwnd() {
         // 小岛玻璃背景用桌面复制取画面，别把截图覆盖层也取进去。
         crate::win32::desktop_duplication::exclude_from_capture(handle, true);
+        crate::win32::window::disable_show_animation(handle);
     }
     Ok(window)
 }
@@ -73,32 +74,54 @@ pub(crate) fn prewarm(app: &AppHandle) {
 
 /// 打开覆盖层。截图进行中或正在关闭时再按直接忽略，不排队。
 pub(crate) fn show_overlay(app: &AppHandle) -> Result<(), String> {
+    open(app, None)
+}
+
+pub(super) fn show_from_hotkey(app: &AppHandle, anchor: windows::Win32::Foundation::HWND) -> Result<(), String> {
+    open(app, Some(anchor))
+}
+
+fn open(app: &AppHandle, anchor: Option<windows::Win32::Foundation::HWND>) -> Result<(), String> {
     super::runtime::require_enabled()?;
-    if !SESSION.open() {
-        return Ok(());
-    }
-    let revision = REVISION.fetch_add(1, Ordering::AcqRel) + 1;
+    let Some(id) = SESSION.open() else { return Ok(()) };
+    let previous = activation::foreground_id();
     let frozen = crate::win32::window::cursor_monitor_rect()
         .ok_or_else(|| "找不到可用的显示器".to_string())
-        .and_then(|monitor| super::frame::freeze((monitor.left, monitor.top, monitor.right, monitor.bottom)));
+        .and_then(|monitor| super::frame::freeze(id, (monitor.left, monitor.top, monitor.right, monitor.bottom)));
     let payload = match frozen {
         Ok(payload) => payload,
-        Err(error) => { SESSION.cancel(); return Err(error); }
+        Err(error) => {
+            if SESSION.begin_close(id) { SESSION.finish_close(id); }
+            return Err(error);
+        }
     };
+    if SESSION.active_id() != Some(id) {
+        super::frame::discard(id);
+        return Ok(());
+    }
+    PREVIOUS_FOREGROUND.store(previous, Ordering::Release);
+    // Retain the foreground grant while the UI thread positions and paints the WebView.
+    if let Some(anchor) = anchor { super::hotkey::prepare_activation(anchor, id); }
     let handle = app.clone();
     app.run_on_main_thread(move || {
         if let Err(error) = arm(&handle, payload) {
-            abort(&handle);
+            abort(&handle, id);
             eprintln!("failed to prepare screenshot window: {error}");
         }
-    }).map_err(|error| { SESSION.cancel(); super::frame::clear(); error.to_string() })?;
-    watchdog(app, revision);
+    }).map_err(|error| {
+        super::frame::discard(id);
+        super::hotkey::release_activation(id);
+        if SESSION.begin_close(id) { SESSION.finish_close(id); }
+        error.to_string()
+    })?;
+    watchdog(app, id);
     Ok(())
 }
 
 /// UI 线程：定位覆盖层并通知页面。页面还没加载好时由 `screenshot_ready` 补发。
 fn arm(app: &AppHandle, mut payload: ArmPayload) -> Result<(), String> {
     super::runtime::require_enabled()?;
+    if SESSION.active_id() != Some(payload.id) { return Ok(()); }
     let window = match app.get_webview_window(WINDOW_LABEL) {
         Some(window) => window,
         None => build(app)?,
@@ -115,33 +138,52 @@ fn arm(app: &AppHandle, mut payload: ArmPayload) -> Result<(), String> {
 
 /// 页面必须很快显示出来；一直不显示（WebView 卡住、页面出错）就结束这次会话，
 /// 否则后面的快捷键都会被当成「截图进行中」吞掉。
-fn watchdog(app: &AppHandle, revision: u64) {
+fn watchdog(app: &AppHandle, id: u64) {
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         // 冷启动的 WebView 也要在这个时间内加载完。
         tokio::time::sleep(Duration::from_secs(6)).await;
-        if REVISION.load(Ordering::Acquire) != revision || !SESSION.active()
-            || SHOWN_REVISION.load(Ordering::Acquire) == revision {
-            return;
-        }
         let inner = handle.clone();
         let _ = handle.run_on_main_thread(move || {
-            let ready = READY.load(Ordering::Acquire);
-            abort(&inner);
-            // 页面从没就绪过就重建，下一次截图换一个新的 WebView。
-            if !ready { if let Some(window) = inner.get_webview_window(WINDOW_LABEL) { let _ = window.destroy(); } }
+            if SESSION.active_id() == Some(id) && SHOWN_ID.load(Ordering::Acquire) != id {
+                abort(&inner, id);
+            }
         });
     });
 }
 
 /// 放弃这次会话：隐藏窗口、丢掉画面、归还 Esc。UI 线程调用。
-fn abort(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(WINDOW_LABEL) { let _ = window.hide(); }
-    restore_main(app);
+fn abort(app: &AppHandle, id: u64) {
+    if !SESSION.begin_close(id) { return; }
+    let overlay = app.get_webview_window(WINDOW_LABEL);
+    let _ = hide_overlay(app, overlay.as_ref(), id);
+    if !READY.load(Ordering::Acquire) {
+        if let Some(window) = overlay { let _ = window.destroy(); }
+    }
+    SESSION.finish_close(id);
+}
+
+fn hide_overlay(app: &AppHandle, overlay: Option<&WebviewWindow>, id: u64) -> Result<(), String> {
     super::frame::clear();
     if let Ok(mut pending) = PENDING.lock() { *pending = None; }
     super::hotkey::set_escape(false);
-    SESSION.cancel();
+    let previous = PREVIOUS_FOREGROUND.swap(0, Ordering::AcqRel);
+    restore_main(app);
+    let hwnd = overlay.and_then(|view| view.hwnd().ok());
+    let foreground = activation::foreground_id();
+    if hwnd.is_some_and(|handle| handle.0 as isize == foreground) || super::hotkey::is_activation_window(foreground) {
+        activation::return_foreground(foreground, previous);
+    }
+    super::hotkey::release_activation(id);
+    if let Some(view) = overlay {
+        if let Err(error) = view.hide() {
+            view.destroy().map_err(|destroy| format!("无法隐藏截图窗口：{error}；无法销毁窗口：{destroy}"))?;
+        }
+        if let Some(handle) = hwnd.filter(|_| scroll_panel::is_clipped()) {
+            scroll_panel::restore(handle);
+        }
+    }
+    Ok(())
 }
 
 fn restore_main(app: &AppHandle) {
@@ -156,7 +198,7 @@ pub(crate) fn screenshot_ready(window: WebviewWindow) -> Result<Option<ArmPayloa
     if window.label() != WINDOW_LABEL { return Err("无效的截图窗口。".into()); }
     READY.store(true, Ordering::Release);
     let pending = PENDING.lock().map_err(|error| error.to_string())?.take();
-    Ok(pending.filter(|_| super::runtime::enabled() && SESSION.active()))
+    Ok(pending.filter(|payload| super::runtime::enabled() && SESSION.active_id() == Some(payload.id)))
 }
 
 /// 取走冻结帧：`[宽 u32 LE][高 u32 LE][RGBA...]`。走 `ipc::Response` 直接回二进制。
@@ -173,19 +215,24 @@ pub(crate) fn destroyed() {
     if let Ok(mut pending) = PENDING.lock() { *pending = None; }
     super::frame::clear();
     super::hotkey::set_escape(false);
-    SESSION.cancel();
+    super::scroll_capture::stop();
+    scroll_panel::clear_clipped();
+    if let Some(id) = SESSION.active_id() { super::hotkey::release_activation(id); }
+    SESSION.invalidate();
 }
 
 pub(crate) async fn shutdown(app: &AppHandle) -> Result<(), String> {
-    REVISION.fetch_add(1, Ordering::AcqRel);
     let handle = app.clone();
     let (sender, receiver) = std::sync::mpsc::channel();
     app.run_on_main_thread(move || {
+        if let Some(id) = SESSION.active_id() {
+            let _ = hide_overlay(&handle, handle.get_webview_window(WINDOW_LABEL).as_ref(), id);
+        }
         destroyed();
         restore_main(&handle);
         let mut errors = Vec::new();
         for (label, window) in handle.webview_windows() {
-            if label == WINDOW_LABEL || label.starts_with("pinned-image-") {
+            if label == WINDOW_LABEL || label.starts_with("pinned-image-") || super::scroll_capture::owns_window(&label) {
                 if let Err(error) = window.destroy() { errors.push(error.to_string()); }
             }
         }
@@ -205,6 +252,8 @@ fn position_on_monitor(window: &WebviewWindow, payload: &ArmPayload) -> Result<(
         && window.inner_size().ok() == Some(size) {
         return Ok(());
     }
+    // A reused scrolling panel has a manually positioned controller.
+    restore_viewport(window)?;
     window.set_fullscreen(false).map_err(|error| error.to_string())?;
     window.set_position(position).map_err(|error| error.to_string())?;
     window.set_size(size).map_err(|error| error.to_string())?;
@@ -215,75 +264,129 @@ fn position_on_monitor(window: &WebviewWindow, payload: &ArmPayload) -> Result<(
     Ok(())
 }
 
+pub(super) fn screen_bounds(window: &WebviewWindow) -> Result<[i64; 4], String> {
+    let hwnd = window.hwnd().map_err(|error| error.to_string())?;
+    let rect = crate::win32::window::monitor_rect(hwnd).ok_or("找不到截图显示器")?;
+    Ok([rect.left.into(), rect.top.into(), (rect.right - rect.left).into(), (rect.bottom - rect.top).into()])
+}
+
+#[cfg(test)]
+pub(super) fn preparing() -> bool {
+    SESSION.active_id().is_some_and(|id| SHOWN_ID.load(Ordering::Acquire) != id)
+}
+
+#[cfg(test)]
+pub(super) fn session_active() -> bool { SESSION.active_id().is_some() }
+
+pub(super) fn restore_viewport(window: &WebviewWindow) -> Result<(), String> {
+    let view: &tauri::Webview = window.as_ref();
+    view.set_auto_resize(true).map_err(|error| error.to_string())?;
+    view.set_bounds(tauri::Rect {
+        position: tauri::PhysicalPosition::new(0, 0).into(),
+        size: window.inner_size().map_err(|error| error.to_string())?.into(),
+    }).map_err(|error| error.to_string())
+}
+
 /// 页面画好冻结帧后调用：显示覆盖层并抢到前台。
 #[tauri::command]
-pub async fn screenshot_activate(window: WebviewWindow) -> Result<(), String> {
-    for attempt in 0..3 {
+pub async fn screenshot_activate(window: WebviewWindow, id: Option<u64>) -> Result<(), String> {
+    if window.label() != WINDOW_LABEL { return Err("无效的截图窗口。".into()); }
+    let Some(id) = id.or_else(|| SESSION.active_id()) else { return Ok(()) };
+    activate(window, id).await
+}
+
+pub(super) async fn activate(window: WebviewWindow, id: u64) -> Result<(), String> {
+    for attempt in 0..8 {
         let overlay = window.clone();
         let (sender, receiver) = std::sync::mpsc::channel();
         window.run_on_main_thread(move || {
-            if !SESSION.active() { let _ = sender.send(true); return; }
+            if SESSION.active_id() != Some(id) || scroll_panel::is_clipped() {
+                let _ = sender.send(Ok(true));
+                return;
+            }
+            let result = (|| {
+            let hwnd = overlay.hwnd().map_err(|error| error.to_string())?;
             if attempt == 0 {
                 if let Some(main) = overlay.app_handle().get_webview_window("main") {
                     if main.is_visible().unwrap_or(false) { RESTORE_MAIN.store(true, Ordering::Release); let _ = main.hide(); }
                 }
-                let _ = overlay.show();
+                overlay.show().map_err(|error| error.to_string())?;
+                if activation::is_cloaked(hwnd) { activation::reveal(hwnd)?; }
                 let _ = overlay.set_always_on_top(true);
-                SHOWN_REVISION.store(REVISION.load(Ordering::Acquire), Ordering::Release);
+                SHOWN_ID.store(id, Ordering::Release);
                 super::hotkey::set_escape(true);
             }
-            // 不用 tao 的 set_focus 兜底：它会合成一次 Alt 抬起，打断还按着 Alt 的 Alt+A。
-            let _ = crate::system::window_focus::focus_window(&overlay);
+            // No input-queue attachment or synthetic Alt key on the hotkey path.
+            if !activation::foreground(hwnd.0 as isize) || activation::foreground_id() != hwnd.0 as isize {
+                return Ok(Some(false));
+            }
             let view: &tauri::Webview = overlay.as_ref();
-            let _ = view.set_focus();
-            let _ = overlay.eval("window.focus(); document.querySelector('.screenshot-overlay')?.focus({preventScroll:true});");
-            let _ = sender.send(overlay.hwnd().is_ok_and(|handle| crate::win32::window::foreground_window() == handle));
+            view.set_focus().map_err(|error| error.to_string())?;
+            let reply = sender.clone();
+            overlay.eval_with_callback(
+                "(() => { document.querySelector('.screenshot-overlay')?.focus({preventScroll:true}); return document.hasFocus(); })()",
+                move |result| { let _ = reply.send(Ok(result == "true")); },
+            ).map_err(|error| error.to_string())?;
+            Ok::<_, String>(None)
+            })();
+            match result {
+                Ok(Some(focused)) => { let _ = sender.send(Ok(focused)); }
+                Err(error) => { let _ = sender.send(Err(error)); }
+                Ok(None) => {}
+            }
         }).map_err(|error| error.to_string())?;
-        let focused = tauri::async_runtime::spawn_blocking(move || receiver.recv_timeout(Duration::from_secs(2)).unwrap_or(false))
-            .await.map_err(|error| error.to_string())?;
-        if focused { return Ok(()); }
+        let focused = tauri::async_runtime::spawn_blocking(move || receiver.recv_timeout(Duration::from_secs(2)))
+            .await.map_err(|error| error.to_string())?.map_err(|error| error.to_string())??;
+        if focused {
+            super::hotkey::release_activation(id);
+            return Ok(());
+        }
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
-    // 没抢到前台也保留显示：原生 Esc 热键照样能退出，点一下画面也会获得焦点。
-    Ok(())
+    Err("无法激活截图窗口，请重新触发截图。".into())
 }
 
 /// 原生 Esc：交给页面按当前状态处理（先退文字编辑、关保存弹窗……）。
 /// 1 秒内连按两次仍在截图，可能是页面没有响应，原生侧同时强制收起。
 pub(crate) fn escape_pressed(app: &AppHandle) {
-    if !SESSION.active() { return; }
+    let Some(id) = SESSION.active_id() else { return };
+    if super::scroll_capture::finish_from_escape() { return; }
     let repeated = LAST_ESCAPE.lock().ok().map(|mut last| {
         let now = Instant::now();
-        let repeated = last.is_some_and(|previous| now.duration_since(previous) < Duration::from_secs(1));
-        *last = Some(now);
+        let repeated = last.is_some_and(|(last_id, previous)| last_id == id && now.duration_since(previous) < Duration::from_secs(1));
+        *last = Some((id, now));
         repeated
     }).unwrap_or(false);
     let Some(window) = app.get_webview_window(WINDOW_LABEL) else { return };
-    let _ = window.emit(ESCAPE_EVENT, ());
+    let _ = window.emit(ESCAPE_EVENT, id);
     if repeated {
-        let handle = app.clone();
-        tauri::async_runtime::spawn(async move { let _ = screenshot_dismiss(handle, window).await; });
+        tauri::async_runtime::spawn(async move { let _ = dismiss(window, id).await; });
     }
 }
 
 /// 抓完 / 取消后收起覆盖层（旧名字，和 `screenshot_dismiss` 相同）。
 #[tauri::command]
-pub async fn screenshot_close(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
-    screenshot_dismiss(app, window).await
+pub async fn screenshot_close(window: WebviewWindow) -> Result<(), String> {
+    screenshot_dismiss(window, None).await
 }
 
 /// 收起覆盖层并恢复小岛本体。无论会话处于什么状态都要收起，不能留下关不掉的全屏层。
 #[tauri::command]
-pub async fn screenshot_dismiss(_app: AppHandle, window: WebviewWindow) -> Result<(), String> {
-    let was_active = SESSION.begin_close();
-    REVISION.fetch_add(1, Ordering::AcqRel);
-    super::hotkey::set_escape(false);
-    super::frame::clear();
+pub async fn screenshot_dismiss(window: WebviewWindow, id: Option<u64>) -> Result<(), String> {
+    if window.label() != WINDOW_LABEL { return Err("无效的截图窗口。".into()); }
+    let Some(id) = id.or_else(|| SESSION.active_id()) else { return Ok(()) };
+    dismiss(window, id).await
+}
+
+pub(super) fn active_capture() -> Option<u64> { SESSION.active_id() }
+
+pub(super) async fn dismiss(window: WebviewWindow, id: u64) -> Result<(), String> {
+    if !SESSION.begin_close(id) { return Ok(()); }
     let (sender, receiver) = std::sync::mpsc::channel();
     let overlay = window.clone();
     let dispatched = window.run_on_main_thread(move || {
-        let hidden = overlay.hide().map_err(|error| error.to_string());
-        restore_main(overlay.app_handle());
+        if !SESSION.is_closing(id) { let _ = sender.send(Ok(())); return; }
+        let hidden = hide_overlay(overlay.app_handle(), Some(&overlay), id);
         let _ = sender.send(hidden);
     });
     let result = match dispatched {
@@ -296,6 +399,21 @@ pub async fn screenshot_dismiss(_app: AppHandle, window: WebviewWindow) -> Resul
         }).await.map_err(|error| error.to_string()).and_then(|result| result),
         Err(error) => Err(error.to_string()),
     };
-    if was_active { SESSION.finish_close(); } else if result.is_err() { SESSION.cancel(); }
+    SESSION.finish_close(id);
     result
+}
+
+#[tauri::command]
+pub(crate) async fn screenshot_failed(window: WebviewWindow, id: u64, title: String, message: String) -> Result<(), String> {
+    use tauri_plugin_dialog::DialogExt;
+    if window.label() != WINDOW_LABEL { return Err("无效的截图窗口。".into()); }
+    if SESSION.active_id() != Some(id) { return Ok(()); }
+    let app = window.app_handle().clone();
+    dismiss(window, id).await?;
+    // A new capture can already be in progress when the old close finishes.
+    if SESSION.active_id().is_none() {
+        app.dialog().message(message.chars().take(2000).collect::<String>())
+            .title(title.chars().take(100).collect::<String>()).kind(tauri_plugin_dialog::MessageDialogKind::Error).show(|_| {});
+    }
+    Ok(())
 }

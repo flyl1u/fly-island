@@ -60,7 +60,10 @@ await drag(document.querySelector(".screenshot-overlay")!, 0, 1, innerWidth - 1,
 selection = document.querySelector<HTMLElement>(".screenshot-selection")!.getBoundingClientRect();
 check(selection.x === 0 && selection.y === 0 && selection.width === innerWidth && selection.height === innerHeight,
   "manual full-screen drag snaps to exact monitor bounds");
-check(getComputedStyle(document.querySelector(".screenshot-selection")!).boxShadow.includes("rgba(0, 0, 0, 0.45)"), "selected region is clear and only its outside is dimmed");
+const mask = document.querySelector<SVGPathElement>(".screenshot-mask path")!;
+check(getComputedStyle(mask).fill === "rgba(0, 0, 0, 0.45)"
+  && !mask.isPointInFill(new DOMPoint(innerWidth / 2, innerHeight / 2)),
+"shared mask leaves the full-screen selection clear");
 await click(t.toolShape);
 const fill = document.querySelector<HTMLInputElement>(`[aria-label="${t.fillShape}"]`)!;
 const label = fill.closest("label")!;

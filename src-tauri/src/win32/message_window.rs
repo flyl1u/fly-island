@@ -144,8 +144,13 @@ pub(crate) fn unregister_class(instance: HINSTANCE, name: &str) -> Result<()> {
 
 /// Posts `message` with zero parameters to `window`'s queue without waiting.
 pub(crate) fn post_message(window: HWND, message: u32) -> Result<()> {
-    // SAFETY: both parameters are zero, so the receiver is never handed a pointer.
-    unsafe { PostMessageW(Some(window), message, WPARAM(0), LPARAM(0)) }
+    post_message_with_wparam(window, message, 0)
+}
+
+/// Posts a private window message carrying a value, not an address.
+pub(crate) fn post_message_with_wparam(window: HWND, message: u32, value: usize) -> Result<()> {
+    // SAFETY: callers supply a message whose parameters are plain values.
+    unsafe { PostMessageW(Some(window), message, WPARAM(value), LPARAM(0)) }
 }
 
 /// Dispatches this thread's messages until `WM_QUIT`. Like the plain

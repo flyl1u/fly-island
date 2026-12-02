@@ -74,7 +74,8 @@ check(!document.querySelector(".screenshot-colors") && document.querySelector(`[
 await act(async () => { button(t.recognize).click(); await new Promise((resolve) => setTimeout(resolve, 20)); });
 check(recognition !== null && Reflect.get(recognition, "recognition") === true && !Reflect.get(recognition, "translation"), "recognition opens an independent OCR comparison instead of a plain inline result");
 check(dismissed === 1 && !document.querySelector(".screenshot-selection, .screenshot-rows"), "closing clears selection and toolbar so the hidden window keeps a clean frozen frame");
+await act(async () => { await armScreenshot({ x: -1920, width: innerWidth, height: innerHeight }); });
 await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
-check(dismissed === 2, "single Escape dismisses the screenshot session");
+check(dismissed === 2, "single Escape dismisses the next screenshot on the same overlay");
 document.getElementById("results")!.textContent = messages.join("\n");
 document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

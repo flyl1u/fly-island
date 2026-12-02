@@ -1,3 +1,4 @@
+import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
 import type { Translations } from "../types";
 
 const es: Translations = {
@@ -939,7 +940,12 @@ const es: Translations = {
     },
   },
   screenshot: {
+    captureStartFailed: "No se pudo iniciar la captura y se canceló. Cierra este mensaje y vuelve a intentarlo.",
+    scroll: screenshotScroll,
     plugin: {
+      actions: "Atajos durante la captura",
+      actionsHint: "Solo se aplican durante la captura. Por ejemplo, Alt+Z para Deshacer. No reservan teclas globales.",
+      actionsConflict: "Estas teclas ya se usan para otra acción de captura. Elige otra combinación.",
       ocrModel: "Reconocimiento de texto mejorado",
       ocrDownloadHint: "Utiliza OCR sin conexión de Windows de forma predeterminada. Opcionalmente, descargue unos 30 MB de modelos en chino/inglés para utilizarlos sin conexión.",
       ocrInstalled: "Los modelos mejorados están listos y se utilizarán para el reconocimiento.",
@@ -1073,6 +1079,10 @@ const es: Translations = {
     saveResize: "Cambiar tamaño",
     saveSize: "Tamaño",
     saveEstimate: "Tamaño de archivo estimado",
+    saveWidth: "Ancho de imagen",
+    saveHeight: "Alto de imagen",
+    saveQuality: "Calidad JPEG",
+    saveJpegLimit: "JPEG admite dimensiones de hasta 65535 píxeles. Elige PNG o reduce el tamaño.",
     saveUseDialog: "Usar el cuadro de diálogo para guardar el sistema",
     saveChooseFolder: "Elige carpeta",
     saveFailed: (message) => `Error al guardar: ${message}`,

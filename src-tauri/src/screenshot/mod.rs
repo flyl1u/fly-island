@@ -4,7 +4,27 @@
 //! 每个插件只加自己的命令与界面。
 
 mod capture;
+pub(crate) mod document_api;
+mod document_export;
+mod document_ocr;
+mod document_pixels;
+mod document_save;
+mod document_store;
 mod frame;
+mod scroll_auto;
+pub(crate) mod scroll_capture;
+mod scroll_controller;
+mod scroll_match;
+mod scroll_samples;
+mod scroll_static;
+#[cfg(test)]
+mod flash_tests;
+#[cfg(test)]
+mod scroll_desktop_tests;
+#[cfg(test)]
+mod scroll_flow_tests;
+#[cfg(test)]
+mod scroll_source_tests;
 pub(crate) mod runtime;
 mod session;
 mod ocr;
@@ -79,13 +99,13 @@ pub async fn screenshot_save_png(png_base64: String) -> Result<String, String> {
 
 /// 把标注合成后的 PNG 写到用户指定的路径（保存弹窗用）。
 #[tauri::command]
-pub async fn screenshot_save_png_to(png_base64: String, path: String) -> Result<String, String> {
+pub async fn screenshot_save_png_to(png_base64: String, path: String, quality: Option<u8>) -> Result<String, String> {
     use base64::Engine as _;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(png_base64.as_bytes())
         .map_err(|error| format!("图片数据无法解码：{error}"))?;
     let target = std::path::PathBuf::from(&path);
-    tauri::async_runtime::spawn_blocking(move || capture::save_image_to(&bytes, &target))
+    tauri::async_runtime::spawn_blocking(move || capture::save_image_to(&bytes, &target, quality))
         .await.map_err(|error| format!("保存任务失败：{error}"))??;
     let target = std::path::PathBuf::from(&path);
     Ok(target.to_string_lossy().into_owned())
@@ -420,7 +440,7 @@ pub(crate) async fn screenshot_pin_save_image(app: tauri::AppHandle, label: Stri
     let path = pinned_path(&app, &label)?;
     tauri::async_runtime::spawn_blocking(move || {
         let bytes = std::fs::read(&path).map_err(|error| format!("读取贴图失败：{error}"))?;
-        capture::save_image_to(&bytes, std::path::Path::new(&target))
+        capture::save_image_to(&bytes, std::path::Path::new(&target), None)
     })
     .await
     .map_err(|error| format!("保存任务失败：{error}"))?
@@ -437,6 +457,11 @@ pub(crate) async fn screenshot_pin_ocr_lines(app: tauri::AppHandle, label: Strin
         let bytes = std::fs::read(&path).map_err(|error| format!("读取贴图文件失败：{error}"))?;
         // 小图上的字太小、OCR 识别不全：放大到至少 2 倍再识别，坐标最后按比例缩回。
         let (source, zoom) = match image::load_from_memory(&bytes) {
+            Ok(img) if img.height() > 2048 => {
+                let lines = document_ocr::recognize_bitmap(&img.into_rgba8(), dir.as_deref())
+                    .map_err(|error| format!("文字识别失败：{error}"))?;
+                return Ok((lines, 1));
+            }
             Ok(img) if img.width() < 1000 => {
                 let (w, h) = img.dimensions();
                 let big = img.resize_exact(w * 2, h * 2, image::imageops::FilterType::Lanczos3);
@@ -536,9 +561,21 @@ macro_rules! tauri_commands {
             crate::screenshot::screenshot_fonts,
             crate::screenshot::screenshot_trace,
             crate::screenshot::screenshot_open,
+            crate::screenshot::scroll_capture::screenshot_scroll_start,
+            crate::screenshot::scroll_capture::screenshot_scroll_control,
+            crate::screenshot::scroll_capture::screenshot_scroll_active,
+            crate::screenshot::scroll_capture::screenshot_scroll_panel,
+            crate::screenshot::document_api::screenshot_document_info,
+            crate::screenshot::document_api::screenshot_document_image,
+            crate::screenshot::document_api::screenshot_document_export,
+            crate::screenshot::document_api::screenshot_document_save,
+            crate::screenshot::document_api::screenshot_document_copy,
+            crate::screenshot::document_api::screenshot_document_ocr,
+            crate::screenshot::document_api::screenshot_document_pin,
             crate::screenshot::window::screenshot_frame,
             crate::screenshot::window::screenshot_activate,
             crate::screenshot::window::screenshot_dismiss,
+            crate::screenshot::window::screenshot_failed,
             crate::screenshot::window::screenshot_close,
             crate::screenshot::hotkey::set_screenshot_shortcut,
             crate::screenshot::runtime::configure_screenshot_plugin,
@@ -561,6 +598,7 @@ pub(crate) async fn screenshot_pin_translate(app: tauri::AppHandle, window: taur
 /// Also runs for Alt+F4 / OS destruction, not only the explicit Close button.
 pub(crate) fn cleanup_pin(app: &tauri::AppHandle, label: &str) {
     use tauri::Manager;
+    scroll_capture::destroyed(label);
     if !label.starts_with("pinned-image-") { return; }
     if let Ok(mut entries) = app.state::<std::sync::Mutex<std::collections::HashMap<String, String>>>().lock() {
         if let Some(path) = entries.remove(label) { let _ = std::fs::remove_file(path); }

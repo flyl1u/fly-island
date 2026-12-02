@@ -12,6 +12,8 @@ src/
 │   ├── settings/            # 设置窗口
 │   ├── clipboard/           # 剪贴板历史独立窗口：自绘标题栏（拖动、图钉置顶、关闭），内容复用 features/clipboard 的面板
 │   ├── screenshot/          # 按需加载的截图覆盖层：微信式框选与放大镜、键盘、标注交互、保存弹窗及自适应文字行
+│   ├── screenshot-scroll/   # 长截图独立控制窗口和采集缩略预览
+│   ├── screenshot-document/ # 长图分块视口编辑、保存预览、识别与翻译
 │   ├── screenshot-ocr/      # 独立识别结果：原图对照、顺序文字、逐行编辑与纯文本复制
 │   ├── pinned-image/        # 桌面贴图、OCR 文本层与原生菜单动作
 │   ├── screenshot-translation/ # 原图与逐段原文/译文对照、布局切换

@@ -1,6 +1,9 @@
 import { zhCN as pluginZh, en as pluginEn, type ScreenshotPluginText } from "./settings/screenshot.ts";
+import { zhCN as scrollZh, en as scrollEn, type ScrollText } from "./screenshotScroll.ts";
 
 export type ScreenshotText = {
+  captureStartFailed: string;
+  scroll: ScrollText;
   plugin: ScreenshotPluginText;
   plainLinesHint: string; bilingualResult: string; copyBilingual: string;
   resultLayout: string; readableLayout: string; sourceLayout: string; readingFontSize: string; readableHint: string;
@@ -89,6 +92,7 @@ export type ScreenshotText = {
   saveResize: string;
   saveSize: string;
   saveEstimate: string;
+  saveWidth:string;saveHeight:string;saveQuality:string;saveJpegLimit:string;
   saveUseDialog: string;
   saveChooseFolder: string;
   saveFailed: (message: string) => string;
@@ -107,6 +111,8 @@ export type ScreenshotText = {
 };
 
 export const zhCN: ScreenshotText = {
+  captureStartFailed: "本次截图未能启动，已取消。请关闭提示后重试。",
+  scroll: scrollZh,
   plugin: pluginZh,
   plainLinesHint: "按行显示，长句自动换行", bilingualResult: "原文 / 译文对照", copyBilingual: "复制对照",
   resultLayout: "文字排版", readableLayout: "阅读排版", sourceLayout: "原图排版", readingFontSize: "阅读字号", readableHint: "正常字号，可编辑；文字不会随原图缩小",
@@ -191,6 +197,7 @@ export const zhCN: ScreenshotText = {
   saveResize: "调整大小",
   saveSize: "尺寸",
   saveEstimate: "预估文件大小",
+  saveWidth:"图片宽度",saveHeight:"图片高度",saveQuality:"JPEG 质量",saveJpegLimit:"JPEG 宽高最多 65535 像素，请选择 PNG 或缩小尺寸。",
   saveUseDialog: "使用系统保存对话框",
   saveChooseFolder: "选择文件夹",
   saveFailed: (message) => `保存失败：${message}`,
@@ -208,6 +215,8 @@ export const zhCN: ScreenshotText = {
 };
 
 export const en: ScreenshotText = {
+  captureStartFailed: "This capture could not start and has been cancelled. Close this message and try again.",
+  scroll: scrollEn,
   plugin: pluginEn,
   plainLinesHint: "Line by line, with automatic wrapping", bilingualResult: "Original / Translation", copyBilingual: "Copy bilingual text",
   resultLayout: "Text layout", readableLayout: "Reading layout", sourceLayout: "Original layout", readingFontSize: "Reading font size", readableHint: "Readable, editable text; image zoom does not shrink text",
@@ -292,6 +301,7 @@ export const en: ScreenshotText = {
   saveResize: "Resize",
   saveSize: "Size",
   saveEstimate: "Estimated file size",
+  saveWidth:"Image width",saveHeight:"Image height",saveQuality:"JPEG quality",saveJpegLimit:"JPEG dimensions are limited to 65535 pixels. Choose PNG or reduce the size.",
   saveUseDialog: "Use system save dialog",
   saveChooseFolder: "Choose folder",
   saveFailed: (message) => `Save failed: ${message}`,

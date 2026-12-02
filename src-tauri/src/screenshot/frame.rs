@@ -3,7 +3,7 @@
 //! 抓屏在快捷键线程上完成，早于覆盖层的任何窗口操作，所以画面里不会有覆盖层自己。
 //! 只保留最新一帧；前端取走后这里就不再持有，免得 4K 画面在内存里留好几份。
 
-use std::sync::{atomic::{AtomicU64, Ordering}, Mutex};
+use std::sync::Mutex;
 
 use super::capture::ScreenRect;
 
@@ -27,18 +27,21 @@ pub(crate) struct ArmPayload {
 struct Frozen { id: u64, width: u32, height: u32, rgba: Vec<u8> }
 
 static FRAME: Mutex<Option<Frozen>> = Mutex::new(None);
-static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 /// 抓下 `monitor` 并保存，返回尚未填 `scale` 的元数据。
-pub(crate) fn freeze(monitor: ScreenRect) -> Result<ArmPayload, String> {
+pub(crate) fn freeze(id: u64, monitor: ScreenRect) -> Result<ArmPayload, String> {
     let (width, height, rgba) = super::capture::capture_screen(monitor)?;
     let windows = crate::win32::window_rects::visible_window_rects(None)
         .into_iter()
         .map(|rect| [rect.left, rect.top, rect.right, rect.bottom])
         .collect();
-    let cursor = crate::win32::window::cursor_position().map_or([monitor.0, monitor.1], |point| [point.x, point.y]);
-    let id = NEXT_ID.fetch_add(1, Ordering::AcqRel);
-    *FRAME.lock().map_err(|error| error.to_string())? = Some(Frozen { id, width, height, rgba });
+    let cursor = crate::win32::window::cursor_position().map_or([monitor.0, monitor.1], |point| [
+        point.x.clamp(monitor.0, monitor.2 - 1), point.y.clamp(monitor.1, monitor.3 - 1),
+    ]);
+    let mut slot = FRAME.lock().map_err(|error| error.to_string())?;
+    if slot.as_ref().is_none_or(|frame| frame.id < id) {
+        *slot = Some(Frozen { id, width, height, rgba });
+    }
     Ok(ArmPayload { id, x: monitor.0, y: monitor.1, width, height, scale: 1.0, cursor, windows })
 }
 
@@ -62,6 +65,12 @@ pub(crate) fn take(id: u64) -> Result<Vec<u8>, String> {
 /// 会话结束或失败时丢掉没被取走的画面。
 pub(crate) fn clear() {
     if let Ok(mut slot) = FRAME.lock() { *slot = None; }
+}
+
+pub(super) fn discard(id: u64) {
+    if let Ok(mut slot) = FRAME.lock() {
+        if slot.as_ref().is_some_and(|frame| frame.id == id) { *slot = None; }
+    }
 }
 
 #[cfg(test)]

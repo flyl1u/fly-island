@@ -18,15 +18,14 @@ pub(crate) fn require_enabled() -> Result<(), String> {
 }
 fn require_available(mode: CaptureMode) -> Result<(), String> {
     match mode {
-        CaptureMode::Screenshot => Ok(()),
-        CaptureMode::Scroll => Err("长截图开发中。".into()),
+        CaptureMode::Screenshot | CaptureMode::Scroll => Ok(()),
         CaptureMode::Recording => Err("录屏开发中。".into()),
     }
 }
 
 #[tauri::command]
 pub(crate) fn screenshot_capabilities() -> CaptureCapabilities {
-    CaptureCapabilities { version: 1, screenshot: true, scroll: false, recording: false }
+    CaptureCapabilities { version: 1, screenshot: true, scroll: true, recording: false }
 }
 
 #[tauri::command]
@@ -59,12 +58,12 @@ pub(crate) async fn configure_screenshot_plugin(app: AppHandle, enabled: bool, s
 mod tests {
     use super::*;
     #[test]
-    fn future_modes_are_advertised_but_cannot_start() {
+    fn screenshots_and_scroll_capture_are_available() {
         let caps = screenshot_capabilities();
-        assert!(caps.screenshot && !caps.scroll && !caps.recording);
+        assert!(caps.screenshot && caps.scroll && !caps.recording);
         assert_eq!(caps.version, 1);
         assert!(require_available(CaptureMode::Screenshot).is_ok());
-        assert!(require_available(CaptureMode::Scroll).unwrap_err().contains("开发中"));
+        assert!(require_available(CaptureMode::Scroll).is_ok());
         assert!(require_available(CaptureMode::Recording).unwrap_err().contains("开发中"));
     }
 }

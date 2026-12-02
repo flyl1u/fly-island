@@ -8,8 +8,8 @@ export function overlayWindows(windows: ScreenRect[], screen: ScreenRect, scale:
     const right = Math.min(window.x + window.width, screen.x + screen.width);
     const bottom = Math.min(window.y + window.height, screen.y + screen.height);
     if (right - left <= 24 || bottom - top <= 24) return [];
-    return [fitScreenSelection({ x: (left - screen.x) / scale, y: (top - screen.y) / scaleY,
-      width: (right - left) / scale, height: (bottom - top) / scaleY }, screen.width / scale, screen.height / scaleY)];
+    return [{ x: (left - screen.x) / scale, y: (top - screen.y) / scaleY,
+      width: (right - left) / scale, height: (bottom - top) / scaleY }];
   });
 }
 

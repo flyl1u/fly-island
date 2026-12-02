@@ -11,12 +11,17 @@ import { ScreenshotSaveDialog } from "./ScreenshotSaveDialog";
 import { ScreenshotTextEditor } from "./ScreenshotTextEditor";
 import { ScreenshotToolbar } from "./ScreenshotToolbar";
 import { useScreenshotCapture } from "./useScreenshotCapture";
-import { useScreenshotEditor, type Handle } from "./useScreenshotEditor";
+import { applyTextEdit, useScreenshotEditor, type Handle } from "./useScreenshotEditor";
 import { useScreenshotGestures, windowAt } from "./useScreenshotGestures";
 import { useScreenshotKeys } from "./useScreenshotKeys";
 import { ScreenshotMagnifier, type ColorProbe } from "./ScreenshotMagnifier";
 import { useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
+import { ScrollReadyDialog } from "./ScrollReadyDialog";
+import { useScrollArm } from "./useScrollArm";
+import { useToolbarDrag } from "./useToolbarDrag";
 import "./ScreenshotWindow.css";
+import "./ScreenshotSelection.css";
+import "./ScreenshotScroll.css";
 
 const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 
@@ -61,25 +66,30 @@ export function ScreenshotWindow() {
   const probe = useRef<ColorProbe>({ text: "" });
   const windowRects = useRef<ScreenRect[]>([]);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const toolbarDrag = useToolbarDrag();
+  const resetScroll = useRef<() => void>(() => {});
 
   const [savePng, setSavePng] = useState<string | null>(null);
   const resetEditor = editor.reset;
   const setHoverIndex = editor.setHoverIndex;
-  const closing = useRef(false);
-  const close = useCallback(() => {
-    if (closing.current) return;
-    closing.current = true;
+  const sessionId = useRef<number | null>(null);
+  const close = useCallback((id = sessionId.current) => {
+    if (id === null || sessionId.current !== id) return;
+    sessionId.current = null;
     // 先清掉选区和标注：没有整屏遮罩后，剩下的冻结画面和真实桌面一样，隐藏前不会闪。
     resetEditor();
+    resetScroll.current();
     setSavePng(null);
     const frame = frameRef.current;
-    void dismissScreenshot().catch(() => {})
-      .finally(() => { closing.current = false; if (frameRef.current === frame) frameRef.current = null; });
+    void dismissScreenshot(id).catch(() => {})
+      .finally(() => { if (frameRef.current === frame) frameRef.current = null; });
   }, [resetEditor]);
 
   // 必须稳定引用：capture 内部的事件订阅 useEffect 依赖 arm，arm 又依赖这些回调。
-  const handleArm = useCallback((cursor: Point) => {
+  const handleArm = useCallback((cursor: Point, id: number) => {
+    sessionId.current = id;
     resetEditor(cursor);
+    resetScroll.current();
     setSavePng(null);
     setHoverIndex(windowAt(windowRects.current, cursor));
   }, [resetEditor, setHoverIndex]);
@@ -101,13 +111,28 @@ export function ScreenshotWindow() {
   });
 
   const { rect, items, draft, editing, hoverIndex } = editor;
+  const scroll = useScrollArm(rect, editing ? applyTextEdit(items, editing) : items,
+    capture.physicalRect, capture.scale, capture.scaleY, capture.setFailure);
+  resetScroll.current = () => { scroll.reset(); toolbarDrag.reset(); };
   const adjusting = editor.dragging && (editor.drag.current?.mode === "create" || editor.drag.current?.mode === "resize");
   const picking = !rect || adjusting;
   // 关闭时 start 清空：隐藏窗口的最后一帧里不留放大镜和提示，下次显示时不会闪一下旧内容。
   const live = editor.start !== null;
-  useScreenshotKeys({ editor, capture, close, saving: savePng !== null, closeSave: () => setSavePng(null), probe, picking });
-  const fullScreen = rect ? isFullScreen(rect, window.innerWidth, window.innerHeight) : false;
-  const hovered = !rect && hoverIndex >= 0 ? windowRects.current[hoverIndex] : undefined;
+  useScreenshotKeys({
+    editor, capture, close, sessionId, saving: savePng !== null, closeSave: () => setSavePng(null), probe, picking,
+    actions: preferences.actions, scrolling: scroll.capturing,
+    escapeScroll: () => {
+      if (scroll.capturing) scroll.control("edit");
+      else if (scroll.armed) scroll.reset();
+      else return false;
+      return true;
+    },
+  });
+  const hovered = !rect && preferences.windowSnapping ? windowRects.current[hoverIndex] : undefined;
+  const highlight = rect ?? hovered;
+  const fullScreen = highlight ? isFullScreen(highlight, innerWidth, innerHeight) : false;
+  const shade = `M0 0H${innerWidth}V${innerHeight}H0Z`;
+  const hole = highlight ? `M${highlight.x} ${highlight.y}h${highlight.width}v${highlight.height}h${-highlight.width}Z` : "";
 
   // 工具栏真实高度实测：写死估算值会让「贴选区外下方」的公式留出一大块空白。
   const [barHeight, setBarHeight] = useState(92);
@@ -146,15 +171,15 @@ export function ScreenshotWindow() {
 
   return (
     <div
-      className="screenshot-overlay"
+      className={`screenshot-overlay${scroll.capturing ? " screenshot-scroll-live" : ""}`}
       tabIndex={-1}
       onPointerDown={(event) => gestures.onOverlayDown(event, windowRects.current)}
       onPointerMove={(event) => gestures.onOverlayMove(event, windowRects.current)}
       onPointerUp={gestures.onOverlayUp}
-      onWheel={(event) => gestures.onWheel(event, windowRects.current)}
+      onWheel={(event) => { if (!scroll.wheel(event)) gestures.onWheel(event, windowRects.current); }}
       onContextMenu={(event) => {
         event.preventDefault();
-        if (savePng) return;
+        if (savePng || scroll.capturing) return;
         // 和微信一致：有选区时右键取消选区、回到选择状态；没有选区时右键退出。
         if (rect) {
           editor.drag.current = null;
@@ -163,6 +188,7 @@ export function ScreenshotWindow() {
           editor.setSelected(null);
           editor.setEditing(null);
           editor.setRect(null);
+          scroll.reset();
           setHoverIndex(windowAt(windowRects.current, { x: event.clientX, y: event.clientY }));
         } else {
           close();
@@ -171,32 +197,31 @@ export function ScreenshotWindow() {
     >
       <canvas ref={backdropRef} className="screenshot-backdrop" />
 
-      {capture.failure ? <p className="screenshot-failure">{capture.failure}</p> : null}
-
-      {/* 候选窗口只描边，不压暗屏幕；铺满整屏的候选不描边，免得像一圈没去掉的框线。 */}
-      {hovered && !isFullScreen(hovered, window.innerWidth, window.innerHeight) && !editor.dragging ? (
-        <div className="screenshot-hover" style={{ left: hovered.x, top: hovered.y, width: hovered.width, height: hovered.height }}>
-          <span className="screenshot-size">
-            {Math.round(hovered.width * capture.scale)} × {Math.round(hovered.height * capture.scaleY)}
-          </span>
-        </div>
+      {live ? (
+        <svg className="screenshot-mask" aria-hidden="true">
+          <path d={shade + hole} fillRule="evenodd" />
+        </svg>
       ) : null}
+      {capture.failure ? <p className="screenshot-failure">{capture.failure}</p> : null}
 
       {preferences.showMagnifier ? (
         <ScreenshotMagnifier backdropRef={backdropRef} frameRef={frameRef} scale={capture.scale} scaleY={capture.scaleY}
           active={live && picking && !savePng} start={editor.start} probe={probe} />
       ) : null}
 
-      {rect ? (
-        <>
+      {highlight ? (
           <div
-            className={`screenshot-selection${fullScreen ? " screenshot-selection-fullscreen" : ""}${rect.y < 26 ? " screenshot-selection-top" : ""}`}
-            style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+            className={`${rect ? "screenshot-selection" : "screenshot-hover"}${fullScreen ? " screenshot-selection-fullscreen" : ""}${highlight.y < 26 ? " screenshot-selection-top" : ""}`}
+            style={{
+              left: highlight.x, top: highlight.y, width: highlight.width, height: highlight.height,
+              "--screenshot-line-x": `${2 / capture.scale}px`,
+              "--screenshot-line-y": `${2 / capture.scaleY}px`,
+            } as React.CSSProperties}
           >
             <span className="screenshot-size">
-              {Math.round(rect.width * capture.scale)} × {Math.round(rect.height * capture.scaleY)}
+              {Math.round(highlight.width * capture.scale)} × {Math.round(highlight.height * capture.scaleY)}
             </span>
-            {HANDLES.map((handle) => (
+            {rect && !scroll.capturing ? <>{HANDLES.map((handle) => (
               <span key={handle} className={`screenshot-handle screenshot-handle-${handle}`} onPointerDown={gestures.startResize(handle)} />
             ))}
             {/* 四条边：拖动只改这一边，单独调宽或调高。 */}
@@ -204,8 +229,12 @@ export function ScreenshotWindow() {
             <span className="screenshot-edge screenshot-edge-s" onPointerDown={gestures.startResize("s")} />
             <span className="screenshot-edge screenshot-edge-w" onPointerDown={gestures.startResize("w")} />
             <span className="screenshot-edge screenshot-edge-e" onPointerDown={gestures.startResize("e")} />
+            </> : null}
           </div>
+      ) : null}
 
+      {rect && !scroll.capturing ? (
+        <>
           <canvas
             ref={canvasRef}
             className="screenshot-canvas"
@@ -250,22 +279,25 @@ export function ScreenshotWindow() {
 
           {/* 拖拽选区/控制点时隐藏工具栏，松手后再显示，避免挡住拖拽。 */}
           {!editor.dragging ? (
-            <div ref={toolbarRef} className="screenshot-rows" style={toolbarStyle(rect, barHeight)}
+            <div ref={toolbarRef} className="screenshot-rows" style={{ ...toolbarStyle(rect, barHeight), ...toolbarDrag.style }}
               onPointerDown={(event) => {
                 event.stopPropagation();
                 editor.rememberTextSelection();
                 // Buttons can act without taking focus; native selects and numeric inputs must still receive it.
                 if (editor.editing && (event.target as HTMLElement).closest("button")) event.preventDefault();
               }}>
-              <ScreenshotToolbar editor={editor} capture={capture} />
+              <ScreenshotToolbar editor={editor} capture={capture} scroll={scroll} toolbarDrag={toolbarDrag} />
             </div>
           ) : null}
         </>
       ) : (
-        // 还没框选：画面保持原样，只在底部给一行操作提示。
-        preferences.showHints && live ? <p className="screenshot-hint">{t.hint}</p> : null
+        !rect && preferences.showHints && live ? <p className="screenshot-hint">{t.hint}</p> : null
       )}
 
+      {scroll.armed && rect ? (
+        <ScrollReadyDialog rect={rect} backdrop={backdropRef} sx={capture.scale} sy={capture.scaleY}
+          onAuto={scroll.auto} onCancel={scroll.reset} scroll={scroll} />
+      ) : null}
       {savePng ? (
         <ScreenshotSaveDialog png={savePng}
           onDone={() => { setSavePng(null); close(); }}
