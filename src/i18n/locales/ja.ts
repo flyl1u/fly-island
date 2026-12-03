@@ -1148,6 +1148,8 @@ const ja: Translations = {
       previewSeconds: "表示時間",
       autoExpand: "長いメッセージを展開する",
       autoExpandHint: "通知が長くなると島がテキストとともに拡大されるため、その場で読んだりコピーしたりできます。スクロール制限を超えると。",
+      previewSampleTitle: "通知のサンプル",
+      previewSampleBody: "明日の午後3時から、2階の会議室でデザインレビューを行います。最新の案とフィードバックを持参してください。\n\n参加できない方は、事前にプロジェクトのグループに意見を共有してください。会議後に議事録と今後の予定をお知らせします。",
       expandMaxWidth: "最大幅",
       expandMaxHeight: "最大高さ",
       expandSeconds: "期間の延長",

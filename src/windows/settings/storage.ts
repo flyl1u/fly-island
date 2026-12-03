@@ -107,8 +107,8 @@ export function isFreshPositionReset(stored: string | null, now = Date.now()) {
 export const PANEL_PREVIEW_STORAGE_KEY = "fly-island-panel-preview";
 export const LOCAL_PANEL_PREVIEW_EVENT = "fly-island-panel-preview-requested";
 
-export function requestPanelPreview(mode: PanelPreviewMode, { local = false } = {}) {
-  const request = JSON.stringify({ mode, requestedAt: Date.now() });
+export function requestPanelPreview(mode: PanelPreviewMode, { local = false, width }: { local?: boolean; width?: number } = {}) {
+  const request = JSON.stringify({ mode, width, requestedAt: Date.now() });
   writeString(PANEL_PREVIEW_STORAGE_KEY, request);
   if (local) window.dispatchEvent(new CustomEvent(LOCAL_PANEL_PREVIEW_EVENT, { detail: request }));
 }

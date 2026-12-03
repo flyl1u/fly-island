@@ -69,8 +69,8 @@
 
 /* The song's cover beside it, when Appearance → Collapsed island asks for it. */
 .collapsed-cover {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   flex: none;
   object-fit: cover;
   border-radius: var(--corner-sm);

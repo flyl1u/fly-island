@@ -1,5 +1,6 @@
-import type { PanelPreviewMode } from "../settings/panelPreview";
+import type { PanelPreviewMode, PanelPreviewRequest } from "../settings/panelPreview";
 import type { IslandMode, IslandPage } from "./types";
+import type { IslandSettings } from "../../features/appearance/types";
 
 export type PreviewSnapshot = {
   mode: IslandMode;
@@ -9,10 +10,26 @@ export type PreviewSnapshot = {
   peekRetractDelayMs: number | null;
 };
 
+const PREVIEW_PAGES: Partial<Record<PanelPreviewMode, IslandPage>> = {
+  todoPanel: "todo", agentsPanel: "agents", batteryPanel: "battery", offWorkCountdownPanel: "offWorkCountdown",
+};
+
+export function panelPreviewPage(mode: PanelPreviewMode | null) {
+  return mode === null ? undefined : PREVIEW_PAGES[mode];
+}
+
+export function previewCollapsedWidth(request: PanelPreviewRequest | null,
+  settings: Pick<IslandSettings, "collapsedAutoWidth" | "collapsedAutoWidthMin" | "collapsedAutoWidthMax">) {
+  if (!settings.collapsedAutoWidth) return undefined;
+  if (request?.mode === "collapsedMin") return request.width ?? settings.collapsedAutoWidthMin;
+  if (request?.mode === "collapsedMax") return request.width ?? settings.collapsedAutoWidthMax;
+  return undefined;
+}
+
 export function previewTarget(request: PanelPreviewMode, current: PreviewSnapshot): PreviewSnapshot {
   return {
     ...current,
-    mode: request === "expanded" ? "expanded" : "collapsed",
+    mode: request === "expanded" || panelPreviewPage(request) !== undefined ? "expanded" : "collapsed",
     isTucked: request === "tucked",
     retractsAfterPeek: false,
     peekRetractDelayMs: null,

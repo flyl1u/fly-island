@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { IslandMode, IslandPage } from "./types";
 import type { PreviewSnapshot } from "./panelPreviewPlan";
-import type { PanelPreviewMode } from "../settings/panelPreview";
+import type { PanelPreviewRequest } from "../settings/panelPreview";
 import { openDetachedClipboardHistory } from "../clipboard/api";
 import { showClipboardHistoryIsland } from "../../features/clipboard/api";
 import { loadLastPage, saveLastPage } from "./lastPage";
@@ -17,7 +17,7 @@ const AUTO_CLOSE: ReadonlySet<IslandModeReason> = new Set(["focus_lost", "hover_
 export function useIslandNavigation() {
   const [mode, setMode] = useState<IslandMode>("collapsed");
   const [isTucked, setIsTucked] = useState(false);
-  const [previewMode, setPreviewMode] = useState<PanelPreviewMode | null>(null);
+  const [previewRequest, setPreviewRequest] = useState<PanelPreviewRequest | null>(null);
   // Tucked by the minimize button: hovering only peeks the island out, and it slides
   // back once the cursor leaves. A click (or anything else that reveals it) ends this.
   const [isPeekTuck, setIsPeekTuck] = useState(false);
@@ -166,7 +166,7 @@ export function useIslandNavigation() {
   }, [mode, openClipboardHistory, page, setIslandMode]);
 
   return {
-    isPreviewing: previewMode !== null, previewMode, setPreviewMode, applyPreviewState,
+    isPreviewing: previewRequest !== null, previewMode: previewRequest?.mode ?? null, previewRequest, setPreviewRequest, applyPreviewState,
     mode,
     isTucked,
     isPeeking: isPeekTuck && !isTucked,

@@ -1148,6 +1148,8 @@ const ko: Translations = {
       previewSeconds: "표시 기간",
       autoExpand: "긴 메시지 펼치기",
       autoExpandHint: "더 긴 알림은 텍스트와 함께 섬을 확장하므로 바로 그곳에서 읽고 복사할 수 있습니다. 한계를 지나면 스크롤됩니다.",
+      previewSampleTitle: "예시 알림",
+      previewSampleBody: "내일 오후 3시에 2층 회의실에서 디자인 검토를 진행합니다. 최신 초안과 피드백을 준비해 주세요.\n\n참석하기 어렵다면 미리 프로젝트 그룹에 의견을 공유해 주세요. 회의 후 요약과 다음 일정을 안내하겠습니다.",
       expandMaxWidth: "최대 너비",
       expandMaxHeight: "최대 높이",
       expandSeconds: "기간 연장",

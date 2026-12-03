@@ -21,5 +21,19 @@ export function appearancePreviewMode(current: IslandSettings, next: IslandSetti
   };
   if (COLLAPSED_FIELDS.some(changed)) return "collapsed";
   if (EXPANDED_FIELDS.some(changed)) return "expanded";
+  if (changed("tuckStyle") || changed("tuckEdgeHeight")) return "tucked";
   return null;
+}
+
+const FEATURE_PREVIEWS = [
+  ["todoPanel", "todoVisibleRows", "enableTodoReorder"],
+  ["todoIcon", "showIdleTodoCount", "rotateTodos", "todoRotationMode", "todoScrollSpeed", "todoRotationSeconds"],
+  ["agentsPanel", "agentVisibleRows", "agentSessionSort", "agentSessionGroup"],
+  ["collapsed", "musicWaveformPlayingOnly", "agentTitleEnabled"],
+  ["lyrics", "lyricMarquee", "lyricWordFill"],
+  ["message", "messageAutoExpand", "messageExpandMaxWidth", "messageExpandMaxHeight"],
+] as const satisfies readonly (readonly [PanelPreviewMode, ...(keyof IslandSettings)[]])[];
+
+export function featurePreviewMode(current: IslandSettings, next: IslandSettings): PanelPreviewMode | undefined {
+  return FEATURE_PREVIEWS.find(([, ...keys]) => keys.some((key) => current[key] !== next[key]))?.[0];
 }

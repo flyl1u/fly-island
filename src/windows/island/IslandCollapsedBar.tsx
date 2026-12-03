@@ -265,11 +265,11 @@ export function IslandCollapsedBar({
           }}
         >
           {updatePending && <span className="island-update-dot island-update-dot--inline" aria-hidden="true" />}
-          {collapsedCover && <img className="collapsed-cover" src={collapsedCover} alt="" draggable={false} />}
           <CollapsedMessageContent preview={preview} enabled={!isExpanded && !isTucked} contentKey={contentKey}>
             {quotaAlert ? (
               <QuotaAlertPopup alert={quotaAlert} />
             ) : batteryAlert ? <BatteryAlertPopup alert={batteryAlert} /> : <>
+            {collapsedCover && showCollapsedText && <img className="collapsed-cover" src={collapsedCover} alt="" draggable={false} />}
             {showCollapsedText && brandText !== null && collapsedItem !== "centeredClock" && (
               <span className="island__brand">{brandText}</span>
             )}

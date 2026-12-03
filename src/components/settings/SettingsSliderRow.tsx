@@ -25,6 +25,7 @@ export function SettingsSliderRow({
   disabled = false,
   commitOnRelease = false,
   onPreviewChange,
+  onValuePreview,
   onChange,
 }: {
   title: ReactNode;
@@ -52,6 +53,7 @@ export function SettingsSliderRow({
   commitOnRelease?: boolean;
   /** Unsaved value for a live preview; null when the edit is committed or reset. */
   onPreviewChange?: (value: number | null) => void;
+  onValuePreview?: (value: number) => void;
   onChange: (value: number) => void;
 }) {
   const id = useId();
@@ -111,6 +113,7 @@ export function SettingsSliderRow({
                 disabled={disabled}
                 formatValue={step < 1 ? (number) => number.toFixed(String(step).split(".")[1]?.length ?? 0) : undefined}
                 onChange={(next) => onChange(next)}
+                onValuePreview={onValuePreview}
               />
               {unit ? <span className="settings-slider__unit">{unit}</span> : null}
             </span>

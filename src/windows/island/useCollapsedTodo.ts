@@ -25,8 +25,8 @@ const AGENT_ICON_TEXT = "MM";
 // The default reserves a stable text area while letting status slots add their own width.
 const LYRICS_WIDTH_TEXT = "♪".repeat(24);
 const NO_RUNNING_AGENTS: readonly RunningAgent[] = [];
-// A cover or notebook (22px) and the gap after it.
-const ARTWORK_WIDTH = 30;
+// The 20px cover and the gap after it.
+const ARTWORK_WIDTH = 28;
 // An alert's icon and the spacing round its parts.
 const ALERT_CHROME = 30;
 // A countdown pill beside the todo title: gap, padding and about 7px a digit (12px a CJK glyph).
@@ -49,9 +49,11 @@ export function useCollapsedTodo(
   settings: IslandSettings,
   isRotationPaused: boolean,
   agentTitle: string | null = null,
-  { lyricsPlaying = false, lyricsAvailable = false, lyricsPreview = false, todoIconPreview = false, agentActive = false, coverWanted = false, timer = null, activeIds, timers, notice = null, alertText = null, runningAgents = NO_RUNNING_AGENTS, agentPeekAllowed = false }: {
+  { lyricsPlaying = false, lyricsAvailable = false, lyricsPreview = false, todoIconPreview = false, centeredClockPreview = false, widthPreview,
+    agentActive = false, coverWanted = false, timer = null, activeIds, timers, notice = null, alertText = null, runningAgents = NO_RUNNING_AGENTS, agentPeekAllowed = false }: {
     lyricsPlaying?: boolean; coverWanted?: boolean; timer?: TodoTimer | null; activeIds?: string[]; timers?: TodoTimer[];
     lyricsAvailable?: boolean; lyricsPreview?: boolean; todoIconPreview?: boolean; agentActive?: boolean;
+    centeredClockPreview?: boolean; widthPreview?: number;
     notice?: CollapsedWidthContent | null; alertText?: string | null;
     runningAgents?: readonly RunningAgent[]; agentPeekAllowed?: boolean;
   } = {},
@@ -117,7 +119,7 @@ export function useCollapsedTodo(
   const selection = resolveCollapsedItem(settings.collapsedPriority, available, canSwitchTo, choice,
     activeTodoId !== null && pendingTodoIds.includes(activeTodoId), Boolean(timers?.length || timer));
   if (choice !== selection.choice) setChoice(selection.choice);
-  const contentPreview = lyricsPreview ? "lyrics" : todoIconPreview ? "todo" : null;
+  const contentPreview = lyricsPreview ? "lyrics" : todoIconPreview ? "todo" : centeredClockPreview && centeredClockOn ? "centeredClock" : null;
   const { peekedAgent, cancelAgentPeek } = useAgentPeek(runningAgents, {
     allowed: agentPeekAllowed && settings.showCollapsedText && alertText === null && contentPreview === null,
     overChoice: selection.choice !== null && selection.choice !== "agent",
@@ -168,15 +170,15 @@ export function useCollapsedTodo(
 
   const autoWidth = content.preferredWidth === undefined ? settings.collapsedAutoWidthMax
     : clamp(content.preferredWidth, settings.collapsedAutoWidthMin, settings.collapsedAutoWidthMax);
-  const statusFit = fitClockWeather(settings.collapsedAutoWidth ? autoWidth : settings.collapsedWidth,
+  const statusFit = fitClockWeather(widthPreview ?? (settings.collapsedAutoWidth ? autoWidth : settings.collapsedWidth),
     clockOn, weather !== null, fontScale);
-  const coverWidth = coverWanted && collapsedItem === "lyrics" ? ARTWORK_WIDTH : 0;
+  const coverWidth = coverWanted && collapsedItem === "lyrics" && (settings.showCollapsedText || lyricsPreview) ? ARTWORK_WIDTH : 0;
   const replacement = notice ?? (alertText === null ? null : { text: alertText, extraWidth: ALERT_CHROME });
   const collapsedIslandWidth = collapsedWidthTarget({
-    manual: settings.collapsedWidth,
-    range: settings.collapsedAutoWidth ? { min: settings.collapsedAutoWidthMin, max: settings.collapsedAutoWidthMax } : null,
+    manual: widthPreview ?? settings.collapsedWidth,
+    range: widthPreview === undefined && settings.collapsedAutoWidth ? { min: settings.collapsedAutoWidthMin, max: settings.collapsedAutoWidthMax } : null,
     content: { ...content, extraWidth: content.extraWidth + coverWidth },
-    preview: replacement && { ...replacement, extraWidth: replacement.extraWidth + coverWidth },
+    preview: replacement,
     fontScale, chrome: chrome.width, measure: chrome.measure,
     stageWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio,
   });

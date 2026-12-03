@@ -3,6 +3,8 @@ export type SettingsMessageSourcesText = {
   previewSeconds: string;
   autoExpand: string;
   autoExpandHint: string;
+  previewSampleTitle: string;
+  previewSampleBody: string;
   expandMaxWidth: string;
   expandMaxHeight: string;
   expandSeconds: string;
@@ -29,6 +31,8 @@ export const zhCN: SettingsMessageSourcesText = {
   previewSeconds: "停留时长",
   autoExpand: "长消息自动展开",
   autoExpandHint: "收到较长的通知时，岛屿随文字变宽变高，直接在岛上读完、选中复制；超过上限后可滚动阅读。",
+  previewSampleTitle: "示例通知",
+  previewSampleBody: "明天下午三点在二楼会议室讨论新版设计。请带上本周的草稿和反馈，我们会一起确认哪些地方还需要调整。\n\n如果不能到场，请提前把意见发到项目群。会后会分享会议纪要和下一步安排。",
   expandMaxWidth: "最大宽度",
   expandMaxHeight: "最大高度",
   expandSeconds: "展开时停留",
@@ -56,6 +60,8 @@ export const en: SettingsMessageSourcesText = {
   previewSeconds: "Display duration",
   autoExpand: "Expand long messages",
   autoExpandHint: "A longer notification grows the island with its text, so you can read and copy it right there; past the limit it scrolls.",
+  previewSampleTitle: "Sample notification",
+  previewSampleBody: "The design review starts tomorrow at 3 p.m. in the second-floor meeting room. Please bring your latest draft and feedback so we can agree on what still needs work.\n\nIf you cannot attend, share your notes with the project group ahead of time. We will post a recap and the next steps after the review.",
   expandMaxWidth: "Maximum width",
   expandMaxHeight: "Maximum height",
   expandSeconds: "Expanded duration",

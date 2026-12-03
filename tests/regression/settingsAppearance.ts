@@ -201,8 +201,6 @@ export async function checkAppearance(check: (condition: unknown, message: strin
     await checkCollapsedLayout(check);
     await checkColorInputs(check);
     const colorsBeforeReset = storedColors();
-    // Expanded size: a slider from 0.85x to 1.2x, stored as the scale once the thumb is let go,
-    // and the island opens to show it.
     const sizeLabel = [...document.querySelectorAll<HTMLLabelElement>("label")].find((label) => label.textContent === "展开后的大小");
     const sizeSlider = element<HTMLInputElement>(`#${CSS.escape(sizeLabel?.htmlFor ?? "missing")}`);
     const storedScale = () => (JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}") as { expandedScale?: number }).expandedScale;
@@ -219,13 +217,11 @@ export async function checkAppearance(check: (condition: unknown, message: strin
     await act(async () => { setRange(sizeSlider, "1.05"); });
     await act(async () => { setRange(sizeSlider, "1.12"); });
     const sizeRow = sizeSlider.closest(".settings-row") ?? document.body;
-    check(storedScale() !== 1.12 && !localStorage.getItem("fly-island-panel-preview") && sizeRow.querySelector(".settings-slider__value")?.textContent === "1.12x",
-      "Dragging the expanded size shows the value but neither stores it nor resizes the island yet");
+    const preview = () => JSON.parse(localStorage.getItem("fly-island-panel-preview") ?? "{}") as { mode?: string; width?: number; requestedAt?: number };
+    check(storedScale() === 1.12 && preview().mode === "expanded" && sizeRow.querySelector(".settings-slider__value")?.textContent === "1.12x",
+      "Dragging expanded size in the separate settings window updates the island immediately");
     check(Math.abs(previewWidth() / originalPreviewWidth - 1.12) < 0.01,
-      "The drawing above the slider follows the unsaved size in real time");
-    await act(async () => { window.dispatchEvent(new PointerEvent("pointerup")); });
-    const preview = JSON.parse(localStorage.getItem("fly-island-panel-preview") ?? "{}") as { mode?: string };
-    check(storedScale() === 1.12 && preview.mode === "expanded", "Letting go stores 1.12 and opens the island to show it");
+      "The drawing above the slider also follows the size in real time");
     await act(async () => { setRange(sizeSlider, "1"); });
     await act(async () => { sizeSlider.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true })); });
     check(storedScale() === 1, "A key press on the slider stores its value at once");
@@ -248,10 +244,46 @@ export async function checkAppearance(check: (condition: unknown, message: strin
     const getSize = (sample: HTMLElement) => parseFloat(getComputedStyle(sample).fontSize);
     const [originalCollapsedFont, originalExpandedFont] = [getSize(collapsedSample), getSize(expandedSample)];
     await act(async () => setRange(fontSlider, "120"));
-    check(storedSettings().islandFontPercent === 100 && getSize(collapsedSample) > originalCollapsedFont && getSize(expandedSample) > originalExpandedFont,
-      "The uncommitted font slider updates both previews");
-    await act(async () => window.dispatchEvent(new PointerEvent("pointerup")));
-    check(storedSettings().islandFontPercent === 120, "Releasing the font slider saves the new size");
+    check(storedSettings().islandFontPercent === 120 && preview().mode === "expanded"
+      && getSize(collapsedSample) > originalCollapsedFont && getSize(expandedSample) > originalExpandedFont,
+      "In the separate window the font slider updates the real island and both drawings before release");
+    const min = inputNamed("最短")!;
+    const max = inputNamed("最长")!;
+    const previewFrame = document.createElement("iframe");
+    previewFrame.hidden = true;
+    document.body.append(previewFrame);
+    try {
+      let delivered = false;
+      const crossWindow = new Promise<void>((resolve) => {
+        previewFrame.contentWindow!.addEventListener("storage", (event) => {
+          if (event.key !== "fly-island-panel-preview") return;
+          const request = JSON.parse(event.newValue ?? "{}");
+          if (request.mode === "collapsedMin" && request.width === 190) {
+            delivered = true;
+            resolve();
+          }
+        });
+      });
+      await act(async () => setRange(min, "190"));
+      const request = preview();
+      const saved = storedSettings().collapsedAutoWidthMin;
+      check(request.mode === "collapsedMin" && request.width === 190 && saved === 190,
+        `Dragging the shortest slider saves and previews its exact width (saved ${saved}, requested ${request.mode}/${request.width})`);
+      await Promise.race([crossWindow, new Promise(resolve => setTimeout(resolve, 1500))]);
+      check(delivered, "Another window receives the shortest slider's exact width");
+    } finally {
+      previewFrame.remove();
+    }
+    await act(async () => setRange(max, "610"));
+    check(preview().mode === "collapsedMax" && preview().width === 610, "Dragging the longest slider previews its exact width");
+    const minInput = min.closest(".settings-row")!.querySelector<HTMLInputElement>("[role=spinbutton]")!;
+    await type(minInput, "220");
+    check(preview().mode === "collapsedMin" && preview().width === 220 && storedSettings().collapsedAutoWidthMin === 190,
+      "Typing a width previews without committing");
+    const typedAt = preview().requestedAt;
+    await act(async () => minInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    check(storedSettings().collapsedAutoWidthMin === 220 && preview().requestedAt === typedAt,
+      "Commit saves the draft without sending a duplicate preview");
     check(!commands.includes("list_installed_fonts"), "Appearance opens without enumerating local fonts");
     const fontSelect = 'button[aria-label="岛屿字体"]';
     const fontOption = (value: string) => `[role="listbox"][aria-label="岛屿字体"] [data-value="${value}"]`;

@@ -1148,6 +1148,8 @@ const es: Translations = {
       previewSeconds: "Duración de la visualización",
       autoExpand: "Ampliar mensajes largos",
       autoExpandHint: "Una notificación más larga hace crecer la isla con su texto, para que puedas leerla y copiarla allí mismo; más allá del límite se desplaza.",
+      previewSampleTitle: "Notificación de ejemplo",
+      previewSampleBody: "La revisión de diseño será mañana a las tres en la sala de reuniones del segundo piso. Trae tu último borrador y tus comentarios.\n\nSi no puedes asistir, comparte tus notas con el grupo. Después de la reunión publicaremos un resumen y los próximos pasos.",
       expandMaxWidth: "Ancho máximo",
       expandMaxHeight: "Altura máxima",
       expandSeconds: "Duración ampliada",

@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parsePanelPreview, PREVIEW_IDLE_MS } from "../../src/windows/settings/panelPreview.ts";
-import { previewTarget, shouldRestorePreview } from "../../src/windows/island/panelPreviewPlan.ts";
-import { appearancePreviewMode } from "../../src/windows/settings/appearancePreview.ts";
+import { panelPreviewPage, previewCollapsedWidth, previewTarget, shouldRestorePreview } from "../../src/windows/island/panelPreviewPlan.ts";
+import { appearancePreviewMode, featurePreviewMode } from "../../src/windows/settings/appearancePreview.ts";
 import { DEFAULT_SETTINGS } from "../../src/features/appearance/settings.ts";
 
 const original = { mode: "expanded", page: "todo", isTucked: false, retractsAfterPeek: true, peekRetractDelayMs: 500 };
 const idle = { hovering: false, interacted: false, blocked: false };
+const pageModes = { todoPanel: "todo", agentsPanel: "agents", batteryPanel: "battery", offWorkCountdownPanel: "offWorkCountdown" };
+const modes = ["expanded", "collapsed", "tucked", "lyrics", "todoIcon", "collapsedMin", "collapsedMax", "centeredClock", "message", ...Object.keys(pageModes)];
 
 test("appearance controls preview their affected shape, with no requests for unchanged or behavioral data", () => {
   for (const patch of [{ topEdgeShoulders: true }, { topEdgeShoulderSize: 20 }, { opacity: 80 }, { pulseColor: "#123456" }, { collapsedLayout: [...DEFAULT_SETTINGS.collapsedLayout].reverse() }]) {
@@ -17,12 +19,14 @@ test("appearance controls preview their affected shape, with no requests for unc
   }
   assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, collapsedLayout: [...DEFAULT_SETTINGS.collapsedLayout] }), null);
   assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, autoTuck: false }), null);
+  assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, tuckStyle: "edge" }), "tucked");
+  assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, tuckEdgeHeight: DEFAULT_SETTINGS.tuckEdgeHeight + 1 }), "tucked");
 });
 
 test("old and new preview messages only count while fresh", () => {
-  for (const mode of ["expanded", "collapsed", "tucked", "lyrics", "todoIcon"]) {
+  for (const mode of modes) {
     for (const age of [0, 1, 1999]) {
-      assert.equal(parsePanelPreview(JSON.stringify({ mode, requestedAt: 10000 - age }), 10000), mode);
+      assert.deepEqual(parsePanelPreview(JSON.stringify({ mode, requestedAt: 10000 - age }), 10000), { mode });
     }
     for (const age of [-1, 2000, 5000]) {
       assert.equal(parsePanelPreview(JSON.stringify({ mode, requestedAt: 10000 - age }), 10000), null);
@@ -34,11 +38,48 @@ test("old and new preview messages only count while fresh", () => {
   assert.equal(PREVIEW_IDLE_MS, 2500);
 });
 
+test("only the bound previews accept an explicit integer width within the settings limits", () => {
+  const parse = (mode, width) => parsePanelPreview(JSON.stringify({ mode, requestedAt: 10000, width }), 10000);
+  assert.deepEqual(parse("collapsedMin", 160), { mode: "collapsedMin", width: 160 });
+  assert.deepEqual(parse("collapsedMax", 720), { mode: "collapsedMax", width: 720 });
+  for (const value of [159, 721, 200.5, "220", null, NaN, Infinity]) {
+    assert.equal(parse("collapsedMin", value), null);
+  }
+  assert.equal(parse("collapsed", 220), null);
+});
+
+test("auto width previews take a draft bound over saved settings, without changing normal width", () => {
+  const settings = { collapsedAutoWidth: true, collapsedAutoWidthMin: 200, collapsedAutoWidthMax: 500 };
+  assert.equal(previewCollapsedWidth({ mode: "collapsedMin" }, settings), 200);
+  assert.equal(previewCollapsedWidth({ mode: "collapsedMax" }, settings), 500);
+  assert.equal(previewCollapsedWidth({ mode: "collapsedMin", width: 530 }, settings), 530);
+  assert.equal(previewCollapsedWidth({ mode: "collapsedMax", width: 180 }, settings), 180);
+  assert.equal(previewCollapsedWidth({ mode: "collapsedMin", width: 300 }, { ...settings, collapsedAutoWidth: false }), undefined);
+  assert.equal(previewCollapsedWidth({ mode: "collapsed" }, settings), undefined);
+  assert.equal(previewCollapsedWidth(null, settings), undefined);
+});
+
+test("feature appearance requests target their own content without duplicating lyric-width requests", () => {
+  for (const [key, value, mode] of [
+    ["todoVisibleRows", DEFAULT_SETTINGS.todoVisibleRows + 1, "todoPanel"],
+    ["todoScrollSpeed", DEFAULT_SETTINGS.todoScrollSpeed + 1, "todoIcon"],
+    ["agentVisibleRows", DEFAULT_SETTINGS.agentVisibleRows + 1, "agentsPanel"],
+    ["musicWaveformPlayingOnly", !DEFAULT_SETTINGS.musicWaveformPlayingOnly, "collapsed"],
+    ["lyricMarquee", !DEFAULT_SETTINGS.lyricMarquee, "lyrics"],
+    ["messageExpandMaxWidth", DEFAULT_SETTINGS.messageExpandMaxWidth + 20, "message"],
+    ["collapsedLyricsWidth", 340, undefined],
+    ["messageExpandSeconds", DEFAULT_SETTINGS.messageExpandSeconds + 1, undefined],
+  ]) {
+    assert.equal(featurePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, [key]: value }), mode);
+  }
+});
+
 test("preview target never changes the saved page or mutates the starting state", () => {
-  for (const mode of ["expanded", "collapsed", "tucked", "lyrics", "todoIcon"]) {
+  for (const mode of modes) {
     const target = previewTarget(mode, original);
     assert.equal(target.page, "todo");
-    assert.equal(target.mode, mode === "expanded" ? "expanded" : "collapsed");
+    assert.equal(panelPreviewPage(mode), pageModes[mode]);
+    assert.equal(target.mode, mode === "expanded" || pageModes[mode] ? "expanded" : "collapsed");
     assert.equal(target.isTucked, mode === "tucked");
     assert.equal(target.retractsAfterPeek, false);
   }

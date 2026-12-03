@@ -10,6 +10,9 @@ import { useIslandNavigation } from "../../src/windows/island/useIslandNavigatio
 import { useIslandTucking } from "../../src/windows/island/useIslandTucking";
 import { useGameMode } from "../../src/windows/island/useGameMode";
 import { usePanelPreview } from "../../src/windows/island/usePanelPreview";
+import { previewCollapsedWidth } from "../../src/windows/island/panelPreviewPlan";
+import { useCollapsedTodo } from "../../src/windows/island/useCollapsedTodo";
+import { useSettingsPanelPreview } from "../../src/windows/settings/useSettingsPanelPreview";
 import { PANEL_PREVIEW_STORAGE_KEY, requestPanelPreview, type PanelPreviewMode } from "../../src/windows/settings/storage";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
@@ -17,6 +20,7 @@ mockIPC((command) => command === "get_foreground_fullscreen" ? { active: false, 
 let navigation!: ReturnType<typeof useIslandNavigation>;
 let setIdle: (value: boolean) => void;
 let setMessage: (value: boolean) => void;
+let inlinePreview: ReturnType<typeof useSettingsPanelPreview>;
 function Harness() {
   const nav = useIslandNavigation();
   const [idle, changeIdle] = useState(false);
@@ -24,13 +28,19 @@ function Harness() {
   navigation = nav;
   setIdle = changeIdle;
   setMessage = changeMessage;
-  const settings = { ...DEFAULT_SETTINGS, autoTuck: idle, autoCollapseSeconds: 0, tuckDelaySeconds: 3, gameAutoTuck: true };
+  inlinePreview = useSettingsPanelPreview(false);
+  const settings = { ...DEFAULT_SETTINGS, autoTuck: idle, autoCollapseSeconds: 0, tuckDelaySeconds: 3, gameAutoTuck: true,
+    collapsedAutoWidth: true, collapsedAutoWidthMin: 170, collapsedAutoWidthMax: 700, collapsedLyricsWidth: 350 };
   const game = useGameMode(settings, nav);
   useIslandTucking({ settings, navigation: nav, hasMessagePreview: message,
     activity: { agentVisualState: "idle", activeAgentSessionCount: 0, collapsedItem: null, songPlaying: false, activeTodoId: null, timer: null },
     gameHolds: game.quiet || game.tuck });
   usePanelPreview({ navigation: nav, quiet: game.quiet, hasMessagePreview: message });
-  return <div className="island">{nav.mode}/{String(nav.isTucked)}/{String(nav.isPreviewing)}</div>;
+  const widthPreview = previewCollapsedWidth(nav.previewRequest, settings);
+  const { collapsedIslandWidth } = useCollapsedTodo([], null, settings, false, null, { lyricsPlaying: true, widthPreview });
+  return <div className={`island island--${nav.mode}`} style={{ width: collapsedIslandWidth }}>
+    {nav.page === "settings" && <div className="island-settings"><input type="range" /></div>}
+  </div>;
 }
 
 const saved = localStorage.getItem(PANEL_PREVIEW_STORAGE_KEY);
@@ -47,14 +57,15 @@ const check = (condition: unknown, message: string) => {
   messages.push(`PASS ${message}`);
 };
 const wait = (ms: number) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)); });
-const request = (mode: PanelPreviewMode) => act(async () => {
-  requestPanelPreview(mode);
+const request = (mode: PanelPreviewMode, width?: number) => act(async () => {
+  requestPanelPreview(mode, { width });
   // The separate settings window's write delivers this event to the island.
   window.dispatchEvent(new StorageEvent("storage", { key: PANEL_PREVIEW_STORAGE_KEY, newValue: localStorage.getItem(PANEL_PREVIEW_STORAGE_KEY) }));
 });
 const fullscreen = (active: boolean) => act(async () => { await emit(FOREGROUND_FULLSCREEN_CHANGED_EVENT, { active, onIslandMonitor: active }); });
 const hover = (inside: boolean) => act(async () => { await emit(ISLAND_HOVER_CHANGED_EVENT, inside); });
 const state = () => `${navigation.mode}/${navigation.isTucked ? "tucked" : "out"}`;
+const width = () => document.querySelector(".island")!.getBoundingClientRect().width;
 
 try {
   await act(async () => root.render(<StrictMode><Harness /></StrictMode>));
@@ -72,13 +83,19 @@ try {
   check(state() === "collapsed/out" && !navigation.isPreviewing, "Repeated mixed previews restore the first state");
 
   await act(async () => navigation.openIslandPage("music"));
+  const normalWidth = width();
+  await request("collapsedMin", 190);
+  check(state() === "collapsed/out" && width() === 190 && normalWidth > 190, "Minimum width overrides wider content from an expanded island");
+  await wait(2700);
+  check(state() === "expanded/out" && width() === normalWidth && navigation.page === "music", "After minimum preview the original panel and automatic width return");
   await request("tucked");
   await wait(2700);
   check(state() === "expanded/out" && navigation.page === "music", "Tucked preview restores an open panel and its page");
   await act(async () => navigation.minimizeToEdge());
-  await request("collapsed");
+  await request("collapsedMax", 610);
+  check(state() === "collapsed/out" && width() === 610 && normalWidth < 610, "Maximum width reveals the tucked island even with narrower content");
   await wait(2700);
-  check(state() === "collapsed/tucked" && navigation.retractsAfterPeek && navigation.peekRetractDelayMs === null,
+  check(state() === "collapsed/tucked" && width() === normalWidth && navigation.retractsAfterPeek && navigation.peekRetractDelayMs === null,
     "A minimized island restores its tucked and peek behavior");
 
   await request("collapsed");
@@ -93,6 +110,21 @@ try {
   });
   await wait(2700);
   check(state() === "expanded/out" && navigation.page === "music", "A click during preview keeps the user's new navigation");
+
+  await act(async () => {
+    navigation.openIslandPage("settings");
+    window.dispatchEvent(new PointerEvent("pointerdown"));
+    inlinePreview("collapsedMin", 210);
+  });
+  await wait(250);
+  check(state() === "expanded/out" && !navigation.isPreviewing, "Inline drag never switches away from the settings panel");
+  await act(async () => { window.dispatchEvent(new PointerEvent("pointerup")); });
+  await wait(250);
+  check(state() === "collapsed/out" && width() === 210, "Releasing the inline control previews its width");
+  await hover(true);
+  await wait(2700);
+  check(state() === "expanded/out" && navigation.page === "settings" && width() === normalWidth, "Inline preview restores settings even if the island moves under the pointer");
+  await hover(false);
 
   await fullscreen(true);
   await request("expanded");

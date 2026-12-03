@@ -19,7 +19,10 @@ import { CenteredClockSettingsPage } from "./CenteredClockSettingsPage";
 import { ScreenshotPluginSettings } from "./ScreenshotPluginSettings";
 import { OffWorkCountdownSettingsPage } from "./OffWorkCountdownSettingsPage";
 import { BatterySettings } from "../../features/battery/BatterySettings";
-import { SETTINGS_FOCUS_STORAGE_KEY, takeFocusRequest, requestPanelPreview } from "./storage";
+import { SETTINGS_FOCUS_STORAGE_KEY, takeFocusRequest } from "./storage";
+import { useSettingsPanelPreview } from "./useSettingsPanelPreview";
+import { appearancePreviewMode, featurePreviewMode } from "./appearancePreview";
+import type { RequestPanelPreview } from "./panelPreview";
 import { TodosSettingsPage } from "./TodosSettingsPage";
 import { TranslationSettingsPage } from "./TranslationSettingsPage";
 import { AboutSettingsPage } from "./AboutSettingsPage";
@@ -37,6 +40,7 @@ import { useSettingsSearch, type SettingsSearchTarget } from "./useSettingsSearc
 type PluginSettingsPageProps = {
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings | ((current: IslandSettings) => IslandSettings)) => void;
+  onPreview: RequestPanelPreview;
 };
 
 /** Plugin pages with controls of their own; a packaged plugin's manifest settings follow below. */
@@ -46,8 +50,11 @@ const STANDALONE_SETTINGS_PAGES: Partial<Record<SettingsCategory, ComponentType<
   screenshot: ScreenshotPluginSettings,
   "plugin:offWorkCountdown": OffWorkCountdownSettingsPage,
   devices: DeviceBatterySettings,
-  battery: ({ settings, onSettingsChange }) => <BatterySettings preferences={settings}
-    onChange={(patch) => onSettingsChange((current) => ({ ...current, ...patch }))} />,
+  battery: ({ settings, onSettingsChange, onPreview }) => <BatterySettings preferences={settings}
+    onChange={(patch) => {
+      onSettingsChange((current) => ({ ...current, ...patch }));
+      onPreview(patch.batteryHistoryEnabled === undefined ? "collapsed" : "batteryPanel");
+    }} />,
 };
 
 /**
@@ -77,6 +84,13 @@ export function SettingsPanel({
 }) {
   const { locale, setLocale } = useLocale();
   const setSettings = onSettingsChange;
+  const onPreview = useSettingsPanelPreview(standalone);
+  const updateFeatureSettings: PluginSettingsPageProps["onSettingsChange"] = (next) => {
+    setSettings(next);
+    if (typeof next === "function") return;
+    const preview = featurePreviewMode(settings, next);
+    if (preview) onPreview(preview);
+  };
   const saveDirectory = useSaveDirectorySetting();
   const [category, setCategory] = useState<SettingsCategory>(DEFAULT_SETTINGS_CATEGORY);
   const [searchTarget, setSearchTarget] = useState<SettingsSearchTarget | null>(null);
@@ -105,24 +119,25 @@ export function SettingsPanel({
           />
         )}
         {entry === "appearance" && (
-          <AppearanceSettingsPage settings={settings} onSettingsChange={setSettings} />
+          <AppearanceSettingsPage settings={settings} onSettingsChange={setSettings} standalone={standalone} onPreview={onPreview} />
         )}
         {entry === "todos" && (
           <TodosSettingsPage
             settings={settings}
             saveDirectory={saveDirectory}
-            onSettingsChange={setSettings}
+            onSettingsChange={updateFeatureSettings}
+            onPreview={onPreview}
           />
         )}
         {entry === "messages" && (
-          <MessagesSettingsPage settings={settings} qqNotifications={qqNotifications} wechatReminders={wechatReminders} onSettingsChange={setSettings} />
+          <MessagesSettingsPage settings={settings} qqNotifications={qqNotifications} wechatReminders={wechatReminders} onSettingsChange={updateFeatureSettings} />
         )}
         {entry === "translation" && <TranslationSettingsPage settings={settings} onSettingsChange={setSettings} />}
         {entry === "clipboard" && <ClipboardSettingsPage settings={settings} onSettingsChange={setSettings} />}
-        {entry === "music" && <MusicSettingsPage settings={settings} onSettingsChange={setSettings} standalone={standalone} />}
-        {entry === "agents" && <AgentSettingsPage settings={settings} onSettingsChange={setSettings} onOpenConnect={() => setCategory("agentConnect")} />}
+        {entry === "music" && <MusicSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} standalone={standalone} />}
+        {entry === "agents" && <AgentSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} onOpenConnect={() => setCategory("agentConnect")} />}
         {entry === "agentConnect" && <AgentConnectSettingsPage />}
-        {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} />}
+        {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} onPreview={onPreview} />}
         {pluginPage && <PluginPageGroups page={pluginPage.category} />}
         {entry === "plugins" && <PluginsSettingsPage settings={settings} onSettingsChange={setSettings} onOpenSettings={openPluginSettings} />}
         {entry === "about" && <AboutSettingsPage />}
@@ -180,8 +195,8 @@ export function SettingsPanel({
   const resetAppearance = useCallback(() => {
     const next = withColorBackup(settings, withAppearanceFrom(settings, DEFAULT_SETTINGS));
     setSettings(next);
-    if (next !== settings) requestPanelPreview("collapsed");
-  }, [settings, setSettings]);
+    if (next !== settings) onPreview(appearancePreviewMode(settings, next) ?? "collapsed");
+  }, [settings, setSettings, onPreview]);
 
   return (
     <LayoutEditor

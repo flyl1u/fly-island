@@ -7,12 +7,15 @@ import { useTranslation } from "../../i18n";
 import { CollapsedCenteredClock } from "./CollapsedCenteredClock";
 import { setCenteredClockSettings, useCenteredClock } from "./useCenteredClock.ts";
 
-export function CenteredClockSettingsGroup() {
+export function CenteredClockSettingsGroup({ onPreview }: { onPreview: () => void }) {
   const { installed, settings } = useCenteredClock();
   const t = useTranslation().settings.plugins.centeredClock;
   const title = useTranslation().settings.plugins.market.items.centeredClock.name;
   if (!installed) return null;
-  const update = (change: Partial<typeof settings>) => setCenteredClockSettings({ ...settings, ...change });
+  const update = (change: Partial<typeof settings>) => {
+    setCenteredClockSettings({ ...settings, ...change });
+    onPreview();
+  };
   return <SettingsGroup title={title} footer={t.footer}>
     <SettingsToggleRow title={t.showTime} checked={settings.showTime} onChange={(showTime) => update({ showTime })} />
     <SettingsToggleRow title={t.showDate} checked={settings.showDate} onChange={(showDate) => update({ showDate })} />
