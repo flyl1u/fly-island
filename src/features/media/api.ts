@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { clamp } from "../../utils/number";
 import type { MusicShortcutAction, MusicShortcuts } from "./shortcuts";
 
 // Corresponds to ShortcutErrors and STATUS_EVENT in media_control/hotkeys.rs.
@@ -77,6 +78,23 @@ export function getAudioLevel() {
 /** Moves playback to `positionMs` from the track's start; fails when the player does not allow it (`canSeek`). */
 export function seekMedia(positionMs: number, target: string | undefined) {
   return invoke<MediaState>("media_seek", { positionMs: Math.max(0, Math.round(positionMs)), target });
+}
+
+/** Sets the system master output volume (`0`–`1`); corresponds to `media_set_volume` in `media_control/mod.rs`. */
+export function setMediaVolume(level: number) {
+  // A bad value must never mute the system: refuse it instead of sending 0.
+  if (!Number.isFinite(level)) return Promise.reject(new Error(`Invalid volume level: ${level}`));
+  return invoke<MediaState>("media_set_volume", { level: clamp(level, 0, 1) });
+}
+
+/** Toggles shuffle on the active (or targeted) media session (`media_toggle_shuffle` in `media_control/mod.rs`). */
+export function toggleMediaShuffle(target?: string) {
+  return invoke<MediaState>("media_toggle_shuffle", { target });
+}
+
+/** Cycles repeat mode (`none` → `list` → `track` → `none`, `media_cycle_repeat` in `media_control/mod.rs`). */
+export function cycleMediaRepeat(target?: string) {
+  return invoke<MediaState>("media_cycle_repeat", { target });
 }
 
 // 与 media_control/watcher.rs 中的 MEDIA_CHANGED_EVENT 一致；无载荷，收到后重新读取状态。

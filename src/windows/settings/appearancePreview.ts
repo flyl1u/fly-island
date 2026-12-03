@@ -29,6 +29,7 @@ const FEATURE_PREVIEWS = [
   ["todoPanel", "todoVisibleRows", "enableTodoReorder"],
   ["todoIcon", "showIdleTodoCount", "rotateTodos", "todoRotationMode", "todoScrollSpeed", "todoRotationSeconds"],
   ["agentsPanel", "agentVisibleRows", "agentSessionSort", "agentSessionGroup"],
+  ["musicPanel", "musicPageStyle"],
   ["collapsed", "musicWaveformPlayingOnly", "agentTitleEnabled"],
   ["lyrics", "lyricMarquee", "lyricWordFill"],
   ["message", "messageAutoExpand", "messageExpandMaxWidth", "messageExpandMaxHeight"],

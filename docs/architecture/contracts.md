@@ -81,7 +81,7 @@ Codex 会话摘要（2026-11-15）：`list_agent_sessions` 可选返回 `lastCom
 | `fly-island-settings-focus`（主窗口 → 设置窗口的跳转请求） | `windows/settings/storage.ts` |
 | `fly-island-detached-settings`（`"true"` / `"false"`：设置在独立窗口打开；2026-11-10 起没有或无效时默认独立窗口，已保存的 `"false"` 仍为岛上内嵌，不进外观预设） | `windows/settings/storage.ts` |
 | `fly-island-position-reset`（设置窗口 → 主窗口：让岛回到主屏顶部居中，`{ requestedAt }`，超过 5 秒的请求忽略） | `windows/settings/storage.ts` |
-| `fly-island-panel-preview`（设置 → 主窗口：`{ mode, requestedAt, width? }`，旧格式仍有效。模式：`expanded` / `collapsed` / `tucked`、`lyrics` / `todoIcon` / `centeredClock` / `message`、`collapsedMin` / `collapsedMax`、`todoPanel` / `agentsPanel` / `batteryPanel` / `offWorkCountdownPanel`。仅宽度边界预览可带 `width`（160–720 的整数，缩放前逻辑像素），省略则读已保存的相应边界。达到 2 秒的请求忽略；最后一次有效请求后约 2.5 秒结束预览。） | `windows/settings/storage.ts` |
+| `fly-island-panel-preview`（设置 → 主窗口：`{ mode, requestedAt, width? }`，旧格式仍有效。模式：`expanded` / `collapsed` / `tucked`、`lyrics` / `todoIcon` / `centeredClock` / `message`、`collapsedMin` / `collapsedMax`、`todoPanel` / `agentsPanel` / `batteryPanel` / `offWorkCountdownPanel` / `musicPanel`。仅宽度边界预览可带 `width`（160–720 的整数，缩放前逻辑像素），省略则读已保存的相应边界。达到 2 秒的请求忽略；最后一次有效请求后约 2.5 秒结束预览。） | `windows/settings/storage.ts` |
 | `fly-island-qq-mail-settings` | `features/messages/mail/storage.ts`（`{ accounts: [{ email, host, enabled }] }`，兼容读取旧的单账户 `{ email, enabled }`，解析在 `mailAccounts.ts`） |
 | `fly-island-qq-mail-remote-images`（2026-11-11 起不再读写：邮件里的远程图片总是加载，已存的值留在原处不删） | 无 |
 | `fly-island-qq-notifications-enabled` | `features/messages/qq-notifications/storage.ts` |

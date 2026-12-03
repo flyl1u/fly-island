@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from "../../src/features/appearance/settings.ts";
 
 const original = { mode: "expanded", page: "todo", isTucked: false, retractsAfterPeek: true, peekRetractDelayMs: 500 };
 const idle = { hovering: false, interacted: false, blocked: false };
-const pageModes = { todoPanel: "todo", agentsPanel: "agents", batteryPanel: "battery", offWorkCountdownPanel: "offWorkCountdown" };
+const pageModes = { todoPanel: "todo", agentsPanel: "agents", batteryPanel: "battery", offWorkCountdownPanel: "offWorkCountdown", musicPanel: "music" };
 const modes = ["expanded", "collapsed", "tucked", "lyrics", "todoIcon", "collapsedMin", "collapsedMax", "centeredClock", "message", ...Object.keys(pageModes)];
 
 test("appearance controls preview their affected shape, with no requests for unchanged or behavioral data", () => {
@@ -64,6 +64,7 @@ test("feature appearance requests target their own content without duplicating l
     ["todoVisibleRows", DEFAULT_SETTINGS.todoVisibleRows + 1, "todoPanel"],
     ["todoScrollSpeed", DEFAULT_SETTINGS.todoScrollSpeed + 1, "todoIcon"],
     ["agentVisibleRows", DEFAULT_SETTINGS.agentVisibleRows + 1, "agentsPanel"],
+    ["musicPageStyle", "vinyl", "musicPanel"],
     ["musicWaveformPlayingOnly", !DEFAULT_SETTINGS.musicWaveformPlayingOnly, "collapsed"],
     ["lyricMarquee", !DEFAULT_SETTINGS.lyricMarquee, "lyrics"],
     ["messageExpandMaxWidth", DEFAULT_SETTINGS.messageExpandMaxWidth + 20, "message"],

@@ -70,7 +70,11 @@ function track(title: string, positionMs: number, playing = false): MediaState {
   };
 }
 
-async function render(mediaState: MediaState, lyricsSettings: Omit<typeof ONLINE, "lyricWordFill"> & { lyricWordFill?: boolean } = ONLINE) {
+async function render(
+  mediaState: MediaState,
+  lyricsSettings: Omit<typeof ONLINE, "lyricWordFill"> & { lyricWordFill?: boolean } = ONLINE,
+  waitMs = 60,
+) {
   await act(async () => {
     root.render(
       <StrictMode><I18nProvider>
@@ -79,7 +83,7 @@ async function render(mediaState: MediaState, lyricsSettings: Omit<typeof ONLINE
           onCalibrate={(positionMs) => calibrations.push(positionMs)} lyricsSettings={lyricsSettings} />
       </I18nProvider></StrictMode>,
     );
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
   });
 }
 
@@ -91,6 +95,9 @@ function check(condition: unknown, label: string) {
 const view = () => document.querySelector<HTMLElement>(".lyrics-view");
 const visibleRows = () => [...document.querySelectorAll<HTMLElement>(".lyrics-view__line:not([data-lyric-offscreen])")];
 const lines = () => visibleRows().map((line) => line.textContent);
+const matrixOf = (element: HTMLElement) => new DOMMatrixReadOnly(getComputedStyle(element).transform);
+const translateYOf = (element: HTMLElement) => matrixOf(element).m42;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const settle = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 // Layout size: a paused cover is drawn a little smaller (scale), which getBoundingClientRect includes.
@@ -116,7 +123,14 @@ if (new URLSearchParams(location.search).get("view") === "diagnostic") {
   const query = queries[queries.length - 1];
   check(query.title === "晴天" && query.artist === "周杰伦" && query.album === "叶惠美" && query.durationMs === 269_000 && query.online === true, "按歌名、歌手、专辑和时长查找");
   const current = document.querySelector<HTMLElement>(".lyrics-view__line--current")!;
-  check(getComputedStyle(current).fontSize === "18px" && getComputedStyle(document.querySelector(".lyrics-view__line--side")!).fontSize === "13px", "当前句更大更亮");
+  const side = document.querySelector<HTMLElement>(".lyrics-view__line--side:not([data-lyric-offscreen])")!;
+  check(
+    getComputedStyle(current).fontSize === "18px"
+    && Math.abs(matrixOf(current).a - 1) < 0.01
+    && Math.abs(matrixOf(side).a * 18 - 13) < 0.2
+    && current.getBoundingClientRect().height > side.getBoundingClientRect().height,
+    "当前句更大更亮",
+  );
   const lyricsBox = box(".lyrics-view");
   const page = box(".music-player");
   check(getComputedStyle(current).textAlign === "center" && Math.abs((lyricsBox.left + lyricsBox.right) / 2 - (page.left + page.right) / 2) < 1,
@@ -125,19 +139,42 @@ if (new URLSearchParams(location.search).get("view") === "diagnostic") {
   check(fill() !== "rgb(236, 236, 242)", "进度条用封面的颜色");
 
   const nextLine = visibleRows()[2];
+  const startCurrentY = translateYOf(current);
   const nextCenter = nextLine.getBoundingClientRect().top + nextLine.getBoundingClientRect().height / 2;
-  await render(track("晴天", 10_000));
+  await render(track("晴天", 10_000), ONLINE, 0);
   const long = document.querySelector<HTMLElement>(".lyrics-view__line--current")!;
   check(long === nextLine && visibleRows()[0] === current, "换句时下一句向上滑到中间，当前句滑到上一行");
-  await settle(360);
+  await settle(100);
+  const midCurrentY = translateYOf(current);
+  const midNextY = translateYOf(long);
+  check(
+    current.isConnected && visibleRows()[0] === current
+    && (reducedMotion ? Math.abs(midCurrentY + 23) < 0.5 : midCurrentY < startCurrentY - 1 && midCurrentY > -22.5 && midNextY > 0.5 && midNextY < 22.5),
+    "换句后约 100ms 原当前行保持同一节点且 translateY 处于起点与终点之间",
+  );
+  await settle(400);
+  check(Math.abs(translateYOf(current) + 23) < 0.5 && Math.abs(translateYOf(long)) < 0.5, "换句约 500ms 后到达终点位置");
   const currentCenter = long.getBoundingClientRect().top + long.getBoundingClientRect().height / 2;
   check(nextCenter - currentCenter > 20, "展开歌词页中的下一句沿同一列向上移动一行");
   check(long.scrollWidth > long.clientWidth && fixture.scrollWidth <= fixture.clientWidth, "长句单行省略，不撑宽页面");
   const card = box(".music-player");
   check(box(".music-player__head").bottom <= box(".music-player__lyrics").top && box(".music-player__lyrics").bottom <= box(".music-progress").top &&
-    box(".music-progress").bottom <= box(".music-player__controls").top && box(".music-player__controls").bottom <= card.bottom + 0.5 && card.height <= 234.5,
-    "歌名、歌词、进度条、播放按钮从上到下排好，都完整放在 234px 高的页面里");
+    box(".music-progress").bottom <= box(".music-player__controls").top && Math.abs(box(".music-player__controls").bottom - (card.bottom + 8)) < 0.5 && card.height <= 234.5,
+    "歌名、歌词、进度条、播放按钮从上到下排好，播放按钮下移 8px 用掉岛的部分底部留白");
   check(box(".music-player__artwork").right <= box(".music-player__meta").left, "封面在左，歌名和歌手在右");
+
+  // Jump across 3 lines (index 1 -> 4): snap directly into place without long-distance flight.
+  await render(track("晴天", 6000));
+  await settle(400);
+  await render(track("晴天", 16_000), ONLINE, 0);
+  await settle(50);
+  const jumpedLines = [...document.querySelectorAll<HTMLElement>(".lyrics-view__line")];
+  check(
+    lines()[1] === "刮风这天"
+    && jumpedLines.every((line) => line.getAnimations().every((anim) => !(anim instanceof CSSTransition && anim.transitionProperty === "transform")))
+    && jumpedLines.every((line) => Math.abs(translateYOf(line) - Number(line.style.getPropertyValue("--lyrics-slot")) * 23) < 0.5),
+    "跨 3 行跳转时直接到位，没有元素处于长距离位移动画中",
+  );
 
   await render(track("晴天", 13_500));
   check(lines()[1] === "♪", "间奏的空行显示音符");

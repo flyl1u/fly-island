@@ -1,12 +1,14 @@
 import { PluginPageGroups } from "./PluginSettingsGroup";
 import { AppleMusicLyricsSection } from "../../features/media/lyrics/AppleMusicLyricsSection";
-import type { IslandSettings } from "../../features/appearance/types";
+import type { IslandSettings, MusicPageStyle } from "../../features/appearance/types";
 import { LyricsSettingsSection } from "../../features/media/lyrics/LyricsSettingsSection";
 import { MusicSourcePrioritySection } from "../../features/media/MusicSourcePrioritySection";
 import { useTranslation } from "../../i18n";
 import { ModuleSwitchSection } from "./ModuleSwitchSection";
 import { MediaCompatibilitySection } from "../../features/media/MediaCompatibilitySection";
+import { SettingsChoice } from "../../components/settings/SettingsChoice";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
+import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { MusicShortcutRows } from "../../features/media/MusicShortcutRows";
 import { useMusicShortcuts } from "../../features/media/useMusicShortcuts";
@@ -41,12 +43,29 @@ export function MusicSettingsPage({
         onChange={(musicEnabled) => onSettingsChange({ ...settings, musicEnabled })}
       >
         {settings.musicEnabled && (
-          <SettingsToggleRow
-            indent
-            title={t.settings.musicSources.waveformPlayingOnly}
-            checked={settings.musicWaveformPlayingOnly}
-            onChange={(musicWaveformPlayingOnly) => onSettingsChange({ ...settings, musicWaveformPlayingOnly })}
-          />
+          <>
+            <SettingsToggleRow
+              indent
+              title={t.settings.musicSources.waveformPlayingOnly}
+              checked={settings.musicWaveformPlayingOnly}
+              onChange={(musicWaveformPlayingOnly) => onSettingsChange({ ...settings, musicWaveformPlayingOnly })}
+            />
+            <SettingsRow
+              indent
+              title={t.settings.musicSources.pageStyle}
+              control={
+                <SettingsChoice<MusicPageStyle>
+                  value={settings.musicPageStyle}
+                  options={[
+                    { value: "classic", label: t.settings.musicSources.pageStyles.classic },
+                    { value: "vinyl", label: t.settings.musicSources.pageStyles.vinyl },
+                  ]}
+                  ariaLabel={t.settings.musicSources.pageStyle}
+                  onChange={(musicPageStyle) => onSettingsChange({ ...settings, musicPageStyle })}
+                />
+              }
+            />
+          </>
         )}
       </ModuleSwitchSection>
       {settings.musicEnabled && <MusicSourcePrioritySection />}

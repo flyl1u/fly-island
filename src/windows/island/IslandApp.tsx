@@ -197,6 +197,7 @@ export function IslandApp() {
     shelfItems: fileShelf.items.length,
     pluginPanel: pluginPage ? { rows: pluginPage.rows, actions: pluginPage.actions, note: pluginPage.note } : undefined,
     showBatteryHistory: settings.batteryHistoryEnabled,
+    vinylMusic: settings.musicPageStyle === "vinyl" && Boolean(media.mediaState.title),
   }));
   const scheme = useDocumentTheme(settings);
   const colors = useMemo(() => resolveSchemeColors(settings, scheme), [settings, scheme]);

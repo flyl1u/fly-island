@@ -1,6 +1,6 @@
 import { messagePanelHeight, type MessageView } from "../../features/messages/Messages";
 import type { TodoItem, TodoPageMode } from "../../features/todos/types";
-import { BASE_EXPANDED_ISLAND_HEIGHT, DAILY_NOTE_EXPANDED_ISLAND_HEIGHT, MUSIC_EXPANDED_ISLAND_HEIGHT, TODO_ARCHIVE_EXPANDED_ISLAND_HEIGHT, TODO_CALENDAR_EXPANDED_ISLAND_HEIGHT, TODO_GROW_START_ROWS, TODO_ROW_HEIGHT, getAgentAlertExpandedHeight, getAgentPageExpandedHeight, getClipboardExpandedHeight, getTodoScrollStartRows, getTodoVisualRows } from "./layout";
+import { BASE_EXPANDED_ISLAND_HEIGHT, DAILY_NOTE_EXPANDED_ISLAND_HEIGHT, MUSIC_EXPANDED_ISLAND_HEIGHT, MUSIC_VINYL_EXPANDED_ISLAND_HEIGHT, TODO_ARCHIVE_EXPANDED_ISLAND_HEIGHT, TODO_CALENDAR_EXPANDED_ISLAND_HEIGHT, TODO_GROW_START_ROWS, TODO_ROW_HEIGHT, getAgentAlertExpandedHeight, getAgentPageExpandedHeight, getClipboardExpandedHeight, getTodoScrollStartRows, getTodoVisualRows } from "./layout";
 import type { AgentSessionView } from "../../features/appearance/types";
 import { getEyeCareIslandHeight } from "../../features/eye-care/islandHeight";
 import { getShelfLayout } from "../../features/file-shelf/fileShelf";
@@ -94,6 +94,8 @@ type ExpandedHeightInput = {
   /** The open plugin page's entries, buttons and whether it carries a note line; its page fits them. */
   pluginPanel?: { rows: number; actions: number; note: boolean };
   showBatteryHistory?: boolean;
+  /** The music page shows a song in its vinyl style. */
+  vinylMusic?: boolean;
 };
 
 /**
@@ -123,6 +125,7 @@ export function getExpandedIslandHeight({
   shelfItems = 0,
   pluginPanel,
   showBatteryHistory = false,
+  vinylMusic = false,
 }: ExpandedHeightInput) {
   // The upcoming list and calendar each scroll inside their fixed height.
   const isTodoArchivePage =
@@ -154,7 +157,7 @@ export function getExpandedIslandHeight({
         ? Math.max(0, visibleTodoRows - TODO_GROW_START_ROWS) * TODO_ROW_HEIGHT
         : Math.max(0, todoListHeight - (TODO_GROW_START_ROWS * TODO_ROW_HEIGHT - 6))))
     : page === "music"
-      ? MUSIC_EXPANDED_ISLAND_HEIGHT + (hasMediaCommandError ? 24 : 0)
+      ? (vinylMusic ? MUSIC_VINYL_EXPANDED_ISLAND_HEIGHT : MUSIC_EXPANDED_ISLAND_HEIGHT) + (hasMediaCommandError ? 24 : 0)
       : page === "shelf"
         ? Math.min(getShelfExpandedHeight(shelfItems), maxPanelHeight)
       : page === "battery"

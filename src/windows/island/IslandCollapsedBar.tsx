@@ -328,6 +328,7 @@ export function IslandCollapsedBar({
         isAvailable={mediaState.available || mediaState.audioActive}
         isPlaying={isMusicPlaying}
         audioPeak={mediaState.audioPeak}
+        volume={mediaState.volume}
         label={t.island.openMusic}
         onClick={() => onOpenPage("music")}
       />

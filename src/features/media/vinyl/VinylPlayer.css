@@ -1,0 +1,292 @@
+/*
+ * The vinyl style of the music page (VinylPlayer.tsx), above the shared progress bar and
+ * transport, drawn straight on the island: the turntable on the left, the song and its lyrics
+ * centred in the column on the right. Proportions follow docs/design/music.md
+ * (record radius R: rim 0.08R, cover 0.63R, pivot 1.45R above the centre).
+ */
+.music-vinyl {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  container-type: size;
+}
+
+/* --- Turntable ------------------------------------------------------------------------- */
+
+.music-vinyl__stage {
+  /* The turntable is 200 x 256 units (record 200 wide, pivot room above): fit the height. */
+  --music-vinyl-unit: min(calc(100cqh / 256), calc(40cqw / 200));
+  /*
+   * The record sits a little in from the left edge, and the lyrics column starts right at its
+   * edge: centred in that column, a line has as much room towards the record as towards the
+   * page's right edge, whatever its length (user, 2026-12-03: the lyrics looked pushed right).
+   */
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding-inline-start: 16px;
+}
+
+.music-vinyl__turntable {
+  position: relative;
+  width: calc(var(--music-vinyl-unit) * 200);
+  height: calc(var(--music-vinyl-unit) * 256);
+}
+
+.music-vinyl__disc {
+  position: absolute;
+  top: calc(var(--music-vinyl-unit) * 55.5);
+  left: 0;
+  width: calc(var(--music-vinyl-unit) * 200);
+  height: calc(var(--music-vinyl-unit) * 200);
+  box-sizing: border-box;
+  padding: 3.95%;
+  border-radius: var(--radius-circle);
+  background: color-mix(in srgb, rgb(0 0 0 / 0.07) calc(var(--is-light) * 100%), rgb(255 255 255 / 0.1));
+}
+
+.music-vinyl__rotor {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-circle);
+  background: #0a0a0b;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.45),
+    inset 0 0 0 1.5px rgb(255 255 255 / 0.045);
+  animation: music-vinyl-spin 24s linear infinite;
+  /* Paused, the record stops where it is rather than snapping back. */
+  animation-play-state: paused;
+}
+
+.music-vinyl__rotor--playing {
+  animation-play-state: running;
+}
+
+@keyframes music-vinyl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.music-vinyl__label {
+  width: 68.4%;
+  height: 68.4%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: rgb(248 246 240 / 0.5);
+  background: #2a2a2e;
+  border-radius: var(--radius-circle);
+  box-shadow: 0 0 0 calc(var(--music-vinyl-unit) * 1.6) #1c1c1f;
+}
+
+.music-vinyl__label img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.music-vinyl__fallback-icon {
+  width: 34%;
+  height: 34%;
+}
+
+/* --- Tonearm ---------------------------------------------------------------------------- */
+
+.music-vinyl__tonearm {
+  --music-vinyl-arm: color-mix(in srgb, #8e8e96 calc(var(--is-light) * 100%), #ffffff);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.music-vinyl__tonearm-arm {
+  transform-box: view-box;
+  transform-origin: 100px 11px;
+  transform: rotate(-35deg);
+  transition: transform 450ms cubic-bezier(0.3, 0.7, 0.3, 1);
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.3));
+}
+
+.music-vinyl__tonearm--playing .music-vinyl__tonearm-arm {
+  transform: none;
+}
+
+.music-vinyl__tonearm-rod {
+  fill: none;
+  stroke: var(--music-vinyl-arm);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.music-vinyl__tonearm-slot {
+  fill: rgb(0 0 0 / 0.35);
+}
+
+.music-vinyl__connector-start {
+  stop-color: color-mix(in srgb, var(--music-vinyl-arm) 82%, #000000);
+}
+
+.music-vinyl__connector-end {
+  stop-color: var(--music-vinyl-arm);
+}
+
+.music-vinyl__tonearm-head {
+  fill: var(--music-vinyl-arm);
+}
+
+.music-vinyl__tonearm-groove {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.14);
+  stroke-width: 0.7;
+  stroke-linecap: round;
+}
+
+.music-vinyl__pivot-halo {
+  fill: rgb(0 0 0 / calc(0.22 - var(--is-light) * 0.15));
+}
+
+.music-vinyl__pivot {
+  fill: var(--music-vinyl-arm);
+}
+
+.music-vinyl__pivot-dot {
+  fill: color-mix(in srgb, #6e6e76 calc(var(--is-light) * 100%), #d4d4d8);
+}
+
+/* --- The song and its lyrics ----------------------------------------------------------- */
+
+/*
+ * Room kept at the right moves the column's centre (and so the lyrics) 20px towards the page's
+ * centre, where the transport sits (user, 2026-12-03: the lyrics still read as too far right).
+ */
+.music-vinyl__info {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-inline-end: 40px;
+}
+
+/* The name stays centred over the column; a player notice, when there is one, sits at its right. */
+.music-vinyl__head {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.music-vinyl__meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-inline: 32px;
+  text-align: center;
+}
+
+.music-vinyl__aside {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.music-vinyl__track,
+.music-vinyl__sub {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-vinyl__track {
+  color: var(--text-1);
+  font-size: calc(16px * var(--island-font-scale, 1));
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/*
+ * Grey and small, a caption to the name (user, 2026-12-03: at 12px it read like one more lyric
+ * line, the whole column the same size), tucked up under it.
+ */
+.music-vinyl__sub {
+  margin-top: -2px;
+  color: var(--text-3);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  line-height: 1.35;
+}
+
+.music-vinyl__lyrics {
+  position: relative;
+  flex: 1 1 auto;
+  /* Air under the artist: the song and the lyrics read as two blocks, not one column. */
+  margin-top: 8px;
+  min-height: 0;
+  display: flex;
+}
+
+/* This song's offset, at the top right of the lyrics while the pointer is on them. */
+.music-vinyl__lyrics .lyrics-offset {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.music-vinyl__lyrics:hover .lyrics-offset,
+.music-vinyl__lyrics .lyrics-offset:focus-within {
+  opacity: 1;
+}
+
+/* Without lyrics the song's name grows and sits in the middle of the column. */
+.music-vinyl--no-lyrics .music-vinyl__head {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.music-vinyl--no-lyrics .music-vinyl__meta {
+  gap: 4px;
+}
+
+.music-vinyl--no-lyrics .music-vinyl__track {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: calc(20px * var(--island-font-scale, 1));
+  line-height: 1.28;
+}
+
+.music-vinyl--no-lyrics .music-vinyl__sub {
+  font-size: calc(13px * var(--island-font-scale, 1));
+}
+
+.music-vinyl--no-lyrics .music-player__lyrics-hint {
+  align-self: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-vinyl__rotor {
+    animation: none;
+  }
+}
