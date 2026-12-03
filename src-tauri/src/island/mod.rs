@@ -128,7 +128,7 @@ pub fn set_island_interaction(
         if let Some(margin_y) = margin_y {
             state.margin_y = margin_y.clamp(0.0, 160.0);
         }
-        if let Some(expanded_height) = expanded_height {
+        if let Some(expanded_height) = expanded_height.filter(|height| height.is_finite()) {
             state.expanded_height = expanded_height.clamp(
                 MIN_EXPANDED_ISLAND_HEIGHT,
                 DEFAULT_EXPANDED_ISLAND_HEIGHT + EXPANDED_ISLAND_HEIGHT_RANGE,

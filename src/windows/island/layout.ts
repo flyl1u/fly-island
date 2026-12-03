@@ -102,7 +102,9 @@ const AGENT_USAGE_HEIGHT = 30;
 /**
  * Expanded height for the Agent page: fits up to `maxRows` sessions (shrinking to `sessionCount`
  * when fewer are listed, or to the empty state when none are), shown as `view`, below `usageLines`
- * usage lines (true: one).
+ * usage lines (true: one). When `measuredListHeight` is given (actual DOM height or a per-session
+ * estimate of the visible rows and their group headings), the island follows it directly instead
+ * of assuming every list row is two lines tall.
  */
 export function getAgentPageExpandedHeight(
   maxRows: number,
@@ -110,11 +112,15 @@ export function getAgentPageExpandedHeight(
   view: AgentSessionView = "list",
   fontScale = 1,
   sessionCount?: number,
+  measuredListHeight?: number | null,
 ) {
   const usageHeight = Number(usageLines) * AGENT_USAGE_HEIGHT;
   const visibleRows = Math.max(0, sessionCount === undefined ? maxRows : Math.min(sessionCount, maxRows));
   if (visibleRows === 0) {
     return AGENT_PAGE_CHROME_HEIGHT + usageHeight + AGENT_EMPTY_HEIGHT;
+  }
+  if (typeof measuredListHeight === "number" && Number.isFinite(measuredListHeight) && measuredListHeight > 0) {
+    return AGENT_PAGE_CHROME_HEIGHT + usageHeight + Math.ceil(measuredListHeight);
   }
   const { height, gap } = AGENT_ROWS[view];
   // List rows can have a title and two lines of reply. Reserve the extra leading for larger text.

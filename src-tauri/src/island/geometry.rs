@@ -32,7 +32,10 @@ pub(super) const MAX_COLLAPSED_ISLAND_HEIGHT: f64 = 60.0;
 pub(super) const COLLAPSED_RADIUS: f64 = 12.0;
 pub(super) const EXPANDED_ISLAND_WIDTH: f64 = 560.0;
 pub(super) const DEFAULT_EXPANDED_ISLAND_HEIGHT: f64 = 306.0;
-pub(super) const MIN_EXPANDED_ISLAND_HEIGHT: f64 = 220.0;
+// Compact Agent pages (one folded session: 114px without usage / 144px with usage) and alert cards
+// sit below 220px; keeping the floor at 100px lets native hit-testing match the CSS island height
+// instead of leaving an invisible click-capturing band below it.
+pub(super) const MIN_EXPANDED_ISLAND_HEIGHT: f64 = 100.0;
 // Up to 800px. Five Agent sessions at 120% text with several usage lines pass 656px, the old
 // limit; the native hit test then ended above the panel's real bottom, so its lowest rows let
 // clicks through and the cursor reaching them counted as leaving the island. The panel height

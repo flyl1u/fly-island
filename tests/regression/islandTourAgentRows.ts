@@ -4,9 +4,21 @@ export async function checkAgentVisibleRows(
   click: (selector: string) => Promise<void>,
   check: (condition: unknown, message: string) => void,
 ) {
-  const panelHeight = () => document.querySelector<HTMLElement>(".island__expanded")!.offsetHeight;
+  const panel = () => document.querySelector<HTMLElement>(".island__expanded")!;
+  const panelHeight = () => panel().offsetHeight;
+  const bottomBlank = (visibleIndex: number) => {
+    const box = panel();
+    const scale = box.getBoundingClientRect().height / box.offsetHeight || 1;
+    const rows = [...document.querySelectorAll<HTMLElement>(".agent-sessions__list > [data-session-key]")];
+    const lastVisible = rows[Math.min(visibleIndex, rows.length) - 1];
+    return (box.getBoundingClientRect().bottom - lastVisible.getBoundingClientRect().bottom) / scale;
+  };
   await click(".island__agent-button");
   const initialHeight = panelHeight();
+  const initialList = document.querySelector<HTMLElement>(".agent-sessions__list")!;
+  const initialBlank = bottomBlank(2);
+  check(initialList.scrollHeight > initialList.clientHeight && initialBlank >= 0 && initialBlank <= 12,
+    `Agent 页默认 2 条时后两条需滚动且底部不留大片空白（底部留白 ${initialBlank.toFixed(1)}px）`);
   await click(".island-settings-button");
   await click(".settings-sidebar__item[data-category='agents']");
   const row = [...document.querySelectorAll(".settings-row")].find((item) =>
@@ -21,7 +33,10 @@ export async function checkAgentVisibleRows(
   check(increase.disabled && JSON.parse(localStorage.getItem("fly-island-settings")!).agentVisibleRows === 5,
     "Agent 页条数可保存，五条时禁用增加按钮");
   await click(".island__agent-button");
-  // The tour mocks four sessions, so raising the cap from 2 to 5 grows by 2 rows and shrinks past 4.
-  check(panelHeight() >= initialHeight + 2 * 80 && panelHeight() < initialHeight + 3 * 80,
-    "重新打开 Agent 页时，面板按实际 4 个会话收缩高度而不留第 5 行空白");
+  // The tour mocks four sessions (including a folded completed row), so raising the cap from 2 to 5
+  // grows tightly to all 4 actual rows without scrolling or leaving blank space at the bottom.
+  const list = document.querySelector<HTMLElement>(".agent-sessions__list")!;
+  const blank = bottomBlank(4);
+  check(panelHeight() > initialHeight && list.scrollHeight <= list.clientHeight && blank >= 0 && blank <= 12,
+    `重新打开 Agent 页时，面板贴合实际 4 个会话且不留底部空白（${initialHeight} → ${panelHeight()}px，留白 ${blank.toFixed(1)}px）`);
 }

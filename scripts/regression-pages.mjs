@@ -61,6 +61,7 @@ export const PAGES = [
   "agent-dsh.html?test=1",
   "agent-sessions.html?test=1",
   "agent-sessions.html?test=1&features=enabled",
+  "agent-list-height.html",
   "collapsed-message-animation.html?test=1",
   "collapsed-message-animation.html?test=1&features=enabled",
   "clipboard-history.html",
