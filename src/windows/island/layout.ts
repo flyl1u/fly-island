@@ -21,7 +21,7 @@ export const TODO_CALENDAR_EXPANDED_ISLAND_HEIGHT = 424;
 export const TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT = 440;
 export const MUSIC_EXPANDED_ISLAND_HEIGHT = 320;
 // The vinyl style needs more height for a record of a useful size above the full-width transport.
-export const MUSIC_VINYL_EXPANDED_ISLAND_HEIGHT = 360;
+export const MUSIC_VINYL_EXPANDED_ISLAND_HEIGHT = 380;
 // Expanded island around an empty clipboard list: island padding, header and gap (86),
 // then the panel's padding (34), title (30), tabs with search (32), and two gaps (20).
 const CLIPBOARD_CHROME_HEIGHT = 202;

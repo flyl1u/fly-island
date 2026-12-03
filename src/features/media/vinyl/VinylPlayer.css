@@ -2,7 +2,7 @@
  * The vinyl style of the music page (VinylPlayer.tsx), above the shared progress bar and
  * transport, drawn straight on the island: the turntable on the left, the song and its lyrics
  * centred in the column on the right. Proportions follow docs/design/music.md
- * (record radius R: rim 0.08R, cover 0.63R, pivot 1.45R above the centre).
+ * (record radius R: rim 0.08R, cover 0.68R, pivot 1.45R above the centre).
  */
 .music-vinyl {
   flex: 1 1 auto;
@@ -47,13 +47,51 @@
   background: color-mix(in srgb, rgb(0 0 0 / 0.07) calc(var(--is-light) * 100%), rgb(255 255 255 / 0.1));
 }
 
+/*
+ * Light catching the grooves (user, 2026-12-03, from NetEase's record: plain black looked flat).
+ * It sits on the disc, not the rotor, so it stays put while the record turns under it, and is
+ * masked off the cover.
+ */
+.music-vinyl__disc::after {
+  content: "";
+  position: absolute;
+  inset: 3.95%;
+  border-radius: var(--radius-circle);
+  pointer-events: none;
+  background: conic-gradient(
+    from 20deg,
+    rgb(255 255 255 / 0) 0deg,
+    rgb(255 255 255 / 0.07) 35deg,
+    rgb(255 255 255 / 0) 85deg,
+    rgb(255 255 255 / 0) 180deg,
+    rgb(255 255 255 / 0.07) 215deg,
+    rgb(255 255 255 / 0) 265deg
+  );
+  -webkit-mask-image: radial-gradient(circle closest-side, transparent 74%, #000 75%);
+  mask-image: radial-gradient(circle closest-side, transparent 74%, #000 75%);
+}
+
 .music-vinyl__rotor {
   width: 100%;
   height: 100%;
   display: grid;
   place-items: center;
   border-radius: var(--radius-circle);
-  background: #0a0a0b;
+  /*
+   * A few soft bands of groove, a shade lighter than the black between them: lines fine enough
+   * to read as grooves shimmer (moiré) on a record this small.
+   */
+  background: radial-gradient(
+    circle closest-side,
+    #0b0b0c 74%,
+    #1b1b1e 76.5%,
+    #0c0c0d 79.5%,
+    #121214 85%,
+    #0b0b0c 88.5%,
+    #141416 93%,
+    #0a0a0b 97%,
+    #050506 100%
+  );
   box-shadow:
     0 0 0 1px rgb(0 0 0 / 0.45),
     inset 0 0 0 1.5px rgb(255 255 255 / 0.045);
@@ -73,8 +111,8 @@
 }
 
 .music-vinyl__label {
-  width: 68.4%;
-  height: 68.4%;
+  width: 74%;
+  height: 74%;
   display: grid;
   place-items: center;
   overflow: hidden;

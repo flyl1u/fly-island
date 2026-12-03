@@ -64,8 +64,8 @@ function makeTrack(overrides: Partial<MediaState> = {}): MediaState {
 
 async function render(mediaState: MediaState, { width = 520, light = false, style = "vinyl" as "vinyl" | "classic" } = {}) {
   fixture.style.width = `${width}px`;
-  // The vinyl page is 40px taller (MUSIC_VINYL_EXPANDED_ISLAND_HEIGHT 360 against 320).
-  fixture.style.height = style === "vinyl" ? "274px" : "234px";
+  // The vinyl page is 60px taller (MUSIC_VINYL_EXPANDED_ISLAND_HEIGHT 380 against 320).
+  fixture.style.height = style === "vinyl" ? "294px" : "234px";
   fixture.dataset.tone = light ? "light" : "dark";
   document.documentElement.dataset.theme = light ? "light" : "dark";
   await act(async () => {
@@ -153,7 +153,7 @@ if (view) {
     check(document.querySelector(".music-player--vinyl") && !document.querySelector(".music-player__head"),
       "唱片样式替换经典头部，不再渲染经典封面");
     check(!document.querySelector(".music-vinyl__glow, .music-vinyl__sheen, .music-vinyl__groove"),
-      "唱片没有底光、反光和纹路层");
+      "唱片没有额外的底光、反光和纹路层（纹路和反光画在唱片自身的背景上）");
     check(document.querySelectorAll(".music-vinyl__tonearm-rod").length === 1
       && document.querySelectorAll(".music-vinyl__pivot").length === 1,
       "唱臂只有一根杆、一个支点");
@@ -173,7 +173,7 @@ if (view) {
     const rim = (disc.width - el(".music-vinyl__rotor").offsetWidth) / 2 / radius;
     check(rim > 0.06 && rim < 0.1, `外圈半透明边约占半径 8% (${(rim * 100).toFixed(1)}%)`);
     const labelRatio = el(".music-vinyl__label").offsetWidth / el(".music-vinyl__rotor").offsetWidth;
-    check(labelRatio > 0.66 && labelRatio < 0.71, `封面约占黑胶 68% (${(labelRatio * 100).toFixed(1)}%)`);
+    check(labelRatio > 0.71 && labelRatio < 0.76, `封面约占黑胶 74% (${(labelRatio * 100).toFixed(1)}%)`);
 
     const playingHead = distance(centerOf(box(".music-vinyl__tonearm-head")), discCenter);
     check(playingHead > radius * 0.65 && playingHead < radius * 0.9,

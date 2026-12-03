@@ -6,9 +6,9 @@ type VinylDiscProps = {
 };
 
 /**
- * The record: a soft translucent rim (8% of the radius), the black record that spins, and the
- * round cover in its middle (68% of the black record) with a thin dark ring around it. No
- * grooves, sheen or coloured glow.
+ * The record: a soft translucent rim (8% of the radius), the black record that spins with fine
+ * grooves, a still sheen across it, and the round cover in its middle (74% of the black record)
+ * with a thin dark ring around it. No coloured glow.
  */
 export function VinylDisc({ thumbnail, playing }: VinylDiscProps) {
   return (
