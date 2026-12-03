@@ -109,8 +109,42 @@ const panel = properties.getBoundingClientRect(), rectButton = button(t.shapeRec
 check(panel.top === bar().getBoundingClientRect().bottom + 6 && visible(panel)
   && panel.x + parseFloat(getComputedStyle(properties, "::before").left) === rectButton.x + rectButton.width / 2,
 "properties appear below the toolbar with their triangle pointing to the active tool");
+
+// Drag toolbar via grip handle: selection stays put, properties follow, and position persists across drawing.
+const grip = bar().querySelector<HTMLElement>(".screenshot-toolbar-grip")!;
+const selectionBeforeDrag = geometry();
+const barBeforeDrag = bar().getBoundingClientRect();
+await drag(grip, barBeforeDrag.left + 10, barBeforeDrag.top + 20, barBeforeDrag.left + 130, barBeforeDrag.top + 80);
+const barAfterGripDrag = bar().getBoundingClientRect();
+const panelAfterGripDrag = document.querySelector<HTMLElement>(".screenshot-properties")!.getBoundingClientRect();
+check(
+  Math.abs(barAfterGripDrag.left - (barBeforeDrag.left + 120)) <= 1
+    && Math.abs(barAfterGripDrag.top - (barBeforeDrag.top + 60)) <= 1
+    && geometry() === selectionBeforeDrag
+    && panelAfterGripDrag.top === barAfterGripDrag.bottom + 6
+    && visible(panelAfterGripDrag),
+  "dragging the grip handle moves the toolbar and its properties panel without moving the selection",
+);
+// Dragging toolbar via empty non-button space (separator) near bottom edge clamps inside viewport and flips properties upward.
+const separator = bar().querySelector<HTMLElement>(".screenshot-tool-separator")!;
+const sepBox = separator.getBoundingClientRect();
+await drag(separator, sepBox.left, sepBox.top + 8, sepBox.left + 2000, sepBox.top + 2000);
+const clampedBar = bar().getBoundingClientRect();
+const flippedPanel = document.querySelector<HTMLElement>(".screenshot-properties")!.getBoundingClientRect();
+check(
+  visible(clampedBar)
+    && clampedBar.right === innerWidth && clampedBar.bottom === innerHeight
+    && flippedPanel.bottom === clampedBar.top - 6 && visible(flippedPanel)
+    && geometry() === selectionBeforeDrag,
+  "dragging empty toolbar space clamps inside the screen and flips properties above when near the bottom edge",
+);
 await drag(document.querySelector(".screenshot-canvas")!, 220, 220, 330, 270);
 check(!button(t.undo).disabled, "drawing enables undo");
+const barAfterDraw = bar().getBoundingClientRect();
+check(
+  barAfterDraw.left === clampedBar.left && barAfterDraw.top === clampedBar.top,
+  "dragged toolbar position persists within the screenshot session after drawing an annotation",
+);
 await click(t.undo);
 check(button(t.undo).disabled, "undo disables again after exhausting the history");
 await click(t.shapeRect);

@@ -126,6 +126,38 @@ check(allControls.every((node) => {
   return rect.x >= 0 && rect.y >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
 }), "all controls remain reachable at this viewport and DPI");
 
+// Hovering each titlebar button (including top-right close) anchors its custom tooltip tightly beneath the button without native title tooltips.
+check(titleButtons.every((btn) => !btn.hasAttribute("title")), "titlebar buttons avoid native title tooltips that Windows can misplace");
+for (const [index, expected] of [
+  [0, t.pinMenuAlwaysOnTop],
+  [1, t.minimizeWindow],
+  [2, t.close],
+] as const) {
+  const btn = titleButtons[index];
+  await act(async () => { btn.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); });
+  const tip = document.querySelector<HTMLElement>('[role="tooltip"]');
+  const btnRect = btn.getBoundingClientRect();
+  const tipRect = tip?.getBoundingClientRect();
+  const horizontalGap = tipRect
+    ? Math.max(0, tipRect.left - btnRect.right, btnRect.left - tipRect.right)
+    : Infinity;
+  const centerOffset = tipRect
+    ? Math.abs((tipRect.left + tipRect.right) / 2 - (btnRect.left + btnRect.right) / 2)
+    : Infinity;
+  check(
+    !!tip && tip.textContent === expected && !!tipRect
+      && tipRect.left >= 7 && tipRect.right <= innerWidth - 7
+      && tipRect.top >= btnRect.bottom + 4 && tipRect.top <= btnRect.bottom + 12
+      && tipRect.bottom <= innerHeight - 7
+      && horizontalGap === 0 && centerOffset <= tipRect.width / 2 + 4,
+    `tooltip for "${expected}" hugs its titlebar button inside the viewport`,
+  );
+}
+await act(async () => {
+  titleButtons[2].dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: null }));
+});
+check(!document.querySelector('[role="tooltip"]'), "leaving the close button hides its tooltip");
+
 await act(async () => titleButtons[2].click());
 check(destroyed === 1, "closing the result window releases its temporary image");
 

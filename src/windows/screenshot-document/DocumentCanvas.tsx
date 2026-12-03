@@ -67,5 +67,5 @@ export function DocumentCanvas({info,editor,crop,zoom,onZoom,pinned,onCopy}:Prop
       {!pinned&&!crop.active?<div className="document-text-layer" style={{left,transform:`scale(${zoom}) translate(${-origin.x}px,${-origin.y}px)`,"--document-zoom":zoom} as CSSProperties}>
         <ScreenshotTextEditor editor={editor} rect={full} point={at}/></div>:null}
       {error?<p role="alert">{error}</p>:null}
-    </div><input className="document-scrollbar" aria-label="↕" type="range" min={0} max={maxY||1} value={y} step={1} onChange={e=>setScroll({key,x,y:Number(e.target.value)})}/></div>;
+    </div><input className="document-scrollbar" aria-label="↕" aria-orientation="vertical" type="range" min={0} max={maxY||1} value={y} step={1} disabled={maxY<=0} onChange={e=>setScroll({key,x,y:Number(e.target.value)})}/></div>;
 }

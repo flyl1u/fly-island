@@ -98,7 +98,7 @@ export function ScreenshotOcrWindow() {
               type="button"
               className="shot-ocr-win-btn"
               aria-label={t.pinMenuAlwaysOnTop}
-              title={t.pinMenuAlwaysOnTop}
+              data-tooltip={t.pinMenuAlwaysOnTop}
               aria-pressed={topmost}
               onClick={() => windowAction(async () => {
                 await getCurrentWindow().setAlwaysOnTop(!topmost);
@@ -111,7 +111,7 @@ export function ScreenshotOcrWindow() {
               type="button"
               className="shot-ocr-win-btn"
               aria-label={t.minimizeWindow}
-              title={t.minimizeWindow}
+              data-tooltip={t.minimizeWindow}
               onClick={() => windowAction(() => getCurrentWindow().minimize())}
             >
               <Minus size={15} />
@@ -120,7 +120,7 @@ export function ScreenshotOcrWindow() {
               type="button"
               className="shot-ocr-win-btn shot-ocr-win-close"
               aria-label={t.close}
-              title={t.close}
+              data-tooltip={t.close}
               onClick={doc.close}
             >
               <X size={16} />

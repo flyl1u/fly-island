@@ -228,6 +228,17 @@ fn sample(
     Ok(changed)
 }
 
+/// Default logical size for the long screenshot editor/preview window: occupy most (~88%) of the
+/// monitor's usable work area height without ever exceeding it on small or high-DPI screens.
+fn document_window_size(work_width: f64, work_height: f64) -> (f64, f64) {
+    let margin = 24.0;
+    let max_width = (work_width - margin).max(work_width.min(180.0));
+    let max_height = (work_height - margin).max(work_height.min(200.0));
+    let width = 1100.0_f64.min(max_width);
+    let height = (work_height * 0.88).min(max_height).max(work_height.min(200.0));
+    (width, height)
+}
+
 fn open_document(app: &tauri::AppHandle, id: &str, region: ScreenRect) -> Result<(), String> {
     let (send, receive) = mpsc::sync_channel(1);
     let handle = app.clone();
@@ -236,13 +247,23 @@ fn open_document(app: &tauri::AppHandle, id: &str, region: ScreenRect) -> Result
         let result = (|| {
             super::runtime::require_enabled()?;
             let monitor = handle.monitor_from_point(f64::from(region.0), f64::from(region.1)).map_err(|error| error.to_string())?;
-            let (width, height) = monitor.map_or((1100.0, 760.0), |display| {
-                let scale = display.scale_factor();
-                ((f64::from(display.size().width) / scale - 16.0).min(1100.0), (f64::from(display.size().height) / scale - 16.0).min(760.0))
+            let (width, height, position) = monitor.map_or((1100.0, 900.0, None), |display| {
+                let scale = display.scale_factor().max(0.1);
+                let area = display.work_area();
+                let (width, height) = document_window_size(f64::from(area.size.width) / scale, f64::from(area.size.height) / scale);
+                let offset = |available: u32, length: f64| ((f64::from(available) - length * scale) / 2.0).max(0.0) as i32;
+                let pos = tauri::PhysicalPosition::new(
+                    area.position.x + offset(area.size.width, width),
+                    area.position.y + offset(area.size.height, height),
+                );
+                (width, height, Some(pos))
             });
-            tauri::WebviewWindowBuilder::new(&handle, &label, tauri::WebviewUrl::App("index.html?window=screenshot-document".into()))
+            let mut builder = tauri::WebviewWindowBuilder::new(&handle, &label, tauri::WebviewUrl::App("index.html?window=screenshot-document".into()))
                 .title("Fly Island").inner_size(width, height).min_inner_size(180.0, 200.0).decorations(false)
-                .always_on_top(true).skip_taskbar(true).center().build().map_err(|error| error.to_string())?;
+                .always_on_top(true).skip_taskbar(true);
+            if position.is_none() { builder = builder.center(); }
+            let window = builder.build().map_err(|error| error.to_string())?;
+            if let Some(pos) = position { let _ = window.set_position(pos); }
             Ok(())
         })();
         let _ = send.send(result);

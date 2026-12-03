@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { GripVertical } from "lucide-react";
 import type { ScreenRect } from "../../features/screenshot/api";
 import type { Shape, Tool } from "../../features/screenshot/annotations";
 import { useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
@@ -9,6 +10,7 @@ import { ToolbarIcon, type ToolbarIconName } from "./toolbarIcons";
 import { clampToViewport, placeToolbar, placeToolbarPanel } from "./toolbarPlacement";
 import type { CaptureState } from "./useScreenshotCapture";
 import type { EditorState } from "./useScreenshotEditor";
+import type { ToolbarDragState } from "./useToolbarDrag";
 import "./ScreenshotToolbar.css";
 
 const TOOLS = [
@@ -33,6 +35,7 @@ type ToolbarProps = {
   scroll?: () => void;
   selection?: ScreenRect;
   workArea?: ScreenRect | null;
+  toolbarDrag?: ToolbarDragState;
   onToolChange?: () => void;
   hideToolSelection?: boolean;
 };
@@ -42,7 +45,7 @@ function ToolButton({ icon, label, title = label, active, loading, disabled, onC
   onClick: () => void; className?: string;
 }) {
   return <button type="button" className={`screenshot-tool${active ? " screenshot-tool-active" : ""} ${className}`}
-    aria-label={label} title={title} aria-pressed={active} aria-busy={loading || undefined} disabled={disabled} onClick={onClick}>
+    aria-label={label} data-tooltip={title} aria-pressed={active} aria-busy={loading || undefined} disabled={disabled} onClick={onClick}>
     {loading ? <span className="screenshot-tool-spinner" aria-hidden="true" /> : <ToolbarIcon name={icon} />}
   </button>;
 }
@@ -51,7 +54,7 @@ function Separator() {
   return <span className="screenshot-tool-separator" aria-hidden="true" />;
 }
 
-export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea = null, onToolChange, hideToolSelection }: ToolbarProps) {
+export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea = null, toolbarDrag, onToolChange, hideToolSelection }: ToolbarProps) {
   const { screenshot: t } = useTranslation();
   const { actions, scrollEnabled } = useScreenshotSettings();
   const shellRef = useRef<HTMLDivElement>(null);
@@ -64,6 +67,7 @@ export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea
   const optionTool = hideToolSelection ? "move" : editor.editing ? "text" : selectedTool ?? editor.tool;
   const showScroll = !!scroll && scrollEnabled;
   const { selectionSource } = editor;
+  const manualPosition = toolbarDrag?.position ?? null;
   const recognizeLabel = selection ? t.extractText : t.recognize;
   const pinLabel = selection ? t.pinToDesktop : t.pin;
   const completeLabel = selection ? t.complete : t.copyAndClose;
@@ -78,7 +82,10 @@ export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea
       const anchor = active ? active.offsetLeft + active.offsetWidth / 2 : width / 2;
       const panelWidth = panel?.offsetWidth ?? 0, panelHeight = panel?.offsetHeight ?? 0;
       const viewport = { width: innerWidth, height: innerHeight };
-      const { left, top, side } = placeToolbar(selection, selectionSource, { width, height }, viewport, workArea);
+      const placed = placeToolbar(selection, selectionSource, { width, height }, viewport, workArea);
+      const left = manualPosition ? clampToViewport(manualPosition.x, width, innerWidth) : placed.left;
+      const top = manualPosition ? clampToViewport(manualPosition.y, height, innerHeight) : placed.top;
+      const side = manualPosition ? "below" : placed.side;
       const panelSide = placeToolbarPanel(side, panelHeight, top, innerHeight - top - height);
       const panelLeft = clampToViewport(left + anchor - panelWidth / 2, panelWidth, innerWidth);
 
@@ -94,7 +101,7 @@ export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea
     if (panel) observer.observe(panel);
     window.addEventListener("resize", update);
     return () => { observer.disconnect(); window.removeEventListener("resize", update); };
-  }, [selection, selectionSource, workArea, optionTool, shape, showScroll]);
+  }, [selection, selectionSource, workArea, optionTool, shape, showScroll, manualPosition]);
 
   const chooseTool = (tool: Tool, nextShape?: Shape) => {
     onToolChange?.();
@@ -111,13 +118,27 @@ export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea
   };
 
   return <div ref={shellRef} className="screenshot-toolbar-shell" data-floating={selection ? "" : undefined}
+    data-dragging={toolbarDrag?.dragging ? "" : undefined}
     onPointerDown={(event) => {
       if (selection) event.stopPropagation();
       editor.rememberTextSelection();
       if (editor.editing && (event.target as Element).closest("button")) event.preventDefault();
     }}>
     <ScreenshotTooltips>
-      <div ref={rowRef} className="screenshot-toolbar screenshot-surface">
+      <div
+        ref={rowRef}
+        className="screenshot-toolbar screenshot-surface"
+        onPointerDown={toolbarDrag?.down}
+        onPointerMove={toolbarDrag?.move}
+        onPointerUp={toolbarDrag?.up}
+        onPointerCancel={toolbarDrag?.up}
+        onLostPointerCapture={toolbarDrag?.up}
+      >
+        {toolbarDrag ? (
+          <span className="screenshot-toolbar-grip" data-toolbar-drag="" data-tooltip={t.scroll.drag} aria-label={t.scroll.drag}>
+            <GripVertical size={15} aria-hidden="true" />
+          </span>
+        ) : null}
         {TOOLS.map((item) => {
           const nextShape = "shape" in item ? item.shape : undefined;
           return <ToolButton key={item.icon} icon={item.icon} label={t[item.label]}

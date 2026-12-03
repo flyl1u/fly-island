@@ -24,9 +24,40 @@
   width: max-content;
   max-width: calc(100vw - 16px);
   height: 44px;
-  gap: 5px;
+  gap: 4px;
   padding: 0 6px;
 }
+
+.screenshot-toolbar-shell[data-floating] .screenshot-toolbar {
+  cursor: grab;
+  touch-action: none;
+}
+
+.screenshot-toolbar-shell[data-dragging] .screenshot-toolbar,
+.screenshot-toolbar-shell[data-dragging] .screenshot-toolbar-grip {
+  cursor: grabbing;
+}
+
+.screenshot-toolbar-grip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 30px;
+  border-radius: 8px;
+  color: #9e835c;
+  cursor: grab;
+  touch-action: none;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.screenshot-toolbar-grip:hover,
+.screenshot-toolbar-shell[data-dragging] .screenshot-toolbar-grip {
+  background: var(--screenshot-toolbar-hover);
+  color: #3a2f2a;
+}
+
+.screenshot-toolbar-grip svg { display: block; flex: none; }
 
 .screenshot-tool,
 .screenshot-chip {
@@ -45,7 +76,7 @@
   transition: transform 0.12s ease, background 0.12s ease;
 }
 
-.screenshot-tool svg { max-width: 100%; }
+.screenshot-tool svg { display: block; flex: none; max-width: 100%; }
 
 :is(.screenshot-tool, .screenshot-chip):enabled:hover { background: var(--screenshot-toolbar-hover); }
 .screenshot-tool:enabled:hover { transform: translateY(-1px); }
@@ -64,7 +95,7 @@
 .screenshot-tool-separator {
   flex: 0 0 1px;
   height: 18px;
-  margin: 0 4px;
+  margin: 0 2px;
   background: var(--screenshot-toolbar-divider);
 }
 

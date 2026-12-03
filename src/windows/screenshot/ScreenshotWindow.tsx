@@ -20,6 +20,7 @@ import { useScreenshotSettings } from "../../features/screenshot/useScreenshotSe
 import { ScreenshotScrollOverlay } from "./ScreenshotScrollOverlay";
 import { scrollOverlayPlacement } from "./scrollOverlayPlacement";
 import { useScrollCapture } from "./useScrollCapture";
+import { useToolbarDrag } from "./useToolbarDrag";
 import { clampToViewport, monitorWorkArea } from "./toolbarPlacement";
 import "./ScreenshotWindow.css";
 import "./ScreenshotSelection.css";
@@ -43,6 +44,8 @@ export function ScreenshotWindow() {
 
   const [savePng, setSavePng] = useState<string | null>(null);
   const [monitor, setMonitor] = useState<Monitor | null>(null);
+  const toolbarDrag = useToolbarDrag();
+  const resetToolbarDrag = toolbarDrag.reset;
   const resetEditor = editor.reset;
   const setHoverIndex = editor.setHoverIndex;
   const sessionId = useRef<number | null>(null);
@@ -51,13 +54,14 @@ export function ScreenshotWindow() {
     sessionId.current = null;
     // 先清掉选区和标注：没有整屏遮罩后，剩下的冻结画面和真实桌面一样，隐藏前不会闪。
     resetEditor();
+    resetToolbarDrag();
     resetScroll.current();
     resetTranslation.current();
     setSavePng(null);
     const frame = frameRef.current;
     void dismissScreenshot(id).catch(() => {})
       .finally(() => { if (frameRef.current === frame) frameRef.current = null; });
-  }, [resetEditor]);
+  }, [resetEditor, resetToolbarDrag]);
 
   // 必须稳定引用：capture 内部的事件订阅 useEffect 依赖 arm，arm 又依赖这些回调。
   const handleArm = useCallback((cursor: Point, id: number) => {
@@ -67,10 +71,11 @@ export function ScreenshotWindow() {
       if (sessionId.current === id) setMonitor(value);
     }).catch(() => {});
     resetEditor(cursor);
+    resetToolbarDrag();
     resetScroll.current();
     setSavePng(null);
     setHoverIndex(windowAt(windowRects.current, cursor));
-  }, [resetEditor, setHoverIndex]);
+  }, [resetEditor, resetToolbarDrag, setHoverIndex]);
   const handlePinError = useCallback((message: string) => {
     console.error("贴图失败", message);
   }, []);
@@ -183,6 +188,7 @@ export function ScreenshotWindow() {
           editor.setSelected(null);
           editor.setRect(null);
           editor.setSelectionSource("snap");
+          resetToolbarDrag();
           scroll.reset();
           setHoverIndex(windowAt(windowRects.current, { x: event.clientX, y: event.clientY }));
         } else {
@@ -283,7 +289,7 @@ export function ScreenshotWindow() {
 
           {/* 拖拽选区/控制点时隐藏工具栏，松手后再显示，避免挡住拖拽。 */}
           {!editor.dragging ? (
-            <ScreenshotToolbar editor={editor} capture={capture} scroll={startScroll} selection={rect} workArea={workArea} />
+            <ScreenshotToolbar editor={editor} capture={capture} scroll={startScroll} selection={rect} workArea={workArea} toolbarDrag={toolbarDrag} />
           ) : null}
         </>
       ) : (
