@@ -75,14 +75,19 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   await act(async () => switchByTitle("收起态附加歌词")!.click());
   await click(".island__collapse-target");
   check(!translation() && document.querySelector(".island__text-slot .collapsed-lyric"), "在排列面板隐藏翻译不影响原文");
-  const styleButton = ".music-page-style-button";
+  const styleItem = ".music-page-style-item";
+  const toggleStyle = async () => {
+    await click(".music-mode-menu > button");
+    await click(styleItem);
+  };
   const islandHeight = () => document.querySelector(".island")!.getBoundingClientRect().height;
   const styleChoice = () => document.querySelector('[aria-label="音乐页样式"] [aria-pressed="true"]');
   await click(".music-wave-button");
   const before = islandHeight();
-  check(document.querySelector(styleButton)?.getAttribute("title") === "切换到唱片样式",
-    "经典页按钮提示切换到唱片样式");
-  await click(styleButton);
+  check(!document.querySelector(".music-page-style-button"), "样式切换不再单独占一个按钮");
+  await click(".music-mode-menu > button");
+  check(document.querySelector(styleItem)?.textContent === "切换到唱片样式", "经典页菜单里提供切换到唱片样式");
+  await click(styleItem);
   check(document.querySelector(".music-player--vinyl") && islandHeight() - before > 30,
     "底部切到唱片后，真实岛屿随页面增高");
   await click(".island-settings-button");
@@ -90,7 +95,7 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   check(styleChoice()?.textContent === "唱片", "设置页同步到音乐页底部选择的唱片样式");
   await click(".island__collapse-target");
   await click(".music-wave-button");
-  await click(styleButton);
+  await toggleStyle();
   check(!document.querySelector(".music-player--vinyl") && Math.abs(islandHeight() - before) < 1,
     "从唱片切回经典后，岛屿恢复经典高度");
 }

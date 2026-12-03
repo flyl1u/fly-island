@@ -4,7 +4,6 @@ import { useTranslation } from "../../i18n";
 import type { MediaState } from "./api";
 import { MusicEqualizer } from "./MusicEqualizer";
 import { MusicIdle } from "./MusicIdle";
-import { MusicPageStyleButton } from "./MusicPageStyleButton";
 import { MusicPlayerFooter } from "./MusicPlayerFooter";
 import { VinylPlayer } from "./vinyl/VinylPlayer";
 import { useArtworkTint } from "./useArtworkTint";
@@ -195,11 +194,6 @@ export function MusicPlayerPanel({
       {commandError && <p className="music-player__error" role="alert">{t.music.controlFailed}</p>}
 
       {hasTrack && footer}
-      {!hasTrack && onTogglePageStyle && (
-        <div className="music-player__controls">
-          <MusicPageStyleButton vinyl={pageStyle === "vinyl"} onToggle={onTogglePageStyle} />
-        </div>
-      )}
     </section>
   );
 }

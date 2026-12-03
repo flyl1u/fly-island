@@ -3,7 +3,6 @@ import { useTranslation } from "../../i18n";
 import type { MediaState } from "./api";
 import { MusicPlayModeMenu } from "./MusicPlayModeMenu";
 import { isPlayModeAvailable, PLAY_MODES, playModeOf, type PlayMode } from "./playMode";
-import { MusicPageStyleButton } from "./MusicPageStyleButton";
 import { MusicProgress } from "./MusicProgress";
 import { MusicVolumeControl } from "./MusicVolumeControl";
 
@@ -56,9 +55,15 @@ export function MusicPlayerFooter({
       <div className="music-player__controls">
         <div className="music-transport">
           <div className="music-transport__start">
-            {onTogglePageStyle && <MusicPageStyleButton vinyl={vinyl} onToggle={onTogglePageStyle} />}
-            {canChangeMode ? (
-              <MusicPlayModeMenu mediaState={mediaState} onSetMode={onSetPlayMode} onOpenSettings={onOpenSettings} />
+            {canChangeMode || onTogglePageStyle ? (
+              <MusicPlayModeMenu
+                mediaState={mediaState}
+                onSetMode={onSetPlayMode}
+                showModes={canChangeMode}
+                vinyl={vinyl}
+                onTogglePageStyle={onTogglePageStyle}
+                onOpenSettings={onOpenSettings}
+              />
             ) : onOpenSettings && (
               <button className="music-control-button music-control-button--side" type="button" aria-label={t.music.musicSettings} onClick={onOpenSettings}>
                 <Settings2 size={20} strokeWidth={2} aria-hidden="true" />

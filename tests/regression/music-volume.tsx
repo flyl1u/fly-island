@@ -193,14 +193,14 @@ try {
 
   calls.length = 0;
   await wheel(wave, { deltaY: -100 });
-  check(volumeCalls().length === 1 && Math.abs(Number(volumeCalls()[0].payload.level) - 0.55) < 0.001,
-    "收起岛波形上滚一格调用一次 media_set_volume 且音量上升 0.05");
+  check(volumeCalls().length === 1 && Math.abs(Number(volumeCalls()[0].payload.level) - 0.52) < 0.001,
+    "收起岛波形上滚一格调用一次 media_set_volume 且音量上升 0.02");
   check(collapsed.dataset.collapsedItem === itemBefore,
     "收起岛波形上滚轮不切换收起岛当前显示项");
-  check(wave.querySelector(".music-wave-button__volume")?.textContent === "55%"
-    && wave.getAttribute("aria-label")?.includes("系统音量 55%")
-    && wave.getAttribute("aria-label")!.includes("系统音量 55%"),
-    "波形滚轮时显示 55% 反馈并更新 aria-label（岛上不用悬停提示）");
+  check(wave.querySelector(".music-wave-button__volume")?.textContent === "52%"
+    && wave.getAttribute("aria-label")?.includes("系统音量 52%")
+    && wave.getAttribute("aria-label")!.includes("系统音量 52%"),
+    "波形滚轮时显示 52% 反馈并更新 aria-label（岛上不用悬停提示）");
   check(Math.abs(collapsed.getBoundingClientRect().width - collapsedWidthBefore) < 0.5
     && Math.abs(textSlot.getBoundingClientRect().right - textRightBefore) < 0.5,
     "波形音量反馈不改变收起岛宽度和其他元素位置");
@@ -248,7 +248,7 @@ try {
   await wheel(musicBody, { deltaY: -100 });
   await wait(200);
   const playCenterExpanded = (box(".music-control-button--primary").left + box(".music-control-button--primary").right) / 2;
-  check(volumeCalls().length === 1 && Math.abs(Number(volumeCalls()[0].payload.level) - (beforeLevel + 0.05)) < 0.001
+  check(volumeCalls().length === 1 && Math.abs(Number(volumeCalls()[0].payload.level) - (beforeLevel + 0.02)) < 0.001
     && expanded.dataset.page === "music" && Boolean(document.querySelector(".music-volume--expanded")),
     "音乐页正文滚轮调音量并短暂展开滑条，页面不变");
   check(Math.abs(playCenterExpanded - playCenter) <= 0.5 && box(".music-volume__tray").left >= volumeBtnBox.right - 0.5
@@ -309,9 +309,9 @@ try {
   await act(async () => modeBtn().click());
   check(menu() && modeBtn().getAttribute("aria-expanded") === "true"
     && menu()!.querySelectorAll("[role=menuitemradio]").length === 4
-    && menu()!.querySelectorAll("[role=menuitem]").length === 1
+    && menu()!.querySelectorAll("[role=menuitem]").length === 2 && Boolean(menu()!.querySelector(".music-page-style-item"))
     && item("order").getAttribute("aria-checked") === "true" && document.activeElement === item("order"),
-    "点开菜单：四种播放模式（当前项打勾并聚焦）加音乐设置");
+    "点开菜单：四种播放模式（当前项打勾并聚焦）加样式切换和音乐设置");
   const popupBox = menu()!.getBoundingClientRect();
   check(popupBox.bottom <= modeBtn().getBoundingClientRect().top, "菜单在按钮上方展开");
   await act(async () => menu()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
@@ -337,7 +337,7 @@ try {
   check(!menu(), "点菜单外面收起菜单");
   settingsOpened = 0;
   await act(async () => modeBtn().click());
-  await act(async () => menu()!.querySelector<HTMLButtonElement>("[role=menuitem]")!.click());
+  await act(async () => menu()!.querySelector<HTMLButtonElement>("[role=menuitem]:not(.music-page-style-item)")!.click());
   check(settingsOpened === 1 && !menu(), "菜单里的音乐设置打开设置并收起菜单");
 
   serverState = { ...serverState, canShuffle: false, repeatMode: "unknown" };
@@ -348,14 +348,16 @@ try {
   calls.length = 0;
   await act(async () => item("track").click());
   await wait(120);
-  check(calls[0]?.payload.repeat === "track" && !modeBtn() && document.querySelector(".music-player__error"),
-    "从未知状态直接请求单曲循环，播放器拒绝时隐藏入口并反馈失败");
+  check(calls[0]?.payload.repeat === "track" && modeBtn().dataset.playMode === undefined && document.querySelector(".music-player__error"),
+    "从未知状态直接请求单曲循环，播放器拒绝时收起播放模式并反馈失败");
   rejectRepeat = false;
   serverState = { ...serverState, canRepeat: false };
   await mount({}, true);
   const settingsButton = document.querySelector<HTMLButtonElement>('.music-transport [aria-label="音乐设置"]')!;
   await act(async () => settingsButton.click());
-  check(!modeBtn() && settingsOpened === 2, "无播放模式能力时隐藏菜单，保留音乐设置入口");
+  check(!menu()!.querySelector("[role=menuitemradio]") && Boolean(menu()!.querySelector(".music-page-style-item")), "无播放模式能力时菜单只剩样式切换和音乐设置");
+  await act(async () => menu()!.querySelector<HTMLButtonElement>("[role=menuitem]:not(.music-page-style-item)")!.click());
+  check(settingsOpened === 2, "无播放模式能力时保留音乐设置入口");
 
   // Narrow width (300px) and minimum expanded scale (0.85) stay on one line with no overflow.
   serverState = { ...serverState, canShuffle: true, canRepeat: true };

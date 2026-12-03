@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
-import { Check, Repeat, Repeat1, Settings2, Shuffle } from "lucide-react";
+import { Check, Disc3, LayoutPanelTop, Repeat, Repeat1, Settings2, Shuffle } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import type { MediaState } from "./api";
 import { isPlayModeAvailable, PLAY_MODES, playModeOf, type PlayMode } from "./playMode";
@@ -24,6 +24,11 @@ const ICONS: Record<PlayMode, ComponentType<IconProps>> = {
 type MusicPlayModeMenuProps = {
   mediaState: Pick<MediaState, "shuffleActive" | "repeatMode" | "canShuffle" | "canRepeat">;
   onSetMode?: (mode: PlayMode) => void;
+  /** False when the player takes no mode changes: the menu then holds only the style and settings. */
+  showModes?: boolean;
+  vinyl?: boolean;
+  /** Switches the page between vinyl and classic (user, 2026-12-03: a button of its own looked out of place). */
+  onTogglePageStyle?: () => void;
   onOpenSettings?: () => void;
 };
 
@@ -32,7 +37,7 @@ type MusicPlayModeMenuProps = {
  * opens a small menu above it with the four modes (the current one ticked) and, under a line, the
  * music settings — which keeps the page's top right free of buttons.
  */
-export function MusicPlayModeMenu({ mediaState, onSetMode, onOpenSettings }: MusicPlayModeMenuProps) {
+export function MusicPlayModeMenu({ mediaState, onSetMode, showModes = true, vinyl = false, onTogglePageStyle, onOpenSettings }: MusicPlayModeMenuProps) {
   const t = useTranslation();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -40,7 +45,8 @@ export function MusicPlayModeMenu({ mediaState, onSetMode, onOpenSettings }: Mus
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const mode = playModeOf(mediaState);
-  const Icon = ICONS[mode];
+  const Icon = showModes ? ICONS[mode] : Settings2;
+  const StyleIcon = vinyl ? LayoutPanelTop : Disc3;
 
   useEffect(() => {
     if (!open) return;
@@ -75,18 +81,18 @@ export function MusicPlayModeMenu({ mediaState, onSetMode, onOpenSettings }: Mus
         ref={buttonRef}
         className="music-control-button music-control-button--side"
         type="button"
-        aria-label={`${t.music.playModeLabel(t.music.playModes[mode])} · ${t.music.playModeMenu}`}
+        aria-label={showModes ? `${t.music.playModeLabel(t.music.playModes[mode])} · ${t.music.playModeMenu}` : t.music.musicSettings}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        data-play-mode={mode}
+        data-play-mode={showModes ? mode : undefined}
         onClick={() => setOpen((current) => !current)}
       >
         <Icon size={20} strokeWidth={2} />
       </button>
       {open && (
         <div ref={menuRef} id={menuId} className="music-mode-menu__popup" role="menu" aria-label={t.music.playModeMenu} onKeyDown={onMenuKey}>
-          {PLAY_MODES.map((item) => {
+          {showModes && PLAY_MODES.map((item) => {
             const ItemIcon = ICONS[item];
             return (
               <button
@@ -108,7 +114,21 @@ export function MusicPlayModeMenu({ mediaState, onSetMode, onOpenSettings }: Mus
               </button>
             );
           })}
-          <div className="music-mode-menu__divider" role="separator" />
+          {showModes && <div className="music-mode-menu__divider" role="separator" />}
+          {onTogglePageStyle && (
+            <button
+              className="music-mode-menu__item music-page-style-item"
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close(true);
+                onTogglePageStyle();
+              }}
+            >
+              <StyleIcon size={16} strokeWidth={2} />
+              <span>{vinyl ? t.music.switchToClassic : t.music.switchToVinyl}</span>
+            </button>
+          )}
           <button
             className="music-mode-menu__item"
             type="button"

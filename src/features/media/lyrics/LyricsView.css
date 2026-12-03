@@ -48,6 +48,7 @@
 
 .lyrics-view__line--side {
   color: var(--text-3);
+  -webkit-text-stroke: 0.25px currentColor;
 }
 
 .lyrics-view__line--translation {
@@ -76,7 +77,12 @@
   mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
 }
 
+/*
+ * A hair heavier than regular (user, 2026-12-03: the lines read a little thin). Microsoft YaHei
+ * has no weight between regular and bold, so a fraction-of-a-pixel stroke thickens the strokes.
+ */
 .lyrics-view--list .lyrics-view__line {
+  -webkit-text-stroke: 0.25px currentColor;
   --lyrics-scale: 0.86;
   inset-inline: 0;
   width: 100%;
@@ -96,6 +102,7 @@
   --lyrics-scale: 1;
   color: var(--text-1);
   font-weight: 500;
+  -webkit-text-stroke: 0.4px currentColor;
 }
 
 .lyrics-view__line--jump-in {
