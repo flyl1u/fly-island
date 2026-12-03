@@ -153,7 +153,7 @@
 .screenshot-tool-spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid rgb(7 193 96 / 22%);
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
   border-top-color: currentColor;
   border-radius: 50%;
   box-sizing: border-box;
