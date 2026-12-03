@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { DEFAULT_SETTINGS, normalizeSettings } from "../../src/features/appearance/settings.ts";
 import { FIRST_LAUNCH_SETTINGS } from "../../src/features/appearance/index.ts";
-import { loadSettings } from "../../src/features/appearance/storage.ts";
+import { loadSettings, migrateMusicPageStyle } from "../../src/features/appearance/storage.ts";
 import * as defaults from "../../src/features/onboarding/defaults.ts";
 import * as storage from "../../src/features/onboarding/storage.ts";
 import { migrateLegacyStorage, legacyStorageKey } from "../../src/shared/storage/legacyMigration.ts";
@@ -100,6 +100,7 @@ function startup({ tauri = true, failNative = false } = {}) {
   let tail = Promise.resolve();
   const mocks = {
     "@tauri-apps/api/core": { isTauri: () => tauri },
+    "../../features/appearance/storage.ts": { migrateMusicPageStyle },
     "../../features/clipboard/api.ts": { setClipboardHistorySettings: async value => {
       calls.push(["clipboard", value]);
       if (failNative) throw new Error("clipboard unavailable");

@@ -52,13 +52,23 @@ pub async fn media_previous(target: Option<String>) -> Result<service::MediaStat
 }
 
 #[tauri::command]
-pub async fn media_toggle_shuffle(target: Option<String>) -> Result<service::MediaState, String> {
-    run_media_command(service::MediaCommand::ToggleShuffle, target).await
-}
+pub async fn media_set_play_mode(
+    target: String,
+    shuffle: Option<bool>,
+    repeat: Option<String>,
+) -> Result<session::PlayModeRejections, String> {
+    use windows::Media::MediaPlaybackAutoRepeatMode;
 
-#[tauri::command]
-pub async fn media_cycle_repeat(target: Option<String>) -> Result<service::MediaState, String> {
-    run_media_command(service::MediaCommand::CycleRepeat, target).await
+    let repeat = match repeat.as_deref() {
+        Some("none") => Some(MediaPlaybackAutoRepeatMode::None),
+        Some("list") => Some(MediaPlaybackAutoRepeatMode::List),
+        Some("track") => Some(MediaPlaybackAutoRepeatMode::Track),
+        None => None,
+        Some(_) => return Err("Invalid repeat mode.".to_string()),
+    };
+    tauri::async_runtime::spawn_blocking(move || session::set_play_mode(target, shuffle, repeat))
+        .await
+        .map_err(|error| format!("Failed to join the play mode task: {error}"))?
 }
 
 #[tauri::command]
@@ -100,8 +110,7 @@ macro_rules! tauri_commands {
             crate::media_control::media_play_pause,
             crate::media_control::media_next,
             crate::media_control::media_previous,
-            crate::media_control::media_toggle_shuffle,
-            crate::media_control::media_cycle_repeat,
+            crate::media_control::media_set_play_mode,
             crate::media_control::media_seek,
             crate::media_control::media_set_volume,
         ] $($rest)*)

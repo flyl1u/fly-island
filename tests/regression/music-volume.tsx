@@ -17,8 +17,6 @@ localStorage.setItem("fly-island-locale", "zh-CN");
 localStorage.removeItem("fly-island-media-diagnostics-dismissed");
 
 const COVER = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#6a4c93"/></svg>')}`;
-const NEXT_REPEAT: Record<MediaRepeatMode, MediaRepeatMode> = { none: "list", list: "track", track: "none", unknown: "list" };
-
 let serverState: MediaState = {
   ...DEFAULT_MEDIA_STATE,
   available: true,
@@ -46,6 +44,7 @@ let serverState: MediaState = {
 
 const calls: Array<{ command: string; payload: Record<string, unknown> }> = [];
 let settingsOpened = 0;
+let rejectRepeat = false;
 const diagnosticPlayers = [{
   sourceAppId: "other.exe", label: "Other", status: "noTimeline", hasSession: true, hasTimeline: false,
   hasPluginTrackId: false, exePath: null, directory: null, version: null, neteasePluginState: null,
@@ -64,15 +63,11 @@ mockIPC((command, payload) => {
     serverState = { ...serverState, volume: Number(args.level), updatedAt: Date.now() };
     return serverState;
   }
-  if (command === "media_toggle_shuffle") {
+  if (command === "media_set_play_mode") {
     calls.push({ command, payload: args });
-    serverState = { ...serverState, shuffleActive: !(serverState.shuffleActive ?? false), updatedAt: Date.now() };
-    return serverState;
-  }
-  if (command === "media_cycle_repeat") {
-    calls.push({ command, payload: args });
-    serverState = { ...serverState, repeatMode: NEXT_REPEAT[serverState.repeatMode], updatedAt: Date.now() };
-    return serverState;
+    if (typeof args.shuffle === "boolean") serverState = { ...serverState, shuffleActive: args.shuffle };
+    if (args.repeat && !rejectRepeat) serverState = { ...serverState, repeatMode: args.repeat as MediaRepeatMode };
+    return { shuffleRejected: false, repeatRejected: Boolean(args.repeat && rejectRepeat) };
   }
   return null;
 });
@@ -142,6 +137,7 @@ function Harness({ tucked = false, expandedWidth = 560, expandedScale = 1, onWav
             onPrevious={() => {}}
             onSetVolume={media.setVolume}
             onSetPlayMode={(playMode) => void media.setPlayMode(playMode)}
+            onTogglePageStyle={() => {}}
           />
         </div>
       </section>
@@ -303,12 +299,10 @@ try {
   check(volumeCalls().length >= 1 && Math.abs(serverState.volume - 0.8) <= 0.02,
     "拖动音量滑条实时节流发送 media_set_volume 并落到最终位置");
 
-  // D5: the play-mode button opens a menu of the four modes and the music settings; each choice
-  // reaches the player through its shuffle toggle and repeat cycle.
+  // Each selection sends absolute values to the displayed session.
   const modeBtn = () => document.querySelector<HTMLButtonElement>(".music-mode-menu > button")!;
   const menu = () => document.querySelector<HTMLElement>(".music-mode-menu__popup");
   const item = (mode: string) => menu()!.querySelector<HTMLButtonElement>(`[role=menuitemradio][data-play-mode=${mode}]`)!;
-  const modeCalls = () => calls.filter((call) => call.command !== "media_set_volume").map((call) => call.command);
   check(modeBtn().dataset.playMode === "order" && modeBtn().getAttribute("aria-label") === "播放模式：顺序播放 · 播放模式和设置"
     && modeBtn().getAttribute("aria-haspopup") === "menu" && !menu(),
     "不循环、不随机时显示顺序播放，菜单收起");
@@ -322,19 +316,20 @@ try {
   check(popupBox.bottom <= modeBtn().getBoundingClientRect().top, "菜单在按钮上方展开");
   await act(async () => menu()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   check(!menu() && document.activeElement === modeBtn(), "Esc 收起菜单，焦点回到按钮");
-  for (const [mode, label, commands] of [
-    ["list", "列表循环", ["media_cycle_repeat"]],
-    ["track", "单曲循环", ["media_cycle_repeat"]],
-    ["shuffle", "随机播放", ["media_toggle_shuffle", "media_cycle_repeat", "media_cycle_repeat"]],
-    ["order", "顺序播放", ["media_toggle_shuffle", "media_cycle_repeat", "media_cycle_repeat"]],
+  for (const [mode, label, change] of [
+    ["list", "列表循环", { repeat: "list" }],
+    ["track", "单曲循环", { repeat: "track" }],
+    ["shuffle", "随机播放", { shuffle: true, repeat: "list" }],
+    ["order", "顺序播放", { shuffle: false, repeat: "none" }],
   ] as const) {
     calls.length = 0;
     await act(async () => modeBtn().click());
     await act(async () => item(mode).click());
     await wait(120);
     check(!menu() && modeBtn().dataset.playMode === mode && modeBtn().getAttribute("aria-label")?.startsWith(`播放模式：${label}`)
-      && modeCalls().join() === commands.join(),
-      `菜单选${label}（${commands.join(" → ")}）`);
+      && calls.length === 1 && calls[0].command === "media_set_play_mode"
+      && JSON.stringify(calls[0].payload) === JSON.stringify({ target: serverState.activeSessionId, ...change }),
+      `菜单选${label}，向当前会话发送一次目标模式`);
   }
   check(serverState.shuffleActive === false && serverState.repeatMode === "none", "播放器状态与按钮显示一致");
   await act(async () => modeBtn().click());
@@ -345,17 +340,26 @@ try {
   await act(async () => menu()!.querySelector<HTMLButtonElement>("[role=menuitem]")!.click());
   check(settingsOpened === 1 && !menu(), "菜单里的音乐设置打开设置并收起菜单");
 
-  // A player with neither shuffle nor repeat: the modes are greyed with a note; settings still work.
-  serverState = { ...serverState, canShuffle: false, canRepeat: false, shuffleActive: false, repeatMode: "none" };
+  serverState = { ...serverState, canShuffle: false, repeatMode: "unknown" };
   await mount({}, true);
   await act(async () => modeBtn().click());
-  check(["list", "track", "shuffle"].every((mode) => item(mode).disabled) && !menu()!.querySelector<HTMLButtonElement>("[role=menuitem]")!.disabled
-    && menu()!.querySelector(".music-mode-menu__note")?.textContent === "当前播放器不支持切换播放模式",
-    "不支持播放模式时菜单里的模式变灰并说明原因，音乐设置仍可用");
-  await act(async () => modeBtn().click());
+  check(item("shuffle").disabled && !item("track").disabled, "仅支持循环时禁用随机，未知循环状态可以设置");
+  rejectRepeat = true;
+  calls.length = 0;
+  await act(async () => item("track").click());
+  await wait(120);
+  check(calls[0]?.payload.repeat === "track" && !modeBtn() && document.querySelector(".music-player__error"),
+    "从未知状态直接请求单曲循环，播放器拒绝时隐藏入口并反馈失败");
+  rejectRepeat = false;
+  serverState = { ...serverState, canRepeat: false };
+  await mount({}, true);
+  const settingsButton = document.querySelector<HTMLButtonElement>('.music-transport [aria-label="音乐设置"]')!;
+  await act(async () => settingsButton.click());
+  check(!modeBtn() && settingsOpened === 2, "无播放模式能力时隐藏菜单，保留音乐设置入口");
 
   // Narrow width (300px) and minimum expanded scale (0.85) stay on one line with no overflow.
-  await mount({ expandedWidth: 340, expandedScale: 0.85 });
+  serverState = { ...serverState, canShuffle: true, canRepeat: true };
+  await mount({ expandedWidth: 340, expandedScale: 0.85 }, true);
   const narrowControls = document.querySelector<HTMLElement>(".music-player__controls")!;
   const narrowButtons = [...narrowControls.querySelectorAll<HTMLElement>(".music-transport button")];
   const sameRow = narrowButtons.every((btn) => Math.abs(btn.getBoundingClientRect().top + btn.getBoundingClientRect().height / 2 - (narrowButtons[0].getBoundingClientRect().top + narrowButtons[0].getBoundingClientRect().height / 2)) < 2);

@@ -1,40 +1,29 @@
-import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
-import { cycleMediaRepeat, setMediaVolume, toggleMediaShuffle, type MediaState } from "./api";
-import { playModeSteps, type PlayMode } from "./playMode";
-import { isSameTrack, keptAnchor } from "./positionAnchor";
-import { hasTimeline } from "./trackClock";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { setMediaPlayMode, setMediaVolume, type MediaState, type PlayModeRejections } from "./api";
+import { playModeChange, type PlayMode } from "./playMode";
 import { createTrailingThrottle, subscribeVolumeSync } from "./volumeThrottle";
 import { normalizeVolume } from "./volumeWheel";
 
 export type VolumeIntent = { volume: number; expiresAt: number };
 
-function mergeCommandState(current: MediaState, reading: MediaState, preserveTarget: boolean): MediaState {
-  if (preserveTarget && current.activeSessionId && reading.activeSessionId !== current.activeSessionId) {
-    return { ...current, volume: reading.volume };
-  }
-  const anchor = isSameTrack(current, reading) ? keptAnchor(current) : {};
-  return {
-    ...reading,
-    ...anchor,
-    hasTimeline: hasTimeline(reading),
-    audioActive: current.audioActive,
-    audioPeak: current.audioPeak,
-    playbackStatus: current.playbackStatus,
-  };
-}
-
-/**
- * Optimistic volume (with 60ms trailing throttle) and play mode handlers for `useMediaState`. Rolls back the optimistically updated field and sets `commandError` on failure.
- */
+/** Optimistic volume and session-scoped play mode controls for `useMediaState`. */
 export function useMediaControls(
+  mediaState: MediaState,
   mediaStateRef: MutableRefObject<MediaState>,
-  mediaTargetRef: MutableRefObject<string | null>,
   volumeIntent: MutableRefObject<VolumeIntent | null>,
   setMediaState: Dispatch<SetStateAction<MediaState>>,
   setMediaCommandError: Dispatch<SetStateAction<string | null>>,
+  refreshMediaState: () => Promise<void>,
 ) {
   const volumeGeneration = useRef(0);
   const volumeRollback = useRef<number | null>(null);
+  const playModePending = useRef(false);
+  const [rejections, setRejections] = useState<(PlayModeRejections & { target: string }) | null>(null);
+  const stateWithCapabilities = useMemo(() => {
+    if (!rejections || rejections.target !== mediaState.activeSessionId) return mediaState;
+    return { ...mediaState, canShuffle: mediaState.canShuffle && !rejections.shuffleRejected,
+      canRepeat: mediaState.canRepeat && !rejections.repeatRejected };
+  }, [mediaState, rejections]);
 
   const sendVolume = useCallback((level: number) => {
     const gen = volumeGeneration.current;
@@ -42,7 +31,7 @@ export function useMediaControls(
       if (gen !== volumeGeneration.current) return;
       volumeRollback.current = null;
       volumeIntent.current = null;
-      setMediaState((current) => mergeCommandState(current, next, true));
+      setMediaState((current) => ({ ...current, volume: next.volume }));
     }).catch((error) => {
       console.error("Failed to set system volume", error);
       setMediaCommandError(String(error));
@@ -77,27 +66,33 @@ export function useMediaControls(
     volumeThrottle.current.call(level);
   }, [mediaStateRef, setMediaCommandError, setMediaState, volumeIntent]);
 
-  // Shown at once; the player is then stepped there with its own shuffle toggle and repeat
-  // cycle, one command after another so each reads the state the previous one left.
   const setPlayMode = useCallback(async (mode: PlayMode) => {
-    const before = mediaStateRef.current;
-    const { toggleShuffle, repeatSteps, target } = playModeSteps(before, mode);
+    const target = stateWithCapabilities.activeSessionId;
+    if (!target || playModePending.current) return;
+    const change = playModeChange(stateWithCapabilities, mode);
+    if (change.shuffle === undefined && change.repeat === undefined) return;
+    playModePending.current = true;
     setMediaCommandError(null);
-    setMediaState((current) => ({ ...current, ...target }));
     try {
-      const commands = [...(toggleShuffle ? [toggleMediaShuffle] : []), ...Array.from({ length: repeatSteps }, () => cycleMediaRepeat)];
-      let next: MediaState | null = null;
-      for (const command of commands) next = await command(mediaTargetRef.current ?? undefined);
-      if (next) {
-        const reading = next;
-        setMediaState((current) => mergeCommandState(current, reading, false));
+      const result = await setMediaPlayMode(target, change);
+      if (result.shuffleRejected || result.repeatRejected) {
+        setRejections((previous) => ({
+          target,
+          shuffleRejected: result.shuffleRejected || (previous?.target === target && previous.shuffleRejected),
+          repeatRejected: result.repeatRejected || (previous?.target === target && previous.repeatRejected),
+        }));
+        if (mediaStateRef.current.activeSessionId === target) {
+          setMediaCommandError("The media session rejected the play mode change.");
+        }
       }
     } catch (error) {
       console.error("Failed to change play mode", error);
-      setMediaCommandError(String(error));
-      setMediaState((current) => ({ ...current, shuffleActive: before.shuffleActive, repeatMode: before.repeatMode }));
+      if (mediaStateRef.current.activeSessionId === target) setMediaCommandError(String(error));
+    } finally {
+      await refreshMediaState();
+      playModePending.current = false;
     }
-  }, [mediaStateRef, mediaTargetRef, setMediaCommandError, setMediaState]);
+  }, [mediaStateRef, refreshMediaState, setMediaCommandError, stateWithCapabilities]);
 
-  return { setVolume, setPlayMode };
+  return { setVolume, setPlayMode, stateWithCapabilities };
 }

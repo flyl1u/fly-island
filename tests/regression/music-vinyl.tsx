@@ -56,7 +56,8 @@ function makeTrack(overrides: Partial<MediaState> = {}): MediaState {
   return {
     ...DEFAULT_MEDIA_STATE, available: true, title: "晴天", artist: "周杰伦", album: "叶惠美", thumbnail: COVER,
     durationMs: 269_000, positionMs: 14_000, hasTimeline: true, canSeek: true, canNext: true, canPrevious: true,
-    canShuffle: true, canRepeat: true, repeatMode: "none", volume: 0.6, updatedAt: Date.now(), playbackStatus: "playing",
+    activeSessionId: "test-player", canShuffle: true, canRepeat: true, repeatMode: "none",
+    volume: 0.6, updatedAt: Date.now(), playbackStatus: "playing",
     ...overrides,
   };
 }
@@ -233,7 +234,7 @@ if (view) {
       && Math.abs(progress.width - section.width) < 1, "进度条在唱片区下方占满整行");
     check(Math.abs(controls.bottom - (section.bottom + 8)) < 1.5,
       `播放控制下移 8px，占用岛的底部留白 (${(controls.bottom - section.bottom).toFixed(1)}px)`);
-    const sides = [...document.querySelectorAll<HTMLElement>(".music-transport > .music-mode-menu > .music-control-button--side, .music-transport > .music-volume > .music-control-button--side")];
+    const sides = [...document.querySelectorAll<HTMLElement>(".music-transport .music-mode-menu > .music-control-button--side, .music-transport .music-volume > .music-control-button--side")];
     const play = centerX(".music-control-button--primary");
     const [mode, volume] = sides.map((button) => button.getBoundingClientRect());
     check(sides.length === 2 && document.querySelectorAll(".music-transport button").length === 5

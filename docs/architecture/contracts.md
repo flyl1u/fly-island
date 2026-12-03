@@ -53,6 +53,7 @@ Codex 会话摘要（2026-11-15）：`list_agent_sessions` 可选返回 `lastCom
 
 | `fly-island-tuck-line-migration`（旧版写的 `"1"`：细线默认样式迁移完成。2026-11-19 起不再读写，迁移已撤掉：标记丢失时它会把用户重新选好的露边 / 隐藏又改回细线；已有的值留在原处不删） | 无（曾在 `features/appearance/storage.ts`） |
 | `fly-island-collapsed-text-default-v1`（迁移标记） | `features/appearance/storage.ts` |
+| `fly-island-music-page-style-v1`（`"1"`：默认唱片样式迁移完成，配置导入导出不覆盖此本地标记） | `features/appearance/storage.ts` |
 | `fly-island-color-refresh-v1`（`"1"`：2026-11-13 默认配色刷新完成；无存档或三色已等于新默认值时只写标记、不新建备份，其余旧存档覆盖三色，备份 → 设置 → 标记，重试保留已有备份） | `features/appearance/storage.ts`、`colorRefresh.ts` |
 | `fly-island-session-sort-recent-v1`（旧版写的 `"1"`：会话排序 `status` → `recent` 的一次性迁移完成。2026-11-19 起不再读写，迁移已撤掉，理由同上；已有的值留在原处不删） | 无（曾在 `features/appearance/storage.ts`） |
 | `fly-island-color-backup`（`{ islandBackgroundColor, taskTextColor, pulseColor }`，均为大写 `#RRGGBB`；迁移、恢复默认外观和批量改色前保存；回退时与当前三色互换，手动改一个颜色不写） | `features/appearance/storage.ts`、`colorPalette.ts` |
@@ -321,4 +322,5 @@ Antigravity 额度缓存升级为版本 2，在原字段外增加 `fiveHour`、`
 - 长图 IPC 在 `features/screenshot/scroll/api.ts`。`screenshot_scroll_start({ captureId, rect, annotations })` 返回初始进度，不再接收 `delta`、`automatic`、`point`、`panel`；`screenshot_scroll_control({ captureId, action })` 接受 `edit`、`save`、`cancel`、`complete`，不再接受 `status`、`auto`、`pause`、`ocr`、`pin`。`captureId` 与 `ArmPayload.id` 相同。移除 `screenshot_scroll_panel` 与 `screenshot_scroll_active`。`screenshot-scroll-progress` 携带 `captureId`、`width`、`height`、`revision`、`previews`，不再携带 `automatic`、`status`、`edge`。`screenshot_document_info`、`screenshot_document_image`、`screenshot_document_export`、`screenshot_document_save`、`screenshot_document_copy`、`screenshot_document_ocr`、`screenshot_document_pin` 保留。`screenshot-document-recognition` 仍携带识别行、完成高度、总高度及 `requestId`。图块读取限于调用窗口所属会话。
 - `screenshot_activate` 和 `screenshot_dismiss` 支持可选 `id`（`ArmPayload.id`），`screenshot-escape` 也携带该 ID。`screenshot_failed({ id, title, message })` 取消当前会话的失败启动并显示错误。`screenshot_save_png_to` 兼容可选 `quality`，仅应用于 JPEG。长图保存另外支持可选导出宽高，JPEG 单轴上限为 65535 像素。
 - `fly-island-screenshot-settings` 增加兼容可选字段 `scrollEnabled`（默认 true）和 `actions`（撤销 Ctrl+Z、复制 Ctrl+C、保存 Ctrl+S、贴图 Ctrl+P、识别 Ctrl+O、翻译 Ctrl+Q）。操作键在截图界面内处理。
-- `fly-island-settings` 兼容新增 `musicPageStyle`（2026-12-02）：展开音乐页样式，取值 `"classic"`（默认）或 `"vinyl"`；缺失、非字符串或未知值经 `normalizeBehaviorSettings` 回退到 `"classic"`，旧存档不受影响，不新增独立 localStorage key、命令或事件。
+- `fly-island-settings.musicPageStyle` 是音乐页和设置页共用的样式字段，取值为 `"classic"`（经典）或 `"vinyl"`（唱片）。新用户默认 `"vinyl"`。升级后首次启动在共享设置初始化锁内将存档里的值设为 `"vinyl"`，保存成功后写入本地迁移标记，之后按存档选择读取；归一化仍为旧配置中的无效字段提供 `"classic"` 兼容回退。
+- 播放模式命令 `media_set_play_mode({ target, shuffle?, repeat? })` 接收当前媒体会话 ID 和要变更的绝对值。`shuffle` 为布尔值，`repeat` 为 `"none"`、`"list"` 或 `"track"`。返回 `{ shuffleRejected, repeatRejected }` 两个布尔值，表示对应请求被会话拒绝或能力已关闭。用它取代仅供旧音乐页使用的 `media_toggle_shuffle` 和 `media_cycle_repeat`。

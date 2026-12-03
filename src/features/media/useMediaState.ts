@@ -173,12 +173,13 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
     });
   }, []);
 
-  const { setVolume, setPlayMode } = useMediaControls(
+  const { setVolume, setPlayMode, stateWithCapabilities } = useMediaControls(
+    mediaState,
     mediaStateRef,
-    mediaTargetRef,
     volumeIntent,
     setMediaState,
     setMediaCommandError,
+    refreshMediaState,
   );
 
   const runMediaCommand = useCallback(
@@ -336,7 +337,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
   }, [effectiveMediaTarget, enabled, refreshMediaState]);
 
   return {
-    mediaState,
+    mediaState: stateWithCapabilities,
     showWaveform,
     isMediaTrackChanging,
     mediaCommandError,

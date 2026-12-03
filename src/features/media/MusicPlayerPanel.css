@@ -255,25 +255,36 @@
   margin-bottom: -8px;
 }
 
-/*
- * Play mode · previous · play · next · volume, evenly spaced: the two side buttons mirror each
- * other so the row is symmetric about the play button (user, 2026-12-03).
- */
 .music-transport {
-  display: flex;
+  --music-control-size: 40px;
+  --music-control-gap: 16px;
+  display: grid;
+  grid-template-columns: 1fr auto auto auto 1fr;
   align-items: center;
-  gap: 16px;
+  gap: var(--music-control-gap);
 }
 
-@container (max-width: 300px) {
+.music-transport__start {
+  display: flex;
+  justify-content: end;
+  gap: var(--music-control-gap);
+}
+
+.music-transport__end {
+  display: flex;
+  justify-self: start;
+}
+
+@container (max-width: 400px) {
   .music-transport {
-    gap: 6px;
+    --music-control-size: 34px;
+    --music-control-gap: 4px;
   }
 }
 
 /* Plain glyphs, the play button larger: weight from size, not from discs around them. */
 .music-control-button {
-  width: 40px;
+  width: var(--music-control-size, 40px);
   height: 40px;
   display: inline-grid;
   place-items: center;

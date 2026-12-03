@@ -160,6 +160,10 @@ export function IslandPages({
           onSetPlayMode={(playMode) => void setPlayMode(playMode)}
           lyricsSettings={settings}
           pageStyle={settings.musicPageStyle}
+          onTogglePageStyle={() => onSettingsChange((current) => ({
+            ...current,
+            musicPageStyle: current.musicPageStyle === "vinyl" ? "classic" : "vinyl",
+          }))}
         />
       )}
       {page === "clipboard" && (

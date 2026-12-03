@@ -177,6 +177,7 @@ export const DEFAULT_SETTINGS: IslandSettings = {
 /** Owner's preferences (2026-11-27), seeded only into a completely new profile. */
 export const FIRST_LAUNCH_SETTINGS: IslandSettings = {
   ...DEFAULT_SETTINGS,
+  musicPageStyle: "vinyl",
   localFontFamily: "KaiTi",
   glassIntensity: 100,
   collapsedScale: 0.92,

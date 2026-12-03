@@ -1,8 +1,9 @@
-import { Pause, Play, RefreshCcw, SkipBack, SkipForward } from "lucide-react";
+import { Pause, Play, RefreshCcw, Settings2, SkipBack, SkipForward } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import type { MediaState } from "./api";
 import { MusicPlayModeMenu } from "./MusicPlayModeMenu";
-import type { PlayMode } from "./playMode";
+import { isPlayModeAvailable, PLAY_MODES, playModeOf, type PlayMode } from "./playMode";
+import { MusicPageStyleButton } from "./MusicPageStyleButton";
 import { MusicProgress } from "./MusicProgress";
 import { MusicVolumeControl } from "./MusicVolumeControl";
 
@@ -19,13 +20,13 @@ type MusicPlayerFooterProps = {
   onSeek?: (positionMs: number) => void;
   onSetVolume?: (level: number) => void;
   onSetPlayMode?: (mode: PlayMode) => void;
-  /** Opens Settings > Music, from the play-mode menu. */
+  vinyl: boolean;
+  onTogglePageStyle?: () => void;
   onOpenSettings?: () => void;
 };
 
 /**
- * The bottom of the music page, the same in both styles: the progress bar across the page, then
- * one symmetric row — the play-mode menu, previous, play, next, volume.
+ * Both styles share the transport, with play centered between the side controls.
  */
 export function MusicPlayerFooter({
   mediaState,
@@ -38,18 +39,32 @@ export function MusicPlayerFooter({
   onSeek,
   onSetVolume,
   onSetPlayMode,
+  vinyl,
+  onTogglePageStyle,
   onOpenSettings,
 }: MusicPlayerFooterProps) {
   const t = useTranslation();
   const isPlaying = mediaState.playbackStatus === "playing";
   const prevDisabled = mediaState.available && !mediaState.canPrevious;
   const nextDisabled = mediaState.available && !mediaState.canNext;
+  const mode = playModeOf(mediaState);
+  const canChangeMode = Boolean(mediaState.activeSessionId && onSetPlayMode
+    && PLAY_MODES.some((item) => item !== mode && isPlayModeAvailable(mediaState, item)));
   return (
     <>
       <MusicProgress mediaState={mediaState} durationMs={durationMs} onSeek={onSeek} />
       <div className="music-player__controls">
         <div className="music-transport">
-          <MusicPlayModeMenu mediaState={mediaState} onSetMode={onSetPlayMode} onOpenSettings={onOpenSettings} />
+          <div className="music-transport__start">
+            {onTogglePageStyle && <MusicPageStyleButton vinyl={vinyl} onToggle={onTogglePageStyle} />}
+            {canChangeMode ? (
+              <MusicPlayModeMenu mediaState={mediaState} onSetMode={onSetPlayMode} onOpenSettings={onOpenSettings} />
+            ) : onOpenSettings && (
+              <button className="music-control-button music-control-button--side" type="button" aria-label={t.music.musicSettings} onClick={onOpenSettings}>
+                <Settings2 size={20} strokeWidth={2} aria-hidden="true" />
+              </button>
+            )}
+          </div>
           <button className="music-control-button" type="button" aria-label={t.music.previousTrack} disabled={prevDisabled} onClick={onPrevious}>
             <SkipBack size={22} strokeWidth={1.5} fill="currentColor" />
           </button>
@@ -71,7 +86,9 @@ export function MusicPlayerFooter({
           <button className="music-control-button" type="button" aria-label={t.music.nextTrack} disabled={nextDisabled} onClick={onNext}>
             <SkipForward size={22} strokeWidth={1.5} fill="currentColor" />
           </button>
-          <MusicVolumeControl mediaState={mediaState} onSetVolume={onSetVolume} revealed={volumeRevealed} />
+          <div className="music-transport__end">
+            <MusicVolumeControl mediaState={mediaState} onSetVolume={onSetVolume} revealed={volumeRevealed} />
+          </div>
         </div>
       </div>
     </>

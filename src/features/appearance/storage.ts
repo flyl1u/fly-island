@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, normalizeSettings } from "./settings.ts";
+import { FIRST_LAUNCH_SETTINGS } from "./settingsDefaults.ts";
 import type { IslandSettings } from "./types";
 import { readJson, readString, writeJson, writeString } from "../../lib/storage.ts";
 import { getColorSetting } from "../../utils/color.ts";
@@ -7,11 +8,23 @@ import { refreshColors } from "./colorRefresh.ts";
 import { normalizeColorPresets, type ColorPreset } from "./colorPresets.ts";
 
 export const STORAGE_KEY = "fly-island-settings";
+export const MUSIC_PAGE_STYLE_MIGRATION_KEY = "fly-island-music-page-style-v1";
 export const COLLAPSED_TEXT_DEFAULT_MIGRATION_KEY =
   "fly-island-collapsed-text-default-v1";
 export const COLOR_REFRESH_KEY = "fly-island-color-refresh-v1";
 export const COLOR_BACKUP_KEY = "fly-island-color-backup";
 export const COLOR_PRESETS_KEY = "fly-island-color-presets";
+
+/** Called inside the shared startup lock, before any window reads its settings. */
+export function migrateMusicPageStyle(): void {
+  if (readString(MUSIC_PAGE_STYLE_MIGRATION_KEY) === "1") return;
+  const archived = readJson(STORAGE_KEY);
+  // Preserve other saved fields for their own normalizers and migrations.
+  if (archived && typeof archived === "object" && !Array.isArray(archived)
+    && (!("musicPageStyle" in archived) || archived.musicPageStyle !== FIRST_LAUNCH_SETTINGS.musicPageStyle)
+    && !writeJson(STORAGE_KEY, { ...archived, musicPageStyle: FIRST_LAUNCH_SETTINGS.musicPageStyle })) return;
+  writeString(MUSIC_PAGE_STYLE_MIGRATION_KEY, "1");
+}
 
 export function loadSettings(): IslandSettings {
   // Read the marker before the snapshot: a concurrent refresh cannot make an old snapshot
@@ -21,6 +34,9 @@ export function loadSettings(): IslandSettings {
   const hasArchive = !!parsed && typeof parsed === "object" && !Array.isArray(parsed);
   const saved = hasArchive ? parsed as Partial<IslandSettings> & { margin?: number } : null;
   let settings = saved ? normalizeSettings(saved) : DEFAULT_SETTINGS;
+  if (!saved && readString(MUSIC_PAGE_STYLE_MIGRATION_KEY) === "1") {
+    settings = { ...settings, musicPageStyle: FIRST_LAUNCH_SETTINGS.musicPageStyle };
+  }
   const migrateCollapsedText = readString(COLLAPSED_TEXT_DEFAULT_MIGRATION_KEY) !== "1";
   if (migrateCollapsedText) {
     settings = { ...settings, showCollapsedText: true };

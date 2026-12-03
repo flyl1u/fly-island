@@ -245,36 +245,39 @@ pub(super) fn run_play_pause(session: &MediaSession) -> Result<bool, String> {
     }
 }
 
-pub(super) fn run_toggle_shuffle(session: &MediaSession) -> Result<bool, String> {
-    let current = session
-        .GetPlaybackInfo()
-        .ok()
-        .and_then(|info| info.IsShuffleActive().ok())
-        .and_then(|value| value.Value().ok())
-        .unwrap_or(false);
-    let operation = session
-        .TryChangeShuffleActiveAsync(!current)
-        .map_err(|error| media_error("Failed to request shuffle", error))?;
-    pollster::block_on(operation).map_err(|error| media_error("Failed to change shuffle", error))
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PlayModeRejections {
+    shuffle_rejected: bool,
+    repeat_rejected: bool,
 }
 
-pub(super) fn run_cycle_repeat(session: &MediaSession) -> Result<bool, String> {
-    let current = session
-        .GetPlaybackInfo()
-        .ok()
-        .and_then(|info| info.AutoRepeatMode().ok())
-        .and_then(|value| value.Value().ok())
-        .unwrap_or(RepeatMode::None);
-    let next = match current {
-        RepeatMode::None => RepeatMode::List,
-        RepeatMode::List => RepeatMode::Track,
-        _ => RepeatMode::None,
-    };
-    let operation = session
-        .TryChangeAutoRepeatModeAsync(next)
-        .map_err(|error| media_error("Failed to request repeat mode", error))?;
-    pollster::block_on(operation)
-        .map_err(|error| media_error("Failed to change repeat mode", error))
+pub(super) fn set_play_mode(
+    target: String,
+    shuffle: Option<bool>,
+    repeat: Option<RepeatMode>,
+) -> Result<PlayModeRejections, String> {
+    on_media_thread(move || {
+        let manager = request_manager()?;
+        let session = session_by_id(&manager, &target)?
+            .ok_or_else(|| "The selected media source is no longer available.".to_string())?;
+        let controls = session.GetPlaybackInfo().and_then(|info| info.Controls())
+            .map_err(|error| media_error("Failed to read media controls", error))?;
+        let mut rejected = PlayModeRejections { shuffle_rejected: false, repeat_rejected: false };
+        if let Some(shuffle) = shuffle {
+            rejected.shuffle_rejected = !controls.IsShuffleEnabled().unwrap_or(false)
+                || !pollster::block_on(session.TryChangeShuffleActiveAsync(shuffle)
+                    .map_err(|error| media_error("Failed to request shuffle", error))?)
+                    .map_err(|error| media_error("Failed to change shuffle", error))?;
+        }
+        if let Some(repeat) = repeat {
+            rejected.repeat_rejected = !controls.IsRepeatEnabled().unwrap_or(false)
+                || !pollster::block_on(session.TryChangeAutoRepeatModeAsync(repeat)
+                    .map_err(|error| media_error("Failed to request repeat mode", error))?)
+                    .map_err(|error| media_error("Failed to change repeat mode", error))?;
+        }
+        Ok(rejected)
+    })
 }
 
 pub(super) fn run_session_command(
@@ -295,8 +298,6 @@ pub(super) fn run_session_command(
                 .map_err(|error| media_error("Failed to request the previous track", error))?,
         )
         .map_err(|error| media_error("Failed to change to the previous track", error)),
-        MediaCommand::ToggleShuffle => run_toggle_shuffle(session),
-        MediaCommand::CycleRepeat => run_cycle_repeat(session),
     }
 }
 

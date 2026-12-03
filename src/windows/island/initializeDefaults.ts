@@ -1,4 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
+import { migrateMusicPageStyle } from "../../features/appearance/storage.ts";
 import { setClipboardHistorySettings } from "../../features/clipboard/api.ts";
 import { setAppLogEnabled } from "../../features/diagnostics/api.ts";
 import { captureFirstLaunch } from "../../features/onboarding/firstLaunch.ts";
@@ -9,6 +10,7 @@ import { completeFirstLaunchDefaults, seedFirstLaunchDefaults } from "../../feat
 export async function initializeFirstLaunchDefaults(mainWindow: boolean): Promise<void> {
   const initialize = async () => {
     const firstLaunch = seedFirstLaunchDefaults();
+    migrateMusicPageStyle();
     captureFirstLaunch(firstLaunch);
     if (!mainWindow || !firstLaunch) return;
     // Consume before the asynchronous calls: a restart must never overwrite a later user choice.

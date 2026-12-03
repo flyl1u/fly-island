@@ -61,8 +61,6 @@ pub(crate) enum MediaCommand {
     PlayPause,
     Next,
     Previous,
-    ToggleShuffle,
-    CycleRepeat,
 }
 
 pub(crate) fn get_state(target: Option<String>) -> Result<MediaState, String> {
@@ -114,10 +112,8 @@ pub(crate) fn run_command(
             }
         }
 
-        if let Some(key_command) = command.as_media_key() {
-            send_media_key(key_command);
-            thread::sleep(Duration::from_millis(80));
-        }
+        send_media_key(command.as_media_key());
+        thread::sleep(Duration::from_millis(80));
         read_media_state(None)
     })
 }
@@ -197,12 +193,11 @@ pub(crate) fn set_volume(level: f32) -> Result<MediaState, String> {
 }
 
 impl MediaCommand {
-    pub(super) fn as_media_key(self) -> Option<VIRTUAL_KEY> {
+    pub(super) fn as_media_key(self) -> VIRTUAL_KEY {
         match self {
-            MediaCommand::PlayPause => Some(VK_MEDIA_PLAY_PAUSE),
-            MediaCommand::Next => Some(VK_MEDIA_NEXT_TRACK),
-            MediaCommand::Previous => Some(VK_MEDIA_PREV_TRACK),
-            MediaCommand::ToggleShuffle | MediaCommand::CycleRepeat => None,
+            MediaCommand::PlayPause => VK_MEDIA_PLAY_PAUSE,
+            MediaCommand::Next => VK_MEDIA_NEXT_TRACK,
+            MediaCommand::Previous => VK_MEDIA_PREV_TRACK,
         }
     }
 }

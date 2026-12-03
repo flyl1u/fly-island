@@ -4,6 +4,7 @@ import { useTranslation } from "../../i18n";
 import type { MediaState } from "./api";
 import { MusicEqualizer } from "./MusicEqualizer";
 import { MusicIdle } from "./MusicIdle";
+import { MusicPageStyleButton } from "./MusicPageStyleButton";
 import { MusicPlayerFooter } from "./MusicPlayerFooter";
 import { VinylPlayer } from "./vinyl/VinylPlayer";
 import { useArtworkTint } from "./useArtworkTint";
@@ -50,6 +51,7 @@ type MusicPlayerPanelProps = {
   lyricsSettings?: LyricsSettings & { lyricsOffsetMs: number };
   /** Classic (cover above centred lyrics) or vinyl (turntable beside a lyrics column). */
   pageStyle?: "classic" | "vinyl";
+  onTogglePageStyle?: () => void;
 };
 
 /**
@@ -74,6 +76,7 @@ export function MusicPlayerPanel({
   onSetPlayMode,
   lyricsSettings = NO_LYRICS,
   pageStyle = "classic",
+  onTogglePageStyle,
 }: MusicPlayerPanelProps) {
   const t = useTranslation();
   const panelRef = useRef<HTMLElement>(null);
@@ -120,8 +123,7 @@ export function MusicPlayerPanel({
     vinyl ? "music-player--vinyl" : "",
   ].filter(Boolean).join(" ");
   const style = (tint ? { "--music-tint": tint, "--music-tint-light": tintOnLight(tint) } : undefined) as CSSProperties | undefined;
-  // Music settings live in the play-mode menu. The vinyl's spinning record already says the song
-  // is playing, so its corner keeps only the player notice, when there is one.
+  // The record already indicates playback, so the vinyl header only needs the player notice.
   const noticeButton = notice.player && <MediaNoticeButton open={notice.open} onClick={notice.toggle} />;
   const aside = (
     <>
@@ -157,6 +159,8 @@ export function MusicPlayerPanel({
       onSeek={onSeek}
       onSetVolume={onSetVolume}
       onSetPlayMode={onSetPlayMode}
+      vinyl={vinyl}
+      onTogglePageStyle={onTogglePageStyle}
       onOpenSettings={onOpenSettings}
     />
   );
@@ -191,6 +195,11 @@ export function MusicPlayerPanel({
       {commandError && <p className="music-player__error" role="alert">{t.music.controlFailed}</p>}
 
       {hasTrack && footer}
+      {!hasTrack && onTogglePageStyle && (
+        <div className="music-player__controls">
+          <MusicPageStyleButton vinyl={pageStyle === "vinyl"} onToggle={onTogglePageStyle} />
+        </div>
+      )}
     </section>
   );
 }

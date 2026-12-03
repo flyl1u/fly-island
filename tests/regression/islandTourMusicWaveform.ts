@@ -48,4 +48,23 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   check(!waveform(), "仅有系统音频时，波形仍保持隐藏");
   await setPlayback("playing");
   check(waveform(), "继续播放时，波形自动回到折叠岛");
+
+  const styleButton = ".music-page-style-button";
+  const islandHeight = () => document.querySelector(".island")!.getBoundingClientRect().height;
+  const styleChoice = () => document.querySelector('[aria-label="音乐页样式"] [aria-pressed="true"]');
+  await click(".music-wave-button");
+  const before = islandHeight();
+  check(document.querySelector(styleButton)?.getAttribute("title") === "切换到唱片样式",
+    "经典页按钮提示切换到唱片样式");
+  await click(styleButton);
+  check(document.querySelector(".music-player--vinyl") && islandHeight() - before > 30,
+    "底部切到唱片后，真实岛屿随页面增高");
+  await click(".island-settings-button");
+  await click(".settings-sidebar__item[data-category='music']");
+  check(styleChoice()?.textContent === "唱片", "设置页同步到音乐页底部选择的唱片样式");
+  await click(".island__collapse-target");
+  await click(".music-wave-button");
+  await click(styleButton);
+  check(!document.querySelector(".music-player--vinyl") && Math.abs(islandHeight() - before) < 1,
+    "从唱片切回经典后，岛屿恢复经典高度");
 }

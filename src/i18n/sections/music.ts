@@ -49,7 +49,8 @@ export type MusicText = {
   systemVolumeUnavailable: string;
   playModes: Record<"order" | "list" | "track" | "shuffle", string>;
   playModeLabel: (mode: string) => string;
-  playModeUnsupported: string;
+  switchToClassic: string;
+  switchToVinyl: string;
   playModeMenu: string;
   musicSettings: string;
 };
@@ -119,7 +120,8 @@ export const zhCN: MusicText = {
   systemVolumeUnavailable: "系统音量不可用",
   playModes: { order: "顺序播放", list: "列表循环", track: "单曲循环", shuffle: "随机播放" },
   playModeLabel: (mode) => `播放模式：${mode}`,
-  playModeUnsupported: "当前播放器不支持切换播放模式",
+  switchToClassic: "切换到经典样式",
+  switchToVinyl: "切换到唱片样式",
   playModeMenu: "播放模式和设置",
   musicSettings: "音乐设置",
 };
@@ -189,7 +191,8 @@ export const en: MusicText = {
   systemVolumeUnavailable: "System volume unavailable",
   playModes: { order: "In order", list: "Repeat all", track: "Repeat one", shuffle: "Shuffle" },
   playModeLabel: (mode) => `Play mode: ${mode}`,
-  playModeUnsupported: "This player does not support play modes",
+  switchToClassic: "Switch to classic style",
+  switchToVinyl: "Switch to vinyl style",
   playModeMenu: "Play mode and settings",
   musicSettings: "Music settings",
 };

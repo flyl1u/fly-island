@@ -99,7 +99,7 @@ export function MusicPlayModeMenu({ mediaState, onSetMode, onOpenSettings }: Mus
                 data-play-mode={item}
                 onClick={() => {
                   close(true);
-                  if (item !== mode) onSetMode?.(item);
+                  onSetMode?.(item);
                 }}
               >
                 <ItemIcon size={16} strokeWidth={2} />
@@ -108,7 +108,6 @@ export function MusicPlayModeMenu({ mediaState, onSetMode, onOpenSettings }: Mus
               </button>
             );
           })}
-          {!mediaState.canRepeat && !mediaState.canShuffle && <p className="music-mode-menu__note">{t.music.playModeUnsupported}</p>}
           <div className="music-mode-menu__divider" role="separator" />
           <button
             className="music-mode-menu__item"

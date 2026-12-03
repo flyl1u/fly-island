@@ -87,14 +87,14 @@ export function setMediaVolume(level: number) {
   return invoke<MediaState>("media_set_volume", { level: clamp(level, 0, 1) });
 }
 
-/** Toggles shuffle on the active (or targeted) media session (`media_toggle_shuffle` in `media_control/mod.rs`). */
-export function toggleMediaShuffle(target?: string) {
-  return invoke<MediaState>("media_toggle_shuffle", { target });
-}
+export type PlayModeChange = { shuffle?: boolean; repeat?: Exclude<MediaRepeatMode, "unknown"> };
 
-/** Cycles repeat mode (`none` → `list` → `track` → `none`, `media_cycle_repeat` in `media_control/mod.rs`). */
-export function cycleMediaRepeat(target?: string) {
-  return invoke<MediaState>("media_cycle_repeat", { target });
+// Corresponds to PlayModeRejections in media_control/session.rs.
+export type PlayModeRejections = { shuffleRejected: boolean; repeatRejected: boolean };
+
+/** Sets the requested fields on the exact session shown by the island. */
+export function setMediaPlayMode(target: string, change: PlayModeChange) {
+  return invoke<PlayModeRejections>("media_set_play_mode", { target, ...change });
 }
 
 // 与 media_control/watcher.rs 中的 MEDIA_CHANGED_EVENT 一致；无载荷，收到后重新读取状态。
