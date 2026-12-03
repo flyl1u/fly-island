@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lineIndexAt, parseLrc, playbackPosition, trackKey, wordFill } from "../../src/features/media/lyrics/lrc.ts";
+import { lineIndexAt, parseLrc, playbackPosition, trackKey, withTranslations, wordFill } from "../../src/features/media/lyrics/lrc.ts";
 import { normalizeSettings } from "../../src/features/appearance/settings.ts";
 import { suggestsChineseSources } from "../../src/features/media/lyrics/chineseHint.ts";
 
@@ -47,6 +47,22 @@ test("lyrics are looked up online unless turned off; the folder and global offse
   assert.equal(normalizeSettings({ lyricsOnline: true, lyricsChinese: true }).lyricsChinese, true);
   assert.equal(normalizeSettings({ lyricsOffsetMs: -1200 }).lyricsOffsetMs, 0);
   assert.equal(normalizeSettings({ lyricsFolder: " D:\\Lyrics " }).lyricsFolder, "");
+  assert.equal(settings.collapsedAdditionalLyrics, false);
+  assert.equal(normalizeSettings({ collapsedAdditionalLyrics: true }).collapsedAdditionalLyrics, true);
+  assert.equal(normalizeSettings({ collapsedAdditionalLyrics: "true" }).collapsedAdditionalLyrics, false);
+});
+
+test("LX does not opt in when only a port or a malformed switch was saved", () => {
+  assert.equal(normalizeSettings({ lyricsLxPort: 4242 }).lyricsLxEnabled, false);
+  assert.equal(normalizeSettings({ lyricsLxEnabled: "true" }).lyricsLxEnabled, false);
+  assert.equal(normalizeSettings({ lyricsLxEnabled: true }).lyricsLxEnabled, true);
+  assert.equal(normalizeSettings({ lyricsLxPort: 0 }).lyricsLxPort, 23_330);
+});
+
+test("a close earlier translation does not mask an exact timestamp", () => {
+  const original = parseLrc("[00:01.00]first\n[00:01.03]second");
+  const translations = parseLrc("[00:01.00]first translation\n[00:01.03]second translation");
+  assert.deepEqual(withTranslations(original, translations).map(line => line.translation), ["first translation", "second translation"]);
 });
 
 test("enhanced LRC word times become the line's words", () => {

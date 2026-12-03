@@ -186,6 +186,32 @@ if (preview) {
   check(track().classList.contains("collapsed-lyric__track--scrolling") && !track().classList.contains("collapsed-lyric__track--returning"),
     "兜底文字滚到行尾后停在行尾，不回到开头重复滚动");
 
+  const translated = parseLrc("[00:01.00]短句\n[00:12.00]下一句");
+  translated[0].translation = "A long translated line that overflows the narrow collapsed island.";
+  async function renderTranslation(enabled: boolean, playing: boolean) {
+    await act(async () => root.render(<CollapsedLyric active lines={translated}
+      mediaState={{ ...base, positionMs: 2000, updatedAt: Date.now(), playbackStatus: playing ? "playing" : "paused" }}
+      lyricsSettings={{ lyricsFolder: "", lyricsOnline: false, lyricsOffsetMs: 0,
+        collapsedAdditionalLyrics: true, lyricMarquee: enabled }} />));
+    await tick();
+  }
+  await renderTranslation(true, true);
+  const translation = () => document.querySelector<HTMLElement>(".collapsed-lyric--additional")!;
+  check(!text().classList.contains("collapsed-lyric--scrolling") && translation().classList.contains("collapsed-lyric--scrolling"),
+    "双行分别测量，短原文静止而长翻译复用 main 的滚动");
+  const translationTrack = translation().querySelector<HTMLElement>(".collapsed-lyric__track")!;
+  check(translationTrack.classList.contains("collapsed-lyric__track--scrolling")
+    && translationTrack.style.getPropertyValue("--lyric-scroll-delay") === "1000ms"
+    && (reduced || getComputedStyle(translationTrack).animationName === "collapsed-lyric-scroll"),
+    "翻译使用 main 的首停时间和 CSS 动画");
+  await renderTranslation(true, false);
+  check(translation().classList.contains("collapsed-lyric--paused")
+    && translation().querySelector<HTMLElement>(".collapsed-lyric__track")!.style.animationPlayState === "paused",
+    "双行翻译随暂停停止滚动");
+  await renderTranslation(false, true);
+  check(!translation().classList.contains("collapsed-lyric--scrolling")
+    && getComputedStyle(translation()).textOverflow === "ellipsis", "main 的滚动开关同时控制翻译");
+
   results.dataset.result = "passed"; results.textContent = passed.join("\n");
 } catch (error) {
   results.dataset.result = "failed"; results.textContent = `${passed.join("\n")}\nFAIL ${String(error)}`;

@@ -71,14 +71,27 @@ export function LyricsSettingsSection({
             onReset={settings.collapsedLyricsWidth === null ? undefined : () => changeWidth(null)}
             resetLabel={t.settings.layout.resetToDefault} onChange={changeWidth} />
         ))}
-        <SettingsNumberRow
+        <SettingsToggleRow
+          title={text.collapsedAdditional}
+          description={text.collapsedAdditionalHint}
+          checked={settings.collapsedAdditionalLyrics}
+          onChange={(collapsedAdditionalLyrics) => onSettingsChange({ ...settings, collapsedAdditionalLyrics })}
+        />
+        <SettingsToggleRow
+          title={text.lxEnabled}
+          description={text.lxEnabledHint}
+          checked={settings.lyricsLxEnabled}
+          onChange={(lyricsLxEnabled) => onSettingsChange({ ...settings, lyricsLxEnabled })}
+        />
+        {settings.lyricsLxEnabled && <SettingsNumberRow
+          indent
           title={text.lxPort}
           description={text.lxPortHint}
           value={settings.lyricsLxPort}
           min={1}
           max={65535}
           onChange={(lyricsLxPort) => onSettingsChange({ ...settings, lyricsLxPort })}
-        />
+        />}
       </SettingsGroup>
     </>
   );

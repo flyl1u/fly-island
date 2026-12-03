@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, type CSSProperties, type
 import { AudioLines, Inbox, Mail } from "lucide-react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
+import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
 import { moveItem } from "../../utils/order.ts";
 import { WeatherIcon, useClockWeather } from "../weather";
@@ -55,7 +56,8 @@ export function CollapsedLayoutEditor({
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
 }) {
-  const text = useTranslation().settings.appearance.collapsedIsland.layout;
+  const { appearance, lyrics } = useTranslation().settings;
+  const text = appearance.collapsedIsland.layout;
   const preview = islandPreviewStyle(settings, useResolvedScheme(settings.colorScheme));
   const clockWeather = useClockWeather();
   const centeredClock = useCenteredClock();
@@ -171,6 +173,9 @@ export function CollapsedLayoutEditor({
           </div>
         )}
       </div>
+      <SettingsToggleRow title={lyrics.collapsedAdditional} description={lyrics.collapsedAdditionalHint}
+        checked={settings.collapsedAdditionalLyrics}
+        onChange={(collapsedAdditionalLyrics) => onSettingsChange({ ...settings, collapsedAdditionalLyrics })} />
       {children}
     </SettingsGroup>
   );

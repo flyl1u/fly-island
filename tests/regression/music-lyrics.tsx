@@ -10,6 +10,7 @@ import { I18nProvider } from "../../src/i18n";
 import type { MediaState } from "../../src/features/media/api";
 import { DEFAULT_MEDIA_STATE } from "../../src/features/media/mediaState";
 import { MusicPlayerPanel } from "../../src/features/media/MusicPlayerPanel";
+import { MediaCompatibilitySection } from "../../src/features/media/MediaCompatibilitySection";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 localStorage.setItem("fly-island-locale", "zh-CN");
@@ -338,6 +339,23 @@ if (new URLSearchParams(location.search).get("view") === "diagnostic") {
     "没有在播放时是一张静止的唱片和一句说明，没有空的封面、进度条和播放键");
   check(document.querySelector<HTMLButtonElement>(".music-idle__resume")?.textContent === "继续播放" && fixture.scrollWidth <= fixture.clientWidth,
     "空状态只留一个“继续播放”，不撑宽页面");
+  const netease = { ...diagnosticPlayers[0], label: "NetEase Music" };
+  const lx = (sourceAppId: string) => ({ ...netease, sourceAppId, label: "LX Music", status: "noTimeline" });
+  const originalLx = lx("cn.toside.music.desktop");
+  const lxN = lx("cn.toside.music.desktop.netease");
+  for (const [index, players] of [[originalLx], [lxN], [originalLx, lxN], [lxN, netease]].entries()) {
+    diagnosticPlayers.splice(0, diagnosticPlayers.length, ...players);
+    await act(async () => { root.render(<I18nProvider><MediaCompatibilitySection key={index} /></I18nProvider>); });
+    // Diagnostics are shared across panels and refreshed at most once every five seconds.
+    await settle(5200);
+    const rows = [...fixture.querySelectorAll<HTMLElement>(".settings-row")];
+    const lxRows = rows.filter((row) => row.querySelector(".settings-row__title")?.textContent === "LX Music");
+    check(lxRows.length === players.filter((player) => player.label === "LX Music").length &&
+      lxRows.every((row) => !row.querySelector(".settings-row__control")),
+      `兼容性组合 ${index + 1}：LX 与 LX-N 独立显示且不提供网易云插件操作`);
+    check(rows.length === lxRows.length + 1 && rows.filter((row) => row.querySelector(".settings-row__control button")).length === 1,
+      `兼容性组合 ${index + 1}：保留且只保留一个网易云插件入口`);
+  }
   // Leave the page on a playing song with lyrics, for a look by eye.
   await render(track("晴天", 6000, true));
 

@@ -53,6 +53,7 @@ export const TOUR_LRC = [
   "[01:10.00]吹着前奏望着天空",
   "[01:15.00]我想起花瓣试着掉落",
 ].join("\n");
+export const TOUR_TRANSLATION = TOUR_LRC.replace(/(\])[^\n]+/g, "$1示例翻译");
 
 export const TOUR_CLIPBOARD: ClipboardHistorySnapshot = {
   settings: { enabled: true, captureImages: true, maxItems: 100, shortcut: "Ctrl+Shift+V", shortcutEnabled: true },

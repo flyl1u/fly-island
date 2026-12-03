@@ -16,6 +16,8 @@ English: v1 backups use the envelope above and raw app-owned storage strings. De
 
 Codex 会话摘要（2026-11-15）：`list_agent_sessions` 可选返回 `lastCompletedAt`（最近显式 `task_complete` 的 Unix 毫秒时间；未知时省略）。前端兼容字段缺失，原有字段、命令名、参数、事件及持久化格式不变。用于识别两次轮询之间完成的一轮，首次看到的完成仅在 15 秒内提醒；不以文件修改时间代替完成时间。
 
+LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 均为可缺省布尔值，默认 false。仅当前会话是 LX、显式传 `lxEnabled: true` 且未进入 `lxFallback` 时访问本机 API；端口 `query.lxPort` 缺省为 23330，0 不发请求。未开启、旧前端未传开关或进入回退时，沿用原有来源设置和在线缓存路径。
+
 歌词接口兼容扩展（2026-11-15）：`get_lyrics` 的 `query.sourceAppId` 为可缺省字符串，`query.wordFill` 为可缺省布尔值（默认 false）；旧前端不传仍可查询在线歌词。开启逐字填充时优先查找逐字结果，保留第一个行级结果兜底。返回 `source` 新增 `qqmusic` / `soda`，`lrc` 仍为增强 LRC 字符串。缓存可缺省的 `schemaVersion` 新值为 3，旧字段保持可读，详见 [歌词源说明](../lyrics-sources.md)。
 
 纯重构中下列标识不得改变，规则见根目录 [AGENTS.md](../../AGENTS.md#对外契约不得随意变更)。本次产品更名已将应用标识、存储前缀、Hook 文件名、凭据服务名、日志文件名和自启值切换到下表的新名字；迁移前数据只由 `src-tauri/src/legacy_migration/` 与 `src/shared/storage/legacyMigration.ts` 一次性兼容读取，成功后清理旧值。新增契约时同步更新本节。
@@ -324,3 +326,4 @@ Antigravity 额度缓存升级为版本 2，在原字段外增加 `fiveHour`、`
 - `fly-island-screenshot-settings` 增加兼容可选字段 `scrollEnabled`（默认 true）和 `actions`（撤销 Ctrl+Z、复制 Ctrl+C、保存 Ctrl+S、贴图 Ctrl+P、识别 Ctrl+O、翻译 Ctrl+Q）。操作键在截图界面内处理。
 - `fly-island-settings.musicPageStyle` 是音乐页和设置页共用的样式字段，取值为 `"classic"`（经典）或 `"vinyl"`（唱片）。新用户默认 `"vinyl"`。升级后首次启动在共享设置初始化锁内将存档里的值设为 `"vinyl"`，保存成功后写入本地迁移标记，之后按存档选择读取；归一化仍为旧配置中的无效字段提供 `"classic"` 兼容回退。
 - 播放模式命令 `media_set_play_mode({ target, shuffle?, repeat? })` 接收当前媒体会话 ID 和要变更的绝对值。`shuffle` 为布尔值，`repeat` 为 `"none"`、`"list"` 或 `"track"`。返回 `{ shuffleRejected, repeatRejected }` 两个布尔值，表示对应请求被会话拒绝或能力已关闭。用它取代仅供旧音乐页使用的 `media_toggle_shuffle` 和 `media_cycle_repeat`。
+- `fly-island-settings` 新增 `collapsedAdditionalLyrics`、`lyricsLxEnabled`（布尔，默认 false，缺失或非布尔值回退 false）：前者控制各歌词来源在收起岛文字位的第二行翻译，后者控制是否读取 LX 本机接口。旧配置的 `lyricsLxPort`（1–65535，默认 23330）继续保留，但单有端口不等于启用。不新增存储 key、命令或事件。

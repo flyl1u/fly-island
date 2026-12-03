@@ -49,6 +49,32 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   await setPlayback("playing");
   check(waveform(), "继续播放时，波形自动回到折叠岛");
 
+  const translation = () => document.querySelector(".island__text-slot .collapsed-lyric--additional");
+  const light = () => document.querySelector(".island__agent-light")!;
+  const isBeforeLight = (element: Element) => Boolean(element.closest(".island__text-slot")!
+    .compareDocumentPosition(light()) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const openAppearance = async () => {
+    await click(".island__open-button");
+    await click(".island-settings-button");
+    await click(".settings-sidebar__item[data-category='appearance']");
+  };
+  check(!translation(), "收起态默认只显示原文");
+  await openAppearance();
+  await act(async () => switchByTitle("收起态附加歌词")!.click());
+  await click(".island__collapse-target");
+  check(translation()?.textContent === "示例翻译" && !isBeforeLight(translation()!), "翻译显示在真实岛的文字位内");
+  await openAppearance();
+  const textSlot = () => document.querySelector<HTMLElement>(".collapsed-layout__island [data-slot='text']")!;
+  const moves = [...textSlot().parentElement!.children].indexOf(textSlot());
+  for (let move = 0; move < moves; move += 1) {
+    await act(async () => { textSlot().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })); });
+  }
+  await click(".island__collapse-target");
+  check(translation() && isBeforeLight(translation()!), "重排文字位时原文与翻译一同移动");
+  await openAppearance();
+  await act(async () => switchByTitle("收起态附加歌词")!.click());
+  await click(".island__collapse-target");
+  check(!translation() && document.querySelector(".island__text-slot .collapsed-lyric"), "在排列面板隐藏翻译不影响原文");
   const styleButton = ".music-page-style-button";
   const islandHeight = () => document.querySelector(".island")!.getBoundingClientRect().height;
   const styleChoice = () => document.querySelector('[aria-label="音乐页样式"] [aria-pressed="true"]');

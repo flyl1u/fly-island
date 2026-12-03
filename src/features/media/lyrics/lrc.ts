@@ -121,8 +121,9 @@ export function songOffsetKey(state: { title: string | null; artist: string | nu
 /** `lines` with the line of `translation` that starts at the same time (within 50 ms) attached. */
 export function withTranslations(lines: LyricLine[], translation: LyricLine[]): LyricLine[] {
   if (translation.length === 0) return lines;
+  const exact = new Map(translation.filter((line) => line.text).map((line) => [line.timeMs, line]));
   return lines.map((line) => {
-    const match = translation.find((other) => Math.abs(other.timeMs - line.timeMs) < 50 && other.text);
+    const match = exact.get(line.timeMs) ?? translation.find((other) => Math.abs(other.timeMs - line.timeMs) < 50 && other.text);
     return match && line.text ? { ...line, translation: match.text } : line;
   });
 }

@@ -18,6 +18,31 @@ const rowsOf = (panel: HTMLElement, title: string) => {
 const titles = (rows: HTMLElement[]) => rows.map((row) => row.querySelector(".settings-row__title")?.textContent ?? "");
 
 export async function checkGroups(category: string, panel: HTMLElement, check: (condition: unknown, message: string) => void) {
+  if (category === "music") {
+    const row = rowsOf(panel, "歌词").find((item) => item.querySelector(".settings-row__title")?.textContent === "收起态附加歌词");
+    const toggle = row?.querySelector<HTMLInputElement>("input[role='switch']");
+    check(toggle && !toggle.checked, "Music: translated collapsed lyrics are opt-in");
+    await act(async () => toggle!.click());
+    check(JSON.parse(localStorage.getItem("fly-island-settings")!).collapsedAdditionalLyrics === true, "Music: additional collapsed lyrics preference is saved");
+    await act(async () => toggle!.click());
+    const lyricRows = () => rowsOf(panel, "歌词");
+    const lx = lyricRows().find(item => item.querySelector(".settings-row__title")?.textContent === "读取 LX Music 本机歌词")
+      ?.querySelector<HTMLInputElement>("input[role='switch']");
+    const port = () => lyricRows().find(item => item.querySelector(".settings-row__title")?.textContent === "LX Music 本地接口端口");
+    check(lx && !lx.checked && !port(), "Music: LX loopback access is off and its port hidden by default");
+    await act(async () => lx!.click());
+    check(port()?.classList.contains("settings-row--indent") && JSON.parse(localStorage.getItem("fly-island-settings")!).lyricsLxEnabled === true,
+      "Music: opting in saves LX access and exposes its port");
+    await act(async () => lx!.click());
+  }
+  if (category === "appearance") {
+    const translation = rowsOf(panel, "岛上的排列").find(item => item.querySelector(".settings-row__title")?.textContent === "收起态附加歌词")
+      ?.querySelector<HTMLInputElement>("input[role='switch']");
+    check(translation && !translation.checked, "Layout: the lyrics translation has its own visibility control");
+    await act(async () => translation!.click());
+    check(JSON.parse(localStorage.getItem("fly-island-settings")!).collapsedAdditionalLyrics === true, "Layout: toggle updates the shared translation preference");
+    await act(async () => translation!.click());
+  }
   if (category === "messages") {
     const row = [...panel.querySelectorAll<HTMLElement>(".settings-row")].find(row => row.querySelector(".settings-row__title")?.textContent === "自动复制验证码");
     const toggle = row?.querySelector<HTMLInputElement>("input[role='switch']");

@@ -29,7 +29,10 @@ export type LyricsQuery = {
   /** SMTC AUMID/process name; selects the native client cache and preferred source. */
   sourceAppId?: string | null;
   /** The port of LX Music's local open-api; its default (23330) when absent. */
+  lxEnabled?: boolean;
   lxPort?: number | null;
+  /** Skip LX's local API after the frontend's bounded wait; honor the online settings. */
+  lxFallback?: boolean;
   wordFill?: boolean;
 };
 

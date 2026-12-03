@@ -16,6 +16,7 @@ mod kugou_cache;
 mod local;
 mod lrclib;
 mod lxmusic;
+pub(crate) use lxmusic::is_player as is_lx_music_player;
 mod matching;
 mod netease;
 mod online;
@@ -73,13 +74,26 @@ pub struct LyricsQuery {
     /// SMTC AUMID/process name; absent in older frontends.
     #[serde(default)]
     source_app_id: Option<String>,
-    /// The port of LX Music's local open-api; the player's default when absent.
+    #[serde(default)]
+    lx_enabled: bool,
+    /// The port of LX Music's local open-api; the player's default when absent and enabled.
     #[serde(default)]
     lx_port: Option<u16>,
+    /// Skip the local API after the frontend's bounded LX wait; online preferences still apply.
+    #[serde(default)]
+    lx_fallback: bool,
     #[serde(default)]
     word_fill: bool,
     #[serde(default)]
     apple_music: bool,
+}
+
+impl LyricsQuery {
+    fn lx_local_port(&self) -> Option<u16> {
+        let port = self.lx_port.unwrap_or(lxmusic::DEFAULT_PORT);
+        (self.lx_enabled && !self.lx_fallback && port != 0
+            && lxmusic::is_player(self.source_app_id.as_deref())).then_some(port)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -231,17 +245,12 @@ pub async fn get_lyrics(app: AppHandle, query: LyricsQuery) -> Result<Option<Lyr
             return Ok(Some(for_display("local", FoundLyrics { lrc, translation: None, duration_ms: None }, &query.title, &query.artist)));
         }
     }
-    // The LX Music player serves its own synced lyrics over a local open-api: the exact lines it
-    // displays, with the translation it loaded. They win over any search and need no online
-    // toggle — the service listens on this computer only.
-    if lxmusic::is_player(query.source_app_id.as_deref()) {
+    if let Some(port) = query.lx_local_port() {
         let playing = scoring::Playing { title: &query.title, artist: &query.artist, album: &query.album, duration_ms: query.duration_ms };
-        let port = query.lx_port.unwrap_or(lxmusic::DEFAULT_PORT);
-        match lxmusic::fetch(&playing, port).await {
-            Ok(Some((found, _))) => return Ok(Some(for_display("lxmusic", found, &query.title, &query.artist))),
-            Ok(None) => {}
-            Err(error) => eprintln!("lx music lyrics unavailable: {error}"),
-        }
+        // Bound each local attempt so a silent player cannot postpone the online fallback.
+        return tokio::time::timeout(Duration::from_millis(800), lxmusic::fetch(&playing, port)).await
+            .map_err(|_| "LX Music lyrics request timed out".to_string())?.map(|answer|
+            answer.map(|(found, _)| for_display("lxmusic", found, &query.title, &query.artist)));
     }
     // Native client caches precede online caches, so a newly downloaded word-timed lyric wins.
     if query.chinese {
@@ -330,6 +339,25 @@ pub(crate) use tauri_commands;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lx_local_api_requires_an_explicit_opt_in_and_a_valid_lx_session() {
+        let mut query: LyricsQuery = serde_json::from_value(serde_json::json!({
+            "title": "Song", "sourceAppId": "cn.toside.music.desktop.netease", "lxPort": 4242,
+        })).unwrap();
+        assert_eq!(query.lx_local_port(), None);
+        query.lx_enabled = true;
+        assert_eq!(query.lx_local_port(), Some(4242));
+        query.lx_port = Some(0);
+        assert_eq!(query.lx_local_port(), None);
+        query.lx_port = None;
+        assert_eq!(query.lx_local_port(), Some(lxmusic::DEFAULT_PORT));
+        query.lx_fallback = true;
+        assert_eq!(query.lx_local_port(), None);
+        query.lx_fallback = false;
+        query.source_app_id = Some("cloudmusic.exe".into());
+        assert_eq!(query.lx_local_port(), None);
+    }
 
     fn found(lrc: &str, translation: Option<&str>) -> FoundLyrics {
         FoundLyrics { lrc: lrc.into(), translation: translation.map(Into::into), duration_ms: None }

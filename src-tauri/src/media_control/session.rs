@@ -692,6 +692,10 @@ pub(super) fn repeat_mode_label(mode: RepeatMode) -> &'static str {
 pub(super) fn friendly_app_label(id: &str) -> String {
     let lowered = id.to_ascii_lowercase();
     let known = [
+        ("cn.toside.music.desktop", "LX Music"),
+        ("lx-music", "LX Music"),
+        ("lxmusic", "LX Music"),
+        ("lx_music", "LX Music"),
         ("spotify", "Spotify"),
         ("chrome", "Chrome"),
         ("msedge", "Edge"),
@@ -768,6 +772,16 @@ mod tests {
         player_track_id, resolve_artist_album, split_apple_music_artist, thumbnail_is_fresh,
         CachedThumbnail,
     };
+
+    #[test]
+    fn lx_players_are_named_before_the_generic_netease_rule() {
+        assert_eq!(super::friendly_app_label("cn.toside.music.desktop"), "LX Music");
+        assert_eq!(super::friendly_app_label("CN.TOSIDE.MUSIC.DESKTOP.NETEASE"), "LX Music");
+        assert_eq!(super::friendly_app_label("lx-music-desktop.exe"), "LX Music");
+        assert_eq!(super::friendly_app_label("LXMusic"), "LX Music");
+        assert_eq!(super::friendly_app_label("lx_music"), "LX Music");
+        assert_eq!(super::friendly_app_label("cloudmusic.exe"), "NetEase Music");
+    }
 
     #[test]
     fn a_missing_or_new_cover_is_read_again() {

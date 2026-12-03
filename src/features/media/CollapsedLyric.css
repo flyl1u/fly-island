@@ -1,4 +1,27 @@
 /* The collapsed island replaces the current lyric in place. */
+.collapsed-lyrics {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.collapsed-lyrics > .collapsed-lyric {
+  display: block;
+}
+
+/* Both rows fit the minimum 26px island and follow its font tokens. */
+.collapsed-lyrics--additional > .collapsed-lyric {
+  font-size: min(12px, calc(var(--island-text-size) * 12 / 13));
+  line-height: 1.15;
+}
+
+.collapsed-lyrics--additional > .collapsed-lyric--additional {
+  font-size: min(10px, calc(var(--island-text-size-secondary) * 10 / 11));
+  font-weight: var(--island-text-weight-secondary);
+  color: var(--text-2);
+}
+
 .collapsed-lyric {
   min-width: 0;
   flex: 1;

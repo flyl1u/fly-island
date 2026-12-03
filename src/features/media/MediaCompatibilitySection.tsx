@@ -9,10 +9,11 @@ import { useMediaDiagnostics } from "./useMediaDiagnostics";
 import { useNeteasePlugin } from "./useNeteasePlugin";
 import { NeteasePluginFeedback, pluginBusyLabel } from "./NeteasePluginFeedback";
 import { INFLINK_URL } from "./NeteasePluginControls";
+import { isLxMusicPlayer } from "./lyrics/useLyrics";
 import "./MediaCompatibilitySection.css";
 
 const LICENSE_LINKS = [["InfLink-rs", INFLINK_URL], ["BetterNCM", "https://github.com/std-microblock/chromatic"]] as const;
-const isNetease = (id: string) => /cloudmusic|netease/i.test(id);
+const isNetease = (id: string) => !isLxMusicPlayer(id) && /cloudmusic|netease/i.test(id);
 
 /** 网易云那一行：右边是“一键启用 / 卸载”，左边写状态和结果，和其他设置行一样排版。 */
 function NeteasePluginRow({ title, message }: { title: string; message?: string }) {
