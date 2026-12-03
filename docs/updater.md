@@ -114,6 +114,7 @@ pnpm tauri signer generate -w $env:USERPROFILE\.tauri\fly-island.key
 ## 发布一个可自动更新的版本
 
 1. 三处版本号一起改，保持一致：`package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`。
+   - **版本号只加最后一位**：在上一个版本上把最后一位加 1（3.5.1 → 3.5.2）；最后一位到 9 之后才进到中间位（3.4.9 → 3.5.0）。不管这次改动多大，都不自行跳中间位或主版本，除非用户明确指定版本号。v3.5.2 → v3.6.0 就是违反这条的一次跳号，下一版从 3.6.1 接着走。
 2. 写发布说明 `docs/releases/vX.Y.Z.md`，它会成为 `latest.json` 里的 `notes`，同时作为 Release 正文。
 3. Windows 发布机器配置一次上述本机凭据即可；其他机器或 CI 设置发布环境变量：
 

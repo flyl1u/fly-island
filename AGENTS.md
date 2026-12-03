@@ -149,6 +149,7 @@
 
 ## Git 与协作
 
+- 发版的版本号只加最后一位（3.5.1 → 3.5.2，到 9 后才进位：3.4.9 → 3.5.0），不自行跳中间位或主版本，除非用户明确指定；细则见 `docs/updater.md`。
 - Rust 版本固定在 `rust-toolchain.toml`（CI 的 `ci.yml` 写同一个版本，改时一起改），本机和 CI 用同一个编译器，本机 clippy 通过 CI 也会通过。
 - 修改前先查看 `git status --short`，不要覆盖用户已有改动。
 - 不要使用 `git reset --hard`、`git checkout --` 等破坏性命令，除非用户明确要求。
