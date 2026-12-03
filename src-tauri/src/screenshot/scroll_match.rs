@@ -92,9 +92,15 @@ pub(super) fn register_at(a:&RgbaImage,b:&RgbaImage,direction:i32,bands:Option<(
     if stationary_article_outside(a,b,area){return Match::Still}
     if let Some((top,bottom))=bands{area.top=top;area.bottom=a.height()-bottom;}
     let samples=super::scroll_samples::Samples::new(a,b,area);
-    let signs:&[i32]=if direction==0{&[1,-1]}else if direction>0{&[1]}else{&[-1]};let extent=area.bottom.saturating_sub(area.top+24) as i32;
-    let mut coarse:Vec<_>=signs.iter().flat_map(|sign|(1..=extent).step_by(4).map(move|n|n*sign))
-        .filter_map(|n|samples.score(n,true).map(|score|(score,n))).collect();
+    let extent=area.bottom.saturating_sub(area.top+24) as i32;
+    let preferred=score_offsets(&samples,direction,extent);
+    if direction!=0&&preferred==Match::Uncertain{score_offsets(&samples,-direction.signum(),extent)}else{preferred}
+}
+fn score_offsets(samples:&super::scroll_samples::Samples,direction:i32,extent:i32)->Match{
+    let signs:&[i32]=if direction==0{&[1,-1]}else if direction>0{&[1]}else{&[-1]};
+    let mut strips=samples.strip_buffer();
+    let mut coarse:Vec<_>=signs.iter().flat_map(|sign|(1..=extent).map(move|n|n*sign))
+        .filter_map(|n|samples.score_into(n,true,&mut strips).map(|score|(score,n))).collect();
     coarse.sort_by(|a,b|a.0.total_cmp(&b.0));
     let mut seeds=Vec::new();for &(_,n) in &coarse{if seeds.iter().all(|old:&i32|(*old-n).abs()>7){seeds.push(n);}
         if seeds.len()==8{break}}
@@ -103,7 +109,7 @@ pub(super) fn register_at(a:&RgbaImage,b:&RgbaImage,direction:i32,bands:Option<(
     // against a stationary alignment, rather than forcing a nonzero offset.
     offsets.insert(0);
     for n in seeds{for near in (n.abs()-3).max(1)..=(n.abs()+3).min(extent){offsets.insert(near*n.signum());}}
-    let mut candidates:Vec<_>=offsets.into_iter().filter_map(|n|samples.score(n,false).map(|score|(score,n))).collect();
+    let mut candidates:Vec<_>=offsets.into_iter().filter_map(|n|samples.score_into(n,false,&mut strips).map(|score|(score,n))).collect();
     candidates.sort_by(|a,b|a.0.total_cmp(&b.0));
     let Some(&(best,shift))=candidates.first()else{return Match::Uncertain};
     if best>=9.0{return Match::Uncertain}

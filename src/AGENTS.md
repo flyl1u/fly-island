@@ -11,8 +11,7 @@ src/
 │   ├── island/              # 主窗口：IslandApp（只做组装）、IslandShell、展开后的页面面板（IslandPages）、按职责的接线 hook（useIslandNotices / Todos / Tucking / Shelf / Hover、useAgentIndicator；新功能的接线加在这里，不加进 IslandApp）、窗口尺寸/拖拽/贴边 hook、自动化 hook
 │   ├── settings/            # 设置窗口
 │   ├── clipboard/           # 剪贴板历史独立窗口：自绘标题栏（拖动、图钉置顶、关闭），内容复用 features/clipboard 的面板
-│   ├── screenshot/          # 按需加载的截图覆盖层：微信式框选与放大镜、键盘、标注交互、原位译文层、保存弹窗及自适应文字行
-│   ├── screenshot-scroll/   # 长截图独立控制窗口和采集缩略预览
+│   ├── screenshot/          # 按需加载的截图覆盖层：微信式框选与放大镜、键盘、标注交互、原位译文层、保存弹窗及自适应文字行；ScreenshotScrollOverlay / ScrollPreview 在选区外显示长截图控件
 │   ├── screenshot-document/ # 长图分块视口编辑、保存预览、识别与翻译
 │   ├── screenshot-ocr/      # 独立提取文字结果窗口（固定浅色）：左侧原图比例展示与悬停高亮、右侧纯文本编辑与复制
 │   ├── pinned-image/        # 桌面贴图、OCR 文本层与原生菜单动作

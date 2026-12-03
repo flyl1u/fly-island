@@ -1,0 +1,32 @@
+.screenshot-scroll-live { cursor: default; }
+
+.screenshot-scroll-hint {
+  position: fixed;
+  margin: 0;
+  color: #fff;
+  font: 13px/18px system-ui;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 75%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.screenshot-scroll-preview {
+  position: fixed;
+  display: grid;
+  justify-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 18%);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.screenshot-scroll-tools[data-vertical] .screenshot-toolbar {
+  flex-direction: column;
+  width: max-content;
+  height: max-content;
+}

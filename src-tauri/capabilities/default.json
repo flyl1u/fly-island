@@ -8,7 +8,6 @@
     "settings",
     "clipboard",
     "screenshot",
-    "screenshot-scroll-*",
     "screenshot-document-*",
     "pinned-image-*"
   ],

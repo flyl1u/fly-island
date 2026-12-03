@@ -11,9 +11,7 @@ mod document_pixels;
 mod document_save;
 mod document_store;
 mod frame;
-mod scroll_auto;
 pub(crate) mod scroll_capture;
-mod scroll_controller;
 mod scroll_match;
 mod scroll_samples;
 mod scroll_static;
@@ -21,8 +19,6 @@ mod scroll_static;
 mod flash_tests;
 #[cfg(test)]
 mod scroll_desktop_tests;
-#[cfg(test)]
-mod scroll_flow_tests;
 #[cfg(test)]
 mod scroll_source_tests;
 pub(crate) mod runtime;
@@ -557,8 +553,6 @@ macro_rules! tauri_commands {
             crate::screenshot::screenshot_open,
             crate::screenshot::scroll_capture::screenshot_scroll_start,
             crate::screenshot::scroll_capture::screenshot_scroll_control,
-            crate::screenshot::scroll_capture::screenshot_scroll_active,
-            crate::screenshot::scroll_capture::screenshot_scroll_panel,
             crate::screenshot::document_api::screenshot_document_info,
             crate::screenshot::document_api::screenshot_document_image,
             crate::screenshot::document_api::screenshot_document_export,

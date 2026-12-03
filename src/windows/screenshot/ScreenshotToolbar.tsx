@@ -30,7 +30,7 @@ export type ToolbarCapture = Pick<CaptureState, "fonts" | "recognize" | "transla
 type ToolbarProps = {
   editor: EditorState;
   capture: ToolbarCapture;
-  scroll?: { armed: boolean; arm: () => void };
+  scroll?: () => void;
   selection?: ScreenRect;
   workArea?: ScreenRect | null;
   onToolChange?: () => void;
@@ -127,8 +127,7 @@ export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea
         <ToolButton icon="translate" label={t.translate} title={t.translateHint.replace("Ctrl+Q", actions.translate)}
           active={capture.translationActive} loading={capture.translationBusy} onClick={() => void capture.translateInline()} />
         <ToolButton icon="recognize" label={recognizeLabel} title={`${recognizeLabel} (${actions.recognize})`} onClick={() => void capture.recognize()} />
-        {showScroll && <ToolButton icon="scroll" label={t.scroll.arm} active={scroll.armed}
-          onClick={() => { if (editor.editing) editor.commitText(editor.editing); scroll.arm(); }} />}
+        {showScroll && <ToolButton icon="scroll" label={t.scroll.arm} onClick={scroll} />}
         <Separator />
         <ToolButton icon="undo" label={t.undo} title={t.undoHint.replace("Ctrl+Z", actions.undo)} disabled={!editor.canUndo} onClick={editor.undo} />
         <ToolButton icon="save" label={t.save} title={`${t.save} (${actions.save})`} onClick={capture.save} />

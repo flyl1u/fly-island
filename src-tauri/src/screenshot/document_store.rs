@@ -19,7 +19,7 @@ pub(super) struct Document {
     pub id: String, pub root: PathBuf, pub base: PathBuf, pub width: u32, pub frame_height: u32,
     pub initial: PathBuf, pub pieces: Vec<Piece>, pub top: u32, pub bottom: u32,
     pub minimum: i64, pub maximum: i64, pub position: i64, pub next: u64,
-    pub live: bool, pub automatic: bool, pub status: String, pub revision: u64,
+    pub live: bool, pub status: String, pub revision: u64,
     pub export: Option<Export>, pub exported: Option<(Info, PathBuf)>, pub annotations: String, pub view: String,
     pub motion:Option<super::scroll_match::Motion>,pub background:Vec<image::Rgba<u8>>,pub static_finished:bool,pub static_split:Option<u32>,
 }
@@ -131,7 +131,7 @@ fn write_thumbnail(frame:&RgbaImage,path:&std::path::Path)->Result<(),String>{
 pub(super) fn get(id:&str)->Result<Shared,String>{store().lock().map_err(|e|e.to_string())?.get(id).cloned().ok_or_else(||"长截图已关闭".into())}
 pub(super) fn from_window(window:&tauri::WebviewWindow)->Result<Shared,String>{
     if window.label()=="screenshot"{return get(&super::scroll_capture::active_id()?)}
-    let id=window.label().strip_prefix("screenshot-document-").or_else(||window.label().strip_prefix("screenshot-scroll-")).ok_or("无效的长截图窗口")?;
+    let id=window.label().strip_prefix("screenshot-document-").ok_or("无效的长截图窗口")?;
     get(id)
 }
 pub(super) fn remove(id:&str){let _=store().lock().map(|mut entries|entries.remove(id));}
@@ -144,7 +144,7 @@ pub(super) fn create(app:&AppHandle,frame:&RgbaImage,annotations:String)->Result
     let initial=root.join("capture-1.png");
     let document=Arc::new(Mutex::new(Document{id:id.clone(),root,base,width:frame.width(),frame_height:frame.height(),initial:initial.clone(),
         pieces:vec![Piece{path:initial,y:0,source_y:0,height:frame.height(),id:1,source_height:frame.height()}],top:0,bottom:0,minimum:0,maximum:i64::from(frame.height()),position:0,next:2,
-        live:true,automatic:false,status:String::new(),revision:0,export:None,exported:None,annotations,view:"edit".into(),motion:None,background:Vec::new(),static_finished:false,static_split:None}));
+        live:true,status:String::new(),revision:0,export:None,exported:None,annotations,view:"edit".into(),motion:None,background:Vec::new(),static_finished:false,static_split:None}));
     {let doc=document.lock().map_err(|e|e.to_string())?;super::document_pixels::save(frame,&doc.initial)?;write_thumbnail(frame,&doc.root.join("preview-1.png"))?;}
     {let doc=document.lock().map_err(|e|e.to_string())?;for name in ["edge-top.png","edge-bottom.png"]{std::fs::copy(&doc.initial,doc.root.join(name)).map_err(|e|e.to_string())?;}}
     store().lock().map_err(|e|e.to_string())?.insert(id,document.clone());Ok(document)
@@ -152,4 +152,4 @@ pub(super) fn create(app:&AppHandle,frame:&RgbaImage,annotations:String)->Result
 
 #[cfg(test)]
 #[path="document_store_tests.rs"]
-mod tests;
+pub(super) mod tests;

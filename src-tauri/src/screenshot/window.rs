@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use super::frame::ArmPayload;
-use crate::win32::{capture_activation as activation, scroll_panel};
+use crate::win32::{capture_activation as activation, screenshot_region};
 
 /// 窗口 label，同时也是 `?window=` 参数值（对外契约，不要改）。
 pub(crate) const WINDOW_LABEL: &str = "screenshot";
@@ -178,9 +178,10 @@ fn hide_overlay(app: &AppHandle, overlay: Option<&WebviewWindow>, id: u64) -> Re
     if let Some(view) = overlay {
         if let Err(error) = view.hide() {
             view.destroy().map_err(|destroy| format!("无法隐藏截图窗口：{error}；无法销毁窗口：{destroy}"))?;
-        }
-        if let Some(handle) = hwnd.filter(|_| scroll_panel::is_clipped()) {
-            scroll_panel::restore(handle);
+        } else if let Some(handle) = hwnd {
+            if let Err(error) = screenshot_region::restore(handle) {
+                view.destroy().map_err(|destroy| format!("{error}；无法销毁截图窗口：{destroy}"))?;
+            }
         }
     }
     Ok(())
@@ -215,9 +216,10 @@ pub(crate) fn destroyed() {
     if let Ok(mut pending) = PENDING.lock() { *pending = None; }
     super::frame::clear();
     super::hotkey::set_escape(false);
-    super::scroll_capture::stop();
-    scroll_panel::clear_clipped();
-    if let Some(id) = SESSION.active_id() { super::hotkey::release_activation(id); }
+    if let Some(id) = SESSION.active_id() {
+        super::scroll_capture::cancel(id);
+        super::hotkey::release_activation(id);
+    }
     SESSION.invalidate();
 }
 
@@ -252,8 +254,6 @@ fn position_on_monitor(window: &WebviewWindow, payload: &ArmPayload) -> Result<(
         && window.inner_size().ok() == Some(size) {
         return Ok(());
     }
-    // A reused scrolling panel has a manually positioned controller.
-    restore_viewport(window)?;
     window.set_fullscreen(false).map_err(|error| error.to_string())?;
     window.set_position(position).map_err(|error| error.to_string())?;
     window.set_size(size).map_err(|error| error.to_string())?;
@@ -278,15 +278,6 @@ pub(super) fn preparing() -> bool {
 #[cfg(test)]
 pub(super) fn session_active() -> bool { SESSION.active_id().is_some() }
 
-pub(super) fn restore_viewport(window: &WebviewWindow) -> Result<(), String> {
-    let view: &tauri::Webview = window.as_ref();
-    view.set_auto_resize(true).map_err(|error| error.to_string())?;
-    view.set_bounds(tauri::Rect {
-        position: tauri::PhysicalPosition::new(0, 0).into(),
-        size: window.inner_size().map_err(|error| error.to_string())?.into(),
-    }).map_err(|error| error.to_string())
-}
-
 /// 页面画好冻结帧后调用：显示覆盖层并抢到前台。
 #[tauri::command]
 pub async fn screenshot_activate(window: WebviewWindow, id: Option<u64>) -> Result<(), String> {
@@ -300,7 +291,7 @@ pub(super) async fn activate(window: WebviewWindow, id: u64) -> Result<(), Strin
         let overlay = window.clone();
         let (sender, receiver) = std::sync::mpsc::channel();
         window.run_on_main_thread(move || {
-            if SESSION.active_id() != Some(id) || scroll_panel::is_clipped() {
+            if SESSION.active_id() != Some(id) {
                 let _ = sender.send(Ok(true));
                 return;
             }
@@ -350,7 +341,7 @@ pub(super) async fn activate(window: WebviewWindow, id: u64) -> Result<(), Strin
 /// 1 秒内连按两次仍在截图，可能是页面没有响应，原生侧同时强制收起。
 pub(crate) fn escape_pressed(app: &AppHandle) {
     let Some(id) = SESSION.active_id() else { return };
-    if super::scroll_capture::finish_from_escape() { return; }
+    if super::scroll_capture::cancel(id) { return; }
     let repeated = LAST_ESCAPE.lock().ok().map(|mut last| {
         let now = Instant::now();
         let repeated = last.is_some_and(|(last_id, previous)| last_id == id && now.duration_since(previous) < Duration::from_secs(1));
