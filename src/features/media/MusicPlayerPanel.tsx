@@ -1,10 +1,11 @@
-import type { CSSProperties } from "react";
-import { MicVocal, Music2, Pause, Play, RefreshCcw, SkipBack, SkipForward } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Music2 } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import type { MediaState } from "./api";
 import { MusicEqualizer } from "./MusicEqualizer";
 import { MusicIdle } from "./MusicIdle";
-import { MusicProgress } from "./MusicProgress";
+import { MusicPlayerFooter } from "./MusicPlayerFooter";
+import { VinylPlayer } from "./vinyl/VinylPlayer";
 import { useArtworkTint } from "./useArtworkTint";
 import { tintOnLight } from "./artworkTint";
 import { LyricsView } from "./lyrics/LyricsView";
@@ -17,8 +18,19 @@ import "./MusicPlayerPanel.css";
 import { hasTimeline } from "./trackClock";
 import { useMediaDiagnostics } from "./useMediaDiagnostics";
 import { MediaNotice, MediaNoticeButton, useMediaNotice } from "./MediaNotice";
+import { useVolumeWheel } from "./useVolumeWheel";
+import type { PlayMode } from "./playMode";
 
 const NO_LYRICS = { lyricsFolder: "", lyricsOnline: false, lyricsOffsetMs: 0 };
+const VOLUME_REVEAL_MS = 1000;
+
+/** The play-mode menu and a scrolling player notice keep the wheel; elsewhere it sets the volume. */
+function keepsOwnWheel(event: WheelEvent): boolean {
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest(".music-mode-menu__popup")) return true;
+  const notice = target?.closest<HTMLElement>(".media-notice");
+  return Boolean(notice && notice.scrollHeight > notice.clientHeight + 1);
+}
 
 type MusicPlayerPanelProps = {
   mediaState: MediaState;
@@ -32,8 +44,12 @@ type MusicPlayerPanelProps = {
   /** Moves playback, from the progress bar; without it the bar is read-only. */
   onSeek?: (positionMs: number) => void;
   onCalibrate?: (positionMs: number) => void;
+  onSetVolume?: (level: number) => void;
+  onSetPlayMode?: (mode: PlayMode) => void;
   /** Where lyrics come from and how far they are moved; without it there are none. */
   lyricsSettings?: LyricsSettings & { lyricsOffsetMs: number };
+  /** Classic (cover above centred lyrics) or vinyl (turntable beside a lyrics column). */
+  pageStyle?: "classic" | "vinyl";
 };
 
 /**
@@ -54,9 +70,24 @@ export function MusicPlayerPanel({
   onPrevious,
   onSeek,
   onCalibrate,
+  onSetVolume,
+  onSetPlayMode,
   lyricsSettings = NO_LYRICS,
+  pageStyle = "classic",
 }: MusicPlayerPanelProps) {
   const t = useTranslation();
+  const panelRef = useRef<HTMLElement>(null);
+  const [volumeRevealed, setVolumeRevealed] = useState(false);
+  const revealTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(revealTimerRef.current), []);
+  const revealVolume = useCallback(() => {
+    setVolumeRevealed(true);
+    window.clearTimeout(revealTimerRef.current);
+    revealTimerRef.current = window.setTimeout(() => setVolumeRevealed(false), VOLUME_REVEAL_MS);
+  }, []);
+  const handleWheelVolume = useCallback((level: number) => {
+    onSetVolume?.(level);
+  }, [onSetVolume]);
   const { diagnostics } = useMediaDiagnostics(mediaState.activeSessionId ?? mediaState.sourceApp);
   const currentId = mediaState.activeSessionId ?? mediaState.sourceApp;
   const diagnostic = diagnostics.players.find((player) => player.sourceAppId === currentId)
@@ -65,6 +96,14 @@ export function MusicPlayerPanel({
   const onLyricPosition = !hasTimeline(mediaState) ? onCalibrate : mediaState.canSeek ? onSeek : undefined;
   const isPlaying = mediaState.playbackStatus === "playing";
   const hasTrack = Boolean(mediaState.title);
+  useVolumeWheel({
+    targetRef: panelRef,
+    enabled: hasTrack && Boolean(onSetVolume) && mediaState.volume >= 0,
+    volume: mediaState.volume,
+    onVolumeChange: handleWheelVolume,
+    onFeedback: revealVolume,
+    shouldIgnore: keepsOwnWheel,
+  });
   const { lines: lyrics, notFound, durationMs: lyricsDurationMs } = useLyrics(mediaState, lyricsSettings);
   const chineseHint = suggestsChineseSources(mediaState, lyricsSettings, notFound);
   const [songOffsetMs, setSongOffsetMs] = useSongOffset(lyrics ? songOffsetKey(mediaState) : null);
@@ -72,19 +111,61 @@ export function MusicPlayerPanel({
   const source = mediaState.sessions.find((session) => session.id === mediaState.activeSessionId)?.label ?? mediaState.sourceApp;
   const artist = mediaState.artist || t.music.unknownArtist;
 
-  const prevDisabled = mediaState.available && !mediaState.canPrevious;
-  const nextDisabled = mediaState.available && !mediaState.canNext;
+  const vinyl = pageStyle === "vinyl" && hasTrack;
   const className = [
     "music-player",
     lyrics ? "music-player--lyrics" : "",
     isPlaying ? "music-player--playing" : "",
     hasTrack ? "" : "music-player--idle",
+    vinyl ? "music-player--vinyl" : "",
   ].filter(Boolean).join(" ");
   const style = (tint ? { "--music-tint": tint, "--music-tint-light": tintOnLight(tint) } : undefined) as CSSProperties | undefined;
+  // Music settings live in the play-mode menu. The vinyl's spinning record already says the song
+  // is playing, so its corner keeps only the player notice, when there is one.
+  const noticeButton = notice.player && <MediaNoticeButton open={notice.open} onClick={notice.toggle} />;
+  const aside = (
+    <>
+      {noticeButton}
+      <MusicEqualizer playing={isPlaying} />
+    </>
+  );
+  const detail = chineseHint ? (
+    <button className="music-player__lyrics-hint" type="button" aria-label={t.music.lyricsChineseHint.label} onClick={onOpenSettings}>
+      {t.music.lyricsChineseHint.text}
+    </button>
+  ) : (
+    <span className="music-player__source">{[mediaState.album, source].filter(Boolean).join(" · ")}</span>
+  );
+  const lyricsView = (variant: "centered" | "list") => lyrics && (
+    <>
+      <LyricsView lines={lyrics} mediaState={mediaState} offsetMs={lyricsSettings.lyricsOffsetMs + songOffsetMs}
+        wordFillEnabled={lyricsSettings.lyricWordFill === true} onPosition={onLyricPosition} variant={variant} />
+      <LyricsOffsetControl offsetMs={songOffsetMs} onChange={setSongOffsetMs} />
+    </>
+  );
+
+  // A player that reports no length (NetEase Cloud Music) borrows the lyrics source's.
+  const footer = (
+    <MusicPlayerFooter
+      mediaState={mediaState}
+      durationMs={mediaState.durationMs > 0 ? mediaState.durationMs : lyricsDurationMs}
+      isTrackChanging={isTrackChanging}
+      volumeRevealed={volumeRevealed}
+      onPlayPause={onPlayPause}
+      onNext={onNext}
+      onPrevious={onPrevious}
+      onSeek={onSeek}
+      onSetVolume={onSetVolume}
+      onSetPlayMode={onSetPlayMode}
+      onOpenSettings={onOpenSettings}
+    />
+  );
 
   return (
-    <section className={className} style={style} aria-label={t.music.playerLabel}>
-      {hasTrack ? (
+    <section ref={panelRef} className={className} style={style} aria-label={t.music.playerLabel}>
+      {vinyl ? (
+        <VinylPlayer mediaState={mediaState} lyrics={lyricsView("list")} aside={noticeButton || undefined} detail={detail} />
+      ) : hasTrack ? (
         <header className="music-player__head">
           <div className="music-player__cover" aria-hidden="true">
             {mediaState.thumbnail && <img className="music-player__glow" src={mediaState.thumbnail} alt="" draggable={false} />}
@@ -95,22 +176,9 @@ export function MusicPlayerPanel({
           <div className="music-player__meta">
             <span className="music-player__track">{mediaState.title}</span>
             <span className="music-player__artist">{artist}</span>
-            {!lyrics && (chineseHint ? (
-              <button className="music-player__lyrics-hint" type="button" aria-label={t.music.lyricsChineseHint.label} onClick={onOpenSettings}>
-                {t.music.lyricsChineseHint.text}
-              </button>
-            ) : (
-              <span className="music-player__source">{[mediaState.album, source].filter(Boolean).join(" · ")}</span>
-            ))}
+            {!lyrics && detail}
           </div>
-          <div className="music-player__aside">
-            {notice.player && <MediaNoticeButton open={notice.open} onClick={notice.toggle} />}
-            <MusicEqualizer playing={isPlaying} />
-            {/* A microphone, not a gear: the island's header already has the gear for Settings. */}
-            <button className="music-icon-button" type="button" aria-label={t.music.openSettings} onClick={onOpenSettings}>
-              <MicVocal size={16} strokeWidth={1.5} absoluteStrokeWidth />
-            </button>
-          </div>
+          <div className="music-player__aside">{aside}</div>
         </header>
       ) : (
         <MusicIdle onResume={onPlayPause} />
@@ -118,44 +186,11 @@ export function MusicPlayerPanel({
 
       {notice.open && notice.player && <MediaNotice player={notice.player} onClose={notice.close} />}
 
-      {lyrics && (
-        <div className="music-player__lyrics">
-          <LyricsView lines={lyrics} mediaState={mediaState} offsetMs={lyricsSettings.lyricsOffsetMs + songOffsetMs}
-            wordFillEnabled={lyricsSettings.lyricWordFill === true} onPosition={onLyricPosition} />
-          <LyricsOffsetControl offsetMs={songOffsetMs} onChange={setSongOffsetMs} />
-        </div>
-      )}
+      {!vinyl && lyrics && <div className="music-player__lyrics">{lyricsView("centered")}</div>}
 
       {commandError && <p className="music-player__error" role="alert">{t.music.controlFailed}</p>}
 
-      {/* A player that reports no length (NetEase Cloud Music) borrows the lyrics source's. */}
-      {hasTrack && <MusicProgress mediaState={mediaState} durationMs={mediaState.durationMs > 0 ? mediaState.durationMs : lyricsDurationMs} onSeek={onSeek} />}
-
-      {hasTrack && (
-        <div className="music-player__controls">
-          <button className="music-control-button" type="button" aria-label={t.music.previousTrack} disabled={prevDisabled} onClick={onPrevious}>
-            <SkipBack size={22} strokeWidth={1.5} fill="currentColor" />
-          </button>
-          <button
-            className="music-control-button music-control-button--primary"
-            type="button"
-            aria-label={isPlaying ? t.music.pause : t.music.play}
-            aria-busy={isTrackChanging}
-            onClick={onPlayPause}
-          >
-            {isTrackChanging ? (
-              <RefreshCcw className="music-control-button__track-change" size={22} strokeWidth={2} />
-            ) : isPlaying ? (
-              <Pause size={26} strokeWidth={1.5} fill="currentColor" />
-            ) : (
-              <Play size={26} strokeWidth={1.5} fill="currentColor" className="music-control-button__play-icon" />
-            )}
-          </button>
-          <button className="music-control-button" type="button" aria-label={t.music.nextTrack} disabled={nextDisabled} onClick={onNext}>
-            <SkipForward size={22} strokeWidth={1.5} fill="currentColor" />
-          </button>
-        </div>
-      )}
+      {hasTrack && footer}
     </section>
   );
 }

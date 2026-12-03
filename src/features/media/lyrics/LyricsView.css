@@ -16,15 +16,27 @@
   mask-image: linear-gradient(rgba(0, 0, 0, 0.35), #000 34%, #000 66%, rgba(0, 0, 0, 0.35));
 }
 
-/* Keep a row beyond each edge so the outgoing and incoming lines share the same motion. */
+/*
+ * Keep a row beyond each edge so outgoing and incoming lines share the same motion.
+ * All rows share one layout font-size and fixed height, using scale() for emphasis so
+ * line changes run purely on transform/opacity/color without per-frame reflow jitter.
+ */
 .lyrics-view__line {
+  --lyrics-scale: 0.7222;
   position: absolute;
-  top: 50%;
+  top: calc(50% - 0.675em);
   inset-inline: 60px;
-  transform: translateY(calc(var(--lyrics-slot) * var(--lyrics-step) - 50%));
-  transition: transform 320ms cubic-bezier(0.25, 0.75, 0.25, 1), font-size 260ms ease, color 260ms ease, opacity 260ms ease;
-  overflow: hidden;
+  width: calc(100% - 120px);
+  height: 1.35em;
+  font-size: calc(18px * var(--island-font-scale, 1));
   line-height: 1.35;
+  transform-origin: center center;
+  transform: translateY(calc(var(--lyrics-slot) * var(--lyrics-step))) scale(var(--lyrics-scale));
+  transition:
+    transform 340ms cubic-bezier(0.22, 0.8, 0.3, 1),
+    color 340ms cubic-bezier(0.22, 0.8, 0.3, 1),
+    opacity 340ms cubic-bezier(0.22, 0.8, 0.3, 1);
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -36,18 +48,64 @@
 
 .lyrics-view__line--side {
   color: var(--text-3);
-  font-size: calc(13px * var(--island-font-scale, 1));
 }
 
 .lyrics-view__line--translation {
   color: var(--text-2);
-  font-size: calc(13px * var(--island-font-scale, 1));
 }
 
 .lyrics-view__line--current {
+  --lyrics-scale: 1;
   color: var(--text-1);
-  font-size: calc(18px * var(--island-font-scale, 1));
   font-weight: 600;
+}
+
+/*
+ * The vinyl page's column: seven centred lines reaching down to the progress bar (as NetEase
+ * Cloud Music fills its column), the outermost fading out at both edges. Type as NetEase sets
+ * it (user, 2026-12-03: the page read cramped and heavy): about half a line of air between
+ * lines, and the line being sung marked by size and brightness, not bold — Microsoft YaHei has
+ * no semibold, so 600 drew the Chinese in full bold.
+ */
+.lyrics-view--list {
+  --lyrics-step: calc(22px * var(--island-font-scale, 1));
+  height: 100%;
+  min-height: calc(4 * var(--lyrics-step));
+  text-align: center;
+  -webkit-mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
+  mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
+}
+
+.lyrics-view--list .lyrics-view__line {
+  --lyrics-scale: 0.86;
+  inset-inline: 0;
+  width: 100%;
+  font-size: calc(14px * var(--island-font-scale, 1));
+}
+
+/* Every line but the sung one a step smaller and darker, so it alone stands out. */
+.lyrics-view--list .lyrics-view__line--side {
+  color: var(--text-3);
+}
+
+.lyrics-view--list .lyrics-view__line--far {
+  color: var(--text-placeholder);
+}
+
+.lyrics-view--list .lyrics-view__line--current {
+  --lyrics-scale: 1;
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+.lyrics-view__line--jump-in {
+  animation: lyrics-jump-in 180ms ease-out both;
+}
+
+@keyframes lyrics-jump-in {
+  from {
+    opacity: 0.35;
+  }
 }
 
 /* The mask changes opacity over the word's time while the glyphs keep their native color. */
@@ -65,6 +123,10 @@
 @media (prefers-reduced-motion: reduce) {
   .lyrics-view__line {
     transition: none;
+  }
+
+  .lyrics-view__line--jump-in {
+    animation: none;
   }
 
   /* The word still lights when it is sung, all at once instead of filling. */

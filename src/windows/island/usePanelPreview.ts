@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { LOCAL_PANEL_PREVIEW_EVENT, PANEL_PREVIEW_STORAGE_KEY } from "../settings/storage";
 import { parsePanelPreview, PREVIEW_IDLE_MS } from "../settings/panelPreview";
 import { listenIslandHover } from "./api";
-import { previewTarget, shouldRestorePreview, type PreviewSnapshot } from "./panelPreviewPlan";
+import { panelPreviewPage, previewTarget, shouldRestorePreview, type PreviewSnapshot } from "./panelPreviewPlan";
 import type { useIslandNavigation } from "./useIslandNavigation";
 
 type PreviewOptions = {
@@ -15,7 +15,7 @@ type PreviewOptions = {
 export function usePanelPreview(options: PreviewOptions) {
   const latest = useRef(options);
   latest.current = options;
-  const session = useRef<{ original: PreviewSnapshot; target: PreviewSnapshot } | null>(null);
+  const session = useRef<{ original: PreviewSnapshot; target: PreviewSnapshot; inline: boolean } | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const hovering = useRef(false);
   const finish = useCallback((restore: boolean) => {
@@ -25,11 +25,11 @@ export function usePanelPreview(options: PreviewOptions) {
     window.clearTimeout(timer.current);
     const { navigation, quiet, hasMessagePreview } = latest.current;
     const canRestore = restore && shouldRestorePreview(ended.target, navigation, {
-      hovering: hovering.current || Boolean(document.querySelector(".island:hover")),
+      hovering: !ended.inline && (hovering.current || Boolean(document.querySelector(".island:hover"))),
       interacted: false,
       blocked: quiet || hasMessagePreview,
     });
-    navigation.setPreviewMode(null);
+    navigation.setPreviewRequest(null);
     if (canRestore) navigation.applyPreviewState(ended.original);
   }, []);
 
@@ -39,18 +39,18 @@ export function usePanelPreview(options: PreviewOptions) {
 
   useEffect(() => {
     const takeOver = () => finish(false);
-    const showPreview = (stored: string | null) => {
+    const showPreview = (stored: string | null, inline = false) => {
       const request = parsePanelPreview(stored);
       const { navigation, quiet, hasMessagePreview } = latest.current;
-      if (!request || quiet || hasMessagePreview) return;
+      if (!request || quiet || hasMessagePreview || (inline && panelPreviewPage(request.mode))) return;
       // Preserve the first state across repeated changes and changes of preview mode.
       const original = session.current?.original ?? {
         mode: navigation.mode, page: navigation.page, isTucked: navigation.isTucked,
         retractsAfterPeek: navigation.retractsAfterPeek, peekRetractDelayMs: navigation.peekRetractDelayMs,
       };
-      const target = previewTarget(request, navigation);
-      session.current = { original, target };
-      navigation.setPreviewMode(request);
+      const target = previewTarget(request.mode, navigation);
+      session.current = { original, target, inline: inline && original.page === "settings" };
+      navigation.setPreviewRequest(request);
       navigation.applyPreviewState(target);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => finish(true), PREVIEW_IDLE_MS);
@@ -59,7 +59,7 @@ export function usePanelPreview(options: PreviewOptions) {
       if (event.key === PANEL_PREVIEW_STORAGE_KEY) showPreview(event.newValue);
     };
     const onLocal = (event: Event) => {
-      if (event instanceof CustomEvent && typeof event.detail === "string") showPreview(event.detail);
+      if (event instanceof CustomEvent && typeof event.detail === "string") showPreview(event.detail, true);
     };
     window.addEventListener("storage", onStorage);
     window.addEventListener(LOCAL_PANEL_PREVIEW_EVENT, onLocal);
@@ -79,7 +79,7 @@ export function usePanelPreview(options: PreviewOptions) {
     let unlisten: (() => void) | undefined;
     void listenIslandHover((inside) => {
       hovering.current = inside;
-      if (inside) finish(false);
+      if (inside && !session.current?.inline) finish(false);
     }).then((next) => {
       if (cancelled) next();
       else unlisten = next;

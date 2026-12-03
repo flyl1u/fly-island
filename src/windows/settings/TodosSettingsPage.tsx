@@ -11,17 +11,19 @@ import { TodoIconSettingsRows } from "../../features/todos/icons/TodoIconSetting
 import type { useSaveDirectorySetting } from "../../features/todos/useSaveDirectorySetting";
 import { useTranslation } from "../../i18n";
 import { ModuleSwitchSection } from "./ModuleSwitchSection";
-import { requestPanelPreview } from "./storage";
+import type { RequestPanelPreview } from "./panelPreview";
 
 /** Settings → Todos: the module switch, the list, the focus timer, the collapsed island, and where todos are saved. */
 export function TodosSettingsPage({
   settings,
   saveDirectory,
   onSettingsChange,
+  onPreview,
 }: {
   settings: IslandSettings;
   saveDirectory: ReturnType<typeof useSaveDirectorySetting>;
   onSettingsChange: (settings: IslandSettings | ((current: IslandSettings) => IslandSettings)) => void;
+  onPreview: RequestPanelPreview;
 }) {
   const t = useTranslation();
 
@@ -81,7 +83,7 @@ export function TodosSettingsPage({
         <TodoIconSettingsRows value={{ style: settings.todoIconStyle, svg: settings.customTodoIconSvg, svgs: settings.customTodoIconSvgs }}
           onChange={({ style, svg, svgs }) => {
             onSettingsChange((current) => ({ ...current, todoIconStyle: style, customTodoIconSvg: svg, customTodoIconSvgs: svgs }));
-            requestPanelPreview("todoIcon", { local: true });
+            onPreview("todoIcon");
           }} />
       </SettingsGroup>
       <SettingsGroup title={t.settings.todo.rotationTitle}>

@@ -14,8 +14,8 @@ import {
 import { TopEdgeShoulderRows } from "../../features/appearance/TopEdgeShoulderRows";
 import { TuckLookRows } from "../../features/appearance/TuckLookRows";
 import type { IslandSettings } from "../../features/appearance/types";
-import { requestPanelPreview } from "./storage";
 import { appearancePreviewMode } from "./appearancePreview";
+import type { PanelPreviewMode, RequestPanelPreview } from "./panelPreview";
 
 /**
  * Settings → Appearance (docs/design/settings.md, 2026-11-19): one kind of setting per group, so
@@ -26,20 +26,24 @@ import { appearancePreviewMode } from "./appearancePreview";
 export function AppearanceSettingsPage({
   settings,
   onSettingsChange,
+  onPreview,
+  standalone,
 }: {
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
+  onPreview: RequestPanelPreview;
+  standalone: boolean;
 }) {
   const t = useTranslation();
   const text = t.settings.appearance;
   const [expandedScalePreview, setExpandedScalePreview] = useState<number | null>(null);
   const [fontSizePreview, setFontSizePreview] = useState<number | null>(null);
-  const updateAppearance = (next: IslandSettings) => {
+  const updateAppearance = (next: IslandSettings, mode = appearancePreviewMode(settings, next), width?: number) => {
     onSettingsChange(next);
-    const mode = appearancePreviewMode(settings, next);
-    if (mode) requestPanelPreview(mode);
+    if (mode) onPreview(mode, width);
   };
-  const rows = { settings, onSettingsChange: updateAppearance };
+  const rows = { settings, onSettingsChange: (next: IslandSettings) => updateAppearance(next) };
+  const previewBound = (bound: "min" | "max"): PanelPreviewMode => bound === "min" ? "collapsedMin" : "collapsedMax";
   return (
     <>
       <IslandPreview settings={{
@@ -54,23 +58,27 @@ export function AppearanceSettingsPage({
       </SettingsGroup>
       <ColorSettingsSection {...rows} />
       <SettingsGroup title={text.textSizeTitle}>
-        <FontRows {...rows} onFontSizePreview={setFontSizePreview} />
+        <FontRows {...rows} live={standalone} onFontSizePreview={setFontSizePreview} />
       </SettingsGroup>
       <SettingsGroup title={text.sizeTitle} footer={text.collapsedDimensions.hint}>
         <CollapsedScaleRow {...rows} />
-        <ExpandedScaleRow {...rows} onExpandedScalePreview={setExpandedScalePreview} />
-        <CollapsedDimensionRows settings={settings} onChange={updateAppearance} />
+        <ExpandedScaleRow {...rows} live={standalone} onExpandedScalePreview={setExpandedScalePreview} />
+        <CollapsedDimensionRows settings={settings}
+          onChange={(next, bound) => bound
+            ? updateAppearance(next, previewBound(bound), bound === "min" ? next.collapsedAutoWidthMin : next.collapsedAutoWidthMax)
+            : updateAppearance(next)}
+          onBoundPreview={standalone ? (bound, width) => onPreview(previewBound(bound), width) : undefined} />
       </SettingsGroup>
       <SettingsGroup title={text.cornersTitle}>
-        <IslandCornerRows settings={settings} onChange={updateAppearance} />
-        {settings.islandShape !== "capsule" && <TopEdgeShoulderRows settings={settings} onChange={updateAppearance} />}
+        <IslandCornerRows settings={settings} onChange={rows.onSettingsChange} />
+        {settings.islandShape !== "capsule" && <TopEdgeShoulderRows settings={settings} onChange={rows.onSettingsChange} />}
       </SettingsGroup>
       <CollapsedLayoutEditor {...rows}>
         <PageButtonsRow {...rows} />
       </CollapsedLayoutEditor>
       <CollapsedIslandSection {...rows} />
       <SettingsGroup title={t.settings.expand.tuckTitle}>
-        <TuckLookRows {...rows} onPreviewTuck={() => requestPanelPreview("tucked")} />
+        <TuckLookRows settings={settings} onSettingsChange={(next) => updateAppearance(next, "tucked")} live={standalone} />
       </SettingsGroup>
       <AppearancePresetSection {...rows} />
     </>

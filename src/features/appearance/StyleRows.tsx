@@ -94,8 +94,9 @@ export function MaterialRows({ settings, onSettingsChange }: RowsProps) {
 }
 
 /** The island's font and its size. */
-export function FontRows({ settings, onSettingsChange, onFontSizePreview }: RowsProps & {
+export function FontRows({ settings, onSettingsChange, onFontSizePreview, live = false }: RowsProps & {
   onFontSizePreview?: (value: number | null) => void;
+  live?: boolean;
 }) {
   const t = useTranslation();
   const text = t.settings.appearance;
@@ -111,7 +112,7 @@ export function FontRows({ settings, onSettingsChange, onFontSizePreview }: Rows
         format={percent}
         defaultValue={ISLAND_FONT_PERCENT.default}
         resetLabel={t.settings.layout.resetToDefault}
-        commitOnRelease
+        commitOnRelease={!live}
         onPreviewChange={onFontSizePreview}
         onChange={(islandFontPercent) => onSettingsChange({ ...settings, islandFontPercent })}
       />
@@ -178,8 +179,9 @@ export function CollapsedScaleRow({ settings, onSettingsChange }: RowsProps) {
 }
 
 /** Appearance → Size: the open island's overall size. */
-export function ExpandedScaleRow({ settings, onSettingsChange, onExpandedScalePreview }: RowsProps & {
+export function ExpandedScaleRow({ settings, onSettingsChange, onExpandedScalePreview, live = false }: RowsProps & {
   onExpandedScalePreview?: (value: number | null) => void;
+  live?: boolean;
 }) {
   const t = useTranslation();
   // Applied when the thumb is let go: the island (which may hold this very slider) resizes
@@ -194,7 +196,7 @@ export function ExpandedScaleRow({ settings, onSettingsChange, onExpandedScalePr
       format={times}
       defaultValue={DEFAULT_SETTINGS.expandedScale}
       resetLabel={t.settings.layout.resetToDefault}
-      commitOnRelease
+      commitOnRelease={!live}
       onPreviewChange={onExpandedScalePreview}
       onChange={(expandedScale) => onSettingsChange({ ...settings, expandedScale })}
     />

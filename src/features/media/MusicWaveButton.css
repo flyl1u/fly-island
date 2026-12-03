@@ -1,4 +1,5 @@
 .music-wave-button {
+  position: relative;
   width: 28px;
   height: 26px;
   display: inline-flex;
@@ -19,7 +20,7 @@
     opacity 140ms ease;
 }
 
-.music-wave-button span {
+.music-wave-button__bar {
   width: 3px;
   height: 13px;
   flex: 0 0 auto;
@@ -31,6 +32,27 @@
   transition:
     opacity 100ms linear,
     transform 100ms linear;
+}
+
+.music-wave-button--volume .music-wave-button__bar {
+  opacity: 0;
+}
+
+/* Absolutely positioned so the wheel-volume readout never shifts the collapsed island layout. */
+.music-wave-button__volume {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-1);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .music-wave-button:hover {

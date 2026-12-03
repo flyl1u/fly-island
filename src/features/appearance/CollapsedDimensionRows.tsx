@@ -1,4 +1,5 @@
 import { SettingsNumberRow } from "../../components/settings/SettingsNumberRow";
+import { SettingsSliderRow } from "../../components/settings/SettingsSliderRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
 import { COLLAPSED_HEIGHT, COLLAPSED_PADDING, COLLAPSED_WIDTH } from "./settingsLimits";
@@ -6,12 +7,17 @@ import type { IslandSettings } from "./types";
 
 type Props = {
   settings: IslandSettings;
-  onChange: (settings: IslandSettings) => void;
+  onChange: (settings: IslandSettings, bound?: "min" | "max") => void;
+  onBoundPreview?: (bound: "min" | "max", width: number) => void;
 };
 
 /** The collapsed island's width (automatic, or a set width), height and the space at its sides. */
-export function CollapsedDimensionRows({ settings, onChange }: Props) {
+export function CollapsedDimensionRows({ settings, onChange, onBoundPreview }: Props) {
   const text = useTranslation().settings.appearance.collapsedDimensions;
+  const boundSlider = {
+    indent: true, editable: true, unit: text.unit, min: COLLAPSED_WIDTH.min, max: COLLAPSED_WIDTH.max,
+    step: 1, format: (value: number) => String(value), commitOnRelease: !onBoundPreview,
+  };
   return (
     <>
       <SettingsToggleRow
@@ -21,14 +27,14 @@ export function CollapsedDimensionRows({ settings, onChange }: Props) {
       />
       {settings.collapsedAutoWidth && (
         <>
-          <SettingsNumberRow indent title={text.autoMin} unit={text.unit} value={settings.collapsedAutoWidthMin}
-            min={COLLAPSED_WIDTH.min} max={COLLAPSED_WIDTH.max}
+          <SettingsSliderRow {...boundSlider} title={text.autoMin} value={settings.collapsedAutoWidthMin}
+            onValuePreview={onBoundPreview && ((width) => onBoundPreview("min", width))}
             onChange={(collapsedAutoWidthMin) => onChange({ ...settings, collapsedAutoWidthMin,
-              collapsedAutoWidthMax: Math.max(settings.collapsedAutoWidthMax, collapsedAutoWidthMin) })} />
-          <SettingsNumberRow indent title={text.autoMax} unit={text.unit} value={settings.collapsedAutoWidthMax}
-            min={COLLAPSED_WIDTH.min} max={COLLAPSED_WIDTH.max}
+              collapsedAutoWidthMax: Math.max(settings.collapsedAutoWidthMax, collapsedAutoWidthMin) }, "min")} />
+          <SettingsSliderRow {...boundSlider} title={text.autoMax} value={settings.collapsedAutoWidthMax}
+            onValuePreview={onBoundPreview && ((width) => onBoundPreview("max", width))}
             onChange={(collapsedAutoWidthMax) => onChange({ ...settings, collapsedAutoWidthMax,
-              collapsedAutoWidthMin: Math.min(settings.collapsedAutoWidthMin, collapsedAutoWidthMax) })} />
+              collapsedAutoWidthMin: Math.min(settings.collapsedAutoWidthMin, collapsedAutoWidthMax) }, "max")} />
         </>
       )}
       {!settings.collapsedAutoWidth && (

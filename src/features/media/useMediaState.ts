@@ -7,6 +7,7 @@ import { playbackPosition } from "./lyrics/lrc";
 import { advanceClock, clockPosition, hasTimeline, setClockPosition, NO_CLOCK, type TrackClock } from "./trackClock";
 import { useAudioLevel } from "./useAudioLevel";
 import { pickMediaSource } from "./pickMediaSource";
+import { useMediaControls, type VolumeIntent } from "./useMediaControls";
 import { useMusicSourcePriority } from "./useMusicSourcePriority";
 import { useMusicShortcutRegistration } from "./useMusicShortcuts";
 
@@ -39,6 +40,9 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
     status: MediaPlaybackStatus;
     expiresAt: number;
   } | null>(null);
+  const mediaStateRef = useRef(mediaState);
+  mediaStateRef.current = mediaState;
+  const volumeIntent = useRef<VolumeIntent | null>(null);
   const { musicSourcePriority, archivedMusicSources, reorderMusicSource, removeMusicSource } =
     useMusicSourcePriority(mediaState.sessions);
   const showWaveform = !waveformPlayingOnly || hasPlayingMediaSession(mediaState.sessions, archivedMusicSources);
@@ -99,6 +103,10 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
         // Off screen, the peak stays as it was: a new one each poll re-rendered the open island.
         const audioPeak = !audioActive ? 0 : showsLevelRef.current ? nextPeak : currentState.audioPeak;
 
+        const pendingVolume = volumeIntent.current;
+        const volume = pendingVolume && now < pendingVolume.expiresAt ? pendingVolume.volume : nextMediaState.volume;
+        if (pendingVolume && now >= pendingVolume.expiresAt) volumeIntent.current = null;
+
         const reading: MediaState = {
           ...nextMediaState,
           ...timeline,
@@ -106,6 +114,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
           audioActive,
           audioPeak,
           playbackStatus,
+          volume,
         };
         // Until the player catches up with a seek or a play / pause from here, its readings are behind.
         const behind = intentActive || isSeeking.current || generation !== seekGeneration.current;
@@ -163,6 +172,14 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
       ...current, positionMs: clockPosition(clock, now), updatedAt: now,
     });
   }, []);
+
+  const { setVolume, setPlayMode } = useMediaControls(
+    mediaStateRef,
+    mediaTargetRef,
+    volumeIntent,
+    setMediaState,
+    setMediaCommandError,
+  );
 
   const runMediaCommand = useCallback(
     async (command: MediaCommand) => {
@@ -327,6 +344,8 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
     runMediaCommand,
     seekTo,
     calibrate,
+    setVolume,
+    setPlayMode,
     reorderMusicSource,
     removeMusicSource,
   };

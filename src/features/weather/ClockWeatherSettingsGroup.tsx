@@ -15,7 +15,7 @@ import { useCenteredClock } from "../centered-clock";
 import type { WeatherLocation } from "./model";
 import "./ClockWeatherSettingsGroup.css";
 
-export function ClockWeatherSettingsGroup() {
+export function ClockWeatherSettingsGroup({ onPreview }: { onPreview: () => void }) {
   const { installed, settings } = useClockWeather();
   const centeredClock = useCenteredClock();
   const t = useTranslation().settings.plugins.clockWeather;
@@ -92,10 +92,10 @@ export function ClockWeatherSettingsGroup() {
   const centeredClockActive = centeredClock.installed && (centeredClock.settings.showTime || centeredClock.settings.showDate);
   return <SettingsGroup title={title} footer={centeredClockActive && settings.showClock ? t.clockReplaced : t.privacy}>
     {!centeredClockActive && <SettingsToggleRow title={t.showClock} checked={settings.showClock}
-      onChange={(showClock) => { setClockWeatherSettings({ showClock }); }} />
+      onChange={(showClock) => { if (setClockWeatherSettings({ showClock })) onPreview(); }} />
     }
     <SettingsToggleRow title={t.showWeather} checked={settings.showWeather}
-      onChange={(showWeather) => { setClockWeatherSettings({ showWeather }); }} />
+      onChange={(showWeather) => { if (setClockWeatherSettings({ showWeather })) onPreview(); }} />
     <SettingsRow title={t.city} description={<span className="clock-weather-settings__current">
       {settings.location ? t.currentCity(settings.location.name) : t.noCity}
     </span>}

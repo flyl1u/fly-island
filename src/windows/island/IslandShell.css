@@ -89,7 +89,7 @@
   transition-timing-function: var(--island-width-ease), var(--island-motion), var(--island-motion);
 }
 
-[data-lyrics-preview] .island.island--collapsed.island--width-motion {
+[data-live-width] .island.island--collapsed.island--width-motion {
   --island-width-duration: 0ms;
 }
 

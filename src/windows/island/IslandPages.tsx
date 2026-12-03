@@ -106,7 +106,16 @@ export function IslandPages({
   isShelfDropping,
   notebookProps,
 }: IslandPagesProps): ReactNode {
-  const { mediaState, isMediaTrackChanging, mediaCommandError, runMediaCommand, seekTo, calibrate } = media;
+  const {
+    mediaState,
+    isMediaTrackChanging,
+    mediaCommandError,
+    runMediaCommand,
+    seekTo,
+    calibrate,
+    setVolume,
+    setPlayMode,
+  } = media;
   const {
     clipboardHistory,
     copyClipboardHistoryItem,
@@ -147,7 +156,10 @@ export function IslandPages({
           onPrevious={() => void runMediaCommand("media_previous")}
           onSeek={(positionMs) => void seekTo(positionMs)}
           onCalibrate={calibrate}
+          onSetVolume={setVolume}
+          onSetPlayMode={(playMode) => void setPlayMode(playMode)}
           lyricsSettings={settings}
+          pageStyle={settings.musicPageStyle}
         />
       )}
       {page === "clipboard" && (

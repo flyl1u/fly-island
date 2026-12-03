@@ -13,6 +13,8 @@ export type Material = "classic" | "liquidGlass" | "frostedGlass";
 export type ColorScheme = "dark" | "light" | "system";
 export type IslandFont = "system" | "pixel" | "local";
 export type PageButtonStyle = "capsule" | "icon" | "iconLabel";
+/** Expanded music page layout: the default compact cover view, or a spinning vinyl record. */
+export type MusicPageStyle = "classic" | "vinyl";
 /** Shape of the island's corners: CSS `corner-shape: squircle`, or a circular arc. */
 export type IslandCornerShape = "squircle" | "round";
 /** Notch: flush with the top edge (the original look). Capsule: a floating pill below it (islandShape.ts). */
@@ -232,6 +234,7 @@ export type IslandSettings = BatteryPreferences & {
   todoEnabled: boolean;
   musicEnabled: boolean;
   musicWaveformPlayingOnly: boolean;
+  musicPageStyle: MusicPageStyle;
   agentStatusEnabled: boolean;
   shelfEnabled: boolean;
   /** Off hides the island's translate button and releases the global translation shortcut. */

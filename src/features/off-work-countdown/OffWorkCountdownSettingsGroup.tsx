@@ -21,7 +21,7 @@ function dates(value: string): string[] {
 }
 
 /** The settings page for the built-in off-work countdown plugin. */
-export function OffWorkCountdownSettingsGroup() {
+export function OffWorkCountdownSettingsGroup({ onPreview }: { onPreview: (mode: "collapsed" | "offWorkCountdownPanel") => void }) {
   const t = useTranslation().offWorkCountdown.settings;
   const { settings } = useWorkCountdown();
   const modeOptions = [
@@ -59,7 +59,7 @@ export function OffWorkCountdownSettingsGroup() {
     <>
       <SettingsGroup title={t.title}>
         <SettingsToggleRow title={t.showCountdown} checked={settings.showCountdown}
-          onChange={(showCountdown) => { setWorkCountdownSettings({ showCountdown }); }} />
+          onChange={(showCountdown) => { setWorkCountdownSettings({ showCountdown }); onPreview("collapsed"); }} />
         <SettingsRow title={t.workStart} control={
           <SettingsInput type="time" aria-label={t.workStart} value={settings.workStart}
             onChange={(event) => { setWorkCountdownSettings({ workStart: event.target.value }); }} />
@@ -108,7 +108,7 @@ export function OffWorkCountdownSettingsGroup() {
               min={11.5} max={22} step={0.5}
               format={(value) => `${value}px`}
               defaultValue={11.5} resetLabel={t.fontSizeReset} indent
-              onChange={(earnedFontSize) => { setWorkCountdownSettings({ earnedFontSize }); }} />
+              onChange={(earnedFontSize) => { setWorkCountdownSettings({ earnedFontSize }); onPreview("offWorkCountdownPanel"); }} />
           </>
         )}
       </SettingsGroup>

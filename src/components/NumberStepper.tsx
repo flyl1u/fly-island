@@ -17,10 +17,11 @@ type NumberStepperProps = {
   disabled?: boolean;
   formatValue?: (value: number) => string;
   onChange: (value: number) => void;
+  onValuePreview?: (value: number) => void;
 };
 
 export function NumberStepper({ id, ariaLabel, ariaLabelledBy, value, min, max, step = 1,
-  variant = "settings", autoFocus, disabled = false, formatValue, onChange }: NumberStepperProps) {
+  variant = "settings", autoFocus, disabled = false, formatValue, onChange, onValuePreview }: NumberStepperProps) {
   const t = useTranslation();
   const precision = String(step).split(".")[1]?.length ?? 0;
   const [draft, setDraft] = useState<string | null>(null);
@@ -53,6 +54,7 @@ export function NumberStepper({ id, ariaLabel, ariaLabelledBy, value, min, max, 
     latest.current = { ...state, value: next, draft: null };
     setDraft(null);
     if (next !== state.value) state.onChange(next);
+    else if (state.draft !== null) onValuePreview?.(state.value);
   };
   const start = (event: PointerEvent<HTMLButtonElement>, direction: number) => {
     if (event.button !== 0) return;
@@ -93,11 +95,16 @@ export function NumberStepper({ id, ariaLabel, ariaLabelledBy, value, min, max, 
         autoFocus={autoFocus} disabled={disabled} value={draft ?? (formatValue?.(value) ?? String(value))}
         onChange={(event) => {
           const pattern = precision ? /^\d*(?:\.\d*)?$/ : /^\d*$/;
-          if (pattern.test(event.currentTarget.value)) setDraft(event.currentTarget.value);
+          const entry = event.currentTarget.value;
+          if (!pattern.test(entry)) return;
+          setDraft(entry);
+          onValuePreview?.(parseStepperInput(entry, value, min, max, precision));
         }}
         onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setDraft(null); }
+          if (event.key === "Escape") {
+            event.preventDefault(); event.stopPropagation(); setDraft(null); onValuePreview?.(value);
+          }
           else if (event.key === "Enter") { event.preventDefault(); commit(); }
           else if (["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(event.key)) {
             event.preventDefault();

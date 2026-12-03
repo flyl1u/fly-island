@@ -11,17 +11,14 @@ import type { IslandSettings, TuckStyle } from "./types";
  * how the island looks, not when it tucks. Clicking "tuck to the top" tucks it too, so it is
  * offered with auto-tuck off. Each change shows the island tucked.
  */
-export function TuckLookRows({ settings, onSettingsChange, onPreviewTuck }: {
+export function TuckLookRows({ settings, onSettingsChange, live = false }: {
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
-  onPreviewTuck: () => void;
+  live?: boolean;
 }) {
   const t = useTranslation();
   const expand = t.settings.expand;
-  const update = (patch: Partial<IslandSettings>) => {
-    onSettingsChange({ ...settings, ...patch });
-    onPreviewTuck();
-  };
+  const update = (patch: Partial<IslandSettings>) => onSettingsChange({ ...settings, ...patch });
   const tuckStyles: { value: TuckStyle; label: string }[] = (["edge", "line", "hidden"] as const).map((value) => ({
     value,
     label: expand.tuckStyles[value],
@@ -43,7 +40,7 @@ export function TuckLookRows({ settings, onSettingsChange, onPreviewTuck }: {
         <SettingsSliderRow indent title={expand.tuckEdgeHeight} value={settings.tuckEdgeHeight}
           min={TUCK_EDGE_HEIGHT.min} max={TUCK_EDGE_HEIGHT.max} step={1}
           defaultValue={TUCK_EDGE_HEIGHT.default} resetLabel={t.settings.layout.resetToDefault}
-          format={(value) => `${value}px`} commitOnRelease
+          format={(value) => `${value}px`} commitOnRelease={!live}
           onChange={(tuckEdgeHeight) => update({ tuckEdgeHeight })} />
       )}
     </>
