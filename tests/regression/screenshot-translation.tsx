@@ -1,105 +1,190 @@
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
-import { act, StrictMode } from "react";
+import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import { I18nProvider } from "../../src/i18n";
-import { ScreenshotTranslationWindow } from "../../src/windows/screenshot-translation/ScreenshotTranslationWindow";
+import { I18nProvider, TRANSLATIONS } from "../../src/i18n";
+import { ScreenshotWindow } from "../../src/windows/screenshot/ScreenshotWindow";
+import { armScreenshot, takeFrame } from "./screenshotArm";
+
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+Object.defineProperty(window, "devicePixelRatio", { value: 1, configurable: true });
 const query = new URLSearchParams(location.search);
-localStorage.setItem("fly-island-locale", query.get("lang") === "en" ? "en" : "zh-CN");
+const lang = query.get("lang") === "en" ? "en" : "zh-CN";
+localStorage.setItem("fly-island-locale", lang);
 localStorage.setItem("fly-island-settings", JSON.stringify({ colorScheme: query.get("theme") ?? "dark" }));
-localStorage.setItem("fly-island-translation-settings", JSON.stringify({ provider: "custom", direction: "en-zh", customBaseUrl: "http://localhost:1234/v1", models: { custom: "local-model" } }));
-mockWindows("pinned-image-test");
-const fixture = document.createElement("canvas"); fixture.width = 480; fixture.height = 240;
-const paint = fixture.getContext("2d")!;
-paint.fillStyle = "#fff"; paint.fillRect(0, 0, 480, 240);
-paint.fillStyle = "#222"; paint.font = "24px sans-serif";
-paint.fillText("Hello", 60, 50); paint.fillText("error", 60, 90);
-const originalSrc = fixture.toDataURL();
-(Reflect.get(window, "__TAURI_INTERNALS__") as { convertFileSrc: (path: string) => string }).convertFileSrc = () => originalSrc;
-const calls: Record<string, unknown>[] = [];
-const translated = "你好。这是按原文、译文顺序显示的自然段落，不会盖住图片或下一段文字。\n" +
-  "A long translated sentence should wrap naturally and stay fully readable. ".repeat(4) + "LongUnbrokenWord".repeat(12);
-let copied = "";
+localStorage.setItem(
+  "fly-island-translation-settings",
+  JSON.stringify({ provider: "custom", direction: "en-zh", customBaseUrl: "http://localhost:1234/v1", models: { custom: "local-model" } }),
+);
+const t = TRANSLATIONS[lang].screenshot;
+mockWindows("screenshot");
+
+let ocrCalls = 0;
+let pinWindowCalls = 0;
+let dismissed = 0;
+let exportedPng = "";
+let ocrResponse: [string, number, number, number, number][] = [
+  ["Hello", 20, 24, 60, 22],
+  ["world", 84, 24, 60, 22],
+  ["Status", 20, 62, 100, 22],
+];
+let pendingResolvers: Array<(value: string) => void> = [];
+let holdTranslations = false;
+const translateCalls: Record<string, unknown>[] = [];
+
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
   switch (command) {
-    case "screenshot_pinned_src": return "C:/test/shot.png";
-    case "screenshot_pin_ocr_lines": return [["Hello", 60, 30, 150, 25], ["error", 60, 70, 150, 25]];
+    case "screenshot_frame": return takeFrame(payload);
+    case "screenshot_fonts": return ["Segoe UI"];
+    case "screenshot_pin_image": pinWindowCalls++; return "pinned-image-unexpected";
+    case "screenshot_dismiss": dismissed++; return null;
+    case "screenshot_ocr_lines": ocrCalls++; return ocrResponse;
+    case "screenshot_copy_png": exportedPng = String(args.pngBase64); return Promise.reject("keep open");
     case "translate_text":
-      calls.push(args);
-      if (args.text === "error") return Promise.reject("provider rate limit");
-      return translated;
-    case "screenshot_copy_text": copied = String(args.text); return null;
+      translateCalls.push(args);
+      if (holdTranslations) {
+        return new Promise<string>((resolve) => { pendingResolvers.push(resolve); });
+      }
+      return args.text === "Hello world" ? "你好世界" : "状态正常";
     default: return null;
   }
 }, { shouldMockEvents: true });
+
+HTMLElement.prototype.setPointerCapture = () => {};
 const messages: string[] = [];
-const check = (ok: unknown, label: string) => messages.push((ok ? "PASS " : "FAIL ") + label);
-const settle = async () => {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
+const check = (ok: unknown, label: string) => messages.push(`${ok ? "PASS" : "FAIL"} ${label}`);
+const settle = async (ms = 40) => {
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
   await act(async () => { await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))); });
 };
+
 const root = createRoot(document.getElementById("root")!);
-await act(async () => root.render(<StrictMode><I18nProvider><ScreenshotTranslationWindow /></I18nProvider></StrictMode>));
-await settle();
-check(calls.length === 2, "StrictMode sends one translation per OCR line");
-check(calls.every((call) => call.provider === "custom" && call.baseUrl === "http://localhost:1234/v1" && call.model === "local-model" && call.direction === "en-zh"), "uses Fly Island service/model/direction");
-check(document.body.textContent?.includes("provider rate limit"), "partial errors remain visible");
-const clearImage = () => document.querySelector<HTMLImageElement>(".shot-translation-picture img")?.src === originalSrc && !document.querySelector(".shot-translation-image-line");
-check(clearImage() && document.querySelectorAll(".shot-translation-image-tools button").length === 1, "image remains the untouched original without translated overlays");
-const flowing = () => {
-  const articles = [...document.querySelectorAll<HTMLElement>(".shot-translation-pairs article")];
-  return articles.length === 2 && articles.every((article, index) => {
-    const source = article.querySelector("textarea")!, output = article.querySelector("p")!;
-    const sr = source.getBoundingClientRect(), tr = output.getBoundingClientRect(), ar = article.getBoundingClientRect();
-    return source.scrollHeight <= source.clientHeight + 1 && source.scrollWidth <= source.clientWidth + 1 &&
-      output.scrollWidth <= output.clientWidth + 1 && getComputedStyle(output).fontSize === "16px" &&
-      sr.bottom <= tr.top + 0.5 && tr.bottom <= ar.bottom + 0.5 && (!index || ar.top >= articles[index - 1].getBoundingClientRect().bottom - 0.5);
-  });
+await act(async () => root.render(<I18nProvider><ScreenshotWindow /></I18nProvider>));
+
+const paintFrame = (rgba: Uint8Array, width: number, height: number) => {
+  // Light gray paper (240, 240, 240) with dark strokes inside the selection text area
+  for (let i = 0; i < width * height; i++) {
+    rgba[i * 4] = 240; rgba[i * 4 + 1] = 240; rgba[i * 4 + 2] = 240; rgba[i * 4 + 3] = 255;
+  }
+  for (let y = 50; y < Math.min(height, 140); y += 2) {
+    for (let x = 40; x < Math.min(width, 220); x += 2) {
+      const idx = (y * width + x) * 4;
+      rgba[idx] = 20; rgba[idx + 1] = 20; rgba[idx + 2] = 20;
+    }
+  }
 };
-check(flowing(), "normal-size bilingual pairs wrap long paragraphs and tokens without covering later rows");
-const buttons = [...document.querySelectorAll<HTMLButtonElement>(".shot-translation-controls button")];
-await act(async () => buttons[1].click());
-check(copied === translated, "copies only successful translations as plain text");
-await act(async () => buttons[2].click());
-check(copied === "Hello\n" + translated + "\n\nerror", "bilingual copy keeps original and translation together with natural newlines");
-const view = document.querySelector<HTMLSelectElement>(".shot-translation-controls > select")!;
-const switchView = async (value: string) => { await act(async () => { view.value = value; view.dispatchEvent(new Event("change", { bubbles: true })); }); await settle(); };
-await switchView("text");
-check(!document.querySelector(".shot-translation-image-panel") && flowing(), "bilingual-only mode expands and reflows ordinary text");
-await switchView("image");
-check(!document.querySelector(".shot-translation-text") && clearImage(), "image-only mode shows just the original");
-await switchView("both");
-const field = document.querySelector<HTMLTextAreaElement>(".shot-translation-pairs textarea")!;
-const longSource = "This edited source sentence should grow with its wrapped content. 中文原文也要完整显示。 ".repeat(8);
+
 await act(async () => {
-  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, longSource);
-  field.dispatchEvent(new Event("input", { bubbles: true }));
+  await armScreenshot({ width: innerWidth, height: innerHeight, scale: 1, paint: paintFrame });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+});
+
+const overlay = document.querySelector<HTMLElement>(".screenshot-overlay")!;
+const selW = Math.min(300, Math.max(180, innerWidth - 60));
+const selH = Math.min(160, Math.max(110, innerHeight - 80));
+const dragSelect = async (x0: number, y0: number, x1: number, y1: number) => {
+  await act(async () => overlay.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: x0, clientY: y0, pointerId: 1 })));
+  await act(async () => overlay.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: x1, clientY: y1, pointerId: 1 })));
+  await act(async () => overlay.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: x1, clientY: y1, pointerId: 1 })));
+};
+await dragSelect(20, 20, 20 + selW, 20 + selH);
+
+const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.getAttribute("aria-label") === label)!;
+const canvasHasPixels = (canvas: HTMLCanvasElement | null) => {
+  if (!canvas || canvas.width === 0 || canvas.height === 0) return false;
+  const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 0) return true;
+  return false;
+};
+
+// 1. Start inline translation while holding response to verify green active + spinner
+holdTranslations = true;
+await act(async () => { button(t.translate).click(); });
+await settle(20);
+const translateBtn = button(t.translate);
+check(translateBtn.classList.contains("screenshot-tool-active") && !!translateBtn.querySelector(".screenshot-tool-spinner"),
+  "clicking translate activates green state and shows loading spinner");
+check(pinWindowCalls === 0 && dismissed === 0, "inline translation stays inside overlay without opening any window");
+
+// Resolve held translation requests
+holdTranslations = false;
+await act(async () => {
+  pendingResolvers.splice(0).forEach((resolve, idx) => resolve(idx === 0 ? "你好世界" : "状态正常"));
 });
 await settle();
-check(field.clientHeight > 60 && flowing(), "editing long source text grows the row and keeps the next pair below it");
-const [sourceLanguage, targetLanguage] = document.querySelectorAll<HTMLSelectElement>(".translation-language-selects select");
-await act(async () => {
-  sourceLanguage.value = "fr";
-  sourceLanguage.dispatchEvent(new Event("change", { bubbles: true }));
-});
-await act(async () => {
-  targetLanguage.value = "ja";
-  targetLanguage.dispatchEvent(new Event("change", { bubbles: true }));
-});
-await act(async () => buttons[0].click());
+
+const translationCanvas = document.querySelector<HTMLCanvasElement>(".screenshot-translation-canvas")!;
+check(ocrCalls === 1 && translateCalls.length === 2, "runs OCR once and translates each natural line");
+check(translateCalls[0].text === "Hello world" && translateCalls.every((c) => c.provider === "custom" && c.baseUrl === "http://localhost:1234/v1" && c.model === "local-model" && c.direction === "en-zh"),
+  "reuses Fly Island translation service, model and direction");
+check(translateBtn.classList.contains("screenshot-tool-active") && !translateBtn.querySelector(".screenshot-tool-spinner"),
+  "finished translation stays active without spinner");
+check(canvasHasPixels(translationCanvas), "translated overlay canvas paints translated lines in place");
+
+// 2. Export while translated includes translation layer
+await act(async () => { button(t.complete).click(); });
+const translatedExport = exportedPng;
+
+// 3. Clicking translate again switches back to original without re-requesting
+await act(async () => { button(t.translate).click(); });
+await settle(20);
+check(!button(t.translate).classList.contains("screenshot-tool-active") && !canvasHasPixels(translationCanvas),
+  "clicking translate again restores original image");
+await act(async () => { button(t.complete).click(); });
+const originalExport = exportedPng;
+check(translatedExport.length > 0 && originalExport.length > 0 && translatedExport !== originalExport,
+  "export in translated mode composites the translated layer");
+
+// 4. Clicking translate a third time uses cached translation without new requests
+await act(async () => { button(t.translate).click(); });
+await settle(20);
+check(ocrCalls === 1 && translateCalls.length === 2 && canvasHasPixels(translationCanvas),
+  "re-enabling translation uses cached result without new OCR or translation calls");
+
+// 5. Resizing selection discards cached translation and exits translated mode
+const seHandle = document.querySelector<HTMLElement>(".screenshot-handle-se")!;
+await act(async () => seHandle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 20 + selW, clientY: 20 + selH, pointerId: 1 })));
+await act(async () => overlay.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 20 + selW - 20, clientY: 20 + selH - 10, pointerId: 1 })));
+await act(async () => overlay.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 20 + selW - 20, clientY: 20 + selH - 10, pointerId: 1 })));
+await settle(20);
+check(!button(t.translate).classList.contains("screenshot-tool-active") && !canvasHasPixels(document.querySelector<HTMLCanvasElement>(".screenshot-translation-canvas")),
+  "resizing selection discards translation and exits translated mode");
+
+// 6. Chinese text with Chinese target setting flips direction to auto/en
+ocrResponse = [["微 信 电 脑 端", 20, 24, 140, 22]];
+await act(async () => { button(t.translate).click(); });
 await settle();
-check(calls.length === 4 && calls[2].text === longSource && calls.slice(2).every((call) => call.direction === "fr/ja") && flowing(),
-  "retranslation uses the newly selected languages and edited natural lines");
-const picture = document.querySelector<HTMLElement>(".shot-translation-picture")!, before = picture.style.width;
-let cancelled = false;
-await act(async () => { cancelled = !document.querySelector(".shot-translation-image-scroll")!.dispatchEvent(new WheelEvent("wheel", { ctrlKey: true, deltaY: -100, bubbles: true, cancelable: true })); });
-check(cancelled && picture.style.width !== before && flowing() && clearImage(), "image zoom does not change reading size or restore image overlays");
-const controls = [...document.querySelectorAll<HTMLElement>(".shot-translation-title button, .shot-translation-controls button, .shot-translation-controls select, .shot-translation-image-tools button")];
-check(controls.every((node) => { const rect = node.getBoundingClientRect(); return rect.x >= 0 && rect.y >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight; }), "all controls remain reachable at this viewport and DPI");
-check(document.documentElement.dataset.theme === (query.get("theme") ?? "dark"), "follows island theme");
+check(translateCalls[2]?.text === "微信电脑端" && translateCalls[2]?.direction === "auto/en",
+  "Chinese source with Chinese target flips direction to English and cleans CJK spaces");
+
+// 7. Empty OCR shows dark toast and exits translation mode
+await act(async () => { button(t.translate).click(); });
+ocrResponse = [];
+await act(async () => seHandle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 20 + selW - 20, clientY: 20 + selH - 10, pointerId: 1 })));
+await act(async () => overlay.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 20 + selW - 10, clientY: 20 + selH - 10, pointerId: 1 })));
+await act(async () => overlay.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 20 + selW - 10, clientY: 20 + selH - 10, pointerId: 1 })));
+await act(async () => { button(t.translate).click(); });
+await settle();
+const failureToast = document.querySelector<HTMLElement>(".screenshot-failure");
+check(!!failureToast && failureToast.textContent === t.nothingFound && !button(t.translate).classList.contains("screenshot-tool-active"),
+  "empty OCR displays dark toast and exits translation mode");
+
+// 8. Closing screenshot cancels in-flight translation and ignores late responses
+ocrResponse = [["First", 20, 24, 60, 22], ["Second", 20, 54, 60, 22], ["Third", 20, 84, 60, 22]];
+holdTranslations = true;
+const beforeCancelCalls = translateCalls.length;
+await act(async () => { button(t.translate).click(); });
+await settle(20);
+await act(async () => { button(t.cancel).click(); });
+await settle(20);
+const dispatchedBeforeClose = translateCalls.length - beforeCancelCalls;
+await act(async () => { pendingResolvers.splice(0).forEach((resolve) => resolve("late")); });
+await settle(20);
+check(dismissed === 1 && dispatchedBeforeClose === 2 && translateCalls.length - beforeCancelCalls === 2,
+  "closing screenshot stops queued translation requests and drops late results");
+
 document.getElementById("results")!.textContent = messages.join("\n");
 document.documentElement.dataset.testResult = messages.some((message) => message.startsWith("FAIL")) ? "failed" : "passed";
 if (query.has("preview")) document.getElementById("results")!.style.display = "none";

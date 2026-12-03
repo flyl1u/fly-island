@@ -14,6 +14,20 @@ fn downward_and_upward_registration_recovers_exact_offsets() {
     assert_eq!(stationary_bands(&a,&b), (24,24));
 }
 #[test]
+fn a_stale_downward_hint_does_not_discard_an_upward_frame() {
+    assert_eq!(register(&page(86), &page(33), 1, None), Match::Shift(-53));
+}
+#[test]
+fn every_pixel_shift_remainder_is_recovered_in_both_directions() {
+    let base = page(120);
+    for shift in [37i32, 38, 39, 40, -37, -38, -39, -40] {
+        let next = page((120 + shift) as u32);
+        assert_eq!(register(&base, &next, shift.signum(), None), Match::Shift(shift), "hinted shift {shift}");
+        assert_eq!(register(&base, &next, 0, None), Match::Shift(shift), "unhinted shift {shift}");
+        assert_eq!(register(&base, &next, -shift.signum(), None), Match::Shift(shift), "stale-hint shift {shift}");
+    }
+}
+#[test]
 fn still_content_and_repeated_scrolls_do_not_append_rows() {
     let a=page(120);
     assert_eq!(register(&a,&a,1,None),Match::Still);
@@ -116,6 +130,10 @@ fn animated_banner_does_not_stop_the_surrounding_article(){
     assert_eq!(register(&b,&a,-1,None),Match::Shift(-100));
     assert_eq!(register(&a,&b,0,None),Match::Shift(100));
     assert_eq!(register(&b,&a,0,None),Match::Shift(-100));
+    let c=scene(43,1);
+    assert_eq!(register(&a,&c,1,None),Match::Shift(43));
+    assert_eq!(register(&c,&a,-1,None),Match::Shift(-43));
+    assert_eq!(register(&c,&a,1,None),Match::Shift(-43));
 }
 
 #[test]

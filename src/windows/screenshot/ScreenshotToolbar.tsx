@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { copyScreenshotText, type ScreenRect } from "../../features/screenshot/api";
+import type { ScreenRect } from "../../features/screenshot/api";
 import type { Shape, Tool } from "../../features/screenshot/annotations";
 import { useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
 import { useTranslation } from "../../i18n";
@@ -22,25 +22,28 @@ const TOOLS = [
 ] as const;
 
 export type ToolbarCapture = Pick<CaptureState, "fonts" | "recognize" | "translateInline" | "ocrBusy" | "pin" |
-  "save" | "close" | "copy" | "ocrText" | "setOcrText" | "setFailure">;
+  "save" | "close" | "copy" | "setFailure"> & {
+  translationActive?: boolean;
+  translationBusy?: boolean;
+};
 
 type ToolbarProps = {
   editor: EditorState;
   capture: ToolbarCapture;
-  scroll?: { armed: boolean; arm: () => void };
+  scroll?: () => void;
   selection?: ScreenRect;
   workArea?: ScreenRect | null;
   onToolChange?: () => void;
   hideToolSelection?: boolean;
 };
 
-function ToolButton({ icon, label, title = label, active, disabled, onClick, className = "" }: {
-  icon: ToolbarIconName; label: string; title?: string; active?: boolean; disabled?: boolean;
+function ToolButton({ icon, label, title = label, active, loading, disabled, onClick, className = "" }: {
+  icon: ToolbarIconName; label: string; title?: string; active?: boolean; loading?: boolean; disabled?: boolean;
   onClick: () => void; className?: string;
 }) {
   return <button type="button" className={`screenshot-tool${active ? " screenshot-tool-active" : ""} ${className}`}
-    aria-label={label} title={title} aria-pressed={active} disabled={disabled} onClick={onClick}>
-    <ToolbarIcon name={icon} />
+    aria-label={label} title={title} aria-pressed={active} aria-busy={loading || undefined} disabled={disabled} onClick={onClick}>
+    {loading ? <span className="screenshot-tool-spinner" aria-hidden="true" /> : <ToolbarIcon name={icon} />}
   </button>;
 }
 
@@ -78,21 +81,12 @@ export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea
       const { left, top, side } = placeToolbar(selection, selectionSource, { width, height }, viewport, workArea);
       const panelSide = placeToolbarPanel(side, panelHeight, top, innerHeight - top - height);
       const panelLeft = clampToViewport(left + anchor - panelWidth / 2, panelWidth, innerWidth);
-      const panelSpace = panelHeight ? panelHeight + 6 : 0;
-      const above = top - (panelSide === "above" ? panelSpace : 0);
-      const below = innerHeight - top - height - (panelSide === "below" ? panelSpace : 0);
-      const ocrSide = placeToolbarPanel(side, 160, above, below);
-      const ocrWidth = Math.min(340, innerWidth - 16);
 
       shell.style.left = `${left}px`;
       shell.style.top = `${top}px`;
       shell.style.setProperty("--property-left", `${panelLeft - left}px`);
       shell.style.setProperty("--property-anchor", `${left + anchor - panelLeft}px`);
-      shell.style.setProperty("--ocr-left", `${clampToViewport(left + width - ocrWidth, ocrWidth, innerWidth) - left}px`);
-      shell.style.setProperty("--ocr-gap", `${6 + (ocrSide === panelSide ? panelSpace : 0)}px`);
-      shell.style.setProperty("--ocr-space", `${Math.max(0, (ocrSide === "above" ? above : below) - 6)}px`);
       shell.dataset.propertySide = panelSide;
-      shell.dataset.ocrSide = ocrSide;
     };
     update();
     const observer = new ResizeObserver(update);
@@ -131,10 +125,9 @@ export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea
         })}
         <Separator />
         <ToolButton icon="translate" label={t.translate} title={t.translateHint.replace("Ctrl+Q", actions.translate)}
-          disabled={capture.ocrBusy} onClick={() => void capture.translateInline()} />
+          active={capture.translationActive} loading={capture.translationBusy} onClick={() => void capture.translateInline()} />
         <ToolButton icon="recognize" label={recognizeLabel} title={`${recognizeLabel} (${actions.recognize})`} onClick={() => void capture.recognize()} />
-        {showScroll && <ToolButton icon="scroll" label={t.scroll.arm} active={scroll.armed}
-          onClick={() => { if (editor.editing) editor.commitText(editor.editing); scroll.arm(); }} />}
+        {showScroll && <ToolButton icon="scroll" label={t.scroll.arm} onClick={scroll} />}
         <Separator />
         <ToolButton icon="undo" label={t.undo} title={t.undoHint.replace("Ctrl+Z", actions.undo)} disabled={!editor.canUndo} onClick={editor.undo} />
         <ToolButton icon="save" label={t.save} title={`${t.save} (${actions.save})`} onClick={capture.save} />
@@ -146,16 +139,6 @@ export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea
       </div>
 
       {optionTool !== "move" && <ScreenshotToolbarProperties editor={editor} fonts={capture.fonts} tool={optionTool} />}
-
-      {capture.ocrText !== null ? <div className="screenshot-ocr-panel screenshot-surface">
-        <textarea className="screenshot-ocr-text" value={capture.ocrText} spellCheck={false}
-          onChange={(event) => capture.setOcrText(event.target.value)} />
-        <div className="screenshot-ocr-actions">
-          <ToolButton icon="copy" label={t.copyOcr} onClick={() => void copyScreenshotText(capture.ocrText ?? "")
-            .catch((error) => capture.setFailure(`${t.copyFailed}: ${String(error)}`))} />
-          <ToolButton icon="cancel" label={t.close} onClick={() => capture.setOcrText(null)} />
-        </div>
-      </div> : null}
     </ScreenshotTooltips>
   </div>;
 }

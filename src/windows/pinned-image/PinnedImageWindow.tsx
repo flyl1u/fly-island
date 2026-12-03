@@ -13,7 +13,6 @@ import {
   onPinMenuAction,
   openPinMenu,
   pinCopyImage,
-  translatePinnedImage,
   revealPinnedImage,
   pinOcrLines,
   pinSaveImage,
@@ -160,10 +159,6 @@ export function PinnedImageWindow() {
       .catch((error) => showToast(`${t.copyFailed}：${String(error)}`));
   }, [copyImage, showToast, t]);
 
-  const translate = useCallback(() => {
-    void translatePinnedImage().catch((cause) => showToast(t.translateFailed(String(cause))));
-  }, [showToast, t]);
-
   useEffect(() => {
     void Promise.all([win.current.innerSize(), win.current.scaleFactor()]).then(([size, factor]) => {
       initialSize.current = { width: size.width / factor, height: size.height / factor };
@@ -176,7 +171,7 @@ export function PinnedImageWindow() {
     let disposed = false;
     let off: (() => void) | undefined;
     const actions: Record<string, () => void> = {
-      translate, text: toggleText, recognize: copyText, copy: copyImage, save: saveImage,
+      text: toggleText, recognize: copyText, copy: copyImage, save: saveImage,
       shadow: toggleShadow, topmost: toggleTopmost, close, destroy,
     };
     void onPinMenuAction((action) => {
@@ -186,7 +181,7 @@ export function PinnedImageWindow() {
       else off = unsubscribe;
     }).catch(() => {});
     return () => { disposed = true; off?.(); };
-  }, [translate, toggleText, copyText, copyImage, saveImage, toggleShadow, toggleTopmost, close, destroy]);
+  }, [toggleText, copyText, copyImage, saveImage, toggleShadow, toggleTopmost, close, destroy]);
 
   useEffect(() => {
     const onFocus = () => setFocused(true);
@@ -195,7 +190,6 @@ export function PinnedImageWindow() {
       const key = event.key.toLowerCase();
       if (event.key === "Escape" && event.shiftKey) { event.preventDefault(); destroy(); }
       else if (event.key === "Escape") { event.preventDefault(); close(); }
-      else if ((event.ctrlKey || event.metaKey) && key === "q") { event.preventDefault(); translate(); }
       else if ((event.ctrlKey || event.metaKey) && key === "c") { event.preventDefault(); copySelectionOrImage(); }
       else if ((event.ctrlKey || event.metaKey) && key === "s") { event.preventDefault(); saveImage(); }
       else if (event.shiftKey && key === "c") { event.preventDefault(); copyText(); } else if ((event.ctrlKey || event.metaKey) && key === "a") {
@@ -223,7 +217,7 @@ export function PinnedImageWindow() {
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("keydown", onKey);
     };
-  }, [translate, close, copySelectionOrImage, copyText, destroy, saveImage, toggleShadow, toggleText, toggleTopmost]);
+  }, [close, copySelectionOrImage, copyText, destroy, saveImage, toggleShadow, toggleText, toggleTopmost]);
 
   const onPointerDown = (event: React.PointerEvent) => {
     if (event.button !== 0) return;

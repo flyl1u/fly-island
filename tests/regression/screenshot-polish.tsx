@@ -68,7 +68,7 @@ check(getComputedStyle(mask).fill === "rgba(0, 0, 0, 0.45)"
 await click(t.shapeRect);
 const fill = document.querySelector<HTMLInputElement>(`[aria-label="${t.fillShape}"]`)!;
 const label = fill.closest("label")!;
-check(label.textContent?.includes(t.fillShape) && getComputedStyle(label).color === "rgb(25, 25, 25)" && label.getBoundingClientRect().width > fill.getBoundingClientRect().width + 12,
+check(label.textContent?.includes(t.fillShape) && getComputedStyle(label).color === "rgb(58, 47, 42)" && label.getBoundingClientRect().width > fill.getBoundingClientRect().width + 12,
   "fill checkbox has a readable visible label in this theme and language");
 const colors = [...document.querySelectorAll<HTMLElement>(".screenshot-color")];
 await click("#FF5E5B");

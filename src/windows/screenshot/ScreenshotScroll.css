@@ -1,8 +1,0 @@
-.screenshot-scroll-ready{position:fixed;z-index:40;width:220px;max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;background:#202226;color:#f4f4f4;padding:10px;border:1px solid #4d96ff;border-radius:10px;display:flex;flex-direction:column;gap:8px;font:13px system-ui;box-shadow:0 8px 24px #0005;cursor:default}
-.screenshot-scroll-ready header{display:flex;gap:8px;align-items:center;padding:4px;cursor:grab;touch-action:none}
-.screenshot-scroll-ready canvas{align-self:center;max-width:128px;background:white}
-.screenshot-scroll-ready p{font-size:12px;line-height:1.6;margin:0;color:#ffd68c;height:58px;overflow:auto;flex-shrink:0}
-.screenshot-scroll-ready button{display:flex;justify-content:center;align-items:center;gap:6px;flex-shrink:0;padding:8px;border:1px solid #535860;border-radius:6px;background:#34373e;color:white;cursor:pointer}
-.screenshot-scroll-ready button:first-of-type{background:#346aa6}.screenshot-scroll-ready button:focus-visible{outline:2px solid #74b9ff}
-
-.screenshot-scroll-ready.scroll-controller{height:min(480px,calc(100vh - 16px));width:220px;max-width:calc(100vw - 16px)}.screenshot-scroll-ready>canvas{margin:auto 0;align-self:center}.screenshot-scroll-live>:not(.screenshot-scroll-ready){pointer-events:none}

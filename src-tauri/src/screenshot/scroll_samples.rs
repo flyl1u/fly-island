@@ -15,11 +15,19 @@ impl Samples{
         let blocked=stationary_marks(&pa,&pb,area.right-area.left);
         Self{a:pa,b:pb,blocked,area}
     }
-    pub fn score(&self,shift:i32,coarse:bool)->Option<f64>{
+    pub fn strip_buffer(&self) -> Vec<(f64, usize, usize)> {
+        vec![(0.0, 0usize, 0usize); self.a.len() / 64 / 48 + 1]
+    }
+    #[cfg(test)]
+    pub fn score(&self, shift: i32, coarse: bool) -> Option<f64> {
+        let mut strips = self.strip_buffer();
+        self.score_into(shift, coarse, &mut strips)
+    }
+    pub fn score_into(&self, shift: i32, coarse: bool, strips: &mut [(f64, usize, usize)]) -> Option<f64> {
         let low=(self.area.top as i32).max(self.area.top as i32-shift);let high=(self.area.bottom as i32).min(self.area.bottom as i32-shift);
         if high-low<((self.area.bottom-self.area.top)/5).max(24) as i32{return None}
         let mut total=0.0;let mut evidence=0;let mut rows=0;
-        let mut strips=vec![(0.0,0usize,0usize);self.a.len()/64/48+1];
+        strips.fill((0.0, 0, 0));
         // Unchanged rows also contain evidence against a wrong offset (white gaps and glyph interiors).
         // Dense final verification avoids 1px drift from sampling only changed glyph edges.
         for y in (low..high).step_by(if coarse{((high-low)/80).max(1) as usize}else{1}){
@@ -33,7 +41,8 @@ impl Samples{
                 if d>12.0||ae||be{total+=d;count+=1;let strip=&mut strips[y as usize/48];strip.0+=d;strip.1+=1;}}
             if count>0{rows+=1;evidence+=count;strips[y as usize/48].2+=1;}
         }
-        if rows<6||evidence<40{return None}
+        let (min_rows, min_evidence) = if coarse { (2, 12) } else { (6, 40) };
+        if rows < min_rows || evidence < min_evidence { return None }
         // Sparse text has few edge rows. Dropping the worst 10% can discard every
         // row disproving a 1px-wrong alignment and accumulate drift over a long image.
         // A short accidental match in repeated paragraphs needs cleaner evidence

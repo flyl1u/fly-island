@@ -88,5 +88,5 @@ pub(crate) async fn screenshot_document_pin(app:tauri::AppHandle,window:WebviewW
         let path=if let Some((_,path))=&doc.exported{path.clone()}else{export::original_png(&doc)?};
         std::fs::read(path).map(|bytes|base64::engine::general_purpose::STANDARD.encode(bytes)).map_err(|e|e.to_string())
     }).await.map_err(|e|e.to_string())??;
-    super::screenshot_pin_image(app,png,None,None,None,window).await
+    super::screenshot_pin_image(app,png,None,None,window).await
 }

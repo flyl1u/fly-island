@@ -28,9 +28,9 @@ OCR 默认使用 Windows 离线识别。在独立截图设置中点击“下载�
 
 ## 长截图
 
-框选后点工具栏的长截图按钮。首次滚动前可以调整选区、移动准备面板。可手动上下滚动，也可启动自动下滚，鼠标移出选区会暂停。捕获过程中显示当前像素尺寸和分块预览，选区外保留压暗的遮罩。页面大幅跳动或重叠不足时，可回滚一点再继续。
+框选后点工具栏的长截图按钮，即可在选区内直接上下滚动原页面。遮罩、提示和长图预览留在选区外，右侧放不下预览时放到左侧。页面大幅跳动或重叠不足时，可回滚一点再继续。若整屏选区没有给工具栏留出位置，请缩小选区。
 
-完成后进入长图编辑窗口，可裁剪、标注、保存、复制、贴图、识别和翻译。保存预览按显示 DPI 读取可见的原图分块，PNG 逐条带编码，JPEG 单轴最大为 65535 像素。长图识别按重叠条带显示进度，识别结果可编辑并分段翻译。
+「完成」复制长图并退出，「编辑」打开长图编辑窗口，「保存」直接显示保存面板。「取消」、Esc 或右键结束采集并删除临时图块。编辑窗口仍可裁剪、标注、保存、复制、贴图、识别和翻译。保存预览按显示 DPI 读取可见的原图分块，PNG 逐条带编码，JPEG 单轴最大为 65535 像素。长图识别按重叠条带显示进度，识别结果可编辑并分段翻译。
 
 采集文件保存在本机应用缓存的 `screenshot-documents/` 会话目录。取消、关窗或停用会释放会话。动态视频、相似的重复内容、嵌套滚动区和硬件保护内容可能影响拼接。
 
@@ -42,9 +42,9 @@ OCR 坐标用于阅读顺序和原图定位，识别和翻译结果按普通流�
 
 ## 接入点
 
-- `src/main.tsx`：`screenshot`、`pinned-image`、`screenshot-ocr`、`screenshot-translation`、`screenshot-document` 和 `screenshot-scroll` 窗口入口。
-- `src/features/screenshot/`：类型化 IPC、标注算法、显示器坐标换算和有界翻译队列。
-- `src/windows/screenshot/`、`pinned-image/`、`screenshot-translation/`：三个窗口的组合和交互。
+- `src/main.tsx`：`screenshot`、`pinned-image`、`screenshot-ocr` 和 `screenshot-document` 窗口入口。
+- `src/features/screenshot/`：类型化 IPC、标注算法、显示器坐标换算、统一 OCR 拼接规则、原位翻译渲染和有界翻译队列。
+- `src/windows/screenshot/`、`pinned-image/`、`screenshot-ocr/`：截图覆盖层（含长截图的选区外预览与工具栏）、贴图与提取文字窗口的组合和交互。
 - `src/features/translation/index.ts`：向结果窗口公开既有翻译服务和设置读取。
 - `src-tauri/src/lib.rs`：命令模块、截图初始化、保存对话框插件、贴图销毁清理。
 - `src-tauri/src/screenshot/` 与 `win32/`：全分辨率抓屏、OCR、快捷键、窗口管理及原生菜单。

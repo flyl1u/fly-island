@@ -93,11 +93,6 @@ fn opacity(window: HWND, alpha: u8) -> Result<(), String> {
 pub(crate) fn prepare(window: HWND) -> Result<(), String> {
     wake(window, 0)
 }
-/// DWM cloak keeps composition alive without exposing the native window. Unlike layered styles,
-/// it survives tao's cached extended-style updates during fullscreen/show transitions.
-pub(crate) fn conceal_view(window: HWND) -> Result<(), String> {
-    cloak(window, true)
-}
 fn cloak(window: HWND, hidden: bool) -> Result<(), String> {
     use windows::{
         core::BOOL,
@@ -162,23 +157,6 @@ pub(crate) fn inspect(window: HWND) -> String {
             GetForegroundWindow() == window
         )
     }
-}
-pub(crate) fn raise(window: HWND) {
-    use windows::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    };
-    // SAFETY: only Z-order is updated for a live owned toolbar, without moving it or taking focus.
-    let _ = unsafe {
-        SetWindowPos(
-            window,
-            Some(HWND_TOPMOST),
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-        )
-    };
 }
 #[cfg(test)]
 pub(crate) fn click_test_source(id: isize, process: u32, x: i32, y: i32) -> bool {

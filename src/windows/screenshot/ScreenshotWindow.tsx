@@ -17,12 +17,12 @@ import { useScreenshotGestures, windowAt } from "./useScreenshotGestures";
 import { useScreenshotKeys } from "./useScreenshotKeys";
 import { ScreenshotMagnifier, type ColorProbe } from "./ScreenshotMagnifier";
 import { useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
-import { ScrollReadyDialog } from "./ScrollReadyDialog";
-import { useScrollArm } from "./useScrollArm";
+import { ScreenshotScrollOverlay } from "./ScreenshotScrollOverlay";
+import { scrollOverlayPlacement } from "./scrollOverlayPlacement";
+import { useScrollCapture } from "./useScrollCapture";
 import { clampToViewport, monitorWorkArea } from "./toolbarPlacement";
 import "./ScreenshotWindow.css";
 import "./ScreenshotSelection.css";
-import "./ScreenshotScroll.css";
 
 const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 
@@ -32,12 +32,14 @@ export function ScreenshotWindow() {
   const editor = useScreenshotEditor();
   const gestures = useScreenshotGestures(editor);
   const backdropRef = useRef<HTMLCanvasElement | null>(null);
+  const translationCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef<RawFrame | null>(null);
   const probe = useRef<ColorProbe>({ text: "" });
   const windowRects = useRef<ScreenRect[]>([]);
   const failureRef = useRef<HTMLParagraphElement>(null);
   const resetScroll = useRef<() => void>(() => {});
+  const resetTranslation = useRef<() => void>(() => {});
 
   const [savePng, setSavePng] = useState<string | null>(null);
   const [monitor, setMonitor] = useState<Monitor | null>(null);
@@ -50,6 +52,7 @@ export function ScreenshotWindow() {
     // 先清掉选区和标注：没有整屏遮罩后，剩下的冻结画面和真实桌面一样，隐藏前不会闪。
     resetEditor();
     resetScroll.current();
+    resetTranslation.current();
     setSavePng(null);
     const frame = frameRef.current;
     void dismissScreenshot(id).catch(() => {})
@@ -76,6 +79,7 @@ export function ScreenshotWindow() {
     rect: editor.rect,
     editing: editor.editing,
     canvasRef,
+    translationCanvasRef,
     backdropRef,
     frameRef,
     windowRects,
@@ -84,11 +88,18 @@ export function ScreenshotWindow() {
     onSaveRequest: setSavePng,
     onPinError: handlePinError,
   });
+  resetTranslation.current = capture.resetTranslation;
 
   const { rect, items, draft, editing, hoverIndex } = editor;
   const workArea = useMemo(() => monitorWorkArea(monitor, capture.scale, capture.scaleY), [monitor, capture.scale, capture.scaleY]);
-  const scroll = useScrollArm(rect, editing ? applyTextEdit(items, editing) : items,
-    capture.physicalRect, capture.scale, capture.scaleY, capture.setFailure);
+  const scroll = useScrollCapture(sessionId, capture.physicalRect, capture.scale, capture.scaleY, capture.setFailure, close);
+  const scrollLayout = rect && scrollOverlayPlacement(rect, { width: innerWidth, height: innerHeight }, workArea);
+  const startScroll = () => {
+    if (!rect || !scrollLayout?.toolbar) { capture.setFailure(t.scroll.noRoom); return; }
+    const annotations = editing ? applyTextEdit(items, editing) : items;
+    if (editing) editor.commitText(editing);
+    void scroll.start(rect, annotations);
+  };
   resetScroll.current = scroll.reset;
   const adjusting = editor.dragging && (editor.drag.current?.mode === "create" || editor.drag.current?.mode === "resize");
   const picking = !rect || adjusting;
@@ -98,9 +109,8 @@ export function ScreenshotWindow() {
     editor, capture, close, sessionId, saving: savePng !== null, closeSave: () => setSavePng(null), probe, picking: !rect,
     actions: preferences.actions, scrolling: scroll.capturing,
     escapeScroll: () => {
-      if (scroll.capturing) scroll.control("edit");
-      else if (scroll.armed) scroll.reset();
-      else return false;
+      if (!scroll.capturing) return false;
+      scroll.control("cancel");
       return true;
     },
   });
@@ -157,13 +167,14 @@ export function ScreenshotWindow() {
     <div
       className={`screenshot-overlay${scroll.capturing ? " screenshot-scroll-live" : ""}`}
       tabIndex={-1}
-      onPointerDown={(event) => gestures.onOverlayDown(event, windowRects.current)}
-      onPointerMove={(event) => gestures.onOverlayMove(event, windowRects.current)}
-      onPointerUp={gestures.onOverlayUp}
-      onWheel={(event) => { if (!scroll.wheel(event)) gestures.onWheel(event, windowRects.current); }}
+      onPointerDown={scroll.capturing ? undefined : (event) => gestures.onOverlayDown(event, windowRects.current)}
+      onPointerMove={scroll.capturing ? undefined : (event) => gestures.onOverlayMove(event, windowRects.current)}
+      onPointerUp={scroll.capturing ? undefined : gestures.onOverlayUp}
+      onWheel={scroll.capturing ? undefined : (event) => gestures.onWheel(event, windowRects.current)}
       onContextMenu={(event) => {
         event.preventDefault();
-        if (savePng || scroll.capturing) return;
+        if (scroll.capturing) { scroll.control("cancel"); return; }
+        if (savePng) return;
         // 和微信一致：有选区时右键取消选区、回到选择状态；没有选区时右键退出。
         if (rect) {
           editor.drag.current = null;
@@ -193,7 +204,7 @@ export function ScreenshotWindow() {
           active={live && picking && !savePng} start={editor.start} probe={probe} />
       ) : null}
 
-      {highlight ? (
+      {highlight && !scroll.capturing ? (
           <div
             className={`${rect ? "screenshot-selection" : "screenshot-hover"}${fullScreen ? " screenshot-selection-fullscreen" : ""}${highlight.y < 20 ? " screenshot-selection-top" : ""}`}
             style={{
@@ -209,7 +220,7 @@ export function ScreenshotWindow() {
             <span className="screenshot-size">
               {Math.round(highlight.width * capture.scale)} x {Math.round(highlight.height * capture.scaleY)}
             </span>
-            {rect && !scroll.capturing ? <>{HANDLES.map((handle) => (
+            {rect ? <>{HANDLES.map((handle) => (
               <span key={handle} className={`screenshot-handle screenshot-handle-${handle}`} onPointerDown={gestures.startResize(handle)} />
             ))}
             {/* 四条边：拖动只改这一边，单独调宽或调高。 */}
@@ -223,6 +234,11 @@ export function ScreenshotWindow() {
 
       {rect && !scroll.capturing ? (
         <>
+          <canvas
+            ref={translationCanvasRef}
+            className="screenshot-translation-canvas"
+            style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+          />
           <canvas
             ref={canvasRef}
             className="screenshot-canvas"
@@ -267,17 +283,14 @@ export function ScreenshotWindow() {
 
           {/* 拖拽选区/控制点时隐藏工具栏，松手后再显示，避免挡住拖拽。 */}
           {!editor.dragging ? (
-            <ScreenshotToolbar editor={editor} capture={capture} scroll={scroll} selection={rect} workArea={workArea} />
+            <ScreenshotToolbar editor={editor} capture={capture} scroll={startScroll} selection={rect} workArea={workArea} />
           ) : null}
         </>
       ) : (
         !rect && preferences.showHints && live ? <p className="screenshot-hint">{t.hint}</p> : null
       )}
 
-      {scroll.armed && rect ? (
-        <ScrollReadyDialog rect={rect} backdrop={backdropRef} sx={capture.scale} sy={capture.scaleY}
-          onAuto={scroll.auto} onCancel={scroll.reset} scroll={scroll} />
-      ) : null}
+      {scroll.capturing && scrollLayout && <ScreenshotScrollOverlay layout={scrollLayout} scroll={scroll} />}
       {savePng ? (
         <ScreenshotSaveDialog png={savePng}
           onDone={() => { setSavePng(null); close(); }}

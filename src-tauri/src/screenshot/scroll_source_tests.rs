@@ -8,6 +8,11 @@ impl Source{pub fn focus_once(&self){
     std::thread::sleep(Duration::from_millis(60));
 }}
 impl Drop for Source{fn drop(&mut self){let _=self.child.kill();let _=self.child.wait();}}
+impl Source {
+    pub fn wheel(&self, x: i32, y: i32, delta: i32) {
+        assert!(crate::win32::capture_activation::wheel_test_source(self.hwnd, self.child.id(), x, y, delta));
+    }
+}
 pub(super) fn spawn()->Source{
     let mut child=Command::new(std::env::current_exe().unwrap()).args(["screenshot::scroll_source_tests::foreign_scroll_source","--exact","--ignored","--nocapture"])
         .env("FLY_ISLAND_OWNED_SCROLL_SOURCE","1").stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();

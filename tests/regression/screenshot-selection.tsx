@@ -100,9 +100,9 @@ const toolLabels = [t.shapeRect, t.shapeEllipse, t.toolArrow, t.toolPen, t.toolN
   t.translate, t.extractText, t.scroll.arm, t.undo, t.save, t.pinToDesktop, t.cancel, t.complete];
 check(toolButtons.map((item) => item.getAttribute("aria-label")).join("|") === toolLabels.join("|")
   && bar().querySelectorAll(".screenshot-tool-separator").length === 3, "single row has the specified tool order and three separators");
-check(bar().offsetHeight === 40 && toolButtons.every((item) => item.offsetWidth === 32 && item.offsetHeight === 32
-  && item.querySelector("svg")?.getAttribute("viewBox") === "0 0 24 24"), "toolbar has 40px height and 32px tools with custom 24-unit icons");
-check(button(t.undo).disabled && getComputedStyle(button(t.undo)).color === "rgb(191, 191, 191)", "undo is grey and disabled with no history");
+check(getComputedStyle(bar()).height === "44px" && toolButtons.every((item) => item.offsetWidth === 30 && item.offsetHeight === 30
+  && item.querySelector("svg")?.getAttribute("viewBox") === "0 0 24 24"), "toolbar has 44px height and 30px tools with custom 24-unit icons");
+check(button(t.undo).disabled && getComputedStyle(button(t.undo)).color === "rgb(201, 185, 166)", "undo is grey and disabled with no history");
 await click(t.shapeRect);
 const properties = document.querySelector<HTMLElement>(".screenshot-properties")!;
 const panel = properties.getBoundingClientRect(), rectButton = button(t.shapeRect).getBoundingClientRect();
