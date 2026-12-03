@@ -63,3 +63,45 @@
   color: var(--color-danger);
   font-size: calc(12px * var(--island-font-scale, 1));
 }
+
+.todo-icon-settings__custom-list {
+  margin-bottom: var(--space-sm);
+}
+
+.todo-icon-settings__custom {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+
+.todo-icon-settings__remove {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--color-white-a12);
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  background: var(--color-window);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.todo-icon-settings__custom:hover .todo-icon-settings__remove,
+.todo-icon-settings__remove:focus-visible {
+  opacity: 1;
+}
+
+.todo-icon-settings__remove:hover {
+  color: var(--color-danger);
+}
+
+.todo-icon-settings__delete-preview {
+  display: flex;
+  justify-content: center;
+}

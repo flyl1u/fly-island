@@ -1813,6 +1813,8 @@ const ja: Translations = {
       iconTemplateFailed: "SVG テンプレートを保存できませんでした。書き込み可能な場所を選択してください。",
       iconTooLarge: "24 KB 以下の SVG を選択してください。",
       iconInvalid: "アイコンを読み込めません。テンプレートで件数のマーカーと SVG 形式を確認してください。",
+      iconCustomItem: (n: number) => `カスタムアイコン ${n}`,
+      iconLibraryFull: (max: number) => `カスタムアイコンは ${max} 個まで保存できます。使わないものを先に削除してください。`,
       iconStyles: { G: "赤い数字のリングノート", H: "シンプルなリングノート", I: "単色リングノート", B: "赤い数字の罫線ノート", F: "単色の横綴じノート", N: "しおり付きリングノート" },
       rotationTitle: "タスク表示",
       rotateTodos: "進行中のタスクを順番に表示",

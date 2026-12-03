@@ -1813,6 +1813,8 @@ const ko: Translations = {
       iconTemplateFailed: "SVG 템플릿을 저장할 수 없습니다. 쓰기 가능한 위치를 선택하세요.",
       iconTooLarge: "24 KB 이하의 SVG를 선택하세요.",
       iconInvalid: "아이콘을 읽을 수 없습니다. 템플릿에서 개수 표시와 SVG 형식을 확인하세요.",
+      iconCustomItem: (n: number) => `사용자 지정 아이콘 ${n}`,
+      iconLibraryFull: (max: number) => `사용자 지정 아이콘은 최대 ${max}개까지 저장할 수 있습니다. 쓰지 않는 아이콘을 먼저 삭제하세요.`,
       iconStyles: { G: "빨간 숫자가 있는 스프링 노트", H: "심플한 스프링 노트", I: "단색 스프링 노트", B: "빨간 숫자가 있는 줄 노트", F: "단색 옆 제본 노트", N: "책갈피가 있는 스프링 노트" },
       rotationTitle: "작업 표시",
       rotateTodos: "진행 중인 할 일 순환 표시",

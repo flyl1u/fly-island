@@ -78,9 +78,9 @@ export function TodosSettingsPage({
         />}
       </SettingsGroup>
       <SettingsGroup title={t.settings.todo.collapsedTitle}>
-        <TodoIconSettingsRows value={{ style: settings.todoIconStyle, svg: settings.customTodoIconSvg }}
-          onChange={({ style, svg }) => {
-            onSettingsChange((current) => ({ ...current, todoIconStyle: style, customTodoIconSvg: svg }));
+        <TodoIconSettingsRows value={{ style: settings.todoIconStyle, svg: settings.customTodoIconSvg, svgs: settings.customTodoIconSvgs }}
+          onChange={({ style, svg, svgs }) => {
+            onSettingsChange((current) => ({ ...current, todoIconStyle: style, customTodoIconSvg: svg, customTodoIconSvgs: svgs }));
             requestPanelPreview("todoIcon", { local: true });
           }} />
       </SettingsGroup>

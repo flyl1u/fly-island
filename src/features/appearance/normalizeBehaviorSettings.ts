@@ -13,7 +13,7 @@ import { TODO_ROTATION_SECONDS, TODO_SCROLL_SPEED, MESSAGE_PREVIEW_SECONDS, MESS
 /** Todos, tucking and opening, module switches, the file shelf and lyrics. */
 export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null | undefined) {
   const autoTuck = typeof settings?.autoTuck === "boolean" ? settings.autoTuck : DEFAULT_SETTINGS.autoTuck;
-  const todoIcon = normalizeTodoIcon({ style: settings?.todoIconStyle, svg: settings?.customTodoIconSvg });
+  const todoIcon = normalizeTodoIcon({ style: settings?.todoIconStyle, svg: settings?.customTodoIconSvg, svgs: settings?.customTodoIconSvgs });
   return {
     positionLocked: settings?.positionLocked === true,
     expandedCtrlDrag: settings?.expandedCtrlDrag !== false,
@@ -21,6 +21,7 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
     showIdleTodoCount: settings?.showIdleTodoCount !== false,
     todoIconStyle: todoIcon.style,
     customTodoIconSvg: todoIcon.svg,
+    customTodoIconSvgs: todoIcon.svgs,
     idleText: normalizeIdleText(settings?.idleText),
     todoPendingDisplay: normalizeTodoPendingDisplay(settings?.todoPendingDisplay),
     todoRotationSeconds: wholeSeconds(settings?.todoRotationSeconds, TODO_ROTATION_SECONDS, TODO_ROTATION_SECONDS.default),

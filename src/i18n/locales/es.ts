@@ -1813,6 +1813,8 @@ const es: Translations = {
       iconTemplateFailed: "No se pudo guardar la plantilla SVG. Elige una ubicación con permisos de escritura.",
       iconTooLarge: "Elige un SVG de hasta 24 KB.",
       iconInvalid: "No se pudo leer el icono. Comprueba el marcador del número y el formato con la plantilla.",
+      iconCustomItem: (n: number) => `Icono personalizado ${n}`,
+      iconLibraryFull: (max: number) => `Puedes guardar hasta ${max} iconos personalizados. Elimina primero uno que no uses.`,
       iconStyles: { G: "Espiral con número rojo", H: "Espiral sencilla", I: "Espiral monocroma", B: "Rayado con número rojo", F: "Encuadernación lateral monocroma", N: "Espiral con marcapáginas" },
       rotationTitle: "Visualización de tareas",
       rotateTodos: "Alternar tareas activas",

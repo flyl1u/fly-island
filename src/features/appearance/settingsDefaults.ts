@@ -92,6 +92,7 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   showIdleTodoCount: true,
   todoIconStyle: DEFAULT_TODO_ICON,
   customTodoIconSvg: "",
+  customTodoIconSvgs: [],
   idleText: "",
   todoPendingDisplay: "pendingCount",
   carryOverIncompleteTodos: true,

@@ -10,6 +10,8 @@ export type SettingsTodoText = {
   iconTemplateFailed: string;
   iconTooLarge: string;
   iconInvalid: string;
+  iconCustomItem: (n: number) => string;
+  iconLibraryFull: (max: number) => string;
   iconStyles: Record<"G" | "H" | "I" | "B" | "F" | "N", string>;
   collapsedTitle: string;
   rotationTitle: string;
@@ -49,6 +51,8 @@ export const zhCN: SettingsTodoText = {
   iconTemplateFailed: "无法保存 SVG 模板，请选择可写入的位置。",
   iconTooLarge: "SVG 文件须在 24 KB 以内。",
   iconInvalid: "无法读取这个图标。请用模板检查数字标记和 SVG 格式。",
+  iconCustomItem: (n) => `自定义图标 ${n}`,
+  iconLibraryFull: (max) => `最多保存 ${max} 个自定义图标，请先删除不用的。`,
   iconStyles: { G: "红字线圈本", H: "简洁线圈本", I: "单色线圈本", B: "红字横线本", F: "单色侧装本", N: "书签线圈本" },
   rotationTitle: "任务显示",
   rotateTodos: "待办任务轮换显示",
@@ -87,6 +91,8 @@ export const en: SettingsTodoText = {
   iconTemplateFailed: "The SVG template could not be saved. Choose a location you can write to.",
   iconTooLarge: "Choose an SVG up to 24 KB.",
   iconInvalid: "Could not read this icon. Check the count marker and SVG format against the template.",
+  iconCustomItem: (n) => `Custom icon ${n}`,
+  iconLibraryFull: (max) => `Up to ${max} custom icons can be saved. Delete one you no longer use first.`,
   iconStyles: { G: "Spiral with red number", H: "Simple spiral", I: "Monochrome spiral", B: "Ruled with red number", F: "Monochrome side-bound", N: "Spiral with bookmark" },
   rotationTitle: "Task display",
   rotateTodos: "Rotate active todos",
