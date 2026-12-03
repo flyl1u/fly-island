@@ -19,7 +19,7 @@ localStorage.clear();localStorage.setItem("fly-island-locale",lang);mockWindows(
 const t=TRANSLATIONS[lang].screenshot,s=t.scroll;
 let started:Record<string,unknown>|null=null;let exported:{width:number;height:number}|null=null;let rows=0;let chunks=0;let recognized=false;let nativeImageReads=0;let copiedImage=false;let pinnedImage=false;let closed=false;const controls:string[]=[];
 let nativeScrolling=false;let rawCaptures=0;let activations=0;let dismissals=0;
-const translationRequests:string[]=[];
+const translationRequests:string[][]=[];
 const source=document.createElement("canvas");source.width=740;source.height=120;
 const context=source.getContext("2d")!;for(let y=0;y<120;y++){context.fillStyle=`rgb(${y},${255-y},50)`;context.fillRect(0,y,source.width,1);}
 const pngSource=source.toDataURL("image/png");const path="C:/owned-native-fixture/source.png";
@@ -43,7 +43,7 @@ mockIPC((command,payload)=>{const p=(payload??{}) as Record<string,unknown>;
   if(command==="screenshot_document_copy"){copiedImage=true;return null;}
   if(command==="screenshot_document_pin"){pinnedImage=true;return "pinned-image-owned";}
   if(command==="plugin:window|close"){closed=true;return null;}
-  if(command==="translate_text"){translationRequests.push(String(p.text));return "Translated text";}
+  if(command==="translate_text_batch"&&Array.isArray(p.texts)){translationRequests.push(p.texts);return p.texts.map(()=>"Translated text");}
   if(command==="screenshot_document_ocr"){recognized=true;return ["First line","第二行"];}return null;
 },{shouldMockEvents:true});
 // Source pictures intentionally have no usable asset URL: export must use owned native PNG bytes.
@@ -220,9 +220,9 @@ const editResult=async(value:string)=>{await act(async()=>{
   field.dispatchEvent(new Event("input",{bubbles:true}));
 });};
 await editResult("Edited OCR source");await click(t.translate);
-check(translationRequests[translationRequests.length-1]==="Edited OCR source\n第二行","translation sends edited OCR source instead of restoring the cached recognition");
+check(translationRequests[0]?.join("\n")==="Edited OCR source\n第二行","translation sends edited OCR source instead of restoring the cached recognition");
 await editResult("Edited bilingual source");await click(t.translate);
-check(translationRequests[translationRequests.length-1]==="Edited bilingual source"&&document.querySelector<HTMLTextAreaElement>(".document-results textarea")?.value==="Edited bilingual source","retranslation sends and retains edits made in the bilingual result");
+check(translationRequests[1]?.join("\n")==="Edited bilingual source\n第二行"&&document.querySelector<HTMLTextAreaElement>(".document-results textarea")?.value==="Edited bilingual source","retranslation sends and retains edits made in the bilingual result");
 closed=false;await click(t.pin);
 check(pinnedImage&&closed,"pin creates a separate native desktop image before closing the editor");
 document.getElementById("results")!.textContent=messages.join("\n");document.documentElement.dataset.testResult=messages.some(line=>line.startsWith("FAIL"))?"failed":"passed";

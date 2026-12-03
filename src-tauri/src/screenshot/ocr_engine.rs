@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{atomic::{AtomicU64, Ordering}, Arc, Mutex};
 
 use image::RgbaImage;
-use ndarray::{Array4, Array3};
+use ndarray::{Array4, ArrayView2, Axis, Ix3};
 use ort::session::Session;
 use ort::value::Value;
 
@@ -17,6 +17,7 @@ const DET_LIMIT: u32 = 736;
 /// 识别输入高度。
 const REC_HEIGHT: u32 = 48;
 const REC_MAX_WIDTH: u32 = 1280;
+const REC_BATCH: usize = 4;
 /// 概率图阈值。
 const DET_THRESH: f32 = 0.3;
 const BOX_THRESH: f32 = 0.5;
@@ -95,6 +96,10 @@ fn session(path: PathBuf) -> Option<Session> {
 
 /// 识别整张图，返回按阅读顺序排列的行。
 pub(crate) fn recognize_lines(png: &[u8], dir: &Path) -> Result<Vec<Line>, String> {
+    recognize_lines_with_batch(png, dir, REC_BATCH)
+}
+
+fn recognize_lines_with_batch(png: &[u8], dir: &Path, batch_size: usize) -> Result<Vec<Line>, String> {
     let Some(engine) = engine(dir) else {
         return Err("内置 OCR 模型加载失败（检查 resources/ocr 是否随包安装）".to_string());
     };
@@ -110,21 +115,22 @@ pub(crate) fn recognize_lines(png: &[u8], dir: &Path) -> Result<Vec<Line>, Strin
     if boxes.is_empty() {
         return Ok(Vec::new());
     }
+    let mut crops: Vec<_> = boxes.into_iter().filter_map(|quad| recognition_crop(&image, quad)).collect();
+    if batch_size > 1 { crops.sort_by_key(|crop| crop.target_width); }
     let mut lines = Vec::new();
-    for quad in boxes {
-        if let Ok(text) = recognize_box(&engine, &image, quad) {
-            let text = super::ocr::normalize_ocr_line(&text);
-            if text.is_empty() {
+    let mut can_batch = batch_size > 1;
+    for group in crops.chunks(batch_size) {
+        if can_batch && group.len() > 1 {
+            if let Ok(texts) = recognize_crops(&engine, &image, group) {
+                lines.extend(group.iter().zip(texts).filter_map(|(crop, text)| crop.line(text)));
                 continue;
             }
-            let (x, y, w, h) = quad_bounds(quad);
-            lines.push(Line {
-                text,
-                x,
-                y,
-                width: w,
-                height: h,
-            });
+            can_batch = false;
+        }
+        for crop in group {
+            if let Ok(mut texts) = recognize_crops(&engine, &image, std::slice::from_ref(crop)) {
+                lines.extend(texts.pop().and_then(|text| crop.line(text)));
+            }
         }
     }
     lines.sort_by_key(|line| (line.y / 8, line.x));
@@ -291,28 +297,49 @@ fn detect(engine: &Engine, image: &RgbaImage) -> Result<Vec<Quad>, String> {
     Ok(quads)
 }
 
-/// 识别单个框：裁剪 → 缩放到固定高度 → CTC 解码。
-fn recognize_box(engine: &Engine, image: &RgbaImage, quad: Quad) -> Result<String, String> {
-    let (x, y, w, h) = quad_bounds(quad);
+struct RecognitionCrop {
+    bounds: (i32, i32, i32, i32),
+    crop: (u32, u32, u32, u32),
+    target_width: u32,
+}
+
+impl RecognitionCrop {
+    fn line(&self, text: String) -> Option<Line> {
+        let text = super::ocr::normalize_ocr_line(&text);
+        let (left, top, width, height) = self.bounds;
+        (!text.is_empty()).then_some(Line { text, x: left, y: top, width, height })
+    }
+}
+
+fn recognition_crop(image: &RgbaImage, quad: Quad) -> Option<RecognitionCrop> {
+    let (bound_left, bound_top, bound_width, bound_height) = quad_bounds(quad);
     let (image_w, image_h) = image.dimensions();
     let pad = 2i32;
-    let left = (x - pad).max(0) as u32;
-    let top = (y - pad).max(0) as u32;
-    let right = ((x + w + pad) as u32).min(image_w);
-    let bottom = ((y + h + pad) as u32).min(image_h);
+    let left = (bound_left - pad).max(0) as u32;
+    let top = (bound_top - pad).max(0) as u32;
+    let right = ((bound_left + bound_width + pad) as u32).min(image_w);
+    let bottom = ((bound_top + bound_height + pad) as u32).min(image_h);
     if right <= left || bottom <= top {
-        return Ok(String::new());
+        return None;
     }
-    let crop = image::imageops::crop_imm(image, left, top, right - left, bottom - top).to_image();
-    let ratio = crop.height() as f32 / REC_HEIGHT as f32;
-    let target_w = ((crop.width() as f32 / ratio).round() as u32).clamp(16, REC_MAX_WIDTH);
-    let resized = image::imageops::resize(&crop, target_w, REC_HEIGHT, image::imageops::FilterType::Triangle);
+    let (width, height) = (right - left, bottom - top);
+    let ratio = height as f32 / REC_HEIGHT as f32;
+    let target_width = ((width as f32 / ratio).round() as u32).clamp(16, REC_MAX_WIDTH);
+    Some(RecognitionCrop { bounds: (bound_left, bound_top, bound_width, bound_height), crop: (left, top, width, height), target_width })
+}
 
-    let mut input = Array4::<f32>::zeros((1, 3, REC_HEIGHT as usize, target_w as usize));
-    for (px, py, pixel) in resized.enumerate_pixels() {
-        let [r, g, b, _] = pixel.0;
-        for (channel, value) in [b, g, r].iter().enumerate() {
-            input[[0, channel, py as usize, px as usize]] = (*value as f32 / 255.0 - 0.5) / 0.5;
+fn recognize_crops(engine: &Engine, image: &RgbaImage, crops: &[RecognitionCrop]) -> Result<Vec<String>, String> {
+    let max_width = crops.iter().map(|crop| crop.target_width).max().unwrap_or(1) as usize;
+    let mut input = Array4::<f32>::zeros((crops.len(), 3, REC_HEIGHT as usize, max_width));
+    for (index, entry) in crops.iter().enumerate() {
+        let (left, top, width, height) = entry.crop;
+        let crop = image::imageops::crop_imm(image, left, top, width, height).to_image();
+        let resized = image::imageops::resize(&crop, entry.target_width, REC_HEIGHT, image::imageops::FilterType::Triangle);
+        for (px, py, pixel) in resized.enumerate_pixels() {
+            let [red, green, blue, _] = pixel.0;
+            for (channel, value) in [blue, green, red].iter().enumerate() {
+                input[[index, channel, py as usize, px as usize]] = (*value as f32 / 255.0 - 0.5) / 0.5;
+            }
         }
     }
 
@@ -321,37 +348,38 @@ fn recognize_box(engine: &Engine, image: &RgbaImage, quad: Quad) -> Result<Strin
     let outputs = rec.run(ort::inputs!["x" => value]).map_err(|error| format!("识别推理失败：{error}"))?;
     let output = outputs[0]
         .try_extract_array::<f32>()
-        .map_err(|error| format!("识别输出无法读取：{error}"))?;
-    let shape = output.shape().to_vec();
-    if shape.len() != 3 {
+        .map_err(|error| format!("识别输出无法读取：{error}"))?
+        .into_dimensionality::<Ix3>()
+        .map_err(|error| format!("识别输出维度异常：{error}"))?;
+    if output.len_of(Axis(0)) != crops.len() {
         return Err("识别输出形状异常".to_string());
     }
-    let (steps, classes) = (shape[1], shape[2]);
-    let logits: Array3<f32> = output
-        .to_owned()
-        .into_dimensionality::<ndarray::Ix3>()
-        .map_err(|error| format!("识别输出维度异常：{error}"))?;
+    Ok(output.outer_iter().zip(crops).map(|(logits, crop)| {
+        let steps = (logits.nrows() * crop.target_width as usize).div_ceil(max_width);
+        decode_ctc(logits, steps, &engine.keys)
+    }).collect())
+}
 
+fn decode_ctc(logits: ArrayView2<'_, f32>, steps: usize, keys: &[String]) -> String {
     let mut text = String::new();
     let mut last = 0usize;
-    for step in 0..steps {
+    for scores in logits.outer_iter().take(steps) {
         let mut best = 0usize;
         let mut best_score = f32::MIN;
-        for class in 0..classes {
-            let score = logits[[0, step, class]];
+        for (class, &score) in scores.iter().enumerate() {
             if score > best_score {
                 best_score = score;
                 best = class;
             }
         }
         if best != 0 && best != last {
-            if let Some(character) = engine.keys.get(best - 1) {
+            if let Some(character) = keys.get(best - 1) {
                 text.push_str(character);
             }
         }
         last = best;
     }
-    Ok(text)
+    text
 }
 
 /// 资源目录：随包安装时由 Tauri 提供，测试时用 `SHOT_OCR_DIR` 覆盖。
@@ -369,6 +397,38 @@ pub(crate) fn resolve_dir(resource_dir: Option<PathBuf>) -> Option<PathBuf> {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    #[ignore = "Requires a local screenshot and optional OCR model pack"]
+    fn screenshot_ocr_timing() {
+        use std::time::Instant;
+        let path = std::env::var_os("SHOT_OCR_FILE").expect("SHOT_OCR_FILE");
+        let bytes = std::fs::read(path).unwrap();
+        let started = Instant::now();
+        if let Ok(lines) = super::super::ocr::recognize_lines(&bytes) {
+            println!("WinRT: {} lines, {:?}", lines.len(), started.elapsed());
+        }
+        let Some(dir) = super::resolve_dir(None) else { return };
+        let started = Instant::now();
+        let baseline = super::recognize_lines_with_batch(&bytes, &dir, 1).unwrap();
+        println!("Paddle cold, single: {} lines, {:?}", baseline.len(), started.elapsed());
+        assert!(!baseline.is_empty());
+        let engine = super::engine(&dir).unwrap();
+        let image = image::load_from_memory(&bytes).unwrap().to_rgba8();
+        let crops: Vec<_> = super::detect(&engine, &image).unwrap().into_iter()
+            .filter_map(|quad| super::recognition_crop(&image, quad)).take(super::REC_BATCH).collect();
+        assert!(crops.len() > 1);
+        assert_eq!(super::recognize_crops(&engine, &image, &crops).unwrap().len(), crops.len());
+        let pairs = |lines: Vec<super::Line>| lines.into_iter().map(|line| (line.x, line.y, line.width, line.height, line.text)).collect::<Vec<_>>();
+        let baseline = pairs(baseline);
+        for batch in [1, super::REC_BATCH, 1, super::REC_BATCH, 1, super::REC_BATCH] {
+            let started = Instant::now();
+            let lines = super::recognize_lines_with_batch(&bytes, &dir, batch).unwrap();
+            println!("Paddle warm, batch {batch}: {} lines, {:?}", lines.len(), started.elapsed());
+            assert_eq!(pairs(lines), baseline);
+        }
+        super::release();
+    }
+
     /// 用内置模型识别一张图：`SHOT_OCR_DIR=... SHOT_OCR_FILE=... cargo test -- --ignored engine_reads`
     #[test]
     #[ignore = "需要内置模型文件"]

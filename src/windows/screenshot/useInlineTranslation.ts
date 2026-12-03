@@ -7,7 +7,7 @@ import {
   paintTranslatedOverlay,
   resolveInlineTranslationDirection,
 } from "../../features/screenshot/inlineTranslation";
-import { loadSettings, translateText } from "../../features/translation";
+import { loadSettings, translateText, translateTextBatch } from "../../features/translation";
 import { useTranslation } from "../../i18n";
 
 type InlineTranslationOptions = {
@@ -101,7 +101,14 @@ export function useInlineTranslation({
     }
 
     // 同一选区已有缓存译文：直接切回译文视图，不重新请求。
-    if (cache.current && cache.current.key === key && cache.current.lines.length > 0) {
+    const settings = loadSettings();
+    const service = {
+      provider: settings.provider,
+      baseUrl: settings.provider === "custom" ? settings.customBaseUrl : null,
+      model: settings.models[settings.provider] ?? null,
+    };
+    const translationKey = JSON.stringify([key, settings.direction, service]);
+    if (cache.current && cache.current.key === translationKey) {
       setActive(true);
       paint(cache.current.width, cache.current.height, cache.current.pixels, cache.current.lines);
       return;
@@ -139,24 +146,17 @@ export function useInlineTranslation({
         return;
       }
 
-      const settings = loadSettings();
       const direction = resolveInlineTranslationDirection(
         settings.direction,
         source.map((line) => line.text).join("\n"),
       );
-      const service = {
-        provider: settings.provider,
-        baseUrl: settings.provider === "custom" ? settings.customBaseUrl : null,
-        model: settings.models[settings.provider] ?? null,
-      };
-
       const results: TranslatedImageLine[] = source.map((line) => ({ ...line, translated: "", error: null }));
       await translateImageLines(
         source,
-        (text) => translateText(text, direction, service),
-        (index, result) => {
-          if (cancelled()) return;
-          results[index] = result;
+        service.provider,
+        { batch: (texts) => translateTextBatch(texts, direction, service), single: (text) => translateText(text, direction, service) },
+        (batch) => {
+          for (const { index, result } of batch) results[index] = result;
           paint(width, height, pixels, results);
         },
         cancelled,
@@ -172,8 +172,7 @@ export function useInlineTranslation({
         setFailure(t.translateFailed(failed?.error || t.translationEmpty));
         return;
       }
-      cache.current = { key, width, height, pixels, lines: results };
-      paint(width, height, pixels, results);
+      if (!failed) cache.current = { key: translationKey, width, height, pixels, lines: results };
       if (failed) setFailure(t.translateFailed(failed.error || t.translationEmpty));
     } catch (error) {
       if (cancelled()) return;

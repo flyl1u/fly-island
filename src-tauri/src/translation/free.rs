@@ -10,23 +10,28 @@ use std::time::Duration;
 const GOOGLE_ENDPOINT: &str = "https://translate.googleapis.com/translate_a/single";
 const MYMEMORY_ENDPOINT: &str = "https://api.mymemory.translated.net/get";
 /// MyMemory limits the source to 500 UTF-8 bytes; leave a margin for compatibility.
-const MYMEMORY_CHUNK: usize = 480;
+pub(super) const MYMEMORY_CHUNK: usize = 480;
 
 /// Translates `text` into the target language with a keyless provider.
-pub(super) async fn translate(provider: &Provider, text: &str, source: &str, target: &str) -> Result<String, String> {
-    let client = Client::builder()
-        .timeout(Duration::from_secs(15))
-        .build()
-        .map_err(|error| format!("无法创建翻译请求：{error}"))?;
+pub(super) async fn translate(client: &Client, provider: &Provider, text: &str, source: &str, target: &str) -> Result<String, String> {
+    let missing = || format!("{} 未返回译文。", provider.name);
     match provider.kind {
-        ProviderKind::Google => google(&client, provider.name, text, source, target).await,
+        ProviderKind::Google => google(client, provider.name, text, source, target).await?.ok_or_else(missing),
         ProviderKind::MyMemory => {
             let mut output = String::new();
             for piece in split_chunks(text, MYMEMORY_CHUNK) {
-                output.push_str(&mymemory(&client, provider.name, &piece, source, target).await?);
+                output.push_str(&mymemory(client, provider.name, &piece, source, target, false).await?.ok_or_else(missing)?);
             }
             Ok(output.trim().to_string())
         }
+        ProviderKind::Chat => Err(format!("{} 需要 API 密钥。", provider.name)),
+    }
+}
+
+pub(super) async fn translate_marked(client: &Client, provider: &Provider, text: &str, source: &str, target: &str) -> Result<Option<String>, String> {
+    match provider.kind {
+        ProviderKind::Google => google(client, provider.name, text, source, target).await,
+        ProviderKind::MyMemory => mymemory(client, provider.name, text, source, target, true).await,
         ProviderKind::Chat => Err(format!("{} 需要 API 密钥。", provider.name)),
     }
 }
@@ -39,7 +44,7 @@ fn network_error(name: &str, error: &reqwest::Error) -> String {
     }
 }
 
-async fn google(client: &Client, name: &str, text: &str, source: &str, target: &str) -> Result<String, String> {
+async fn google(client: &Client, name: &str, text: &str, source: &str, target: &str) -> Result<Option<String>, String> {
     let url = Url::parse_with_params(GOOGLE_ENDPOINT, [("client", "gtx"), ("sl", source), ("tl", target), ("dt", "t")])
         .map_err(|error| error.to_string())?;
     // Sent as a form body: a long text would not fit in the query string. Url encodes it
@@ -51,6 +56,7 @@ async fn google(client: &Client, name: &str, text: &str, source: &str, target: &
         .to_string();
     let response = client
         .post(url)
+        .timeout(Duration::from_secs(15))
         .header(reqwest::header::CONTENT_TYPE, "application/x-www-form-urlencoded")
         .body(body)
         .send()
@@ -63,26 +69,23 @@ async fn google(client: &Client, name: &str, text: &str, source: &str, target: &
         .json()
         .await
         .map_err(|error| format!("无法读取 {name} 结果：{error}"))?;
-    parse_google(name, &value)
+    Ok(parse_google(&value))
 }
 
 /// The response is `[[["译文", "原文", …], …], …]`: one entry per sentence.
-fn parse_google(name: &str, value: &serde_json::Value) -> Result<String, String> {
+fn parse_google(value: &serde_json::Value) -> Option<String> {
     let output: String = value
         .get(0)
         .and_then(|segments| segments.as_array())
         .map(|segments| segments.iter().filter_map(|segment| segment.get(0)?.as_str()).collect())
         .unwrap_or_default();
     let output = output.trim();
-    if output.is_empty() {
-        return Err(format!("{name} 未返回译文。"));
-    }
-    Ok(output.to_string())
+    (!output.is_empty()).then(|| output.to_string())
 }
 
-async fn mymemory(client: &Client, name: &str, text: &str, source: &str, target: &str) -> Result<String, String> {
+async fn mymemory(client: &Client, name: &str, text: &str, source: &str, target: &str, marked: bool) -> Result<Option<String>, String> {
     if text.trim().is_empty() {
-        return Ok(text.to_string());
+        return Ok(Some(text.to_string()));
     }
     let pair_source = if source == "auto" { "autodetect" } else { source };
     let pair = format!("{pair_source}|{target}");
@@ -90,6 +93,7 @@ async fn mymemory(client: &Client, name: &str, text: &str, source: &str, target:
         .map_err(|error| error.to_string())?;
     let response = client
         .get(url)
+        .timeout(Duration::from_secs(15))
         .send()
         .await
         .map_err(|error| network_error(name, &error))?;
@@ -101,16 +105,16 @@ async fn mymemory(client: &Client, name: &str, text: &str, source: &str, target:
         .await
         .map_err(|error| format!("无法读取 {name} 结果：{error}"))?;
     if source == "auto" && value["responseDetails"].as_str() == Some("PLEASE SELECT TWO DISTINCT LANGUAGES") {
-        return Ok(text.to_owned());
+        return Ok((!marked).then(|| text.to_owned()));
     }
-    parse_mymemory(name, &value).map(|translated| {
+    parse_mymemory(name, &value).map(|translated| translated.map(|translated| {
         // Keeps the line breaks between pieces.
         let trailing: String = text.chars().rev().take_while(|c| c.is_whitespace()).collect();
         format!("{translated}{}", trailing.chars().rev().collect::<String>())
-    })
+    }))
 }
 
-fn parse_mymemory(name: &str, value: &serde_json::Value) -> Result<String, String> {
+fn parse_mymemory(name: &str, value: &serde_json::Value) -> Result<Option<String>, String> {
     if value.get("quotaFinished").and_then(|quota| quota.as_bool()) == Some(true) {
         return Err(format!("{name} 今日免费额度已用完，请明天再试或换一个翻译服务。"));
     }
@@ -122,11 +126,11 @@ fn parse_mymemory(name: &str, value: &serde_json::Value) -> Result<String, Strin
         .and_then(|text| text.as_str())
         .unwrap_or_default()
         .trim();
-    if !ok || translated.is_empty() {
+    if !ok {
         let details = value.get("responseDetails").and_then(|d| d.as_str()).unwrap_or_default();
         return Err(if details.is_empty() { format!("{name} 未返回译文。") } else { format!("{name} 未返回译文：{details}") });
     }
-    Ok(translated.to_string())
+    Ok((!translated.is_empty()).then(|| translated.to_string()))
 }
 
 /// Splits `text` into pieces of at most `limit` bytes, preferring line ends, then
@@ -160,15 +164,16 @@ mod tests {
     #[test]
     fn google_joins_sentences_and_reports_an_empty_answer() {
         let reply = json!([[["你好。\n", "Hello.\n"], ["再见。", "Bye."]], null, "en"]);
-        assert_eq!(parse_google("Google", &reply).unwrap(), "你好。\n再见。");
-        assert!(parse_google("Google", &json!([[]])).is_err());
-        assert!(parse_google("Google", &json!(null)).is_err());
+        assert_eq!(parse_google(&reply).unwrap(), "你好。\n再见。");
+        assert_eq!(parse_google(&json!([[]])), None);
+        assert_eq!(parse_google(&json!(null)), None);
     }
 
     #[test]
     fn mymemory_accepts_status_200_and_reports_quota_and_errors() {
         let ok = json!({ "responseData": { "translatedText": "你好" }, "responseStatus": 200 });
-        assert_eq!(parse_mymemory("MyMemory", &ok).unwrap(), "你好");
+        assert_eq!(parse_mymemory("MyMemory", &ok).unwrap().unwrap(), "你好");
+        assert_eq!(parse_mymemory("MyMemory", &json!({"responseStatus": 200})).unwrap(), None);
         let quota = json!({ "quotaFinished": true, "responseStatus": 429 });
         assert!(parse_mymemory("MyMemory", &quota).unwrap_err().contains("额度"));
         let too_long = json!({ "responseData": { "translatedText": "QUERY LENGTH LIMIT" }, "responseStatus": "403", "responseDetails": "QUERY LENGTH LIMIT" });

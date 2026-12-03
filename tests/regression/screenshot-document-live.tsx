@@ -45,7 +45,10 @@ mockIPC(async(command,payload)=>{
     await new Promise<void>(resolve=>{releaseOcr=resolve;});
     return Array.from({length:100},(_,i)=>`Natural line ${i}: 中文文字 English words.`);
   }
-  if(command==="translate_text"){translations++;directions.push(String(p.direction));await pause(20);if(failTranslation)throw new Error("Owned provider failure");return "Translated paragraph";}
+  if(command==="translate_text"||command==="translate_text_batch"){
+    translations++;directions.push(String(p.direction));await pause(20);if(failTranslation)throw new Error("Owned provider failure");
+    return Array.isArray(p.texts)?p.texts.map(text=>`Translated ${text}`):`Translated ${p.text}`;
+  }
   if(command==="screenshot_document_pin"){pinned=true;return "pinned-image-owned";}
   if(command==="plugin:window|close"){closed=true;return null;}
   return null;
@@ -90,13 +93,18 @@ check(pixels()===beforeMove,"long-image keyboard undo restores the previous posi
 await render(<div/>);await render(<StrictMode><I18nProvider><ScreenshotDocumentWindow/></I18nProvider></StrictMode>);
 await click(t.recognize);await until(()=>!!document.querySelector("aside")?.textContent?.includes("Partial first band"));
 check(exports===0&&ocrCalls===1&&!!document.querySelector('[role="status"]')?.textContent?.includes("18%"),"first OCR band is readable while the rest is still running, without exporting the original");
-await act(async()=>{releaseOcr!();await pause();});await click(t.translate);
-await until(()=>translations>0&&!button(t.recognize).disabled);
-check(ocrCalls===1&&exports===0&&translations<5&&translations>1,"translation reuses OCR and sends a few natural paragraphs instead of 100 line requests");
+await act(async()=>{releaseOcr!();await pause();});
+await until(()=>document.querySelectorAll("aside textarea").length===100);
+await click(t.translate);
+const translationDone=()=>document.querySelector<HTMLSelectElement>(".document-results .translation-language-selects select")?.disabled===false;
+await until(()=>translations>0&&translationDone());
+check(ocrCalls===1&&exports===0&&translations<5&&translations>1&&document.querySelector("aside")?.textContent?.includes("Translated Natural line 99"),
+  "translation reuses OCR and maps all 100 lines back from a few batches");
 const [sourceLanguage,targetLanguage]=document.querySelectorAll<HTMLSelectElement>(".document-results .translation-language-selects select");
 await act(async()=>{sourceLanguage.value="fr";sourceLanguage.dispatchEvent(new Event("change",{bubbles:true}));});
 await act(async()=>{targetLanguage.value="ja";targetLanguage.dispatchEvent(new Event("change",{bubbles:true}));});
-failTranslation=true;await click(t.translate);await until(()=>!button(t.recognize).disabled);
+const beforeFailure=translations;
+failTranslation=true;await click(t.translate);await until(()=>translations>beforeFailure&&translationDone());
 check(sourceLanguage.value==="fr"&&targetLanguage.value==="ja"&&directions[directions.length-1]==="fr/ja","long-image translation preserves the mainline source and target language choices");
 check(document.querySelector("aside")?.textContent?.includes("Owned provider failure"),"translation failure replaces pending text and releases busy state");
 await click(t.pin);

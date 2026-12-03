@@ -29,7 +29,7 @@ let ocrResponse: [string, number, number, number, number][] = [
   ["world", 84, 24, 60, 22],
   ["Status", 20, 62, 100, 22],
 ];
-let pendingResolvers: Array<(value: string) => void> = [];
+const pendingResolvers: Array<() => void> = [];
 let holdTranslations = false;
 const translateCalls: Record<string, unknown>[] = [];
 
@@ -43,11 +43,15 @@ mockIPC((command, payload) => {
     case "screenshot_ocr_lines": ocrCalls++; return ocrResponse;
     case "screenshot_copy_png": exportedPng = String(args.pngBase64); return Promise.reject("keep open");
     case "translate_text":
+    case "translate_text_batch": {
       translateCalls.push(args);
+      const translate = (text: unknown) => text === "Hello world" ? "你好世界" : "状态正常";
+      const result = Array.isArray(args.texts) ? args.texts.map(translate) : translate(args.text);
       if (holdTranslations) {
-        return new Promise<string>((resolve) => { pendingResolvers.push(resolve); });
+        return new Promise<string | string[]>((resolve) => { pendingResolvers.push(() => resolve(result)); });
       }
-      return args.text === "Hello world" ? "你好世界" : "状态正常";
+      return result;
+    }
     default: return null;
   }
 }, { shouldMockEvents: true });
@@ -107,17 +111,19 @@ const translateBtn = button(t.translate);
 check(translateBtn.classList.contains("screenshot-tool-active") && !!translateBtn.querySelector(".screenshot-tool-spinner"),
   "clicking translate activates green state and shows loading spinner");
 check(pinWindowCalls === 0 && dismissed === 0, "inline translation stays inside overlay without opening any window");
+check(!canvasHasPixels(document.querySelector<HTMLCanvasElement>(".screenshot-translation-canvas")), "pending batch does not paint partial results");
 
 // Resolve held translation requests
 holdTranslations = false;
 await act(async () => {
-  pendingResolvers.splice(0).forEach((resolve, idx) => resolve(idx === 0 ? "你好世界" : "状态正常"));
+  pendingResolvers.splice(0).forEach((resolve) => resolve());
 });
 await settle();
 
 const translationCanvas = document.querySelector<HTMLCanvasElement>(".screenshot-translation-canvas")!;
-check(ocrCalls === 1 && translateCalls.length === 2, "runs OCR once and translates each natural line");
-check(translateCalls[0].text === "Hello world" && translateCalls.every((c) => c.provider === "custom" && c.baseUrl === "http://localhost:1234/v1" && c.model === "local-model" && c.direction === "en-zh"),
+check(ocrCalls === 1 && translateCalls.length === 1 && JSON.stringify(translateCalls[0]?.texts) === JSON.stringify(["Hello world", "Status"]),
+  "runs OCR once and translates all natural lines in one batch");
+check(translateCalls[0]?.provider === "custom" && translateCalls[0]?.baseUrl === "http://localhost:1234/v1" && translateCalls[0]?.model === "local-model" && translateCalls[0]?.direction === "en-zh",
   "reuses Fly Island translation service, model and direction");
 check(translateBtn.classList.contains("screenshot-tool-active") && !translateBtn.querySelector(".screenshot-tool-spinner"),
   "finished translation stays active without spinner");
@@ -140,7 +146,7 @@ check(translatedExport.length > 0 && originalExport.length > 0 && translatedExpo
 // 4. Clicking translate a third time uses cached translation without new requests
 await act(async () => { button(t.translate).click(); });
 await settle(20);
-check(ocrCalls === 1 && translateCalls.length === 2 && canvasHasPixels(translationCanvas),
+check(ocrCalls === 1 && translateCalls.length === 1 && canvasHasPixels(translationCanvas),
   "re-enabling translation uses cached result without new OCR or translation calls");
 
 // 5. Resizing selection discards cached translation and exits translated mode
@@ -156,7 +162,7 @@ check(!button(t.translate).classList.contains("screenshot-tool-active") && !canv
 ocrResponse = [["微 信 电 脑 端", 20, 24, 140, 22]];
 await act(async () => { button(t.translate).click(); });
 await settle();
-check(translateCalls[2]?.text === "微信电脑端" && translateCalls[2]?.direction === "auto/en",
+check(translateCalls[1]?.text === "微信电脑端" && translateCalls[1]?.direction === "auto/en",
   "Chinese source with Chinese target flips direction to English and cleans CJK spaces");
 
 // 7. Empty OCR shows dark toast and exits translation mode
@@ -172,7 +178,7 @@ check(!!failureToast && failureToast.textContent === t.nothingFound && !button(t
   "empty OCR displays dark toast and exits translation mode");
 
 // 8. Closing screenshot cancels in-flight translation and ignores late responses
-ocrResponse = [["First", 20, 24, 60, 22], ["Second", 20, 54, 60, 22], ["Third", 20, 84, 60, 22]];
+ocrResponse = Array.from({ length: 6 }, (_, index) => [`Row ${index} ${"a".repeat(1260)}`, 20, 10 + index * 21, 140, 16]);
 holdTranslations = true;
 const beforeCancelCalls = translateCalls.length;
 await act(async () => { button(t.translate).click(); });
@@ -180,9 +186,10 @@ await settle(20);
 await act(async () => { button(t.cancel).click(); });
 await settle(20);
 const dispatchedBeforeClose = translateCalls.length - beforeCancelCalls;
-await act(async () => { pendingResolvers.splice(0).forEach((resolve) => resolve("late")); });
+await act(async () => { pendingResolvers.splice(0).forEach((resolve) => resolve()); });
 await settle(20);
-check(dismissed === 1 && dispatchedBeforeClose === 2 && translateCalls.length - beforeCancelCalls === 2,
+check(dismissed === 1 && dispatchedBeforeClose === 4 && translateCalls.length - beforeCancelCalls === 4 &&
+  !canvasHasPixels(document.querySelector<HTMLCanvasElement>(".screenshot-translation-canvas")),
   "closing screenshot stops queued translation requests and drops late results");
 
 document.getElementById("results")!.textContent = messages.join("\n");

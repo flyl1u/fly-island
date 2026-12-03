@@ -16,6 +16,8 @@ test("detectPrimaryLanguage and resolveInlineTranslationDirection follow Fly Isl
   // Default "auto" -> Chinese target for English, flips to English for Chinese
   assert.equal(resolveInlineTranslationDirection("auto", "Hello world"), "auto/zh-CN");
   assert.equal(resolveInlineTranslationDirection("auto", "你好世界"), "auto/en");
+  assert.equal(resolveInlineTranslationDirection("auto/auto", "Hello world"), "auto/zh-CN");
+  assert.equal(resolveInlineTranslationDirection("auto/auto", "你好世界"), "auto/en");
   // Configured Chinese target -> flips to English if source is Chinese
   assert.equal(resolveInlineTranslationDirection("en-zh", "Hello world"), "en-zh");
   assert.equal(resolveInlineTranslationDirection("en-zh", "微信电脑端截图"), "auto/en");

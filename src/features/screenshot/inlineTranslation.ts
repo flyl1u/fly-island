@@ -104,7 +104,7 @@ export function resolveInlineTranslationDirection(configured: Direction, sampleT
 
   if (targetIsChinese && primary === "zh") return "auto/en";
   if (!targetIsChinese && primary !== null && primary === effectiveTarget) return "auto/zh-CN";
-  if (configured === "auto") return effectiveTarget === "en" ? "auto/en" : "auto/zh-CN";
+  if (source === "auto" && target === "auto") return "auto/zh-CN";
   return configured;
 }
 

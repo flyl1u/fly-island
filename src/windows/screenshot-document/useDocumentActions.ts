@@ -3,12 +3,12 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { screenshotFonts } from "../../features/screenshot/api";
 import type { Annotation } from "../../features/screenshot/annotations";
 import { documentInfo, recognizeDocument, onDocumentRecognition, exportDocument, pinDocument, saveDocumentTo, copyDocument, type Snapshot } from "../../features/screenshot/scroll/api";
-import { translationBlocks } from "../../features/screenshot/scroll/translationBlocks";
+import { resolveInlineTranslationDirection } from "../../features/screenshot/inlineTranslation";
 import { exportImage } from "../../features/screenshot/scroll/exportImage";
 import { positionAnnotations } from "../../features/screenshot/scroll/scaleAnnotations";
 import { clearDocumentImages, type Region } from "../../features/screenshot/scroll/renderDocument";
 import { translateImageLines } from "../../features/screenshot/translation";
-import { loadSettings, translateText, type Direction } from "../../features/translation";
+import { loadSettings, translateText, translateTextBatch, type Direction } from "../../features/translation";
 import { applyTextEdit, type EditorState } from "../screenshot/useScreenshotEditor";
 import { FALLBACK_FONTS } from "../screenshot/useScreenshotCapture";
 import type { ToolbarCapture } from "../screenshot/ScreenshotToolbar";
@@ -76,13 +76,29 @@ export function useDocumentActions(editor:EditorState,crop:Region|null){
         if(generation.current!==token)return;
         if(action==="ocr")setRows(text.map(text=>({text})));
         else{
-          const blocks=translationBlocks(reuseRecognition&&rows?rows.map(row=>row.text):text);let completed=0;setProgress(0);
-          setRows(blocks.map(text=>({text,translated:""})));const settings=loadSettings();
-          await translateImageLines(blocks.map((text,y)=>({text,x:0,y,width:1,height:1})),value=>translateText(value,direction,{
-            provider:settings.provider,baseUrl:settings.provider==="custom"?settings.customBaseUrl:null,model:settings.models[settings.provider]??null,
-          }),(index,result)=>{
-            setProgress(Math.round(++completed/blocks.length*100));
-            setRows(current=>current?.map((row,at)=>at===index?{text:result.text,translated:result.translated,error:result.error}:row)??null);
+          const blocks = (reuseRecognition && rows ? rows.map(row => row.text) : text).map(text => ({ text, translated: "" }));
+          const language = direction === "auto" || direction === "auto/auto"
+            ? resolveInlineTranslationDirection(direction, blocks.map(row => row.text).join("\n")) : direction;
+          const settings = loadSettings();
+          const service = { provider: settings.provider, baseUrl: settings.provider === "custom" ? settings.customBaseUrl : null,
+            model: settings.models[settings.provider] ?? null };
+          const total = blocks.filter(row => row.text.trim()).length;
+          let completed = 0;
+          setProgress(0);
+          setRows(blocks);
+          await translateImageLines(blocks, service.provider, {
+            batch: texts => translateTextBatch(texts, language, service), single: text => translateText(text, language, service),
+          }, batch => {
+            completed += batch.length;
+            setProgress(Math.round(completed / total * 100));
+            setRows(current => {
+              if (!current) return null;
+              const updated = [...current];
+              for (const { index, result } of batch) {
+                if (updated[index]?.text === result.text) updated[index] = result;
+              }
+              return updated;
+            });
           },()=>generation.current!==token);
         }
       }

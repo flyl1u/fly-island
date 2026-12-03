@@ -1,4 +1,5 @@
 use super::*;
+use super::provider::{completions_url, resolve_model};
 
 #[test]
 #[ignore = "Uses the configured DeepSeek credential for one small translation diagnostic"]

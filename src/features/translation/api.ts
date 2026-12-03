@@ -42,6 +42,10 @@ export function translateText(text: string, direction: Direction, service: Trans
   return invoke<string>("translate_text", { text, direction, ...service });
 }
 
+export function translateTextBatch(texts: string[], direction: Direction, service: TranslationService) {
+  return invoke<string[] | null>("translate_text_batch", { texts, direction, ...service });
+}
+
 export function saveTranslationSecret(secret: string, provider: TranslationProvider) {
   return invoke("save_translation_secret", { secret, provider });
 }
