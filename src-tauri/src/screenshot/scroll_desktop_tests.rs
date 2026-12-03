@@ -103,11 +103,12 @@ fn document_export_and_ocr(app:&tauri::AppHandle,source:&image::RgbaImage){
     println!("real native file -> clean canvas -> applied crop (480 x 240 exact pixels) -> PNG export -> editable OCR passed");
     let _=view.close();super::document_store::remove(&id);
 }
-fn stitched_panes(app:&tauri::AppHandle,region:(i32,i32,i32,i32),target:isize,initial:&image::RgbaImage){
+fn stitched_panes(app:&tauri::AppHandle,source:&super::scroll_source_tests::Source,initial:&image::RgbaImage){
     let shared=super::document_store::create(app,initial,"[]".into()).unwrap();let mut previous=initial.clone();
     let anchor=initial.width()/2;
+    let region=source.region;
     for _ in 0..6{
-        crate::win32::scroll_input::wheel(target,(region.0+region.2)/2,(region.1+region.3)/2,-120).unwrap();
+        source.wheel((region.0+region.2)/2,(region.1+region.3)/2,-120);
         let next=settled_frame(region);let super::scroll_match::Match::Shift(shift)=super::scroll_match::register_at(&previous,&next,1,None,anchor)else{panic!("real multi-pane frame did not align")};
         let mut doc=shared.lock().unwrap();doc.observe_motion(&previous,&next,anchor,shift);doc.append(&next,shift).unwrap();previous=next;
     }
@@ -132,29 +133,43 @@ fn real_webview_scrolls_both_ways_without_extra_input(){
                 let region=source.region;
                 source.focus_once();
                 let cx=(region.0+region.2)/2;let cy=(region.1+region.3)/2;
-                let target=crate::win32::scroll_input::target_at(cx,cy);
                 let a=frame(region);
-                crate::win32::scroll_input::wheel(target,cx,cy,-120).unwrap();
+                let (ready, receive) = mpsc::channel();
+                let handle = app.clone();
+                app.run_on_main_thread(move || {
+                    let overlay = WebviewWindowBuilder::new(&handle, "scroll-hole-probe", WebviewUrl::External("about:blank".parse().unwrap()))
+                        .fullscreen(true).decorations(false).always_on_top(true).focused(true).build().unwrap();
+                    crate::win32::screenshot_region::cut(overlay.hwnd().unwrap(), [region.0, region.1, region.2, region.3]).unwrap();
+                    ready.send(overlay).unwrap();
+                }).unwrap();
+                let overlay = receive.recv_timeout(Duration::from_secs(5)).unwrap();
+                let overlay_hwnd = overlay.hwnd().unwrap().0 as isize;
+                let activation = crate::win32::capture_activation::foreground_id;
+                assert_eq!(activation(), overlay_hwnd);
+                assert_eq!(crate::win32::capture_activation::test_hit_root(cx, cy), source.hwnd);
+                assert_eq!(frame(region), a, "cutout must expose unchanged source pixels");
+                source.wheel(cx,cy,-120);
                 let b=settled_frame(region);let scale=source.scale;
                 let super::scroll_match::Match::Shift(shift)=super::scroll_match::register(&a,&b,1,None)else{
                     let _=a.save(std::env::temp_dir().join("fly-scroll-owned-before.png"));let _=b.save(std::env::temp_dir().join("fly-scroll-owned-after.png"));
-                    panic!("downward pixels could not be aligned in owned region {region:?}, target={target}")};
+                    panic!("downward pixels could not be aligned in owned region {region:?}")};
                 assert!(shift>0);let down=shift;
-                crate::win32::scroll_input::wheel(target,cx,cy,120).unwrap();
+                source.wheel(cx,cy,120);
                 let c=settled_frame(region);
                 let super::scroll_match::Match::Shift(shift)=super::scroll_match::register(&b,&c,-1,None)else{panic!("upward pixels could not be aligned")};
                 assert!((shift+down).abs()<=2,"settled native wheel distances differ: down={down}, up={shift}");
                 println!("foreign-process native wheel verification: +{down} -> {shift}, scale={scale}");
-                let selected=(region.0+30,region.1+30,region.2-region.0-60,region.3-region.1-60);
-                let before=frame(region);
-                let shade=crate::win32::scroll_input::observe(selected,std::sync::Arc::new(|_|{})).unwrap();
-                std::thread::sleep(Duration::from_millis(150));let shaded=frame(region);
-                let mid_y=before.height()/2;let mid_x=before.width()/2;
-                assert!(shaded.get_pixel(10,mid_y)[0]+30<before.get_pixel(10,mid_y)[0],"outside the scrolling selection must be dimmed");
-                assert_eq!(shaded.get_pixel(mid_x,mid_y),before.get_pixel(mid_x,mid_y),"selected pixels must retain their original brightness");drop(shade);
-                println!("real scrolling shade: outside dimmed, inside unchanged");
-                stitched_panes(&app,region,target,&c);
-                
+                stitched_panes(&app,&source,&c);
+                assert_eq!(activation(), overlay_hwnd, "wheel delivery must not activate the source");
+                let (restored, receive) = mpsc::channel();
+                app.run_on_main_thread(move || {
+                    crate::win32::screenshot_region::restore(overlay.hwnd().unwrap()).unwrap();
+                    assert_eq!(crate::win32::capture_activation::test_hit_root(cx, cy), overlay_hwnd);
+                    overlay.close().unwrap();
+                    restored.send(()).unwrap();
+                }).unwrap();
+                receive.recv_timeout(Duration::from_secs(5)).unwrap();
+                source.focus_once();
                 repeated_shortcut(&app,source.hwnd,region,None);
                 tauri::async_runtime::block_on(super::runtime::configure_screenshot_plugin(app.clone(),true,String::new())).unwrap();
                 document_export_and_ocr(&app,&a);

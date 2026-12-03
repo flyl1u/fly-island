@@ -88,7 +88,7 @@ export function useDocumentActions(editor:EditorState,crop:Region|null){
       }
     }catch(e){if(generation.current===token)setError(String(e));}finally{active.current=false;if(generation.current===token)setBusy(false);}
   };
-  useEffect(()=>{if(snapshot&&(snapshot.view==="ocr"||snapshot.view==="pin")&&!initialized.current){initialized.current=true;void run(snapshot.view);}});
+  useEffect(()=>{if(snapshot&&!initialized.current){initialized.current=true;if(snapshot.view==="save")setSaveOpen(true);}},[snapshot]);
   const capture:ToolbarCapture={fonts,ocrBusy:busy,ocrText:null,setOcrText:()=>{},setFailure:setError,
     recognize:()=>run("ocr"),translateInline:()=>run("translate"),pin:()=>{void run("pin");},save:()=>{void run("save");},copy:()=>run("copy"),close:()=>{void getCurrentWindow().close();}};
   return {snapshot,pinned,setPinned,busy,progress,error,setError,rows,setRows,direction,setDirection,run,capture,saveOpen,setSaveOpen,saveTo};

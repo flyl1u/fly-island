@@ -25,7 +25,6 @@ const ClipboardWindow = React.lazy(() => import("./windows/clipboard/ClipboardWi
 const ScreenshotWindow = React.lazy(() => import("./windows/screenshot/ScreenshotWindow").then((module) => ({ default: module.ScreenshotWindow })));
 const ScreenshotOcrWindow = React.lazy(() => import("./windows/screenshot-ocr/ScreenshotOcrWindow").then((module) => ({ default: module.ScreenshotOcrWindow })));
 const ScreenshotTranslationWindow = React.lazy(() => import("./windows/screenshot-translation/ScreenshotTranslationWindow").then((module) => ({ default: module.ScreenshotTranslationWindow })));
-const ScreenshotScrollWindow = React.lazy(() => import("./windows/screenshot-scroll/ScreenshotScrollWindow").then((module) => ({ default: module.ScreenshotScrollWindow })));
 const ScreenshotDocumentWindow = React.lazy(() => import("./windows/screenshot-document/ScreenshotDocumentWindow").then((module) => ({ default: module.ScreenshotDocumentWindow })));
 const PinnedImageWindow = React.lazy(() => import("./windows/pinned-image/PinnedImageWindow").then((module) => ({ default: module.PinnedImageWindow })));
 // First, so errors while the window starts are in the diagnostic log when it is on.
@@ -106,8 +105,6 @@ async function mountApp() {
           <ScreenshotOcrWindow />
         ) : windowKind === "screenshot-translation" ? (
           <ScreenshotTranslationWindow />
-        ) : windowKind === "screenshot-scroll" ? (
-          <ScreenshotScrollWindow />
         ) : windowKind === "screenshot-document" ? (
           <ScreenshotDocumentWindow />
         ) : windowKind === "pinned-image" ? (

@@ -35,6 +35,11 @@
 | `TranslationWindow.tsx/.css` | `windows/translation/`（翻译的 `api.ts`、`storage.ts`、`providers.ts` 在 `features/translation/`） |
 | `utils/text.ts`、`i18n/`、`assets/` | 保持不动 |
 
+| 长截图旧位置 | 新位置 |
+|---|---|
+| `windows/screenshot/ScrollReadyDialog.tsx` / `useScrollArm.ts` | `windows/screenshot/ScreenshotScrollOverlay.tsx` / `useScrollCapture.ts`；点击立即采集 |
+| `windows/screenshot-scroll/` | 独立控制窗口已删除；`ScrollPreview.tsx` 移至 `windows/screenshot/`，在同一覆盖层内绘制 |
+
 ## 迁移映射：Rust
 
 | 现有位置 | 目标位置 |
@@ -54,3 +59,4 @@
 | `media_control.rs`、`lib.rs` 中的媒体命令 | `media_control/{mod, service, session, audio}.rs`（5.7 已完成：命令在 `mod.rs`，内部入口与状态类型在 `service.rs`） |
 | `wechat_reminders.rs` + `wechat_reminder_source.rs` | `wechat_reminders/{mod, source, tests}.rs`（5.8 已完成） |
 | 各模块中的 `unsafe` Win32 / COM 调用 | `win32/` 安全封装（6.1–6.3 已完成：`window`、`message_window`、`hotkey`、`clipboard`、`shell_hook`、`input`、`com`、`audio`、`ole`、`process`、`process_times`、`registry`、`notification_state`、`webview_page`（P8 插件页面）；生产代码中 `win32/` 以外没有 `unsafe`） |
+| `screenshot/{scroll_controller,scroll_auto}.rs`、`win32/{scroll_panel,scroll_panel_snapshot}.rs` | 已删除；`win32/screenshot_region.rs` 负责原覆盖层的选区挖洞和还原；`scroll_input.rs` 不再创建原生遮罩或描边窗口 |

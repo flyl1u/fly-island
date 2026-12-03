@@ -51,8 +51,8 @@ pub(crate) mod media_plugin_elevation;
 
 pub(crate) mod eye_care;
 
+#[cfg(test)]
 pub(crate) mod screen_capture;
 pub(crate) mod scroll_input;
 pub(crate) mod capture_activation;
-pub(crate) mod scroll_panel;
-pub(crate) mod scroll_panel_snapshot;
+pub(crate) mod screenshot_region;
