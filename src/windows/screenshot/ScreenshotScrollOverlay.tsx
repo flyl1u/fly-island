@@ -26,7 +26,7 @@ export function ScreenshotScrollOverlay({ layout, scroll }: {
       data-vertical={layout.toolbar.vertical || undefined} style={{ left: layout.toolbar.left, top: layout.toolbar.top }}>
       <ScreenshotTooltips>
         <div className="screenshot-toolbar screenshot-surface" role="toolbar" aria-label={t.scroll.title}>
-          {buttons.map(({ action, icon, label, tone }) => <button key={action} type="button" aria-label={label} title={label}
+          {buttons.map(({ action, icon, label, tone }) => <button key={action} type="button" aria-label={label} data-tooltip={label}
             className={`screenshot-tool ${tone ?? ""}`} disabled={scroll.busy} onClick={() => scroll.control(action)}>
             <ToolbarIcon name={icon} />
           </button>)}

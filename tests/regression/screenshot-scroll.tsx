@@ -77,11 +77,14 @@ check(controlsBar.getBoundingClientRect().bottom<=bottom-160&&[...controlsBar.qu
 }),"bottom-edge selection puts a fully hit-testable toolbar above it");
 const preview=()=>document.querySelector<HTMLElement>(".screenshot-scroll-preview")!;
 const rightCard=preview().getBoundingClientRect();
+const rightCanvas=preview().querySelector("canvas")!;
 check(rightCard.left===512&&rightCard.width===140&&rightCard.bottom===bottom&&preview().children.length===1&&preview().textContent==="","right preview is 12px away, 140px wide, bottom-aligned and image-only");
+check(rightCanvas.width===Math.round(rightCanvas.getBoundingClientRect().width*devicePixelRatio)&&rightCanvas.height===Math.round(rightCanvas.getBoundingClientRect().height*devicePixelRatio),
+  "live preview canvas uses devicePixelRatio physical backing dimensions for crisp rendering");
 await act(async()=>{await emit("screenshot-scroll-progress",{captureId:firstCapture.id,width:740,height:60000,revision:1,previews:[]});await wait();});
 const tallCard=preview().getBoundingClientRect();
 const tallImage=preview().querySelector("canvas")!.getBoundingClientRect();
-check(tallCard.top===12&&tallCard.bottom===bottom&&tallImage.width<140&&Math.abs(tallImage.width-(740/60000)*tallImage.height)<1,"tall preview fits the entire image proportionally without clipping or scrolling");
+check(tallCard.top===12&&tallCard.bottom===innerHeight-12&&tallCard.height===innerHeight-24&&tallImage.width<140&&Math.abs(tallImage.width-(740/60000)*tallImage.height)<1,"tall preview expands across available screen height proportionally without clipping or scrolling");
 const readsBeforeLate=rawCaptures;
 await act(async()=>{await emit("screenshot-arm",firstCapture);await wait();});
 check(nativeScrolling&&rawCaptures===readsBeforeLate&&document.querySelector(".screenshot-scroll-tools")===controlsBar,"late arm cannot recapture or replace live controls");
@@ -103,6 +106,10 @@ await click(s.arm);
 await act(async()=>{await emit("screenshot-scroll-progress",{captureId:firstCapture.id,width:740,height:60000,revision:1000,previews:[]});await wait();});
 const leftCard=preview().getBoundingClientRect();
 check(leftCard.right===innerWidth-442&&leftCard.bottom===400&&leftCard.width===140&&leftCard.height<100,"left fallback is bottom-aligned and ignores progress from a closed capture");
+await act(async()=>{await emit("screenshot-scroll-progress",{captureId:Number((started as Record<string,unknown>)?.captureId),width:740,height:6000,revision:2,previews:[]});await wait();});
+const upperTall=preview().getBoundingClientRect();
+check(upperTall.top===12&&upperTall.bottom===innerHeight-12&&upperTall.height>=innerHeight*0.85,
+  "upper-screen selection preview expands downward to occupy most of the usable screen height without overflowing");
 check(document.querySelector(".screenshot-scroll-tools")!.getBoundingClientRect().top>=400,"toolbar prefers below when there is room");
 await act(async()=>{retainedOverlay.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true}));await wait();});
 check(controls[controls.length-1]==="cancel","right-click cancels the entire capture");
@@ -131,6 +138,28 @@ await act(async()=>root.render(<I18nProvider><ScreenshotDocumentWindow/></I18nPr
 check(!!document.querySelector(".screenshot-save-dialog"), "save mode directly opens the existing save panel");
 await act(async()=>{window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));await wait();});
 check(!!button(s.crop)&&!!button(t.toolMosaic)&&!!button(t.pin)&&!!button(t.recognize),"editor exposes crop, redaction, pin and recognition controls");
+const docTools=[...document.querySelectorAll<HTMLButtonElement>(".document-annotation-toolbar .screenshot-tool")];
+const lum=(rgb:string)=>{const [r,g,b]=rgb.match(/\d+/g)?.map(Number)??[0,0,0];return 0.2126*r+0.7152*g+0.0722*b;};
+check(docTools.length>0&&docTools.every(btn=>{
+  const style=getComputedStyle(btn);
+  return Math.abs(lum(style.color)-lum(style.backgroundColor))>60&&!!btn.querySelector("svg");
+}),"long-screenshot editor toolbar icons have clear contrast against their button backgrounds");
+const docViewport=document.querySelector<HTMLElement>(".document-canvas-viewport")!.getBoundingClientRect();
+const docScrollbar=document.querySelector<HTMLInputElement>(".document-scrollbar")!;
+const barBox=docScrollbar.getBoundingClientRect();
+check(barBox.height>barBox.width&&barBox.left>=docViewport.right-1&&barBox.bottom<=docViewport.bottom+1&&docScrollbar.getAttribute("aria-orientation")==="vertical",
+  "long-screenshot scroll bar is vertical on the right side of the canvas rather than horizontal at the bottom");
+await act(async()=>{
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(docScrollbar,"200");
+  docScrollbar.dispatchEvent(new Event("input",{bubbles:true}));
+  await wait();
+});
+check(Number(docScrollbar.value)===200,"vertical side scroll bar adjusts vertical scroll position");
+await act(async()=>{
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(docScrollbar,"0");
+  docScrollbar.dispatchEvent(new Event("input",{bubbles:true}));
+  await wait();
+});
 check(document.querySelector<HTMLCanvasElement>(".document-canvas-viewport canvas")!.height<2000,"long image uses a viewport canvas rather than a full bitmap");
 check(nativeImageReads>0,"real file paths use native PNG bytes and origin-clean blob images, without an asset URL shortcut");
 await click(t.shapeRect);const host=document.querySelector<HTMLElement>(".document-canvas-viewport")!;const rect=host.getBoundingClientRect();const image=document.querySelector<HTMLCanvasElement>(".document-canvas-viewport canvas")!.getBoundingClientRect();

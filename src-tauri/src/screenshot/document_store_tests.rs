@@ -133,3 +133,23 @@ fn animated_photo_is_not_cut_into_different_frames_by_micro_scrolls(){
     let phase=output.get_pixel(100,80)[0];
     for y in 80..290{for x in 20..300{assert_eq!(output.get_pixel(x,y).0,[phase,(x%180) as u8,(y%180) as u8,255],"photo was split at {x},{y}");}}
 }
+
+#[test]
+fn preview_thumbnails_stay_sharp_without_upscaling_narrow_captures() {
+    let dir = std::env::temp_dir().join(format!("fly-preview-thumb-{}", getrandom::u64().unwrap()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let wide = RgbaImage::from_pixel(1200, 600, image::Rgba([10, 20, 30, 255]));
+    let wide_path = dir.join("wide.png");
+    write_thumbnail(&wide, &wide_path).unwrap();
+    let wide_out = image::open(&wide_path).unwrap();
+    assert_eq!((wide_out.width(), wide_out.height()), (PREVIEW_MAX_WIDTH, 240));
+
+    let narrow = RgbaImage::from_pixel(240, 120, image::Rgba([40, 50, 60, 255]));
+    let narrow_path = dir.join("narrow.png");
+    write_thumbnail(&narrow, &narrow_path).unwrap();
+    let narrow_out = image::open(&narrow_path).unwrap();
+    assert_eq!((narrow_out.width(), narrow_out.height()), (240, 120));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

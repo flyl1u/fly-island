@@ -29,4 +29,5 @@
   flex-direction: column;
   width: max-content;
   height: max-content;
+  padding: 6px;
 }

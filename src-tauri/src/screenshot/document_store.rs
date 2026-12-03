@@ -124,9 +124,16 @@ pub(super) type Shared = Arc<Mutex<Document>>;
 static STORE:OnceLock<Mutex<HashMap<String,Shared>>>=OnceLock::new();
 fn store()->&'static Mutex<HashMap<String,Shared>>{STORE.get_or_init(||Mutex::new(HashMap::new()))}
 pub(super) fn path_string(path:&std::path::Path)->String{path.to_string_lossy().replace('\\',"/")}
+/// Wide enough to keep the 140 CSS px live preview sharp up to 300% DPI without upscaling.
+const PREVIEW_MAX_WIDTH: u32 = 480;
+
 fn write_thumbnail(frame:&RgbaImage,path:&std::path::Path)->Result<(),String>{
-    let height=(u64::from(frame.height())*128/u64::from(frame.width())).max(1) as u32;
-    image::imageops::resize(frame,128,height,image::imageops::FilterType::Triangle).save(path).map_err(|e|e.to_string())
+    if frame.width() <= PREVIEW_MAX_WIDTH {
+        return super::document_pixels::save(frame, path);
+    }
+    let height=(u64::from(frame.height())*u64::from(PREVIEW_MAX_WIDTH)/u64::from(frame.width())).max(1) as u32;
+    let resized = image::imageops::resize(frame, PREVIEW_MAX_WIDTH, height, image::imageops::FilterType::CatmullRom);
+    super::document_pixels::save(&resized, path)
 }
 pub(super) fn get(id:&str)->Result<Shared,String>{store().lock().map_err(|e|e.to_string())?.get(id).cloned().ok_or_else(||"长截图已关闭".into())}
 pub(super) fn from_window(window:&tauri::WebviewWindow)->Result<Shared,String>{

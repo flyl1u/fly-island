@@ -46,3 +46,22 @@ export function placeToolbarPanel(preferred: ToolbarSide, height: number, above:
   const spaces = { above, below };
   return spaces[preferred] >= height + GAP || spaces[preferred] >= spaces[other] ? preferred : other;
 }
+
+export function placeTooltip(
+  target: { left: number; top: number; right: number; bottom: number; width: number; height: number },
+  tip: { width: number; height: number },
+  viewport: { width: number; height: number },
+): { left: number; top: number; side: ToolbarSide } {
+  const maxLeft = Math.max(INSET, viewport.width - INSET - tip.width);
+  const left = Math.max(INSET, Math.min(maxLeft, Math.round(target.left + target.width / 2 - tip.width / 2)));
+  const spaceAbove = target.top - INSET;
+  const spaceBelow = viewport.height - target.bottom - INSET;
+  const needed = tip.height + GAP;
+  const side: ToolbarSide = spaceAbove >= needed ? "above"
+    : spaceBelow >= needed ? "below"
+      : spaceBelow >= spaceAbove ? "below" : "above";
+  const rawTop = side === "above" ? target.top - GAP - tip.height : target.bottom + GAP;
+  const maxTop = Math.max(INSET, viewport.height - INSET - tip.height);
+  const top = Math.max(INSET, Math.min(maxTop, Math.round(rawTop)));
+  return { left, top, side };
+}

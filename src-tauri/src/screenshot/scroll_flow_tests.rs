@@ -66,3 +66,24 @@ fn screenshot_recovers_from_a_failed_frame_without_losing_the_upward_baseline() 
     assert_eq!(doc.position, -45);
     assert!(doc.status.is_empty());
 }
+
+#[test]
+fn document_window_height_uses_most_of_work_area_without_overflow() {
+    let (w1080, h1080) = document_window_size(1920.0, 1040.0);
+    assert_eq!(w1080, 1100.0);
+    assert!(h1080 > 900.0 && h1080 <= 1040.0 - 24.0);
+
+    let (w1440, h1440) = document_window_size(2560.0, 1400.0);
+    assert_eq!(w1440, 1100.0);
+    assert!(h1440 > 1200.0 && h1440 <= 1400.0 - 24.0);
+
+    // 1080p at 150% DPI (1280x680 logical work area)
+    let (whidpi, hhidpi) = document_window_size(1280.0, 680.0);
+    assert_eq!(whidpi, 1100.0);
+    assert!(hhidpi > 580.0 && hhidpi <= 680.0 - 24.0);
+
+    // Small / high-DPI viewport (640x360 logical work area)
+    let (wsmall, hsmall) = document_window_size(640.0, 360.0);
+    assert!(wsmall <= 640.0 - 24.0);
+    assert!(hsmall <= 360.0 - 24.0 && hsmall > 300.0);
+}

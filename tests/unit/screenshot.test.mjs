@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { overlayWindows } from "../../src/features/screenshot/geometry.ts";
 import { translateImageLines } from "../../src/features/screenshot/translation.ts";
+import { placeTooltip } from "../../src/windows/screenshot/toolbarPlacement.ts";
 
 test("screenshot snap uses the selected monitor's origin and DPI, clips spanning windows", () => {
   const screen = { x: -1920, y: 200, width: 1920, height: 1080 };
@@ -48,4 +49,36 @@ test("closing the translation window prevents queued work and stale results", as
   }, () => displayed++, () => cancelled);
   assert.equal(requested, 2);
   assert.equal(displayed, 0);
+});
+
+test("placeTooltip anchors tightly next to corner buttons and flips when near viewport edges", () => {
+  // Top-right close button in OCR window: must flip below and hug the button instead of jumping 100px left.
+  const closePos = placeTooltip(
+    { left: 766, top: 4, right: 796, bottom: 32, width: 30, height: 28 },
+    { width: 46, height: 34 },
+    { width: 800, height: 600 },
+  );
+  assert.equal(closePos.side, "below");
+  assert.equal(closePos.top, 38);
+  assert.equal(closePos.left, 746);
+
+  // Mid-screen toolbar button: prefers above and centers horizontally on the button.
+  const toolbarPos = placeTooltip(
+    { left: 300, top: 306, right: 330, bottom: 336, width: 30, height: 30 },
+    { width: 80, height: 34 },
+    { width: 800, height: 600 },
+  );
+  assert.equal(toolbarPos.side, "above");
+  assert.equal(toolbarPos.top, 266);
+  assert.equal(toolbarPos.left, 275);
+
+  // Top-left button: clamps to left inset (8px) and flips below.
+  const topLeftPos = placeTooltip(
+    { left: 4, top: 4, right: 34, bottom: 34, width: 30, height: 30 },
+    { width: 90, height: 34 },
+    { width: 800, height: 600 },
+  );
+  assert.equal(topLeftPos.side, "below");
+  assert.equal(topLeftPos.left, 8);
+  assert.equal(topLeftPos.top, 40);
 });
