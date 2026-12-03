@@ -64,8 +64,8 @@ function makeTrack(overrides: Partial<MediaState> = {}): MediaState {
 
 async function render(mediaState: MediaState, { width = 520, light = false, style = "vinyl" as "vinyl" | "classic" } = {}) {
   fixture.style.width = `${width}px`;
-  // The vinyl page is 60px taller (MUSIC_VINYL_EXPANDED_ISLAND_HEIGHT 380 against 320).
-  fixture.style.height = style === "vinyl" ? "294px" : "234px";
+  // The vinyl page is 80px taller (MUSIC_VINYL_EXPANDED_ISLAND_HEIGHT 400 against 320).
+  fixture.style.height = style === "vinyl" ? "314px" : "234px";
   fixture.dataset.tone = light ? "light" : "dark";
   document.documentElement.dataset.theme = light ? "light" : "dark";
   await act(async () => {
