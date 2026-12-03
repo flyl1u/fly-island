@@ -4,7 +4,7 @@ import { MailPanel, type MailController } from "./mail/MailPanel";
 import { QQNotificationPanel, type QQNotificationsController } from "./qq-notifications/QQNotifications";
 import { WeChatReminderPanel, type WeChatRemindersController } from "./wechat/WeChatReminders";
 import { MessageSourceIcon } from "./MessageSourceIcon";
-import { isOfficeSource, mailBadgeCount, type MessageSource } from "./messagePreview";
+import { isOfficeSource, mailBadgeCount, messagePanelHeight, type MessageSource } from "./messagePreview";
 import { DEFAULT_SOURCE_ORDER } from "./sourceOrder";
 import { TelegramMessages } from "./telegram/TelegramMessages";
 import type { TelegramNotificationsController } from "./telegram/useTelegramNotifications";
@@ -36,9 +36,7 @@ function visibleSources(enabled: MessagesProps["enabledSources"]): MessageSource
     .filter((source) => source === "plugin" ? PLUGIN_RUNTIME_ENABLED && enabled.plugin === true : enabled[source] === true);
 }
 
-export function messagePanelHeight(source: MessageView, readingMail = false) {
-  return source === "qqMail" && readingMail ? 450 : 350;
-}
+export { messagePanelHeight };
 
 export function MessagesPanel({ qqMail, qqNotifications, wechatReminders, telegram, source: requestedSource, enabledSources, onSourceChange, onOpenMailSettings }: MessagesProps) {
   const t = useTranslation();

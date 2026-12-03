@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Archive } from "lucide-react";
 import { ArchivedNotice } from "./ArchivedNotice";
 import { useArchiveMotion } from "./useArchiveMotion";
@@ -18,6 +18,7 @@ import { SessionElapsed } from "./SessionElapsed";
 import { SessionHostLabel } from "./SessionHostLabel";
 import { AGENT_PROVIDER_LABELS, getAgentPhaseLabel } from "./status";
 import { useScrollFade } from "./useScrollFade";
+import { useAgentListHeight } from "./useAgentListHeight";
 import { asksUser, sessionKey } from "./unseen";
 import { sessionLight } from "./sessionLight";
 import type { UnseenSessions } from "./useUnseenSessions";
@@ -53,6 +54,8 @@ export function AgentSessionsPanel({
   showUsage: usageOn = false,
   usages,
   approvals,
+  maxVisibleRows = Infinity,
+  onListHeightChange,
 }: {
   sessions: AgentSessionSummary[];
   /** Flat rows (the default), cards framed in their light, or one-line rows (AgentSessionCard). */
@@ -82,18 +85,45 @@ export function AgentSessionsPanel({
   usages?: AgentUsages;
   /** Permission requests agents wait on; the page shows the first one alone. */
   approvals?: AgentApprovals;
+  /** Maximum session rows to fit before the list scrolls; used when reporting the list height. */
+  maxVisibleRows?: number;
+  /** Reports the measured unscaled height of the visible sessions and their group headings. */
+  onListHeightChange?: (height: number | null) => void;
 }) {
   const t = useTranslation();
   // An alert's session alone, kept current from the list; the list may leave it out (only
   // running sessions listed), and then it shows as the alert saw it.
-  const sessions = reveal ? [listed.find((session) => sessionKey(session) === reveal.key) ?? reveal.session] : listed;
+  const sessions = useMemo(
+    () => (reveal ? [listed.find((session) => sessionKey(session) === reveal.key) ?? reveal.session] : listed),
+    [listed, reveal],
+  );
   const showUsage = usageOn && !reveal;
   const [now, setNow] = useState(() => Date.now());
   const effortLabels = useEffortLabels();
   const [notFoundId, setNotFoundId] = useState<string | null>(null);
   // Fade out an end of the list that has more sessions past it, rather than cutting a row in half.
-  const list = useScrollFade<HTMLUListElement>(sessions);
+  const scrollKey = useMemo(() => ({ sessions, view, sort, group, maxVisibleRows }), [sessions, view, sort, group, maxVisibleRows]);
+  const list = useScrollFade<HTMLUListElement>(scrollKey);
+  const setFadeElement = list.ref;
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const setListRef = useCallback((node: HTMLUListElement | null) => {
+    listRef.current = node;
+    setFadeElement(node);
+  }, [setFadeElement]);
   const motion = useArchiveMotion(list.element, removal, archiveMotion);
+  useAgentListHeight(listRef, {
+    active: Boolean(onListHeightChange) && !reveal && !approvals?.current && sessions.length > 0,
+    maxVisibleRows,
+    sessions,
+    view,
+    sort,
+    group,
+    hostDisplay,
+    showActivity,
+    showElapsed,
+    showModel,
+    onHeightChange: onListHeightChange,
+  });
   const cardRef = useRef<HTMLLIElement>(null);
   const measure = reveal?.measure;
   const cardKey = reveal?.key;
@@ -169,7 +199,7 @@ export function AgentSessionsPanel({
     <section className="agent-sessions" aria-label={t.agent.sessions.title}>
       {showUsage && <AgentQuotaRings usages={usages} />}
       <ul
-        ref={list.ref}
+        ref={setListRef}
         className={`agent-sessions__list${view === "list" ? "" : ` agent-sessions__list--${view}`}${removal && !reveal ? " agent-sessions__list--archivable" : ""}`}
         data-fade-top={list.fade.top || undefined}
         data-fade-bottom={list.fade.bottom || undefined}

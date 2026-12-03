@@ -82,7 +82,7 @@ export function IslandApp() {
   const { qqNotifications, wechatReminders, qqMail, telegram, preview: realPreview, hasMessagePreview } = notices;
   // The output level shows only on the collapsed island (its waveform).
   const media = useMediaState(settings.musicEnabled, mode === "collapsed", settings.musicWaveformPlayingOnly);
-  const { agentStatus, agentSessions, listedAgentSessions, activeAgentSessionCount, unseenAgentSessions, agentRemoval, agentSession, runningAgents, agentUsages, alertUsages } =
+  const { agentStatus, agentSessions, listedAgentSessions, activeAgentSessionCount, unseenAgentSessions, agentRemoval, agentSession, runningAgents, agentUsages, alertUsages, agentListHeight, setAgentListHeight } =
     useIslandAgents(settings);
   const quotaAlert = useQuotaAlert(alertUsages, settings.agentStatusEnabled ? settings.agentQuotaAlertPercent : 0, {
     quiet: game.quiet,
@@ -190,7 +190,12 @@ export function IslandApp() {
     todoVisibleRows: settings.todoVisibleRows,
     agentVisibleRows: settings.agentVisibleRows,
     agentSessionCount: listedAgentSessions.length,
+    agentSessions: listedAgentSessions,
     agentSessionView: settings.agentSessionView,
+    agentSessionSort: settings.agentSessionSort,
+    agentSessionGroup: settings.agentSessionGroup,
+    agentShowActivity: settings.agentShowActivity,
+    agentListHeight,
     fontScale: settings.islandFontPercent / 100,
     agentUsageLines: settings.agentShowUsage ? usageLineCount(agentUsages) : 0,
     agentAlertRowHeight: agentCardHeight,
@@ -361,6 +366,7 @@ export function IslandApp() {
           alertedSession={alertedSession}
           agentApprovals={agentApprovals}
           agentUsages={agentUsages}
+          onAgentListHeight={setAgentListHeight}
           fileShelf={fileShelf}
           isShelfDropping={isShelfDropping}
           notebookProps={notebookProps}

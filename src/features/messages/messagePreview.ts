@@ -63,3 +63,7 @@ export function latestMessagePreview(candidates: (MessagePreview | null)[], late
 export function mailBadgeCount(count: number): string {
   return count > 99 ? "99+" : String(count);
 }
+
+export function messagePanelHeight(source: MessageSource, readingMail = false) {
+  return source === "qqMail" && readingMail ? 450 : 350;
+}

@@ -185,7 +185,7 @@ fn default_notch_stays_at_top_when_expanding() {
 
 #[test]
 fn compact_messages_and_mail_reader_keep_the_correct_cursor_boundary() {
-    for height in [MIN_EXPANDED_ISLAND_HEIGHT, 244.0, 438.0, 450.0] {
+    for height in [MIN_EXPANDED_ISLAND_HEIGHT, 114.0, 144.0, 182.0, 244.0, 438.0, 450.0] {
         for scale in [0.75, 1.0, 1.4] {
             let (width, panel_height) = state(IslandMode::Expanded, scale, height).active_size();
             let contains = |y| {

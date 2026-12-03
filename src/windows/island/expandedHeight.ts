@@ -1,9 +1,11 @@
-import { messagePanelHeight, type MessageView } from "../../features/messages/Messages";
+import { messagePanelHeight, type MessageSource as MessageView } from "../../features/messages/messagePreview.ts";
 import type { TodoItem, TodoPageMode } from "../../features/todos/types";
-import { BASE_EXPANDED_ISLAND_HEIGHT, DAILY_NOTE_EXPANDED_ISLAND_HEIGHT, MUSIC_EXPANDED_ISLAND_HEIGHT, MUSIC_VINYL_EXPANDED_ISLAND_HEIGHT, TODO_ARCHIVE_EXPANDED_ISLAND_HEIGHT, TODO_CALENDAR_EXPANDED_ISLAND_HEIGHT, TODO_GROW_START_ROWS, TODO_ROW_HEIGHT, getAgentAlertExpandedHeight, getAgentPageExpandedHeight, getClipboardExpandedHeight, getTodoScrollStartRows, getTodoVisualRows } from "./layout";
-import type { AgentSessionView } from "../../features/appearance/types";
-import { getEyeCareIslandHeight } from "../../features/eye-care/islandHeight";
-import { getShelfLayout } from "../../features/file-shelf/fileShelf";
+import { BASE_EXPANDED_ISLAND_HEIGHT, DAILY_NOTE_EXPANDED_ISLAND_HEIGHT, MUSIC_EXPANDED_ISLAND_HEIGHT, MUSIC_VINYL_EXPANDED_ISLAND_HEIGHT, TODO_ARCHIVE_EXPANDED_ISLAND_HEIGHT, TODO_CALENDAR_EXPANDED_ISLAND_HEIGHT, TODO_GROW_START_ROWS, TODO_ROW_HEIGHT, getAgentAlertExpandedHeight, getAgentPageExpandedHeight, getClipboardExpandedHeight, getTodoScrollStartRows, getTodoVisualRows } from "./layout.ts";
+import type { AgentSessionGroup, AgentSessionSort, AgentSessionView } from "../../features/appearance/types";
+import type { AgentSessionSummary } from "../../features/agent-status/api";
+import { estimateAgentListHeight } from "../../features/agent-status/listHeight.ts";
+import { getEyeCareIslandHeight } from "../../features/eye-care/islandHeight.ts";
+import { getShelfLayout } from "../../features/file-shelf/fileShelf.ts";
 import type { IslandPage } from "./types";
 
 // The shelf page fits what it holds (FileShelfPanel.css, FileShelfItem.css, FileShelfBar.css):
@@ -80,8 +82,15 @@ type ExpandedHeightInput = {
   agentVisibleRows: number;
   /** Sessions actually listed on the Agent page; height shrinks when fewer than `agentVisibleRows`. */
   agentSessionCount?: number;
+  /** Listed Agent sessions for estimating visible row + group heading heights before DOM measurement. */
+  agentSessions?: readonly AgentSessionSummary[];
   /** How the Agent page shows sessions (Settings); each view has its own row height. */
   agentSessionView?: AgentSessionView;
+  agentSessionSort?: AgentSessionSort;
+  agentSessionGroup?: AgentSessionGroup;
+  agentShowActivity?: boolean;
+  /** Actual measured height of up to `agentVisibleRows` sessions and their group headings, or null before measured. */
+  agentListHeight?: number | null;
   fontScale?: number;
   /** How many usage lines (Claude, Codex) sit above the Agent page's rows. */
   agentUsageLines: number;
@@ -117,7 +126,12 @@ export function getExpandedIslandHeight({
   todoVisibleRows = 8,
   agentVisibleRows,
   agentSessionCount,
+  agentSessions,
   agentSessionView = "list",
+  agentSessionSort = "recent",
+  agentSessionGroup = "computer",
+  agentShowActivity = true,
+  agentListHeight = null,
   fontScale = 1,
   agentUsageLines,
   agentAlertRowHeight,
@@ -168,7 +182,23 @@ export function getExpandedIslandHeight({
       : page === "agents"
         ? agentAlertRowHeight !== undefined
           ? getAgentAlertExpandedHeight(agentAlertRowHeight)
-          : getAgentPageExpandedHeight(agentVisibleRows, agentUsageLines, agentSessionView, fontScale, agentSessionCount)
+          : getAgentPageExpandedHeight(
+              agentVisibleRows,
+              agentUsageLines,
+              agentSessionView,
+              fontScale,
+              agentSessionCount ?? agentSessions?.length,
+              agentListHeight ?? (agentSessions
+                ? estimateAgentListHeight(agentSessions, {
+                    maxRows: agentVisibleRows,
+                    view: agentSessionView,
+                    sort: agentSessionSort,
+                    group: agentSessionGroup,
+                    showActivity: agentShowActivity,
+                    fontScale,
+                  })
+                : null),
+            )
       : page === "clipboard"
         ? getClipboardExpandedHeight(clipboardVisibleRows)
         : page === "plugin:device-battery" ? Math.min(420, maxPanelHeight)
