@@ -89,7 +89,8 @@ export function IslandApp() {
   const { todos, activeTodoId, activeTodoIds, timer, timers, todoPageMode, todoListHeight, notebookProps } = useIslandTodos({ settings, navigation, quiet: game.quiet });
 
   const battery = useIslandBattery(settings, mode, page, isTucked);
-  const songPlaying = settings.musicEnabled && media.mediaState.playbackStatus === "playing" && Boolean(media.mediaState.title);
+  // A paused song keeps its lyric line (frozen) on the collapsed island instead of leaving it blank.
+  const songPlaying = settings.musicEnabled && media.mediaState.playbackStatus !== "unavailable" && Boolean(media.mediaState.title);
   const { lines: collapsedLyrics } = useLyrics(media.mediaState, settings, songPlaying);
   // "Stay out while music plays" follows the media session itself, not the lyric line.
   const musicHoldsIsland = useMusicGrace(settings.musicEnabled && media.mediaState.playbackStatus === "playing");
