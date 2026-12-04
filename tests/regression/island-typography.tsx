@@ -162,13 +162,14 @@ const PRIMARY_SELECTORS = [
   ".island__active-task",
   ".island__agent-session",
   ".collapsed-lyric",
-  ".collapsed-clock",
-  ".collapsed-weather",
   ".off-work-countdown__collapsed",
   ".island-message-preview",
   ".agent-quota-alert__text",
   ".device-battery-alert__text",
 ];
+
+// The idle title's size, so the clock's and weather's digits sit on its baseline.
+const DISPLAY_SELECTORS = [".island__brand", ".collapsed-clock", ".collapsed-weather"];
 
 const SECONDARY_SELECTORS = [
   ".island__timer-pill",
@@ -245,6 +246,16 @@ try {
     check(clockStyle.fontFamily === rootFamily && clockStyle.fontWeight === expectedWeight
       && Math.abs(parseFloat(clockStyle.fontSize) - expectedClockSize) < 0.05 && clockStyle.letterSpacing === "normal",
     `${mode.label}: 居中时钟时间继承字体、字重 ${expectedWeight}、字号 ${expectedClockSize}px、正常字距`);
+
+    const expectedDisplaySize = (mode.fontFamily === "pixel" ? 14 : 15) * mode.fontScale;
+    for (const selector of DISPLAY_SELECTORS) {
+      const element = stage.querySelector<HTMLElement>(selector);
+      check(element, `${mode.label}: 存在 ${selector}`);
+      const style = getComputedStyle(element!);
+      check(style.fontFamily === rootFamily && style.fontWeight === expectedWeight
+        && Math.abs(parseFloat(style.fontSize) - expectedDisplaySize) < 0.05 && style.letterSpacing === "normal",
+      `${mode.label}: ${selector} 继承字体、字重 ${expectedWeight}、字号 ${expectedDisplaySize}px（实际 ${style.fontSize}）`);
+    }
 
     const brand = stage.querySelector<HTMLElement>(".island__brand")!;
     const brandStyle = getComputedStyle(brand);

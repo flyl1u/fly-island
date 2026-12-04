@@ -1,0 +1,84 @@
+/* Settings, reset and minimize: the same 24px glyph buttons as the page icons beside them, in
+   the neutral text colour, with the same rounded hover and selected box. */
+.island-window-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 34px;
+  padding: 0;
+  color: var(--text-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--corner-sm);
+  corner-shape: var(--corner-shape);
+  outline: none;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.island-window-button::before {
+  content: "";
+  position: absolute;
+  inset: 5px 1px;
+  border-radius: var(--corner-sm);
+  corner-shape: var(--corner-shape);
+  transition: background 140ms ease;
+}
+
+.island-window-button svg {
+  position: relative;
+  pointer-events: none;
+  transition: transform 160ms ease;
+}
+
+.island-window-button:is(:hover, :focus-visible) {
+  color: var(--color-fg-strong);
+}
+
+.island-window-button:is(:hover, :focus-visible)::before {
+  background: var(--color-white-a10);
+}
+
+.island-window-button:hover svg {
+  transform: translateY(-1px);
+}
+
+.island-window-button:active svg {
+  transform: translateY(0);
+}
+
+.island-window-button--active {
+  color: var(--color-fg-strong);
+}
+
+.island-window-button--active::before {
+  background: var(--color-white-a10);
+  box-shadow: inset 0 0 0 1px var(--color-white-a18);
+}
+
+.island-window-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring-soft);
+  outline-offset: -3px;
+}
+
+/* The community group waits in About: the first of the red dots that lead to it. A plain small
+   dot, no ring around it. */
+.island-settings-button__dot {
+  position: absolute;
+  top: 8px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-circle);
+  background: var(--color-badge);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island-window-button svg {
+    transition: none;
+    transform: none !important;
+  }
+}

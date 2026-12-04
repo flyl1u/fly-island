@@ -57,6 +57,8 @@
 :where(:root, .stage, [style*="--island-font-scale"]) {
   --island-text-size: calc(13px * var(--island-font-scale, 1));
   --island-text-size-secondary: calc(11px * var(--island-font-scale, 1));
+  /* The idle title and the clock and weather beside it: one size, so their digits share a baseline. */
+  --island-text-size-display: calc(15px * var(--island-font-scale, 1));
   --island-clock-size: clamp(10px, calc(16px * var(--island-font-scale, 1)), 17px);
 }
 

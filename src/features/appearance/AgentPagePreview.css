@@ -116,17 +116,15 @@
 
 .agent-page-preview__buttons {
   display: flex;
-  gap: calc(8 * var(--u));
+  gap: calc(2 * var(--u));
   margin-left: auto;
 }
 
 .agent-page-preview__button {
-  width: calc(34 * var(--u));
+  width: calc(26 * var(--u));
   height: calc(34 * var(--u));
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  background: rgba(var(--preview-ink), 0.08);
   color: var(--ink-2);
 }
 

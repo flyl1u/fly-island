@@ -53,16 +53,12 @@
   margin-inline: -10px;
 }
 
-.island__header--icon-label .window-actions {
-  gap: calc(var(--space-xs) / 2);
-}
-
 @container (max-width: 300px) {
   .island__header--icon-label .window-actions {
     gap: 0;
   }
 
-  .island__header--icon-label .window-actions > .icon-button {
+  .island__header--icon-label .window-actions > .island-window-button {
     width: 24px;
   }
 }
@@ -227,7 +223,6 @@
   height: 6px;
   border-radius: var(--radius-circle);
   background: var(--color-warning);
-  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
 
@@ -246,9 +241,9 @@
   right: 0;
 }
 
+/* The open page is only a little larger: a white ring and a stronger glow made it glare. */
 .dot-button--capsule.dot-button--active::before {
   transform: scale(1.1);
-  box-shadow: 0 0 0 2px var(--color-white-a18), 0 0 14px var(--dot-glow);
 }
 
 /* Like a small Dock: the pointed-at entry rises most; its immediate neighbours follow softly. */
@@ -359,7 +354,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-md);
+  gap: 2px;
 }
 
 /* The status light opens the Agent page; a ring marks it while that page is open. */
@@ -413,28 +408,6 @@
   outline-offset: 1px;
 }
 
-.island-settings-button {
-  position: relative;
-}
-
-/* The community group waits in About: the first of the red dots that lead to it. */
-.island-settings-button__dot {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-circle);
-  background: var(--color-badge);
-  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.6);
-  pointer-events: none;
-}
-
-.icon-button.island-settings-button--active {
-  color: var(--color-fg-strong);
-  background: var(--color-white-a16);
-}
-
 /* Capsule page buttons: the Agent entry is a capsule in its status colour, sized like the page
    capsules beside it, so the row reads as one style. It rises on hover like them. */
 .island__agent-capsule {
@@ -452,7 +425,7 @@
 }
 
 .island__agent-button--capsule.island__agent-button--active .island__agent-capsule {
-  box-shadow: 0 0 0 2px var(--color-white-a18), 0 0 14px color-mix(in srgb, currentColor 46%, transparent);
+  transform: scale(1.1);
 }
 
 @media (prefers-reduced-motion: reduce) {

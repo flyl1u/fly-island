@@ -2,12 +2,12 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   color: var(--task-text-color);
-  font-size: var(--island-text-size);
+  font-size: var(--island-text-size-display);
   font-weight: var(--island-text-weight);
   font-variant-numeric: tabular-nums;
   line-height: var(--island-text-line-height);
   white-space: nowrap;
 }
-.collapsed-weather svg { flex: none; width: calc(15px * var(--island-font-scale, 1)); height: calc(15px * var(--island-font-scale, 1)); }
+.collapsed-weather svg { flex: none; width: calc(18px * var(--island-font-scale, 1)); height: calc(18px * var(--island-font-scale, 1)); }

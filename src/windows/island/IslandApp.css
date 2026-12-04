@@ -2,15 +2,12 @@
   --font-ui: "Fusion Pixel", "Microsoft YaHei", sans-serif;
   --island-font-family: var(--font-ui);
   --island-text-size: calc(14px * var(--island-font-scale, 1));
+  --island-text-size-display: var(--island-text-size);
   --island-text-weight: 400;
   --island-text-weight-secondary: 400;
   font-family: var(--island-font-family);
   font-synthesis: weight;
   -webkit-font-smoothing: none;
-}
-
-.stage--font-pixel .island__brand {
-  font-size: var(--island-text-size);
 }
 
 .stage--font-pixel :is(

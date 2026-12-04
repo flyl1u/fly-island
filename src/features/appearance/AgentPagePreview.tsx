@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { Archive, ArrowDownUp, Bell, Bot, Minus, RotateCcw, Settings } from "lucide-react";
+import { Archive, ArrowDownUp, Bell, Bot, CircleMinus, RotateCcw, Settings } from "lucide-react";
 import claudeCodeIcon from "../../assets/brands/claude-code.png";
 import { useTranslation } from "../../i18n";
 import { QuotaRings } from "../agent-status/AgentQuotaRings";
@@ -18,8 +18,8 @@ const SAMPLE_QUOTAS = [
   { agent: "codex", outer: 93, inner: 92 },
 ] as const;
 const SAMPLE_TOOL_DETAIL = "pnpm verify";
-const HEADER_BUTTONS = [Settings, Bell, RotateCcw, Minus];
-const LABELED_HEADER_BUTTONS = [ArrowDownUp, Settings, Minus];
+const HEADER_BUTTONS = [Settings, Bell, RotateCcw, CircleMinus];
+const LABELED_HEADER_BUTTONS = [ArrowDownUp, Settings, CircleMinus];
 
 function ClaudeIcon() {
   return <img className="agent-page-preview__provider" src={claudeCodeIcon} alt="" draggable={false} />;

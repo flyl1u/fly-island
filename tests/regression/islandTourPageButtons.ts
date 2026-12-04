@@ -44,7 +44,7 @@ export async function checkIslandTourPageButtons({ mount, click, settle, check, 
       `${locale} ${message}（${row.dataset.pageLabelMode}，${row.clientWidth}px）`);
 
     check(document.querySelector<HTMLElement>(".island")!.offsetWidth === 560 && panel.offsetWidth === 560
-      && actions.querySelectorAll(".icon-button").length === 2, "560px 默认展开岛的 Agent 顶栏有设置和最小化按钮");
+      && actions.querySelectorAll(".island-window-button").length === 2, "560px 默认展开岛的 Agent 顶栏有设置和最小化按钮");
     verifyFullRow("默认宽度下页名不溢出");
 
     await click(".dot-button--clipboard");

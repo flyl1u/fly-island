@@ -3,7 +3,7 @@
   display: inline-block;
   width: 5ch;
   color: var(--task-text-color);
-  font-size: var(--island-text-size);
+  font-size: var(--island-text-size-display);
   font-weight: var(--island-text-weight);
   font-variant-numeric: tabular-nums;
   line-height: var(--island-text-line-height);

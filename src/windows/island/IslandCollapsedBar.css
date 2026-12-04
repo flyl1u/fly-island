@@ -91,7 +91,7 @@
 .island__brand {
   min-width: 0;
   flex: 0 0 auto;
-  font-size: calc(15px * var(--island-font-scale, 1));
+  font-size: var(--island-text-size-display);
   font-weight: var(--island-text-weight);
   line-height: var(--island-text-line-height);
 }

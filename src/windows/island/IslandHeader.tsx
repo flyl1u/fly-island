@@ -4,7 +4,7 @@ import { PageButtonContent } from "../../features/appearance/PageButtonContent";
 import { PAGE_ICONS } from "../../features/appearance/pageIcons";
 import { usePageButtonLabels } from "../../features/appearance/usePageButtonLabels";
 import type { PageButtonStyle, PageDot } from "../../features/appearance/types";
-import { Bell, Bot, CircleDot, Minus, RotateCcw, Settings } from "lucide-react";
+import { Bell, Bot, CircleDot, CircleMinus, RotateCcw, Settings } from "lucide-react";
 import type { AgentVisualState } from "../../features/agent-status/status";
 import { useCommunityInvite } from "../../features/updater/useCommunityInvite";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
@@ -16,6 +16,7 @@ import { isPageEnabled, type IslandFeatures } from "./features";
 import type { IslandPage } from "./types";
 import "./IslandHeader.css";
 import "./IslandUpdateDot.css";
+import "./IslandWindowButtons.css";
 
 type IslandHeaderProps = {
   isExpanded: boolean;
@@ -293,7 +294,7 @@ export function IslandHeader({
 
       <div className="window-actions">
         <button
-          className={`icon-button island-settings-button${page === "settings" ? " island-settings-button--active" : ""}`}
+          className={`island-window-button island-settings-button${page === "settings" ? " island-window-button--active" : ""}`}
           type="button"
           aria-label={communityPending ? t.island.settingsWithNews : t.settings.title}
           aria-pressed={page === "settings"}
@@ -310,7 +311,7 @@ export function IslandHeader({
         {/* Only once the island has been moved: at its default place the button would do nothing. */}
         {isDetached && (
           <button
-            className="icon-button island-reset-button"
+            className="island-window-button island-reset-button"
             type="button"
             aria-label={t.island.resetPositionLabel}
             onClick={(event) => {
@@ -322,7 +323,7 @@ export function IslandHeader({
           </button>
         )}
         <button
-          className="icon-button"
+          className="island-window-button"
           type="button"
           aria-label={minimizesToTray ? t.island.minimizeToTray : t.island.tuckToTop}
           onClick={(event) => {
@@ -330,7 +331,7 @@ export function IslandHeader({
             onMinimize();
           }}
         >
-          <Minus size={16} strokeWidth={1.5} absoluteStrokeWidth />
+          <CircleMinus size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
         </button>
       </div>
     </header>

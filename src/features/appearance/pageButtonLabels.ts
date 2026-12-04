@@ -11,16 +11,17 @@ export type PageButtonWidths = {
 };
 
 export const PAGE_BUTTON_ICON_SIZE = 16;
-const COMPACT_SPACING = { padding: 1, rowGap: 1, iconGap: 1 };
+// Every level keeps clearly more room between buttons (padding + gap + padding) than between an
+// icon and its own name, or an icon reads as belonging to the name before it. No level squeezes
+// the labelled buttons below 8px apart: past that the row shows only the open page's name, and in
+// the last level, with no names left to confuse, the bare icons pack as tight as they must.
 export const PAGE_BUTTON_LABEL_SPACING = {
-  all: { padding: 4, rowGap: 4, iconGap: 4 },
-  // Every level keeps more room between buttons (padding + gap + padding) than between an icon and
-  // its own name, or an icon reads as belonging to the name before it.
-  spacing: { padding: 2, rowGap: 2, iconGap: 3 },
-  gap: COMPACT_SPACING,
-  font: COMPACT_SPACING,
-  current: COMPACT_SPACING,
-  icons: COMPACT_SPACING,
+  all: { padding: 6, rowGap: 2, iconGap: 4 },
+  spacing: { padding: 4, rowGap: 2, iconGap: 3 },
+  gap: { padding: 3, rowGap: 2, iconGap: 3 },
+  font: { padding: 3, rowGap: 2, iconGap: 2 },
+  current: { padding: 4, rowGap: 2, iconGap: 3 },
+  icons: { padding: 1, rowGap: 1, iconGap: 1 },
 } as const;
 
 // The widths come from hidden probes and the row is measured on a box that does not change with

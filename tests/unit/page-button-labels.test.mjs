@@ -36,9 +36,9 @@ test("widths include fixed items, the right number of gaps and the current label
     { page: "qq", iconWidth: 16, fullTextWidth: 28, smallTextWidth: 25 },
   ];
   const measured = getPageButtonLabelWidths(buttons, [10], "todo", 1);
-  assert.deepEqual(measured, { all: 206, spacing: 185, gap: 170, font: 161, current: 90 });
-  assert.equal(getPageButtonLabelWidths(buttons, [10], "agents", 1).current, 112);
+  assert.deepEqual(measured, { all: 212, spacing: 197, gap: 191, font: 179, current: 113 });
+  assert.equal(getPageButtonLabelWidths(buttons, [10], "agents", 1).current, 135);
   const withoutCurrent = getPageButtonLabelWidths(buttons, [10], "settings", 1);
-  assert.equal(resolvePageButtonLabelMode(160, withoutCurrent, null), "icons");
-  assert.equal(resolvePageButtonLabelMode(161, withoutCurrent, null), "font");
+  assert.equal(resolvePageButtonLabelMode(178, withoutCurrent, null), "icons");
+  assert.equal(resolvePageButtonLabelMode(179, withoutCurrent, null), "font");
 });
