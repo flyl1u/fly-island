@@ -71,6 +71,7 @@ mod workbuddy_cookie_vault;
 mod workbuddy_curl;
 mod workbuddy_official;
 pub(crate) mod workbuddy_official_flow;
+mod workbuddy_profile;
 mod workbuddy_usage;
 pub(crate) mod zcode_api_key;
 mod zcode_credentials;

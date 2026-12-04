@@ -55,6 +55,8 @@ fn build(app: &AppHandle) -> Result<WebviewWindow, String> {
         crate::win32::desktop_duplication::exclude_from_capture(handle, true);
         crate::win32::window::disable_show_animation(handle);
     }
+    // 空闲时只是一个隐藏窗口：让 WebView2 少留缓存，截图时 arm 再调回正常。
+    let _ = crate::win32::webview_memory::set_low(&window, true);
     Ok(window)
 }
 
@@ -127,6 +129,7 @@ fn arm(app: &AppHandle, mut payload: ArmPayload) -> Result<(), String> {
         None => build(app)?,
     };
     position_on_monitor(&window, &payload)?;
+    let _ = crate::win32::webview_memory::set_low(&window, false);
     payload.scale = window.scale_factor().map_err(|error| error.to_string())?;
     if READY.load(Ordering::Acquire) {
         window.emit(ARM_EVENT, payload).map_err(|error| format!("无法通知截图窗口：{error}"))?;
@@ -181,6 +184,8 @@ fn hide_overlay(app: &AppHandle, overlay: Option<&WebviewWindow>, id: u64) -> Re
         } else if let Some(handle) = hwnd {
             if let Err(error) = screenshot_region::restore(handle) {
                 view.destroy().map_err(|destroy| format!("{error}；无法销毁截图窗口：{destroy}"))?;
+            } else {
+                let _ = crate::win32::webview_memory::set_low(view, true);
             }
         }
     }

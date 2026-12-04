@@ -101,6 +101,13 @@ pub(super) struct Renewal {
     pub(super) at: Instant,
 }
 
+impl Renewal {
+    /// Not yet due, and the sign-in cookie it watches has not expired.
+    pub(super) fn pending(&self, now: Instant, wall_now: i64) -> bool {
+        self.at > now && self.expires.is_none_or(|expires| expires > wall_now)
+    }
+}
+
 fn renewal_delay(expires: Option<i64>, observed: i64, now: i64) -> Duration {
     let Some(expires) = expires else {
         return RENEWAL_INTERVAL;

@@ -22,6 +22,7 @@ use super::workbuddy_auth::{
     self as auth, AuthError, CookieMetadata, FailedChecks, FailureAction, Renewal,
 };
 use super::workbuddy_cookie_vault as vault;
+use super::workbuddy_profile::{fresh_usage, release_window};
 use super::workbuddy_official::SavedLogin;
 use super::workbuddy_usage::{self, WorkbuddyUsage, SUMMARY_URL, USAGE_PAGE};
 
@@ -585,15 +586,22 @@ pub(super) async fn refresh_and_publish(
     let state = match super::workbuddy_official_flow::read_usage_official(connection, force).await {
         Some(Ok(usage)) => WorkbuddyState::Connected { usage },
         Some(Err(error)) => record_failure(connection, None, error),
-        None => match login_window(app) {
-            Ok(window) => match refresh(connection, &window, force).await {
-                Ok(usage) => {
-                    connection.finish_login = false;
-                    WorkbuddyState::Connected { usage }
+        None => match fresh_usage(connection).filter(|_| !force) {
+            Some(usage) => WorkbuddyState::Connected { usage },
+            None => match login_window(app) {
+                Ok(window) => {
+                    let state = match refresh(connection, &window, force).await {
+                        Ok(usage) => {
+                            connection.finish_login = false;
+                            WorkbuddyState::Connected { usage }
+                        }
+                        Err(error) => record_failure(connection, Some(&window), error),
+                    };
+                    release_window(connection, &window);
+                    state
                 }
-                Err(error) => record_failure(connection, Some(&window), error),
+                Err(_) => record_failure(connection, None, AuthError::Webview),
             },
-            Err(_) => record_failure(connection, None, AuthError::Webview),
         },
     };
     if matches!(state, WorkbuddyState::Connected { .. }) {
