@@ -207,10 +207,6 @@
       --glass-shouldered-lens: "";
     }
 
-    &.island--material-frostedGlass .island__glass::before {
-      clip-path: inset(var(--glass-shoulder-rim-start) 0 0);
-    }
-
     & .island__glass::after {
       display: none;
     }

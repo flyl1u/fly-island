@@ -27,15 +27,15 @@ export function checkTone(check: (condition: unknown, message: string) => void, 
 }
 
 /**
- * The glass materials (?material=): liquid glass nearly clear with a
- * lit rim, frosted glass mostly opaque. <html> carries the material for the other windows.
+ * The glass materials (?material=): liquid glass nearly clear with no
+ * rim, frosted glass mostly opaque. <html> carries the material for the other windows.
  */
 export function checkMaterial(check: (condition: unknown, message: string) => void, material: string) {
   const island = document.querySelector<HTMLElement>(".island")!;
   const style = getComputedStyle(island);
   check(island.classList.contains(`island--material-${material}`) && document.documentElement.dataset.material === material,
     `岛屿和页面都标上了质感（${material}）`);
-  check(document.querySelector(".island__glass") && style.backdropFilter === "none", "玻璃亮边保留独立的 CSS 层");
+  check(document.querySelector(".island__glass") && style.backdropFilter === "none", "玻璃光效保留独立的 CSS 层");
   const alpha = Number((tourMaterialBackground(island).match(/[\d.]+/g) ?? [])[3] ?? 1);
   check(alpha >= 0.95, `无实时模糊背景时，满不透明度玻璃底色接近不透明以免透出锐利桌面（${alpha.toFixed(2)}）`);
   const backdropAlpha = Number((style.getPropertyValue("--glass-backdrop-tint-color").match(/[\d.]+/g) ?? [])[3] ?? 1);
@@ -61,7 +61,7 @@ export function checkMaterial(check: (condition: unknown, message: string) => vo
     `玻璃里的内层面板是半透明的白雾，不是深色盒子（${veil.toFixed(2)}）`);
   if (material === "liquidGlass") {
     const rim = document.querySelector(".island__glass-refraction");
-    check(rim && getComputedStyle(rim).boxShadow.includes("inset"), "液态玻璃有折射亮边");
+    check(rim && getComputedStyle(rim).boxShadow === "none", "液态玻璃边缘不画白色描边，只留透镜柔光");
   }
 }
 

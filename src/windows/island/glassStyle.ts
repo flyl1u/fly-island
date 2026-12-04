@@ -22,8 +22,6 @@ export function getGlassStyle(settings: IslandSettings, colors: ColorPalette) {
     "--glass-backdrop-tint-color": hexToRgba(colors.islandBackgroundColor, glassBackdropTintAlpha(settings.material, settings.glassIntensity, settings.opacity)),
     "--glass-shadow-alpha": 0.14 + strength * 0.1,
     "--glass-sheen-alpha": liquid ? 0.06 + strength * 0.1 : 0.05,
-    "--glass-border-alpha": liquid ? 0.22 + strength * 0.3 : 0.14 + strength * 0.08,
-    "--glass-inset-alpha": liquid ? 0.3 + strength * 0.4 : 0.22 + strength * 0.12,
     "--glass-inner-glow-alpha": liquid ? 0.05 + strength * 0.1 : 0,
     "--glass-glow-alpha": 0.08 + strength * 0.1,
     "--glass-accent-alpha": strength * 0.08,

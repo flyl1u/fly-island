@@ -8,7 +8,7 @@
  * Nothing that costs to paint resizes with the island's spring (2026-11, docs/investigations/
  * glass-material-backdrop.md): the drop shadow is a fixed-size layer scaled with a transform in
  * step with the shape (.island__glass-shadow), the backdrop and its grain sit on the still layer,
- * and the rim uses unblurred inset lines and a gradient instead of a blurred inset glow.
+ * and the lens edge is a gradient instead of a blurred inset glow.
  * Each glass works in both tones ([data-tone], from the island colour): the lit edges stay white,
  * the shadows and the text halo follow the tone.
  */
@@ -251,23 +251,15 @@
 }
 
 /*
- * The thick edge of the pane: one hairline rim with the top edge lit, and a soft glow where the
- * glass curves. Light comes from above, so the bottom edge gets nothing of its own: a second white
- * line there, a dark hairline inside the rim and the lens glow centred on the top edge all stacked
- * on the bottom edge, which read as a thick raised white lip (2026-11-30, owner: 底下一条很明显的
- * 粗的凸起来的白色的线). The dark hairline stays on the dark tone only: on the light one it drew a
- * grey bezel round the pane.
+ * The thick edge of the pane is only the soft lens glow below: no hairline round it. A 1px white
+ * rim (with a lit top line and, on the dark tone, a dark hairline inside it) read as a white border
+ * round the island on both tones (2026-12-04, owner: 液态玻璃和磨砂玻璃下都会有一层白边); before
+ * that a second white line on the bottom edge read as a raised lip (2026-11-30).
  */
 .island__glass-refraction {
   inset: 0;
   border-radius: inherit;
   corner-shape: var(--island-corner-shape, round);
-  /* Unblurred: blurring an inset shadow round a smooth corner is a blurred path, the costliest thing
-     the spring had to repaint, and half a pixel of blur did not show. */
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, var(--glass-border-alpha)),
-    inset 0 1.5px 0 rgba(255, 255, 255, var(--glass-inset-alpha)),
-    inset 0 0 0 2px rgba(0, 0, 0, calc((1 - var(--is-light)) * 0.08));
 }
 
 /* The lens edge: light gathering where the glass curves, brightest in the corners and even along
@@ -311,8 +303,7 @@
 .island--material-liquidGlass .island__glass-refraction,
 .island--material-liquidGlass .island__glass-highlight,
 .island--material-liquidGlass .island__glass::before,
-.island--material-liquidGlass .island__material--glass::before,
-.island--material-frostedGlass .island__glass::before {
+.island--material-liquidGlass .island__material--glass::before {
   animation: glassRimIn 200ms ease-out backwards;
 }
 
@@ -340,8 +331,8 @@
 /*
  * Frosted glass (after the Windows control centre the user showed): a milky pane on a light island,
  * a smoky one on a dark island, mostly opaque so what is behind only shows as colour. A wash of white
- * over the tint stands in for the frosting a blur would give; a 1px bright rim just inside the edge
- * and the top edge a little brighter. No pointer light or streak: frosted glass does not shine.
+ * over the tint stands in for the frosting a blur would give. No rim (it read as a white border,
+ * 2026-12-04), no pointer light or streak: frosted glass does not shine.
  */
 .island.island--material-frostedGlass {
   --glass-backdrop-wash: rgba(255, 255, 255, calc((0.06 + var(--is-light) * 0.16) * var(--island-fill-alpha, 1)));
@@ -349,15 +340,6 @@
     linear-gradient(180deg, rgba(255, 255, 255, var(--glass-sheen-alpha)), transparent 60%),
     linear-gradient(var(--glass-backdrop-wash), var(--glass-backdrop-wash)),
     var(--glass-tint-color);
-}
-
-.island--material-frostedGlass .island__glass::before {
-  inset: 0;
-  border-radius: inherit;
-  corner-shape: var(--island-corner-shape, round);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, calc(var(--glass-border-alpha) + var(--is-light) * 0.3)),
-    inset 0 1px 0 1px rgba(255, 255, 255, calc(var(--glass-inset-alpha) * 0.5));
 }
 
 /*

@@ -8,16 +8,22 @@
   font: inherit;
 }
 
-/* Pages stop at a readable width (rows read as label + control, not a stretched line); a wider
-   window leaves the rest empty on the right. */
+/* Pages grow with the window, like Windows Settings, up to a width where a row still reads as
+   label + control; the plugin grid gains columns as it widens. Fixed at 600px, a maximized window
+   left most of the page empty on the right (2026-12-04, owner: 拖动放大之后不会自适应). */
 .settings-stage .editor-panel {
-  grid-template-columns: minmax(0, 600px);
+  grid-template-columns: minmax(0, 960px);
   height: 100%;
   min-height: 0;
   padding: 14px 20px 20px;
   border-radius: 0;
   background: transparent;
   gap: var(--space-xl);
+}
+
+/* The plugin market is a grid of tiles, not rows: it fills the window and adds columns. */
+.settings-stage .editor-panel:has(.plugin-market) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .settings-stage .preset-name-input {
