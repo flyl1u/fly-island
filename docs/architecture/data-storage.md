@@ -134,6 +134,10 @@ MiniMax 可选密钥走宿主凭据管理器，额度和会话只读 MiniMax 本
 
 - Tauri `app_cache_dir()` 下 `antigravity-quota.json`（原子写入用 `.tmp`）保存 Antigravity 最后成功的模型额度：`version: 1`、`updatedAt`、`plan`、`models: [{ name, used, resetsAt }]`。只保存额度与时间，不保存 CSRF token、账号或对话。读取上限 64 KiB，超过 7 天不恢复；保留原始时间，前端过滤已重置窗口。属于可丢弃缓存，不进入配置备份。
 
+## 无线设备电量外部插件
+
+无线设备电量外部插件使用 `%LOCALAPPDATA%/FlyIslandWirelessBattery/`：`bundled/<读取器 SHA-256>/` 存放从插件 EXE 释放的读取器、对应源码、许可与元数据；`alerts.json` 保存最多 4096 个设备键 SHA-256，`alerts.pending` 为写入暂存，不保存名称、硬件路径或电量。读取上限 512 KiB，损坏文件忽略；旧版 `active.txt`/`versions/` 不再参与读取器选择。卸载保留这些用户文件，设备读数仅在内存与本机 stdio 中流转。
+
 ## 插件市场作者头像缓存（2026-11-26）
 
 插件市场作者头像从 GitHub 头像 CDN 加载，每个 URL 的并发请求合并，解码后保存为当前 WebView 内存中的 blob URL；离开、重新进入市场时直接复用。初次请求使用 HTTP 缓存且不发送凭据或 referrer，失败显示姓名首字母，下次进入可重试。不新增 localStorage key。

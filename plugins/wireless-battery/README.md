@@ -1,17 +1,20 @@
 # 无线设备电量 / Wireless Battery
 
-通过 Fly Island 原生面板显示 BatteryHub 电量，支持刷新、分页和可配置的低电量提醒。使用 API v1，不声明最低宿主版本，不修改宿主源码或统一打包脚本。
+通过 Fly Island 原生面板显示 BatteryHub 电量，支持刷新、分页和可配置的低电量提醒。使用 API v1，不声明最低宿主版本。宿主接入点为 SDK 异步发布支持、插件设置归类与图标登记；使用既有统一打包脚本。
+
+作者 / Authors：[@zloghs](https://github.com/zloghs)、[flyliu](https://github.com/flyl1u)（维护者适配 / maintainer integration）。
 
 ## 用户使用
 
 - 安装维护者发布的 ZIP：包内只有一个插件 EXE，另有清单和许可文件。用户无需 Rust、Git、MSVC 或网络。
 - 引擎及对应源码/许可嵌入 EXE，首次读取释放到 `%LOCALAPPDATA%/FlyIslandWirelessBattery/bundled/<hash>/`。
-- 每分钟读取一次，可手动刷新；每页最多 16 台设备，仅多页显示页码。未知、断连和休眠不显示当前百分比。
+- 每分钟读取一次，可手动刷新；每页最多 16 台设备，仅多页显示页码。翻页使用缓存，不重新扫描。未知、断连和休眠不显示当前百分比。
 - 只有档位的电量显示为「低电量 (≈25%)」等约值，不显示精确百分比进度条。提醒同样标注约值；阈值仍按上游估算百分比比较。
 - 低电量提醒默认开启，阈值 20%，可设置 1–99% 或关闭。仅使用本轮已连接、未休眠、未充电的有效读数。每轮低电量提醒一次，充电或回升到阈值以上 5 个百分点才重新允许，多设备同轮低电量合并为一条消息。
 - alerts.json 仅保存设备键的 SHA-256，避免重启或设置重载重播。宿主管理消息显示和免打扰。
-- 每轮最多合并 8 台设备提醒，其余设备留待后续轮询，实际发出提醒才记录已提醒标记，避免遗漏。
-- 从插件卡片「打开设置」修改语言和提醒阈值；当前开发者模式将通知插件设置归入消息设置中的插件分组。
+- 每轮最多合并 8 台设备提醒，同一来源至少间隔 10 秒，其余设备留待后续读取，实际发出提醒才记录已提醒标记，避免遗漏。
+- 从插件卡片「打开设置」进入「功能 → 无线设备电量」，修改语言和提醒阈值。目录声明为独立功能栏目；低电量消息仍通过宿主消息页展示。
+- 停用、关闭或 stdin EOF 时主动取消读取、终止并回收读取器子进程；不会等待 180 秒的读取超时。
 
 0.2.1 起没有插件内更新按钮。运行时不联网，不启动 PowerShell、Git 或 Cargo。引擎更新由维护者编译成新版插件并发布，用户经宿主插件安装渠道更新。旧版 active.txt/versions 不再参与引擎选择，不自动删除；始终使用当前插件内嵌引擎。读数只在本机经 stdio 传给宿主。
 
@@ -40,6 +43,16 @@ cargo clippy --manifest-path plugins/Cargo.toml -p wireless-battery --all-target
 
 启用本地插件开发开关后运行 pnpm tauri dev，通过设置中的插件开发者模式加载完整构建目录，不能加载源码目录。代码更新前先停用；清单变更后卸载旧注册再加载。本地开发开关不提交。步骤见 [快速开始](../../docs/plugins/quickstart.md)。读取器接入不代表所有型号均已实机验证。
 
+## 规范与审核信息
+
+- 设置归类：`src/features/plugins/native/catalog.ts` 中 `standalone`；语言为面板及通知偏好，提醒开关与阈值为通知偏好，刷新和翻页为用户动作。未加入市场批准列表。
+- 图标：`src/assets/plugins/wireless-battery.svg` 是本项目原创的电池闪电应用图标，随宿主 MIT 许可；64×64 viewBox、圆角 14、蓝青渐变底及白色主体，建议强调色 `#4ea7c1`。在卡片、分组标题和侧栏复用，清单不新增图片字段。
+- 运行时权限：`system-devices` 用于上游读取器访问 HID/蓝牙/USB 电量；`write-home-files` 用于释放内嵌文件与保存提醒标记；`panel`、`notifications` 分别发布面板和提醒。无账号、凭据、运行时网络请求或遥测。
+- 读写路径：安装目录只读取，不保存用户数据；`%LOCALAPPDATA%/FlyIslandWirelessBattery/bundled/<hash>/` 读写内嵌读取器、上游源码、许可与元数据，`alerts.json`/`alerts.pending` 保存设备键 SHA-256 集合。旧版本目录不自动清理。设备名称和读数仅驻留内存及本机 stdio，不写入提醒文件。
+- 边界：读取器每次输出最多 256 KiB、256 台设备，单次超时 180 秒，只允许一个读取任务；面板每页 16 台，持久提醒标记最多 4096 个，文件读取上限 512 KiB，通知最多保留一条且 5 分钟后清除。SDK 每秒仅检查缓存/调度，内容不变不重复 publish；设备扫描仍为每分钟一次或用户刷新。
+- 构建期域名：`github.com` 获取上游代码，Cargo 的 `index.crates.io`/`static.crates.io` 获取依赖（配置镜像时以维护者配置为准）；只发送公开依赖/仓库请求，不发送设备读数。
+- 提交审核仍需：真实小岛演示录屏、设备实测结果、明暗主题/中英文/窄窗口/免打扰与停用验收，以及测试机器和插件进程树的空闲/刷新 CPU、常驻/峰值内存、扫描规模及耗时。自动测试不能替代这些材料。
+
 ## English
 
 The native panel displays BatteryHub readings with refresh, pagination and configurable low-battery alerts. Users install maintainer-built packages; no Rust, Git, MSVC or network access is required. One plugin EXE embeds the reader, its corresponding source and license, extracted into the per-user bundled/<hash>/ directory. There is no runtime updater, network permission or invocation of PowerShell/Git/Cargo. Legacy update pointers no longer override the embedded reader.
@@ -49,3 +62,7 @@ Maintainers refresh upstream with build.ps1 -UpdateUpstream, validate and publis
 Alerts default to 20%, configurable to 1–99% or off. Only current connected, awake, discharging readings trigger alerts. Hashed per-device latches prevent replay after restart; charging or recovery five points above the threshold rearms them. The host controls messages and DND. Dynamic copy uses the declared language setting; manifest labels follow the host language.
 
 Coarse levels retain their label and approximate percentage; exact percentage bars are hidden for these readings. Notifications use at most eight devices per scan and defer overflow to later scans without marking it as notified. Asynchronous snapshots are published under the state lock using the SDK manual-publication loop, so a completed read cannot be overwritten by an older SDK snapshot.
+
+Version 0.2.2 registers this device feature as a standalone settings page, with an original full-colour SVG application icon in the host (MIT). The host reuses it for the card, group title and sidebar; the manifest still uses the supported battery panel icon. Paging uses cached readings. A one-second cache/scheduling tick only publishes changed snapshots; hardware reads remain on a 60-second schedule or explicit refresh, with a single worker. Shutdown/EOF cancels and reaps the reader within the host grace period. New notification summaries are at least ten seconds apart, without latching deferred devices.
+
+Permissions cover local device access, user-directory writes and panel/notification publication. Runtime reads/writes only the installed bundle and `%LOCALAPPDATA%/FlyIslandWirelessBattery/` (embedded reader/source/license/metadata and hashed alert latches); no credentials, telemetry or network access. Bounds are 256 KiB/256 devices per read, a 180-second read timeout, 16 rows per page, 4096 latches and a 512 KiB latch-file read limit, plus one notification expiring after five minutes. Build-time network requests fetch public GitHub and Cargo sources only. Review still requires a real-island demo, real-device/visual/DND/disable acceptance and process-tree CPU/memory/scan measurements; automated checks do not replace them.

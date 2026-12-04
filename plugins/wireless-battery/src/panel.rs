@@ -20,7 +20,7 @@ pub fn snapshot(state: &State, settings: &Value) -> Value {
         json!({"id":d.key,"title":d.name,"detail":detail,"percent":percent,
             "tone":if valid_percent.is_some_and(|p| p <= crate::alerts::threshold(settings)) && !d.charging {"warning"} else {"normal"}})
     }).collect();
-    let note = if state.read_failed { text("读取失败，请刷新；首次使用须安装完整插件包", "Read failed. Refresh or install the complete plugin package") }
+    let note = if state.read_failed { text("暂时读不到设备电量，请稍后刷新", "Battery readings are unavailable. Try refreshing later") }
         else if state.reading { text("正在读取设备", "Reading devices") }
         else if state.devices.is_empty() { text("没有取得设备电量，接收器存在不代表设备已连接", "No battery readings; a receiver alone does not confirm a connection") }
         else { "BatteryHub" };

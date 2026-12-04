@@ -1400,6 +1400,10 @@ const es: Translations = {
             name: "Cuidado de los ojos",
             description: "Realice un seguimiento del tiempo de pantalla en la isla y reciba recordatorios de descanso en cada pantalla.",
           },
+          "wireless-battery": {
+            name: "Batería inalámbrica",
+            description: "Consulta la batería de dispositivos inalámbricos compatibles y configura el umbral de aviso de batería baja.",
+          },
           "device-battery": {
             name: "Batería y audio del dispositivo",
             description: "Verifique los niveles de batería de los dispositivos inalámbricos compatibles y cambie las salidas de audio.",
