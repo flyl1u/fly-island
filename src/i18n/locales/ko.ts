@@ -1395,6 +1395,10 @@ const ko: Translations = {
             name: "눈 관리",
             description: "섬에서의 화면 시간을 추적하고 각 디스플레이에서 휴식 시간 알림을 받으세요.",
           },
+          "wireless-battery": {
+            name: "무선 장치 배터리",
+            description: "지원하는 무선 장치의 배터리를 확인하고 배터리 부족 알림 기준을 설정하세요.",
+          },
           "device-battery": {
             name: "장치 배터리 및 오디오",
             description: "지원되는 무선 장치의 배터리 잔량을 확인하고 오디오 출력을 전환하세요.",

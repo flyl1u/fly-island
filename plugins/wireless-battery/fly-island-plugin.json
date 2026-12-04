@@ -8,7 +8,7 @@
     "zh-CN": "显示无线设备电量并提供可配置的低电量提醒",
     "en": "Show wireless device batteries with configurable low-battery alerts"
   },
-  "version": "0.2.1",
+  "version": "0.2.2",
   "apiVersion": 1,
   "runtime": {
     "command": "wireless-battery.exe"

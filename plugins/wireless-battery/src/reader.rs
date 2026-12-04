@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use std::{io::Read, path::PathBuf, process::{Command, Stdio}, time::{Duration, Instant}};
+use std::{io::Read, path::PathBuf, process::{Command, Stdio}, sync::atomic::{AtomicBool, Ordering}, time::{Duration, Instant}};
 
 #[derive(Clone, Deserialize)]
 pub struct Device {
@@ -50,14 +50,20 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Device>, String> {
     if devices.len() > 256 { return Err("Too many devices".into()); }
     let mut keys = std::collections::HashSet::new();
     Ok(devices.into_iter().filter(|d| {
-        !d.key.is_empty() && d.key.len() <= 512 && keys.insert(d.key.clone())
+        !d.key.is_empty() && d.key.len() <= 512 && !d.key.contains('\0') && keys.insert(d.key.clone())
             && [&d.name, &d.via, &d.detail, &d.level].iter().all(|s| s.len() <= 1024 && !s.contains('\0'))
     }).collect())
 }
 
-pub fn read() -> Result<Vec<Device>, String> {
+pub fn read(cancel: &AtomicBool) -> Result<Vec<Device>, String> {
+    if cancel.load(Ordering::Acquire) { return Err("Reader cancelled".into()); }
     let mut command = Command::new(engine()?);
-    hidden(&mut command);
+    read_command(&mut command, cancel)
+}
+
+fn read_command(command: &mut Command, cancel: &AtomicBool) -> Result<Vec<Device>, String> {
+    if cancel.load(Ordering::Acquire) { return Err("Reader cancelled".into()); }
+    hidden(command);
     let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())
         .spawn().map_err(|_| "Reader unavailable")?;
     let output = child.stdout.take().ok_or("Reader output unavailable")?;
@@ -69,7 +75,7 @@ pub fn read() -> Result<Vec<Device>, String> {
     let success = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status.success(),
-            Ok(None) if start.elapsed() < Duration::from_secs(180) => std::thread::sleep(Duration::from_millis(50)),
+            Ok(None) if !cancel.load(Ordering::Acquire) && start.elapsed() < Duration::from_secs(180) => std::thread::sleep(Duration::from_millis(50)),
             _ => { let _ = child.kill(); let _ = child.wait(); break false; }
         }
     };
@@ -89,5 +95,23 @@ mod tests {
     }
     #[test] fn duplicate_identity_is_removed() {
         assert_eq!(parse(br#"[{"key":"a","name":"M","percent":42},{"key":"a","name":"M","percent":42}]"#).expect("fixture").len(), 1);
+    }
+    #[test] fn nul_identity_cannot_invalidate_the_host_snapshot() {
+        assert!(parse(br#"[{"key":"a\u0000b","name":"M","percent":42}]"#).expect("fixture").is_empty());
+    }
+    #[cfg(windows)]
+    #[test] fn cancellation_stops_and_reaps_a_busy_reader() {
+        let cancel = std::sync::Arc::new(AtomicBool::new(false));
+        let stop = std::sync::Arc::clone(&cancel);
+        let worker = std::thread::spawn(move || {
+            let mut command = Command::new("powershell.exe");
+            command.args(["-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 30"]);
+            read_command(&mut command, &stop)
+        });
+        std::thread::sleep(Duration::from_millis(200));
+        let start = Instant::now();
+        cancel.store(true, Ordering::Release);
+        assert!(worker.join().expect("worker").is_err());
+        assert!(start.elapsed() < Duration::from_secs(3));
     }
 }

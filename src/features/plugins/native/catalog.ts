@@ -78,6 +78,8 @@ export const PACKAGED_MARKET_PLUGINS = [
     settings: { placement: "standalone", category: "devices" } },
   { id: "eye-care", accent: "#e796a8", authors: contributed("zloghs"),
     settings: { placement: "standalone" } },
+  { id: "wireless-battery", accent: "#4ea7c1", authors: contributed("zloghs"),
+    settings: { placement: "standalone" } },
 ] as const satisfies readonly { id: string; accent: string; authors: readonly PluginAuthor[]; settings: PluginSettingsPlacement | null }[];
 
 export type PackagedMarketId = (typeof PACKAGED_MARKET_PLUGINS)[number]["id"];
