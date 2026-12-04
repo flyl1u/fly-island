@@ -5,8 +5,9 @@ import { clearIslandPosition, loadIslandPosition, saveIslandPosition, type Islan
 
 /** Tracks where the user dragged the island, persisting it across launches. */
 export function useIslandPosition(positionLocked: boolean) {
-  const [isPositionDetached, setIsPositionDetached] = useState(() => loadIslandPosition() !== null);
-  const islandPositionRef = useRef<IslandPosition | null>(loadIslandPosition());
+  const [initialPosition] = useState(loadIslandPosition);
+  const [isPositionDetached, setIsPositionDetached] = useState(initialPosition !== null);
+  const islandPositionRef = useRef<IslandPosition | null>(initialPosition);
 
   const startIslandDrag = useCallback((source: IslandDragSource = "collapsed") => {
     if (positionLocked) return;

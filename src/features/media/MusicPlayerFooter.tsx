@@ -7,6 +7,7 @@ import { MusicProgress } from "./MusicProgress";
 import { MusicVolumeControl } from "./MusicVolumeControl";
 
 type MusicPlayerFooterProps = {
+  active?: boolean;
   mediaState: MediaState;
   /** The track's length; a player that reports none borrows the lyrics source's. */
   durationMs: number;
@@ -28,6 +29,7 @@ type MusicPlayerFooterProps = {
  * Both styles share the transport, with play centered between the side controls.
  */
 export function MusicPlayerFooter({
+  active = true,
   mediaState,
   durationMs,
   isTrackChanging,
@@ -51,7 +53,7 @@ export function MusicPlayerFooter({
     && PLAY_MODES.some((item) => item !== mode && isPlayModeAvailable(mediaState, item)));
   return (
     <>
-      <MusicProgress mediaState={mediaState} durationMs={durationMs} onSeek={onSeek} />
+      <MusicProgress mediaState={mediaState} durationMs={durationMs} onSeek={onSeek} active={active} />
       <div className="music-player__controls">
         <div className="music-transport">
           <div className="music-transport__start">

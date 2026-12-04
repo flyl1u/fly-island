@@ -27,11 +27,58 @@ export function listenIslandTopAttachment(
 // Mirrors ISLAND_HOVER_CHANGED_EVENT in src-tauri/src/island/passthrough.rs.
 export const ISLAND_HOVER_CHANGED_EVENT = "island-hover-changed";
 
-/** Calls `handler` whenever the cursor enters (`true`) or leaves (`false`) the island shape. */
+const hoverHandlers = new Set<(inside: boolean) => void>();
+let hoverListenPromise: Promise<UnlistenFn> | null = null;
+let hoverUnlisten: UnlistenFn | null = null;
+
+/**
+ * Calls `handler` whenever the cursor enters (`true`) or leaves (`false`) the island shape.
+ * Multiplexed over one native Tauri listener so all island hooks share one IPC bridge callback
+ * and React batches their updates into a single render.
+ */
 export function listenIslandHover(
   handler: (inside: boolean) => void,
 ): Promise<UnlistenFn> {
-  return listen<boolean>(ISLAND_HOVER_CHANGED_EVENT, ({ payload }) => handler(payload));
+  hoverHandlers.add(handler);
+  if (!hoverListenPromise) {
+    const pending = listen<boolean>(ISLAND_HOVER_CHANGED_EVENT, ({ payload }) => {
+      for (const subscriber of [...hoverHandlers]) subscriber(payload);
+    }).then(
+      (stop) => {
+        if (hoverHandlers.size === 0) {
+          stop();
+          if (hoverListenPromise === pending) hoverListenPromise = null;
+        } else {
+          hoverUnlisten = stop;
+        }
+        return stop;
+      },
+      (error: unknown) => {
+        if (hoverListenPromise === pending) hoverListenPromise = null;
+        throw error;
+      },
+    );
+    hoverListenPromise = pending;
+  }
+  const activePromise = hoverListenPromise;
+  let removed = false;
+  const unlisten: UnlistenFn = () => {
+    if (removed) return;
+    removed = true;
+    hoverHandlers.delete(handler);
+    if (hoverHandlers.size === 0) {
+      hoverUnlisten?.();
+      hoverUnlisten = null;
+      if (hoverListenPromise === activePromise) hoverListenPromise = null;
+    }
+  };
+  return activePromise.then(
+    () => unlisten,
+    (error: unknown) => {
+      unlisten();
+      throw error;
+    },
+  );
 }
 
 // 与 src-tauri/src/island/mod.rs 中 start_island_drag 推送的事件名一致。

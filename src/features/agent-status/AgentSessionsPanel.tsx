@@ -38,6 +38,7 @@ const AGE_REFRESH_MS = 30_000;
  * except on an alert's card, where a finished or failed session shows up to three lines of it.
  */
 export function AgentSessionsPanel({
+  isOpen = true,
   sessions: listed,
   view = "list",
   sort = "recent",
@@ -57,6 +58,8 @@ export function AgentSessionsPanel({
   maxVisibleRows = Infinity,
   onListHeightChange,
 }: {
+  /** False while the expanded island is closed, pausing the elapsed-time refresh timer. */
+  isOpen?: boolean;
   sessions: AgentSessionSummary[];
   /** Flat rows (the default), cards framed in their light, or one-line rows (AgentSessionCard). */
   view?: AgentSessionView;
@@ -140,9 +143,13 @@ export function AgentSessionsPanel({
   }, [measure, cardKey]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), AGE_REFRESH_MS);
+    if (!isOpen) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setNow(Date.now());
+    }, AGE_REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!notFoundId) return;

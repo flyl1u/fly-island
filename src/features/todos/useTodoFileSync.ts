@@ -22,19 +22,30 @@ function notebookIsEditing() {
 export function useTodoFileSync(options: FileSyncOptions) {
   const { enabled } = useTodoFileSyncSetting();
   const latest = useRef(options);
+  latest.current = options;
   const local = useRef<TodoSyncLocal>({ document: options, editedAt: 0 });
-  const signature = useRef(getTodoSignature(options.date, options.todos, options.dailyNote));
+  const signature = useRef<string | null>(null);
   const controller = useRef<ReturnType<typeof createTodoMarkdownSync> | null>(null);
-  const { date, directory } = options;
+  const { date, directory, todos, dailyNote } = options;
 
   useEffect(() => {
-    latest.current = options;
-    const nextSignature = getTodoSignature(options.date, options.todos, options.dailyNote);
-    if (nextSignature !== signature.current) {
-      local.current = { document: options, editedAt: Date.now() };
+    const document = { todos, dailyNote };
+    if (!enabled) {
+      local.current = { ...local.current, document };
+      signature.current = null;
+      return;
+    }
+    const nextSignature = getTodoSignature(date, todos, dailyNote);
+    if (signature.current === null) {
       signature.current = nextSignature;
-    } else local.current = { ...local.current, document: options };
-  }, [options]);
+      local.current = { ...local.current, document };
+    } else if (nextSignature !== signature.current) {
+      local.current = { document, editedAt: Date.now() };
+      signature.current = nextSignature;
+    } else {
+      local.current = { ...local.current, document };
+    }
+  }, [enabled, date, todos, dailyNote]);
 
   useEffect(() => {
     if (!enabled || !directory.trim()) return;

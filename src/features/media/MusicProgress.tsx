@@ -17,6 +17,8 @@ type Props = {
   durationMs: number;
   /** Moves playback; without it, or when the player allows no seeking, the bar is read-only. */
   onSeek?: (positionMs: number) => void;
+  /** False while the expanded island is closed, pausing the 500ms tick. */
+  active?: boolean;
 };
 
 /**
@@ -26,7 +28,7 @@ type Props = {
  * When the player takes seeks (and reports its own length), the bar can be clicked or dragged:
  * the times follow the pointer, and the seek is sent on release.
  */
-export function MusicProgress({ mediaState, durationMs, onSeek }: Props) {
+export function MusicProgress({ mediaState, durationMs, onSeek, active = true }: Props) {
   const t = useTranslation();
   const [now, setNow] = useState(() => Date.now());
   const [dragMs, setDragMs] = useState<number | null>(null);
@@ -49,10 +51,12 @@ export function MusicProgress({ mediaState, durationMs, onSeek }: Props) {
 
   useEffect(() => {
     setNow(Date.now());
-    if (!playing) return;
-    const timer = window.setInterval(() => setNow(Date.now()), TICK_MS);
+    if (!playing || !active) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setNow(Date.now());
+    }, TICK_MS);
     return () => window.clearInterval(timer);
-  }, [playing, mediaState.updatedAt]);
+  }, [active, playing, mediaState.updatedAt]);
 
   if (durationMs <= 0) return null;
   const position = dragMs ?? Math.min(durationMs, playbackPosition(mediaState, now));

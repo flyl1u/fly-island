@@ -80,8 +80,12 @@ export function IslandApp() {
   const notices = useIslandNotices(settings, { mode, isTucked, quiet: game.quiet });
   useIdleUpdateInstall(mode === "collapsed", game.quiet);
   const { qqNotifications, wechatReminders, qqMail, telegram, preview: realPreview, hasMessagePreview } = notices;
-  // The output level shows only on the collapsed island (its waveform).
-  const media = useMediaState(settings.musicEnabled, mode === "collapsed", settings.musicWaveformPlayingOnly);
+  // The output level shows only on the visible collapsed island (its waveform).
+  const media = useMediaState(
+    settings.musicEnabled,
+    mode === "collapsed" && !isTucked && !settings.collapsedHidden.includes("music"),
+    settings.musicWaveformPlayingOnly,
+  );
   const { agentStatus, agentSessions, listedAgentSessions, activeAgentSessionCount, unseenAgentSessions, agentRemoval, agentSession, runningAgents, agentUsages, alertUsages, agentListHeight, setAgentListHeight } =
     useIslandAgents(settings);
   const quotaAlert = useQuotaAlert(alertUsages, settings.agentStatusEnabled ? settings.agentQuotaAlertPercent : 0, {

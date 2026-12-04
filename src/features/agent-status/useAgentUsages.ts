@@ -25,8 +25,10 @@ export function useAgentUsages(enabled: boolean, show: SessionFilter = ALL_SOURC
   const showAntigravity = show.antigravity === true;
   const showRelay = show.relay === true;
 
+  const anyShown = showClaude || showCodex || showDsh || showKimi || showZcode || showAntigravity || showRelay;
+
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || !anyShown) {
       setUsages(EMPTY_USAGES);
       return;
     }
@@ -53,17 +55,23 @@ export function useAgentUsages(enabled: boolean, show: SessionFilter = ALL_SOURC
       ]).then(([claude, codex, dsh, kimi, zcode, antigravity, relay]) => {
         if (cancelled || seq !== requestSeq) return;
         const now = Date.now();
-        setUsages((previous) => ({
-          claude: withoutPastWindows(claude ?? null, now),
-          codex: withoutPastWindows(codex ?? null, now),
-          dsh: dsh?.usage ?? null,
-          dshProblem: dsh?.problem ?? null,
-          kimi: withoutPastWindows(kimi ?? null, now),
-          zcode: revision === zcodeRevision ? withoutPastWindows(zcode ?? null, now) : previous.zcode,
-          antigravity: withoutPastWindows(antigravity ?? previous.antigravity ?? EMPTY_ANTIGRAVITY_USAGE, now),
-          relay: relay ?? null,
-          readAt: now,
-        }));
+        setUsages((previous) => {
+          const next: AgentUsages = {
+            claude: withoutPastWindows(claude ?? null, now),
+            codex: withoutPastWindows(codex ?? null, now),
+            dsh: dsh?.usage ?? null,
+            dshProblem: dsh?.problem ?? null,
+            kimi: withoutPastWindows(kimi ?? null, now),
+            zcode: revision === zcodeRevision ? withoutPastWindows(zcode ?? null, now) : previous.zcode,
+            antigravity: withoutPastWindows(antigravity ?? previous.antigravity ?? EMPTY_ANTIGRAVITY_USAGE, now),
+            relay: relay ?? null,
+            readAt: now,
+          };
+          const allEmpty = (u: AgentUsages) =>
+            !u.claude && !u.codex && !u.dsh && !u.dshProblem && !u.kimi && !u.zcode && !u.relay
+            && (!u.antigravity || (u.antigravity.updatedAt === null && !u.antigravity.fiveHour && !u.antigravity.sevenDay && u.antigravity.models.length === 0));
+          return allEmpty(previous) && allEmpty(next) ? previous : next;
+        });
       });
     };
     if (showZcode) {
@@ -92,7 +100,7 @@ export function useAgentUsages(enabled: boolean, show: SessionFilter = ALL_SOURC
       relayUnlisten?.();
       window.clearInterval(timer);
     };
-  }, [enabled, showClaude, showCodex, showDsh, showKimi, showZcode, showAntigravity, showRelay]);
+  }, [anyShown, enabled, showClaude, showCodex, showDsh, showKimi, showZcode, showAntigravity, showRelay]);
 
   return useMemo(() => ({
     ...usages,

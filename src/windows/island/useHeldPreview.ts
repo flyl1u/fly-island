@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MessagePreview } from "../../features/messages/messagePreview";
 import { listenIslandHover } from "./api";
 import { hasIslandSelection } from "./useHoverFocus";
@@ -12,10 +12,20 @@ import { hasIslandSelection } from "./useHoverFocus";
 export function useHeldPreview(preview: MessagePreview | null, enabled: boolean, isCurrent?: (preview: MessagePreview) => boolean) {
   const [hovering, setHovering] = useState(false);
   const [kept, setKept] = useState<MessagePreview | null>(null);
+  const hoveringRef = useRef(false);
+  const watching = enabled && (preview !== null || kept !== null);
+  const watchingRef = useRef(watching);
+  useLayoutEffect(() => {
+    watchingRef.current = watching;
+    if (watching) setHovering(hoveringRef.current);
+  }, [watching]);
   useEffect(() => {
     let cancelled = false;
     let unlisten: (() => void) | undefined;
-    void listenIslandHover(setHovering)
+    void listenIslandHover((inside) => {
+      hoveringRef.current = inside;
+      if (watchingRef.current) setHovering(inside);
+    })
       .then((next) => { if (cancelled) next(); else unlisten = next; })
       .catch((error: unknown) => console.error("Failed to listen for island hover", error));
     return () => { cancelled = true; unlisten?.(); };

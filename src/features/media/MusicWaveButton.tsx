@@ -12,6 +12,7 @@ const VOLUME_SYNC_LOCK_MS = 600;
 export function MusicWaveButton({
   isAvailable,
   isPlaying,
+  active = true,
   audioPeak,
   volume = -1,
   label,
@@ -19,6 +20,8 @@ export function MusicWaveButton({
 }: {
   isAvailable: boolean;
   isPlaying: boolean;
+  /** False while the collapsed bar is hidden (expanded or tucked), pausing the 10 Hz wave timer. */
+  active?: boolean;
   audioPeak: number;
   volume?: number;
   label: string;
@@ -111,9 +114,9 @@ export function MusicWaveButton({
   const prefersReducedMotion =
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // Only playing music moves the bars. A paused player used to keep them breathing, which
-  // repainted the collapsed island several times a second for nothing.
-  const shouldAnimate = isPlaying && !prefersReducedMotion;
+  // Only playing music on a visible collapsed bar moves the bars. A paused player or hidden bar
+  // used to keep them breathing, repainting the island several times a second for nothing.
+  const shouldAnimate = isPlaying && active && !prefersReducedMotion;
 
   useEffect(() => {
     if (!shouldAnimate) {
@@ -121,9 +124,20 @@ export function MusicWaveButton({
       return;
     }
 
-    // 10 frames a second; the bars' 100ms CSS transition fills in between.
-    const interval = window.setInterval(() => setPhase(performance.now() / 260), 100);
-    return () => window.clearInterval(interval);
+    let interval: number | undefined;
+    const sync = () => {
+      window.clearInterval(interval);
+      interval = undefined;
+      if (document.hidden) return;
+      // 10 frames a second; the bars' 100ms CSS transition fills in between.
+      interval = window.setInterval(() => setPhase(performance.now() / 260), 100);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, [shouldAnimate]);
 
   const liftedPeak = isPlaying

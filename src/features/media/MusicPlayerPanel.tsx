@@ -33,6 +33,8 @@ function keepsOwnWheel(event: WheelEvent): boolean {
 }
 
 type MusicPlayerPanelProps = {
+  /** False while the expanded island is closed, pausing hidden progress/lyric timers. */
+  isOpen?: boolean;
   mediaState: MediaState;
   isTrackChanging: boolean;
   commandError: string | null;
@@ -62,6 +64,7 @@ type MusicPlayerPanelProps = {
  * not an empty player.
  */
 export function MusicPlayerPanel({
+  isOpen = true,
   mediaState,
   isTrackChanging,
   commandError,
@@ -127,7 +130,7 @@ export function MusicPlayerPanel({
   const aside = (
     <>
       {noticeButton}
-      <MusicEqualizer playing={isPlaying} />
+      <MusicEqualizer playing={isPlaying && isOpen} />
     </>
   );
   const detail = chineseHint ? (
@@ -140,7 +143,7 @@ export function MusicPlayerPanel({
   const lyricsView = (variant: "centered" | "list") => lyrics && (
     <>
       <LyricsView lines={lyrics} mediaState={mediaState} offsetMs={lyricsSettings.lyricsOffsetMs + songOffsetMs}
-        wordFillEnabled={lyricsSettings.lyricWordFill === true} onPosition={onLyricPosition} variant={variant} />
+        wordFillEnabled={lyricsSettings.lyricWordFill === true} onPosition={onLyricPosition} variant={variant} active={isOpen} />
       <LyricsOffsetControl offsetMs={songOffsetMs} onChange={setSongOffsetMs} />
     </>
   );
@@ -148,6 +151,7 @@ export function MusicPlayerPanel({
   // A player that reports no length (NetEase Cloud Music) borrows the lyrics source's.
   const footer = (
     <MusicPlayerFooter
+      active={isOpen}
       mediaState={mediaState}
       durationMs={mediaState.durationMs > 0 ? mediaState.durationMs : lyricsDurationMs}
       isTrackChanging={isTrackChanging}

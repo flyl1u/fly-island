@@ -48,13 +48,17 @@ export function useWorkCountdownSettings() {
 }
 
 /** Settings and a minute-resolution clock; the second-by-second countdown is a leaf hook. */
-export function useWorkCountdown() {
+export function useWorkCountdown(active = true) {
   const preference = useWorkCountdownSettings();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    if (!active) return;
+    setNow(new Date());
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setNow(new Date());
+    }, 30_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [active]);
   return { ...preference, now };
 }
 

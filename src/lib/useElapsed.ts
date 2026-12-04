@@ -2,10 +2,10 @@ import { useCallback, useSyncExternalStore } from "react";
 import { elapsedSeconds, nextElapsedDelay } from "../utils/countdown";
 
 /** A leaf running total since `from`, aligned to whole seconds like `useCountdown`. */
-export function useElapsed(from: number | null): number {
+export function useElapsed(from: number | null, enabled = true): number {
   const snapshot = useCallback(() => elapsedSeconds(from, Date.now()), [from]);
   const subscribe = useCallback((notify: () => void) => {
-    if (from === null) return () => {};
+    if (from === null || !enabled) return () => {};
     let timer: number | undefined;
     let active = true;
     const tick = () => {
@@ -26,6 +26,6 @@ export function useElapsed(from: number | null): number {
       window.removeEventListener("focus", tick);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [from]);
+  }, [enabled, from]);
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }

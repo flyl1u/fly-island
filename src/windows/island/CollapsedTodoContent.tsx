@@ -15,15 +15,17 @@ export type TodoRotationDisplay = {
 };
 
 /** The same single text slot as messages; scrolling duplicates its track for a seamless loop. */
-export function CollapsedTodoContent({ title, prefix, rotation }: {
+export function CollapsedTodoContent({ title, prefix, rotation, active = true }: {
   title: string;
   prefix: string;
   rotation?: TodoRotationDisplay | null;
+  active?: boolean;
 }) {
   const t = useTranslation();
+  const countdownActive = active && !rotation?.paused;
   const row = (text: string, timer: TodoTimer | null, key?: number, todoId?: string) => <span className={`todo-rotation__row${timer && isTodoTimerEndingSoon(timer) ? " island__active-task--ending" : ""}`} key={key} data-rotating-todo-id={todoId}>
     <span className="todo-rotation__title">{prefix}{text}</span>
-    {timer && <span className="island__timer-pill">{timer.notified ? t.todo.timeUp : <TodoCountdown endsAt={timer.endsAt} warning={isTodoTimerEndingSoon(timer)} />}</span>}
+    {timer && <span className="island__timer-pill">{timer.notified ? t.todo.timeUp : <TodoCountdown endsAt={timer.endsAt} warning={isTodoTimerEndingSoon(timer)} active={countdownActive} />}</span>}
   </span>;
   const currentTimer = rotation?.timers[rotation.selectedIndex] ?? null;
   const id = rotation?.ids[rotation.selectedIndex] ?? title;

@@ -150,6 +150,7 @@ export function IslandPages({
       )}
       {page === "music" && (
         <MusicPlayerPanel
+          isOpen={mode === "expanded"}
           mediaState={mediaState}
           isTrackChanging={isMediaTrackChanging}
           commandError={mediaCommandError}
@@ -180,16 +181,16 @@ export function IslandPages({
           onDeleteItems={deleteClipboardHistoryItems}
         />
       )}
-      {page === "agents" && <AgentSessionsPanel sessions={agentSessions} view={settings.agentSessionView} sort={settings.agentSessionSort} group={settings.agentSessionGroup} archiveMotion={settings.agentArchiveMotion} cardEffects={settings.agentCardEffects} hostDisplay={settings.agentHostDisplay} showElapsed={settings.agentShowElapsed} showModel={settings.agentShowModel} showActivity={settings.agentShowActivity} unseen={unseenAgentSessions} removal={agentRemoval} reveal={alertedSession} showUsage={settings.agentShowUsage} usages={agentUsages} approvals={agentApprovals} maxVisibleRows={settings.agentVisibleRows} onListHeightChange={onAgentListHeight} />}
+      {page === "agents" && <AgentSessionsPanel isOpen={mode === "expanded"} sessions={agentSessions} view={settings.agentSessionView} sort={settings.agentSessionSort} group={settings.agentSessionGroup} archiveMotion={settings.agentArchiveMotion} cardEffects={settings.agentCardEffects} hostDisplay={settings.agentHostDisplay} showElapsed={settings.agentShowElapsed} showModel={settings.agentShowModel} showActivity={settings.agentShowActivity} unseen={unseenAgentSessions} removal={agentRemoval} reveal={alertedSession} showUsage={settings.agentShowUsage} usages={agentUsages} approvals={agentApprovals} maxVisibleRows={settings.agentVisibleRows} onListHeightChange={onAgentListHeight} />}
       {page === "translation" && <TranslationPanel isOpen={mode === "expanded"} onOpenSettings={() => openSettingsWindow("translation")} />}
       {page === "battery" && battery && <BatteryPanel snapshot={battery} estimate={batteryEstimate} history={settings.batteryHistoryEnabled ? batteryHistory : null} />}
       {page === "shelf" && <FileShelfPanel shelf={fileShelf} isDropTarget={isShelfDropping} revealOnDoubleClick={settings.shelfDoubleClick === "reveal"} />}
       {page === "plugin:device-battery"
         ? mode === "expanded" && isPageEnabled(page, features) && <DeviceDashboard onOpenSettings={() => openSettingsWindow("devices")} />
         : page === "plugin:eye-care"
-          ? isPageEnabled(page, features) && <EyeCareIslandPanel />
+          ? isPageEnabled(page, features) && <EyeCareIslandPanel isOpen={mode === "expanded"} />
           : isPluginPage(page) && <PluginPanel key={page} pluginId={pluginIdOfPage(page)} />}
-      {page === "offWorkCountdown" && <OffWorkCountdownPanel />}
+      {page === "offWorkCountdown" && <OffWorkCountdownPanel isOpen={mode === "expanded"} />}
       {page === "todo" && (
         <TodoNotebook
           {...notebookProps}

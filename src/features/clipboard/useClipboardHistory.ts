@@ -81,6 +81,12 @@ export function useClipboardHistory(onShortcut?: () => void) {
     }
   }, [applySnapshot]);
 
+  const onShortcutRef = useRef(onShortcut);
+  onShortcutRef.current = onShortcut;
+  const shortcutEnabledRef = useRef(clipboardHistory.settings.shortcutEnabled);
+  shortcutEnabledRef.current = clipboardHistory.settings.shortcutEnabled;
+  const hasShortcutHandler = Boolean(onShortcut);
+
   useEffect(() => {
     void refreshClipboardHistory();
 
@@ -102,9 +108,9 @@ export function useClipboardHistory(onShortcut?: () => void) {
         console.error("Failed to listen for clipboard history changes", error);
       });
 
-    if (onShortcut) void listenClipboardHistoryShortcut(() => {
-      if (clipboardHistory.settings.shortcutEnabled) {
-        onShortcut();
+    if (hasShortcutHandler) void listenClipboardHistoryShortcut(() => {
+      if (shortcutEnabledRef.current) {
+        onShortcutRef.current?.();
       }
     })
       .then((nextUnlisten) => {
@@ -123,11 +129,7 @@ export function useClipboardHistory(onShortcut?: () => void) {
       unlistenChanges?.();
       unlistenShortcut?.();
     };
-  }, [
-    clipboardHistory.settings.shortcutEnabled,
-    refreshClipboardHistory,
-    onShortcut,
-  ]);
+  }, [hasShortcutHandler, refreshClipboardHistory]);
 
   return {
     clipboardHistory,

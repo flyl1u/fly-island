@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listenIslandHover } from "./api";
 import { isEditingText } from "./useHoverExpand";
 import { isIslandPickerOpen } from "../../lib/islandPicker";
@@ -14,12 +14,21 @@ const PEEK_RETRACT_DELAY_MS = 300;
  */
 export function useTuckPeek(isPeeking: boolean, onRetract: () => void, delayMs: number = PEEK_RETRACT_DELAY_MS) {
   const [isHovering, setIsHovering] = useState(false);
+  const hoveringRef = useRef(false);
+  const peekingRef = useRef(isPeeking);
+  useLayoutEffect(() => {
+    peekingRef.current = isPeeking;
+    if (isPeeking) setIsHovering(hoveringRef.current);
+  }, [isPeeking]);
 
   useEffect(() => {
     let didCancel = false;
     let unlisten: (() => void) | null = null;
 
-    void listenIslandHover(setIsHovering)
+    void listenIslandHover((inside) => {
+      hoveringRef.current = inside;
+      if (peekingRef.current) setIsHovering(inside);
+    })
       .then((nextUnlisten) => {
         if (didCancel) nextUnlisten();
         else unlisten = nextUnlisten;
@@ -36,6 +45,10 @@ export function useTuckPeek(isPeeking: boolean, onRetract: () => void, delayMs: 
 
   const [isPressing, setIsPressing] = useState(false);
   useEffect(() => {
+    if (!isPeeking) {
+      setIsPressing(false);
+      return;
+    }
     const press = () => setIsPressing(true);
     const release = () => setIsPressing(false);
     window.addEventListener("pointerdown", press, true);
@@ -48,7 +61,7 @@ export function useTuckPeek(isPeeking: boolean, onRetract: () => void, delayMs: 
       window.removeEventListener("pointercancel", release, true);
       window.removeEventListener("blur", release);
     };
-  }, []);
+  }, [isPeeking]);
 
   useEffect(() => {
     if (!isPeeking || isHovering || isPressing) return;

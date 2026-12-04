@@ -23,12 +23,12 @@ function rowPercent(row: PluginPanelRow, seconds: number | null): number | null 
  * total stands still. Both the digits and the bar read one tick, so the bar steps on the same
  * second as its number and ends exactly empty or full instead of trailing the plugin's publish.
  */
-function EyeCareRow({ row }: { row: PluginPanelRow }) {
+function EyeCareRow({ row, active }: { row: PluginPanelRow; active: boolean }) {
   const from = row.countUpFrom ?? null;
   const deadline = row.countdownTo;
   // Both hooks always run; the field the row does not use stays null and never ticks.
-  const remaining = useCountdown(deadline);
-  const elapsed = useElapsed(from);
+  const remaining = useCountdown(deadline, active);
+  const elapsed = useElapsed(from, active);
   const seconds = from !== null ? elapsed : deadline !== null ? remaining : null;
   const percent = rowPercent(row, seconds);
   const stacked = deadline !== null || from !== null || row.durationMs != null;
@@ -62,7 +62,7 @@ function EyeCareRow({ row }: { row: PluginPanelRow }) {
  * a bar under both. It is Eye Care's page rather than the host's generic plugin page, so the
  * layout other plugins share stays as it is.
  */
-export function EyeCareIslandPanel() {
+export function EyeCareIslandPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
   const t = useTranslation();
   const text = t.pluginPanel;
   const { locale } = useLocale();
@@ -107,7 +107,7 @@ export function EyeCareIslandPanel() {
         <div className="eye-care-island__card">
           {head}
           <ul className="eye-care-island__rows">
-            {panel.rows.map((row) => <EyeCareRow key={row.id} row={row} />)}
+            {panel.rows.map((row) => <EyeCareRow key={row.id} row={row} active={isOpen} />)}
           </ul>
           {actions.length > 0 && (
             <div className="eye-care-island__actions" lang={manifestLocale}>

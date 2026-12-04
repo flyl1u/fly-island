@@ -2,10 +2,10 @@ import { useCallback, useSyncExternalStore } from "react";
 import { countdownSeconds, nextCountdownDelay } from "../utils/countdown.ts";
 
 /** A leaf countdown aligned to its absolute deadline, including after a hidden window resumes. */
-export function useCountdown(deadline: number | null): number {
+export function useCountdown(deadline: number | null, enabled = true): number {
   const snapshot = useCallback(() => countdownSeconds(deadline, Date.now()), [deadline]);
   const subscribe = useCallback((notify: () => void) => {
-    if (deadline === null) return () => {};
+    if (deadline === null || !enabled) return () => {};
     let timer: number | undefined;
     let active = true;
     const tick = () => {
@@ -26,6 +26,6 @@ export function useCountdown(deadline: number | null): number {
       window.removeEventListener("focus", tick);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [deadline]);
+  }, [deadline, enabled]);
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }

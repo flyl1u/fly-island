@@ -257,6 +257,14 @@
   transition-delay: 0s;
 }
 
+/* Pause infinite keyframe animations inside invisible panes so Chromium stops compositing them at 60 fps. */
+.island--collapsed .island__expanded *,
+.island--tucked .island__expanded *,
+.island--expanded .island__collapsed *,
+.island--tucked .island__collapsed * {
+  animation-play-state: paused;
+}
+
 .island__expanded {
   width: 560px;
   height: var(--expanded-island-height, 306px);

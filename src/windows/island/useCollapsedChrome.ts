@@ -50,8 +50,25 @@ export function useCollapsedChrome(enabled: boolean, fontScale: number, fontKey:
       schedule();
     };
     const children = new MutationObserver((records) => {
-      if (records.some(({ target }) => target === bar || (target as Element).parentElement === bar)) observe();
-      else schedule();
+      let needsObserve = false;
+      let needsMeasure = false;
+      for (const { target } of records) {
+        const element = target instanceof Element ? target : target.parentElement;
+        if (!element) continue;
+        if (target === bar || element.parentElement === bar) {
+          needsObserve = true;
+          break;
+        }
+        // Mutations inside `.island__text-slot` (lyrics, countdowns, rotating todos) do not affect
+        // chrome width except when `.island-update-dot` mounts directly on `.island__open-button`.
+        if (element.closest(".island__text-slot")) {
+          if (element.classList.contains("island__open-button")) needsMeasure = true;
+          continue;
+        }
+        needsMeasure = true;
+      }
+      if (needsObserve) observe();
+      else if (needsMeasure) schedule();
     });
     children.observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-collapsed-presence"] });
     // A font that arrives late changes what the text measures.

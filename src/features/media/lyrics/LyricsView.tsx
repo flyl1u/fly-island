@@ -31,12 +31,12 @@ function SungWords({ words, positionMs, playing }: { words: LyricWord[]; positio
  * centred lines that fade towards the edges. A line with a translation shows it under itself
  * in place of the next line. `offsetMs` moves the lyrics later (positive) or earlier.
  */
-export function LyricsView({ lines, mediaState, offsetMs, onPosition, wordFillEnabled = true, variant = "centered" }: {
+export function LyricsView({ lines, mediaState, offsetMs, onPosition, wordFillEnabled = true, variant = "centered", active = true }: {
   lines: LyricLine[]; mediaState: MediaState; offsetMs: number; onPosition?: (ms: number) => void; wordFillEnabled?: boolean;
-  variant?: "centered" | "list";
+  variant?: "centered" | "list"; active?: boolean;
 }) {
   const t = useTranslation();
-  const { index, position, playing } = useLyricClock(lines, mediaState, offsetMs);
+  const { index, position, playing } = useLyricClock(lines, mediaState, offsetMs, active);
   const songKey = trackKey(mediaState) ?? "";
   // Bump the row key prefix on track changes or jumps of 2+ lines so rows mount directly
   // at their new slots instead of flying across the view.
@@ -78,7 +78,7 @@ export function LyricsView({ lines, mediaState, offsetMs, onPosition, wordFillEn
   const content = ({ at, kind }: LyricRow): ReactNode => {
     if (kind === "translation") return lines[at]?.translation ?? "";
     if (kind === "side") return text(at);
-    return words ? <SungWords key={`${mediaState.updatedAt}:${offsetMs}`} words={words} positionMs={position} playing={playing} /> : current;
+    return words ? <SungWords key={`${mediaState.updatedAt}:${offsetMs}:${active}`} words={words} positionMs={position} playing={playing && active} /> : current;
   };
 
   return (

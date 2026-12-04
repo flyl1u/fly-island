@@ -87,15 +87,20 @@ export function useAudioLevel(
 
     // Not while the island changes shape (a poll re-renders it), the first read included: the
     // level switches on as the island closes.
-    if (!isIslandMoving()) void refreshAudioLevel();
+    if (!document.hidden && !isIslandMoving()) void refreshAudioLevel();
 
     const interval = window.setInterval(() => {
-      if (!isIslandMoving()) void refreshAudioLevel();
+      if (!document.hidden && !isIslandMoving()) void refreshAudioLevel();
     }, 500);
+    const onVisibility = () => {
+      if (!document.hidden && !isIslandMoving()) void refreshAudioLevel();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       didCancel = true;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [enabled, mediaPlaybackIntent, setMediaState]);
 }

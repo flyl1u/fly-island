@@ -285,7 +285,7 @@ export function IslandCollapsedBar({
               </span>
             )}
             {showCollapsedText && collapsedItem === "lyrics" && (
-              <CollapsedLyric mediaState={mediaState} lyricsSettings={lyricsSettings} lines={collapsedLyrics} active={!isExpanded} previewText={lyricPreviewText} />
+              <CollapsedLyric mediaState={mediaState} lyricsSettings={lyricsSettings} lines={collapsedLyrics} active={!isExpanded && !isTucked} previewText={lyricPreviewText} />
             )}
             {showCollapsedText && collapsedItem === "todo" && collapsedTaskTitle && (todoTimer && !todoRotation ? (
               <span className={`island__active-task island__active-task--timed${isTodoTimerEndingSoon(todoTimer) ? " island__active-task--ending" : ""}`} key={collapsedTaskTitle}>
@@ -293,11 +293,11 @@ export function IslandCollapsedBar({
                 <>
                   <span className="island__active-task-title">{collapsedTaskTitle}</span>
                   <span className="island__timer-pill">
-                    {todoTimer.notified ? t.todo.timeUp : <TodoCountdown endsAt={todoTimer.endsAt} warning={isTodoTimerEndingSoon(todoTimer)} />}
+                    {todoTimer.notified ? t.todo.timeUp : <TodoCountdown endsAt={todoTimer.endsAt} warning={isTodoTimerEndingSoon(todoTimer)} active={!isExpanded && !isTucked} />}
                   </span>
                 </>
               </span>
-            ) : <CollapsedTodoContent title={collapsedTaskTitle} prefix={showTitle ? "· " : ""} rotation={todoRotation} />)}
+            ) : <CollapsedTodoContent title={collapsedTaskTitle} prefix={showTitle ? "· " : ""} rotation={todoRotation} active={!isExpanded && !isTucked} />)}
             {showCollapsedText && collapsedItem === "todo" && !collapsedTaskTitle && collapsedTodoCount !== null && (
               <span className="island__todo-count">
                 {showTitle && pendingText === null ? "· " : ""}
@@ -327,6 +327,7 @@ export function IslandCollapsedBar({
       <MusicWaveButton
         isAvailable={mediaState.available || mediaState.audioActive}
         isPlaying={isMusicPlaying}
+        active={!isExpanded && !isTucked}
         audioPeak={mediaState.audioPeak}
         volume={mediaState.volume}
         label={t.island.openMusic}

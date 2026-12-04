@@ -11,12 +11,12 @@ function clock(seconds: number): string {
 }
 
 /** The plugin's own page, laid out like the island's other single-card panels. */
-export function OffWorkCountdownPanel() {
+export function OffWorkCountdownPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
   const t = useTranslation();
   const text = t.offWorkCountdown;
-  const { settings, now } = useWorkCountdown();
+  const { settings, now } = useWorkCountdown(isOpen);
   const phase = countdownPhase(now, settings);
-  const seconds = useCountdown(countdownDeadline(now, settings, phase));
+  const seconds = useCountdown(countdownDeadline(now, settings, phase), isOpen);
   const info = snapshot(now, settings);
   const headline = phase === "lunch" ? text.lunchTitle
     : phase === "afterWork" ? text.afterWorkTitle
