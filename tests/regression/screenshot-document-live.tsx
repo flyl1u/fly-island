@@ -13,7 +13,7 @@ import "../../src/windows/screenshot/ScreenshotScrollOverlay.css";
 Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
 Object.defineProperty(window,"devicePixelRatio",{value:1,configurable:true});
 const t=TRANSLATIONS["zh-CN"].screenshot;
-localStorage.clear();localStorage.setItem("fly-island-locale","zh-CN");mockWindows("screenshot-document-owned");
+localStorage.clear();localStorage.setItem("fly-island-locale","zh-CN");localStorage.setItem("fly-island-translation-settings",JSON.stringify({provider:"siliconflow"}));/* batches of 2,400 chars, unlike MyMemory */mockWindows("screenshot-document-owned");
 HTMLElement.prototype.setPointerCapture=()=>{};
 const result:string[]=[];const check=(ok:unknown,label:string)=>result.push(`${ok?"PASS":"FAIL"} ${label}`);
 const finish=()=>{document.getElementById("results")!.textContent=result.join("\n");document.documentElement.dataset.testResult=result.some(v=>v.startsWith("FAIL"))?"failed":"passed";};

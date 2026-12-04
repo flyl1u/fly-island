@@ -40,6 +40,9 @@ try {
   check(JSON.stringify(loadSettings()) === JSON.stringify(FIRST_LAUNCH_SETTINGS), "fresh settings survive normalization and migrations");
   check(values.get("fly-island-wechat-message-preview-enabled") === "false", "WeChat content stays disabled");
   check(JSON.parse(values.get("fly-island-translation-settings") ?? "null").shortcut === "Alt+V", "translation uses captured shortcut");
+  check(JSON.parse(values.get("fly-island-translation-settings") ?? "null").provider === "mymemory", "translation starts on keyless MyMemory");
+  check(loadSettings().agentQuotaSources.join() === "claudeCode,codex,dsh,antigravity", "Claude, Codex, DSH and Antigravity quota rings start on");
+  check(JSON.parse(values.get("fly-island-native-plugins") ?? "[]").includes("antigravity"), "the Antigravity plugin comes installed for its quota ring");
 
   values.set("fly-island-settings", '{"todoTimerEnabled":false}');
   values.set("fly-island-wechat-message-preview-enabled", "true");

@@ -14,8 +14,8 @@ export const TRANSLATION_PROVIDERS = [
 
 export type TranslationProvider = (typeof TRANSLATION_PROVIDERS)[number];
 
-/** The provider on first launch. */
-export const DEFAULT_TRANSLATION_PROVIDER: TranslationProvider = "siliconflow";
+/** The provider on first launch and when nothing was saved: keyless, so translation works at once. */
+export const DEFAULT_TRANSLATION_PROVIDER: TranslationProvider = "mymemory";
 // What older versions always used; saved settings without a valid provider load as
 // this, so their stored DeepSeek key keeps working.
 export const LEGACY_TRANSLATION_PROVIDER: TranslationProvider = "deepseek";

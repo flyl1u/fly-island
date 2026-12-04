@@ -41,8 +41,8 @@ else localStorage.removeItem("fly-island-settings");
 if (automated) prepareColorRegression();
 prepareClockWeatherSettings(query.has("clockWeather"), automated);
 localStorage.setItem("fly-island-save-directory", "");
-localStorage.removeItem("fly-island-todo-file-sync");
-localStorage.setItem("fly-island-qq-notification-access-requested", "true");
+localStorage.setItem("fly-island-translation-settings", JSON.stringify({ provider: "siliconflow" })); // has a model field, unlike keyless MyMemory
+localStorage.removeItem("fly-island-todo-file-sync"); localStorage.setItem("fly-island-qq-notification-access-requested", "true");
 // Other pages in the same run leave their own agent settings behind; start from the defaults.
 localStorage.removeItem("fly-island-agent-approval");
 localStorage.removeItem("fly-island-agent-sounds");

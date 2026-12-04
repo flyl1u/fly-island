@@ -189,7 +189,7 @@ export const FIRST_LAUNCH_SETTINGS: IslandSettings = {
   islandCornerRadius: 17,
   collapsedCornerRadius: 11,
   agentSessionGroup: "none",
-  agentQuotaSources: ["claudeCode", "codex", "dsh", "kimiCode", "zcode", "antigravity"],
+  agentQuotaSources: ["claudeCode", "codex", "dsh", "antigravity"],
   todoTimerEnabled: true,
   messageExpandMaxWidth: 560,
   messageExpandMaxHeight: 360,
