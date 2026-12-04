@@ -41,7 +41,7 @@ export function AppearanceSettingsPage({
   const legacyText = text.legacyUi ?? {
     title: "Settings look",
     label: "Legacy settings interface",
-    hint: "Hide the coloured category icons in the sidebar and go back to the text-only list of 3.4.4 and earlier.",
+    hint: "On: the line icons of 3.5 and earlier. Off: the coloured category icons of 3.6.2.",
   };
   const legacyUi = useLegacySettingsUi();
   const [expandedScalePreview, setExpandedScalePreview] = useState<number | null>(null);

@@ -1698,7 +1698,7 @@ const ja: Translations = {
     legacyUi: {
       title: "設定の外観",
       label: "旧設定インターフェース",
-      hint: "既定でオン：3.5 以前のラインアイコンです。オフにすると 3.6.2 のカラーアイコンになります。",
+      hint: "オン：3.5 以前のラインアイコン。オフ：3.6.2 のカラーアイコン。",
     },
       collapsedScale: "折りたたみサイズ",
       expandedScale: "拡大サイズ",

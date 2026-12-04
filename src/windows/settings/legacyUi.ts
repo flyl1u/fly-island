@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { readString, writeString } from "../../lib/storage.ts";
 
-/** 旧版设置界面：隐藏侧栏的彩色分类图标，回到 3.4.4 及更早的纯文字列表。 */
+/** 旧版设置界面：侧栏回到 3.5 及更早的线性图标，而不是 3.6.2 的彩色分类图标。 */
 export const LEGACY_SETTINGS_UI_KEY = "fly-island-settings-legacy-ui";
 
 export function loadLegacySettingsUi(): boolean {
-  // 默认就是旧版纯文字侧栏；关掉才用 3.6.2 的彩色图标。
-  return readString(LEGACY_SETTINGS_UI_KEY) !== "false";
+  // 默认关闭，保留 3.6.2 的彩色图标；想回到旧版线性图标的用户主动打开。
+  return readString(LEGACY_SETTINGS_UI_KEY) === "true";
 }
 
 // The standalone settings window does not install lib/sameWindowStorageEvents, so a write here

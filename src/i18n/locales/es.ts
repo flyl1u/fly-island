@@ -1698,7 +1698,7 @@ const es: Translations = {
     legacyUi: {
       title: "Aspecto de los ajustes",
       label: "Interfaz de ajustes clásica",
-      hint: "Activada por defecto: los iconos de línea de 3.5 y anteriores. Desactívala para los iconos de color de 3.6.2.",
+      hint: "Activada: los iconos de línea de 3.5 y anteriores. Desactivada: los iconos de color de 3.6.2.",
     },
       collapsedScale: "Tamaño colapsado",
       expandedScale: "Tamaño ampliado",

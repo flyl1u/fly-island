@@ -30,7 +30,7 @@ export type SettingsAppearanceText = {
   textSizeTitle: string;
   sizeTitle: string;
   cornersTitle: string;
-  /** 旧版设置界面：隐藏侧栏彩色分类图标。 */
+  /** 旧版设置界面：侧栏用 3.5 及更早的线性图标。 */
   legacyUi?: { title: string; label: string; hint: string };
   /** The collapsed and the open island's overall size, two sliders. */
   collapsedScale: string;
@@ -120,7 +120,7 @@ export const zhCN: SettingsAppearanceText = {
   legacyUi: {
     title: "界面样式",
     label: "旧版设置界面",
-    hint: "默认开启，侧栏用 3.5 及更早的线性图标；关掉后换成 3.6.2 的彩色分类图标。",
+    hint: "开启后侧栏用 3.5 及更早的线性图标；关闭时是 3.6.2 的彩色分类图标。",
   },
   collapsedScale: "收起时的大小",
   expandedScale: "展开后的大小",
@@ -205,7 +205,7 @@ export const en: SettingsAppearanceText = {
   legacyUi: {
     title: "Settings look",
     label: "Legacy settings interface",
-    hint: "On by default: the line icons of 3.5 and earlier. Turn it off for the coloured category icons of 3.6.2.",
+    hint: "On: the line icons of 3.5 and earlier. Off: the coloured category icons of 3.6.2.",
   },
   collapsedScale: "Collapsed size",
   expandedScale: "Expanded size",
