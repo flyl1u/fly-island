@@ -16,6 +16,7 @@ pub(crate) enum Category {
     Plugin,
     Update,
     Startup,
+    Screenshot,
 }
 
 impl Category {
@@ -29,6 +30,7 @@ impl Category {
             Self::Plugin => "plugin",
             Self::Update => "update",
             Self::Startup => "startup",
+            Self::Screenshot => "screenshot",
         }
     }
 }
