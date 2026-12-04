@@ -958,7 +958,7 @@ const es: Translations = {
       actionsHint: "Solo se aplican durante la captura. Por ejemplo, Alt+Z para Deshacer. No reservan teclas globales.",
       actionsConflict: "Estas teclas ya se usan para otra acción de captura. Elige otra combinación.",
       ocrModel: "Reconocimiento de texto mejorado",
-      ocrDownloadHint: "Utiliza OCR sin conexión de Windows de forma predeterminada. Opcionalmente, descargue unos 30 MB de modelos en chino/inglés para utilizarlos sin conexión.",
+      ocrDownloadHint: "Con el complemento de capturas activado, se descargan en segundo plano unos 30 MB de modelos en chino/inglés (luego funcionan sin conexión); reconocen mucho mejor que el OCR de Windows, que se usa hasta que estén listos.",
       ocrInstalled: "Los modelos mejorados están listos y se utilizarán para el reconocimiento.",
       ocrDownload: "Descargar modelos",
       ocrDownloading: "Descargando…",

@@ -344,7 +344,7 @@ mod tests {
         let bytes = std::fs::read(&path).expect("读取图片失败");
         let lines = super::recognize_lines(&bytes).expect("识别失败");
         println!("lines = {}", lines.len());
-        for line in lines.iter().take(6) {
+        for line in &lines {
             println!("LINE ({},{},{},{}) => {}", line.x, line.y, line.width, line.height, line.text);
         }
         assert!(!lines.is_empty(), "没有识别到行");

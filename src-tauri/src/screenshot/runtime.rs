@@ -47,6 +47,7 @@ pub(crate) async fn configure_screenshot_plugin(app: AppHandle, enabled: bool, s
     ENABLED.store(enabled, Ordering::Release);
     if enabled {
         super::window::prewarm(&app);
+        super::ocr_resources::prefetch(&app, true);
     } else {
         super::window::shutdown(&app).await?;
         super::ocr_engine::release();

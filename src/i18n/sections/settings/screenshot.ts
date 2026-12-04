@@ -9,7 +9,7 @@ export type ScreenshotPluginText = {
 };
 export const zhCN: ScreenshotPluginText = {
   actions: "截图内操作快捷键", actionsHint: "仅在截图界面生效，例如可将撤销改为 Alt+Z；不占用其他软件的全局快捷键。", actionsConflict: "这个组合已被其他截图操作使用，请换一个。",
-  ocrModel: "增强文字识别", ocrDownloadHint: "默认使用 Windows 离线识别。可选下载约 30 MB 的中英文模型，下载后离线使用。",
+  ocrModel: "增强文字识别", ocrDownloadHint: "开启截图插件后会在后台自动下载约 30 MB 的中英文模型（下载后离线使用），比 Windows 自带识别准得多；下载完成前先用 Windows 识别。",
   ocrInstalled: "增强模型已就绪，识别时自动使用。", ocrDownload: "下载模型", ocrDownloading: "正在下载…",
   ocrInstalledAction: "已下载", ocrFailed: "模型下载未完成，仍可使用系统识别。请重试。",
   installedNeedsShortcut: "截图已安装，需要设置快捷键", actionFailed: "操作未完成",
@@ -24,7 +24,7 @@ export const zhCN: ScreenshotPluginText = {
 };
 export const en: ScreenshotPluginText = {
   actions: "In-capture shortcuts", actionsHint: "Active only while capturing. For example, use Alt+Z for Undo. These do not reserve system-wide keys.", actionsConflict: "These keys are already used by another capture action. Choose another combination.",
-  ocrModel: "Enhanced text recognition", ocrDownloadHint: "Uses Windows offline OCR by default. Optionally download about 30 MB of Chinese/English models for offline use.",
+  ocrModel: "Enhanced text recognition", ocrDownloadHint: "With the screenshot plugin on, about 30 MB of Chinese/English models download in the background (used offline afterwards); they read far better than Windows OCR, which is used until they are ready.",
   ocrInstalled: "Enhanced models are ready and will be used for recognition.", ocrDownload: "Download models", ocrDownloading: "Downloading…",
   ocrInstalledAction: "Downloaded", ocrFailed: "Download did not finish. System OCR is still available. Please retry.",
   installedNeedsShortcut: "Screenshot installed. Choose a shortcut", actionFailed: "Action could not be completed",

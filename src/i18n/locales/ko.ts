@@ -958,7 +958,7 @@ const ko: Translations = {
       actionsHint: "캡처 화면에서만 적용됩니다. 예: 실행 취소를 Alt+Z로 설정할 수 있습니다. 전역 단축키를 점유하지 않습니다.",
       actionsConflict: "이 키 조합은 다른 캡처 작업에서 사용 중입니다. 다른 조합을 선택하세요.",
       ocrModel: "향상된 텍스트 인식",
-      ocrDownloadHint: "기본적으로 Windows 오프라인 OCR을 사용합니다. 선택적으로 오프라인 사용을 위해 약 30MB의 중국어/영어 모델을 다운로드합니다.",
+      ocrDownloadHint: "스크린샷 플러그인을 켜면 약 30MB의 중국어/영어 모델을 백그라운드에서 다운로드합니다(이후 오프라인 사용). Windows OCR보다 훨씬 정확하며, 준비될 때까지는 Windows OCR을 사용합니다.",
       ocrInstalled: "향상된 모델이 준비되어 있으며 인식에 사용됩니다.",
       ocrDownload: "모델 다운로드",
       ocrDownloading: "다운로드 중…",
