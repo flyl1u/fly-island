@@ -2,7 +2,7 @@
 //! the appearance settings ask for it (`MonitorFollow`). Polls, because neither the pointer nor the
 //! foreground window tells the island when it crosses to another monitor.
 
-use std::{thread, time::Duration};
+use std::{sync::OnceLock, thread, time::Duration};
 use tauri::{Emitter, WebviewWindow};
 
 use super::{
@@ -25,14 +25,38 @@ const TOPOLOGY_COOLDOWN: Duration = Duration::from_secs(2);
 
 type MonitorTopology = Vec<(i32, i32, u32, u32, u32)>;
 
+/// The loop's thread, parked while the island stays on the primary monitor.
+static FOLLOW_THREAD: OnceLock<thread::Thread> = OnceLock::new();
+
+/// Called when the setting changes, so a parked loop starts following.
+pub(super) fn wake_monitor_follow() {
+    if let Some(follow) = FOLLOW_THREAD.get() {
+        follow.unpark();
+    }
+}
+
 pub(crate) fn start_monitor_follow_loop(window: WebviewWindow) {
     super::diagnostics::track_topology(window.clone());
     thread::spawn(move || {
+        // Set from inside the thread, so no wake can come before it is known.
+        let _ = FOLLOW_THREAD.set(thread::current());
         let mut pending: Option<((i32, i32, i32, i32), u32)> = None;
-        let mut last_topology = monitor_topology_signature(&window);
+        let mut last_topology = None;
         loop {
+            if matches!(read_window_state().monitor_follow, MonitorFollow::Primary) {
+                // Nothing to follow: each monitor query wakes the main thread, so none are made
+                // until the setting changes. Park can wake spuriously; the check runs again.
+                pending = None;
+                last_topology = None;
+                thread::park();
+                continue;
+            }
             thread::sleep(POLL_INTERVAL);
             let state = read_window_state();
+            if matches!(state.monitor_follow, MonitorFollow::Primary) || !window.is_visible().unwrap_or(false) {
+                pending = None;
+                continue;
+            }
             let current_topology = monitor_topology_signature(&window);
             if current_topology.is_none() {
                 // Briefly empty while displays switch: do nothing until it is back.
@@ -47,10 +71,6 @@ pub(crate) fn start_monitor_follow_loop(window: WebviewWindow) {
                     crate::app_log::event(crate::app_log::Category::Window, "follow_cooldown", &[("reason", "topology_changed")]);
                     thread::sleep(TOPOLOGY_COOLDOWN);
                 }
-                continue;
-            }
-            if matches!(state.monitor_follow, MonitorFollow::Primary) || !window.is_visible().unwrap_or(false) {
-                pending = None;
                 continue;
             }
             let Some(target) = followed_point(&window, state) else {

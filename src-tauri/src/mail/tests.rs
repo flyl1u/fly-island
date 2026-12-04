@@ -614,6 +614,9 @@ fn attachment_file_names_are_safe_and_never_overwrite() {
     assert_eq!(safe_file_name("name. . "), "name");
     assert_eq!(safe_file_name(""), "attachment");
     assert_eq!(safe_file_name("x\r\ny.doc"), "x__y.doc");
+    // Four bytes but not four ASCII characters: once sliced mid-character and panicked.
+    assert_eq!(safe_file_name("1月.xlsx"), "1月.xlsx");
+    assert_eq!(safe_file_name("A股.pdf"), "A股.pdf");
     assert!(safe_file_name(&format!("{}.pdf", "长".repeat(400))).chars().count() <= 150);
 
     let dir = std::env::temp_dir().join(format!("fly-attachments-{}", std::process::id()));

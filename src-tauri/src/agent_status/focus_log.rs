@@ -49,7 +49,8 @@ impl Attempt {
         let path = app_dir.join(FILE_NAME);
         if fs::metadata(&path).is_ok_and(|metadata| metadata.len() > MAX_BYTES) {
             if let Ok(text) = fs::read_to_string(&path) {
-                let half = text.len() / 2;
+                // On a char boundary: the middle byte can fall inside a non-ASCII character.
+                let half = text.ceil_char_boundary(text.len() / 2);
                 let cut = text[half..].find('\n').map_or(text.len(), |at| half + at + 1);
                 let _ = fs::write(&path, &text[cut..]);
             }

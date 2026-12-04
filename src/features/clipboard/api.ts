@@ -8,8 +8,6 @@ export type ClipboardHistorySettings = {
   maxItems: number;
   shortcut: string;
   shortcutEnabled: boolean;
-  smartSlice?: boolean;
-  smartSliceMaxHeight?: number;
 };
 
 export type ClipboardHistoryImage = {

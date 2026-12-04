@@ -13,7 +13,7 @@ use std::{
 };
 
 use super::image_access::managed_path;
-use super::store::{PersistedClipboardHistory, HISTORY_FILE_NAME, IMAGE_DIRECTORY_NAME};
+use super::store::{write_history_file, PersistedClipboardHistory, HISTORY_FILE_NAME, IMAGE_DIRECTORY_NAME};
 use super::ClipboardHistoryService;
 
 /// In the app data folder; listed in docs/architecture/contracts.md.
@@ -137,7 +137,7 @@ impl ClipboardHistoryService {
         let history = PersistedClipboardHistory { settings: state.settings.clone(), items: items.clone() };
         let written = serde_json::to_string_pretty(&history)
             .map_err(|error| error.to_string())
-            .and_then(|content| fs::write(&next.history_path, content).map_err(|error| format!("无法写入新的剪贴板文件夹：{error}")));
+            .and_then(|content| write_history_file(&next.history_path, &content).map_err(|error| format!("无法写入新的剪贴板文件夹：{error}")));
         if let Err(error) = written {
             undo(&copied);
             return Err(error);

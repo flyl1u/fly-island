@@ -121,7 +121,9 @@ pub(super) fn safe_file_name(name: &str) -> String {
         _ => (cleaned.clone(), String::new()),
     };
     let reserved = ["CON", "PRN", "AUX", "NUL"].iter().any(|device| stem.eq_ignore_ascii_case(device))
+        // Bytes, not chars: "1月" is also 4 bytes long, so slice only an ASCII stem.
         || (stem.len() == 4
+            && stem.is_ascii()
             && (stem[..3].eq_ignore_ascii_case("COM") || stem[..3].eq_ignore_ascii_case("LPT"))
             && stem.as_bytes()[3].is_ascii_digit());
     let stem = if stem.is_empty() { "attachment".to_string() } else if reserved { format!("_{stem}") } else { stem };

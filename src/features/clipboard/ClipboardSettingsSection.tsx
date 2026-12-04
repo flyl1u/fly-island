@@ -34,17 +34,6 @@ export function ClipboardSettingsSection({
         checked={clipboardSettings.captureImages}
         onChange={(captureImages) => onClipboardSettingsChange({ ...clipboardSettings, captureImages })}
       />
-      <SettingsToggleRow
-        title={t.settings.clipboard.smartSlice}
-        checked={clipboardSettings.smartSlice !== false}
-        onChange={(smartSlice) => onClipboardSettingsChange({ ...clipboardSettings, smartSlice })}
-      />
-      <SettingsNumberRow
-        title={t.settings.clipboard.smartSliceHeight}
-        value={clipboardSettings.smartSliceMaxHeight ?? 2000}
-        min={200} max={20000} step={100}
-        onChange={(smartSliceMaxHeight) => onClipboardSettingsChange({ ...clipboardSettings, smartSliceMaxHeight })}
-      />
       <SettingsNumberRow
         title={t.settings.clipboard.maxItems}
         value={clipboardSettings.maxItems}
