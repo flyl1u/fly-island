@@ -2050,8 +2050,6 @@ const ko: Translations = {
       title: "저장된 내용",
       displayTitle: "디스플레이 및 창",
       captureImages: "이미지 기록",
-      smartSlice: "자동 스마트 슬라이스 키가 큰 이미지",
-      smartSliceHeight: "슬라이스 트리거 높이(px)",
       maxItems: "최대 항목",
       visibleRows: "보이는 행",
       hoverPreview: "마우스를 올리면 전체 콘텐츠 미리보기",

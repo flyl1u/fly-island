@@ -45,13 +45,30 @@ pub(super) fn start_workers() {
     thread::spawn(|| {
         if let Err(error) = run_windows_clipboard_listener() {
             eprintln!("clipboard listener fell back to polling only: {error}");
-
+            let _ = POLL_THREAD.set(thread::current());
             loop {
-                thread::sleep(POLL_INTERVAL);
-                notify_clipboard_changed();
+                match service().map(|service| service.is_enabled()) {
+                    Ok(true) => {
+                        thread::sleep(POLL_INTERVAL);
+                        notify_clipboard_changed();
+                    }
+                    // History off: no polling until set_settings wakes the thread.
+                    Ok(false) => thread::park(),
+                    // Not loaded yet (or failed to load): look again later.
+                    Err(_) => thread::park_timeout(POLL_INTERVAL),
+                }
             }
         }
     });
+}
+
+/// The polling fallback's thread, when the listener window could not be created.
+static POLL_THREAD: OnceLock<thread::Thread> = OnceLock::new();
+
+pub(super) fn wake_polling() {
+    if let Some(polling) = POLL_THREAD.get() {
+        polling.unpark();
+    }
 }
 
 pub(super) fn notify_clipboard_changed() {

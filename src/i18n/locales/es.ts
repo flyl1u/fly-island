@@ -2050,8 +2050,6 @@ const es: Translations = {
       title: "lo que se guarda",
       displayTitle: "Pantalla y ventana",
       captureImages: "Grabar imágenes",
-      smartSlice: "Imágenes altas con corte inteligente automático",
-      smartSliceHeight: "Altura del disparador de corte (px)",
       maxItems: "Entradas máximas",
       visibleRows: "Filas visibles",
       hoverPreview: "Vista previa del contenido completo al pasar el mouse",

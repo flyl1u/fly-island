@@ -167,6 +167,9 @@ pub fn set_island_interaction(
         state.click_through = click_through.unwrap_or(false);
         *state
     });
+    if state.monitor_follow != previous_state.monitor_follow {
+        follow::wake_monitor_follow();
+    }
     if previous_state.custom_position.is_some() && state.custom_position != previous_state.custom_position {
         if let Some(position) = state.custom_position {
             let _ = window.emit("island-position-changed", position);

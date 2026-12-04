@@ -74,7 +74,12 @@ impl ClipboardHistoryService {
 
         self.emit_changed();
         request_hotkey_refresh();
+        super::listener::wake_polling();
         Ok(snapshot)
+    }
+
+    pub(super) fn is_enabled(&self) -> bool {
+        self.state.lock().is_ok_and(|state| state.settings.enabled)
     }
 
     pub(super) fn copy_item(&self, id: &str) -> Result<ClipboardHistorySnapshot, String> {
@@ -319,7 +324,6 @@ impl ClipboardHistoryService {
             self.emit_changed();
             return Ok(());
         }
-        let mut extra: Vec<ClipboardHistoryItem> = Vec::new();
         let item = match capture {
             ClipboardCapture::Text {
                 hash,
@@ -362,15 +366,6 @@ impl ClipboardHistoryService {
                 let pixels = RgbaImage::from_raw(width as u32, height as u32, rgba)
                     .ok_or_else(|| "Clipboard image data is invalid.".to_string())?;
                 let image = self.persist_image(&hash, &pixels)?;
-                if state.settings.smart_slice && height > state.settings.smart_slice_max_height as usize {
-                    let slices = super::smart_slice::SliceLimits {
-                        max_height: state.settings.smart_slice_max_height,
-                        max_items: state.settings.max_items.saturating_sub(1),
-                    };
-                    extra = super::smart_slice::slice_items(&pixels, &hash, slices, now, |key, segment| {
-                        self.persist_image(key, segment).ok()
-                    });
-                }
                 ClipboardHistoryItem {
                     id: create_item_id(now, &hash),
                     kind: ClipboardHistoryItemKind::Image,
@@ -387,7 +382,6 @@ impl ClipboardHistoryService {
             }
         };
         state.items.insert(0, item);
-        for (i, ex) in extra.into_iter().enumerate() { state.items.insert(1 + i, ex); }
         self.enforce_limit_locked(&mut state);
         self.persist_locked(&state)?;
         drop(state);

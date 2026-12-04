@@ -2050,8 +2050,6 @@ const ja: Translations = {
       title: "保存されたもの",
       displayTitle: "ディスプレイとウィンドウ",
       captureImages: "画像を記録する",
-      smartSlice: "縦長の画像を自動でスマートスライスする",
-      smartSliceHeight: "スライストリガーの高さ (px)",
       maxItems: "最大エントリ数",
       visibleRows: "表示可能な行",
       hoverPreview: "ホバーで完全なコンテンツをプレビュー",
