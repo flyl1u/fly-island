@@ -190,6 +190,10 @@ ZIP 根直接放 manifest 与 exe；最大压缩包 100 MiB、展开 200 MiB、2
 
 Put the manifest and executable directly at the ZIP root. Limits are 100 MiB compressed, 200 MiB expanded and 256 entries. Traversal, symlinks, case-insensitive duplicate paths, Windows path aliases and ADS are rejected. After size/hash verification, the host extracts to staging, stops the old process and replaces its directory, attempting rollback if applying the install transaction fails. SHA-256 checks integrity, not a digital signature; trust rests on flyl1u's reviewed index and GitHub HTTPS.
 
+**上架图标：** 清单里不放图标；申请上架时在 PR 里附一个 64×64 全彩 SVG 应用图标（圆角 14 的渐变底色 + 白色主体图形），由维护者登记进宿主。插件会在设置侧栏新开独立页面时这是硬性要求，图标同时用在卡片、分组标题和侧栏栏目，要和侧栏内置页面的彩色方块风格一致。要求与示例见 [design.md 的「上架图标」](design.md#图标与视觉状态--icons-and-visual-states)。
+
+**Listing icon:** The manifest carries no icon. When asking to be listed, attach a 64×64 full-colour SVG app icon (gradient tile with 14px corners and a white main mark) to the PR; the maintainer registers it in the host. It is required for plugins that open their own settings sidebar page, and the same file is used on the card, the group title and the sidebar entry, matching the built-in colour tiles. See "Listing icon" in [design.md](design.md#图标与视觉状态--icons-and-visual-states).
+
 维护者合并后用 `scripts/release/build-plugins.ps1` 构建并发布 ZIP 与索引，不改变主程序 latest.json 协议。普通用户只按索引 id 安装；插件不能自行扩展安装源、下载新版本或修改主程序。
 
 After merge, the maintainer builds and publishes ZIPs/index with `scripts/release/build-plugins.ps1`, without changing the application's latest.json protocol. Users install by indexed ID. Plugins must not extend installation sources, self-update or modify the host.

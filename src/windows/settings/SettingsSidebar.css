@@ -81,6 +81,13 @@
   opacity: 0.8;
 }
 
+/* The page's colour tile: full strength, not dimmed like the old line icons. */
+.settings-sidebar__item > .settings-category-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
 .settings-sidebar__item--link { text-decoration: none; }
 
 /* Something new on the page (the community group on About), until it has been opened. */

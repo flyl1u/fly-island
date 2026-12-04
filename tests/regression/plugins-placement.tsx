@@ -115,8 +115,8 @@ if (!query.has("test")) {
   check(features().join() === `${fixed},plugin:eye-care`
     && one(".settings-sidebar__item[data-category='plugin:eye-care']")?.textContent === market.items["eye-care"].name,
     "Eye care gets its own entry, under its name, at the end of Features");
-  check(appIcon(cardIcon("eye-care"), "eye-care") && one(".settings-sidebar__item[data-category='plugin:eye-care'] svg.lucide-eye"),
-    "Eye care has its colour app icon on the card and a line icon in the sidebar");
+  check(appIcon(cardIcon("eye-care"), "eye-care") && appIcon(one(".settings-sidebar__item[data-category='plugin:eye-care'] .settings-category-icon"), "eye-care"),
+    "Eye care has its colour app icon on the card and in the sidebar");
   check(!field(period) && !one(".editor-panel .plugin-group__permissions, .editor-panel input[inputmode='numeric']"),
     "The Plugins page draws none of its settings");
   await openSettings("eye-care");
@@ -180,7 +180,7 @@ if (!query.has("test")) {
 
   await install("device-battery");
   check(appIcon(cardIcon("device-battery"), "device-battery")
-    && one(".settings-sidebar__item[data-category='devices'] svg.lucide-battery-medium"), "Device battery has its app icon on the card and a battery in the sidebar");
+    && appIcon(one(".settings-sidebar__item[data-category='devices'] .settings-category-icon"), "device-battery"), "Device battery has its app icon on the card and in the sidebar");
   // The delisted centered clock has no card while it is not installed.
   const iconIds = (Object.keys(market.items) as (keyof typeof market.items)[]).filter((id) => id !== "centeredClock");
   const tiles = iconIds.map((id) => cardIcon(id));

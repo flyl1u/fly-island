@@ -1,5 +1,5 @@
-// Line icons for the sidebar entries of plugins with a page of their own, and the tile of a development
-// plugin outside the catalog. Market cards and group titles use the full-colour app icons instead.
+// Line icons for a development plugin outside the catalog, which has no app icon: its tile on the card
+// and in the settings sidebar. Catalog plugins show their full-colour app icons everywhere.
 import { Activity, BatteryMedium, CloudSun, Clock3, ScanLine, Eye, Gauge, HeartPulse, Puzzle, Timer, type LucideIcon } from "lucide-react";
 import { NotebookBatteryIcon } from "../battery/NotebookBatteryIcon";
 import type { PluginPanelIcon } from "./panelTypes";

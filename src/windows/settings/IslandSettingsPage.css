@@ -47,6 +47,11 @@
   height: 14px;
 }
 
+.island-settings .settings-sidebar__item > .settings-category-icon {
+  width: 16px;
+  height: 16px;
+}
+
 .island-settings .settings-sidebar__item--active::before {
   top: 6px;
   bottom: 6px;
