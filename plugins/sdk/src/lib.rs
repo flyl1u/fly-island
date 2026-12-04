@@ -162,7 +162,17 @@ pub fn decrypt_chromium_v10(key: &[u8], ciphertext: &[u8]) -> Result<String, Str
     String::from_utf8(plain).map_err(|e| e.to_string())
 }
 
-pub fn run(mut interval: Duration, mut poll: impl FnMut(&Value) -> Result<Value, String>, mut action: impl FnMut(&str, &Value) -> Result<Value, String>) -> Result<(), String> {
+pub fn run(interval: Duration, mut poll: impl FnMut(&Value) -> Result<Value, String>, action: impl FnMut(&str, &Value) -> Result<Value, String>) -> Result<(), String> {
+    run_loop(interval, move |settings| poll(settings).map(Some), action)
+}
+
+/// Asynchronous adapters publish under their own state lock. The SDK does not send an
+/// additional snapshot after the callback returns, which could overwrite a worker's update.
+pub fn run_manual_publish(interval: Duration, mut poll: impl FnMut(&Value) -> Result<(), String>, action: impl FnMut(&str, &Value) -> Result<Value, String>) -> Result<(), String> {
+    run_loop(interval, move |settings| poll(settings).map(|()| None), action)
+}
+
+fn run_loop(mut interval: Duration, mut poll: impl FnMut(&Value) -> Result<Option<Value>, String>, mut action: impl FnMut(&str, &Value) -> Result<Value, String>) -> Result<(), String> {
     struct RuntimeGuard;
     impl Drop for RuntimeGuard {
         fn drop(&mut self) { READY.store(false, std::sync::atomic::Ordering::Release); }
@@ -214,8 +224,11 @@ pub fn run(mut interval: Duration, mut poll: impl FnMut(&Value) -> Result<Value,
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
         if ready && Instant::now() >= next {
-            let params = match poll(&settings) { Ok(v) => v, Err(_) => { eprintln!("Plugin refresh unavailable; check local sign-in"); empty() } };
-            publish(params).map_err(|e| e.to_string())?;
+            match poll(&settings) {
+                Ok(Some(params)) => publish(params).map_err(|e| e.to_string())?,
+                Ok(None) => {},
+                Err(_) => { eprintln!("Plugin refresh unavailable; check local sign-in"); publish(empty()).map_err(|e| e.to_string())?; },
+            }
             next = Instant::now() + interval;
         }
     }

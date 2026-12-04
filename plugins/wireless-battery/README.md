@@ -1,0 +1,51 @@
+# 无线设备电量 / Wireless Battery
+
+通过 Fly Island 原生面板显示 BatteryHub 电量，支持刷新、分页和可配置的低电量提醒。使用 API v1，不声明最低宿主版本，不修改宿主源码或统一打包脚本。
+
+## 用户使用
+
+- 安装维护者发布的 ZIP：包内只有一个插件 EXE，另有清单和许可文件。用户无需 Rust、Git、MSVC 或网络。
+- 引擎及对应源码/许可嵌入 EXE，首次读取释放到 `%LOCALAPPDATA%/FlyIslandWirelessBattery/bundled/<hash>/`。
+- 每分钟读取一次，可手动刷新；每页最多 16 台设备，仅多页显示页码。未知、断连和休眠不显示当前百分比。
+- 只有档位的电量显示为「低电量 (≈25%)」等约值，不显示精确百分比进度条。提醒同样标注约值；阈值仍按上游估算百分比比较。
+- 低电量提醒默认开启，阈值 20%，可设置 1–99% 或关闭。仅使用本轮已连接、未休眠、未充电的有效读数。每轮低电量提醒一次，充电或回升到阈值以上 5 个百分点才重新允许，多设备同轮低电量合并为一条消息。
+- alerts.json 仅保存设备键的 SHA-256，避免重启或设置重载重播。宿主管理消息显示和免打扰。
+- 每轮最多合并 8 台设备提醒，其余设备留待后续轮询，实际发出提醒才记录已提醒标记，避免遗漏。
+- 从插件卡片「打开设置」修改语言和提醒阈值；当前开发者模式将通知插件设置归入消息设置中的插件分组。
+
+0.2.1 起没有插件内更新按钮。运行时不联网，不启动 PowerShell、Git 或 Cargo。引擎更新由维护者编译成新版插件并发布，用户经宿主插件安装渠道更新。旧版 active.txt/versions 不再参与引擎选择，不自动删除；始终使用当前插件内嵌引擎。读数只在本机经 stdio 传给宿主。
+
+## 维护者构建与发布
+
+维护者需要 Windows、兼容上游的 Rust、Git 和 MSVC 构建工具。上游为 ferloom/Wireless-Device-Battery-Monitor 的官方 batteryhub-json 目标。
+
+```powershell
+# 显式更新上游、构建并打包
+& .\plugins\wireless-battery\build.ps1 -UpdateUpstream
+# 复用上游缓存，只构建并打包插件
+& .\plugins\wireless-battery\build.ps1
+# 从干净的上游 checkout 构建指定版本
+& .\plugins\wireless-battery\build.ps1 -SourceDirectory D:/path/to/BatteryHub
+cargo test --manifest-path plugins/Cargo.toml -p wireless-battery
+cargo clippy --manifest-path plugins/Cargo.toml -p wireless-battery --all-targets -- -D warnings
+```
+
+默认包为 artifacts/plugins/wireless-battery.zip，包含精确对应的上游及插件源码归档。统一 build-plugins.ps1 也能构建同一个单 EXE 插件。首次没有缓存时 build.rs 准备上游；普通缓存构建不会自动取得最新适配，发布前须显式更新。维护者构建会执行上游构建脚本/依赖，并访问 github.com 和 Cargo 依赖服务（或配置的镜像）。Update-Upstream.ps1 仅用于维护者构建，不嵌入运行程序。
+
+上游或插件代码变化时，先提高插件清单与 Cargo 版本、更新 plugins/Cargo.lock 并提交，再发布新 ZIP；同版本包不覆盖。通过审核并加入 plugins/market-packages.json 后，维护者可按既有流程运行 pnpm release:plugins --no-upload 验证，再运行 pnpm release:plugins 发布 ZIP 和索引。当前没有修改市场批准列表、发布目标或宿主发布任务，也没有实际发布市场。
+
+若宿主发布时需要同时刷新插件，由维护者在发布任务中串接“更新上游 → 编译验证插件 → 发布插件渠道 → 发布宿主”。插件适配更新不要求重建宿主。
+
+## 本地测试
+
+启用本地插件开发开关后运行 pnpm tauri dev，通过设置中的插件开发者模式加载完整构建目录，不能加载源码目录。代码更新前先停用；清单变更后卸载旧注册再加载。本地开发开关不提交。步骤见 [快速开始](../../docs/plugins/quickstart.md)。读取器接入不代表所有型号均已实机验证。
+
+## English
+
+The native panel displays BatteryHub readings with refresh, pagination and configurable low-battery alerts. Users install maintainer-built packages; no Rust, Git, MSVC or network access is required. One plugin EXE embeds the reader, its corresponding source and license, extracted into the per-user bundled/<hash>/ directory. There is no runtime updater, network permission or invocation of PowerShell/Git/Cargo. Legacy update pointers no longer override the embedded reader.
+
+Maintainers refresh upstream with build.ps1 -UpdateUpstream, validate and publish a new plugin version through the existing release:plugins channel after market approval. Cached builds alone do not refresh upstream. Build tools and network access are required only on the maintainer machine. Bump manifest/Cargo versions and update the lockfile before publishing changed code/readers; published ZIPs are immutable. The host release task, market allowlist and common packaging script are unchanged, and no minimum host version is declared.
+
+Alerts default to 20%, configurable to 1–99% or off. Only current connected, awake, discharging readings trigger alerts. Hashed per-device latches prevent replay after restart; charging or recovery five points above the threshold rearms them. The host controls messages and DND. Dynamic copy uses the declared language setting; manifest labels follow the host language.
+
+Coarse levels retain their label and approximate percentage; exact percentage bars are hidden for these readings. Notifications use at most eight devices per scan and defer overflow to later scans without marking it as notified. Asynchronous snapshots are published under the state lock using the SDK manual-publication loop, so a completed read cannot be overwritten by an older SDK snapshot.

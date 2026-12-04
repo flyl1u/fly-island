@@ -1,0 +1,10 @@
+[package]
+name = "wireless-battery"
+version = "0.2.1"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+fly-island-plugin-sdk = { path = "../sdk" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
