@@ -18,6 +18,7 @@ import {
   type ArmPayload,
   type RawFrame,
   type ScreenRect,
+  type ScreenshotStartFailure,
 } from "../../features/screenshot/api";
 import { useTranslation } from "../../i18n";
 import { overlayWindows } from "../../features/screenshot/geometry";
@@ -88,6 +89,8 @@ export function useScreenshotCapture({
     if (payload.id <= latest.current) return;
     latest.current = payload.id;
     const region = { x: payload.x, y: payload.y, width: payload.width, height: payload.height };
+    let reason: ScreenshotStartFailure["reason"] = "other";
+    let frameSize: { frameWidth: number; frameHeight: number } | undefined;
     try {
       // 取帧和等视口同时进行：同一块屏上视口本来就对，第一次检查就通过。
       const pending = screenshotFrame(payload.id);
@@ -97,8 +100,9 @@ export function useScreenshotCapture({
       }));
       const frame = await pending;
       if (latest.current !== payload.id) return;
-      if (!viewport) throw new Error(t.screenshot.displayNotReady);
-      if (frame.width !== region.width || frame.height !== region.height) throw new Error(t.screenshot.displayNotReady);
+      frameSize = { frameWidth: frame.width, frameHeight: frame.height };
+      if (!viewport) { reason = "viewport"; throw new Error(t.screenshot.displayNotReady); }
+      if (frame.width !== region.width || frame.height !== region.height) { reason = "frame_size"; throw new Error(t.screenshot.displayNotReady); }
       const canvas = backdropRef.current;
       const context = canvas?.getContext("2d");
       if (!canvas || !context) throw new Error("backdrop canvas unavailable");
@@ -134,7 +138,11 @@ export function useScreenshotCapture({
       // 不显示一张没有画面的覆盖层：直接结束会话，再按一次快捷键即可。
       void traceScreenshot(`arm failed: ${String(error)}`);
       frameRef.current = null;
-      await failScreenshot(payload.id, t.screenshot.captureStartFailed, String(error))
+      const diagnostic: ScreenshotStartFailure = {
+        reason, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, dpr: window.devicePixelRatio,
+        payloadScale: payload.scale, regionWidth: region.width, regionHeight: region.height, ...frameSize,
+      };
+      await failScreenshot(payload.id, t.screenshot.captureStartFailed, String(error), diagnostic)
         .catch(() => dismissScreenshot(payload.id).catch(() => {}));
     }
   }, [backdropRef, frameRef, onArm, resetTranslation, windowRects, t]);

@@ -395,16 +395,33 @@ pub(super) async fn dismiss(window: WebviewWindow, id: u64) -> Result<(), String
 }
 
 #[tauri::command]
-pub(crate) async fn screenshot_failed(window: WebviewWindow, id: u64, title: String, message: String) -> Result<(), String> {
+pub(crate) async fn screenshot_failed(
+    window: WebviewWindow, id: u64, title: String, message: String, diagnostic: Option<super::start_failure::StartFailure>,
+) -> Result<(), String> {
     use tauri_plugin_dialog::DialogExt;
     if window.label() != WINDOW_LABEL { return Err("无效的截图窗口。".into()); }
     if SESSION.active_id() != Some(id) { return Ok(()); }
+    if let Some(diagnostic) = &diagnostic { diagnostic.record(window.scale_factor().ok()); }
     let app = window.app_handle().clone();
     dismiss(window, id).await?;
     // A new capture can already be in progress when the old close finishes.
     if SESSION.active_id().is_none() {
+        rebuild_overlay(&app);
         app.dialog().message(message.chars().take(2000).collect::<String>())
             .title(title.chars().take(100).collect::<String>()).kind(tauri_plugin_dialog::MessageDialogKind::Error).show(|_| {});
     }
     Ok(())
+}
+
+/// 常驻的隐藏覆盖层在显示器缩放切换后可能一直带着旧的 DPI / 视口，之后每次截图都会同样失败。
+/// 启动失败就换一个新窗口：只走失败这条路，正常截图仍复用常驻窗口；后台预建，下次按快捷键不用等冷启动。
+fn rebuild_overlay(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if SESSION.active_id().is_some() { return; }
+        if let Some(window) = handle.get_webview_window(WINDOW_LABEL) {
+            if window.destroy().is_err() { return; }
+        }
+        prewarm(&handle);
+    });
 }

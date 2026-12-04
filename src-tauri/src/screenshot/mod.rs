@@ -23,6 +23,7 @@ mod scroll_desktop_tests;
 mod scroll_source_tests;
 pub(crate) mod runtime;
 mod session;
+mod start_failure;
 mod ocr;
 mod ocr_engine;
 pub(crate) mod ocr_resources;

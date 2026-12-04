@@ -184,6 +184,19 @@ export async function dismissScreenshot(id?: number): Promise<void> {
   await invoke("screenshot_dismiss", { id });
 }
 
-export async function failScreenshot(id: number, title: string, message: string): Promise<void> {
-  await invoke("screenshot_failed", { id, title, message });
+/** 启动失败时的显示器读数，只进诊断日志。对应 Rust `screenshot/start_failure.rs` 的 `StartFailure`。 */
+export type ScreenshotStartFailure = {
+  reason: "viewport" | "frame_size" | "other";
+  viewportWidth: number;
+  viewportHeight: number;
+  dpr: number;
+  payloadScale: number;
+  regionWidth: number;
+  regionHeight: number;
+  frameWidth?: number;
+  frameHeight?: number;
+};
+
+export async function failScreenshot(id: number, title: string, message: string, diagnostic?: ScreenshotStartFailure): Promise<void> {
+  await invoke("screenshot_failed", { id, title, message, diagnostic });
 }
