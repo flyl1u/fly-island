@@ -22,7 +22,7 @@ import { pluginFailureCode, type PluginFailure } from "../../features/plugins/er
 import { refreshPlugins, usePlugins } from "../../features/plugins/usePlugins";
 import { clearPluginJob, runPluginJob, usePluginJobs } from "../../features/plugins/usePluginJobs";
 import { isJobActive } from "../../features/plugins/jobs.ts";
-import { orderMarketCards } from "../../features/plugins/marketOrder.ts";
+import { listedMarketCards, orderMarketCards } from "../../features/plugins/marketOrder.ts";
 import { useTranslation } from "../../i18n";
 import { PluginMarketCard } from "./PluginMarketCard";
 import "./PluginMarket.css";
@@ -112,7 +112,7 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: Plu
   // The order as last drawn, so a card with a running job can keep its place.
   const [shown, setShown] = useState<readonly string[]>([]);
   const activeIds = new Set(Object.values(jobs).filter(isJobActive).map((job) => job.id));
-  const cards = orderMarketCards(MARKET_CARDS, isCardInstalled, activeIds, shown);
+  const cards = orderMarketCards(listedMarketCards(MARKET_CARDS, isCardInstalled), isCardInstalled, activeIds, shown);
   if (cards.map(({ id }) => id).join() !== shown.join()) setShown(cards.map(({ id }) => id));
   return <section className="plugin-market" aria-label={t.title}>
     <header className="plugin-market__header">

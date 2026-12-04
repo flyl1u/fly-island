@@ -22,3 +22,11 @@ export function orderMarketCards<T extends { id: string }>(
   let next = 0;
   return cards.map((_, place) => held.get(place) ?? moving[next++]);
 }
+
+/** The cards the market shows: a delisted plugin only while it is still installed. */
+export function listedMarketCards<T extends { id: string; delisted?: true }>(
+  cards: readonly T[],
+  isInstalled: (id: T["id"]) => boolean,
+): T[] {
+  return cards.filter((card) => !card.delisted || isInstalled(card.id));
+}

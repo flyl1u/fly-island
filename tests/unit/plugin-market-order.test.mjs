@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { orderMarketCards } from "../../src/features/plugins/marketOrder.ts";
+import { listedMarketCards, orderMarketCards } from "../../src/features/plugins/marketOrder.ts";
 
 const cards = ["a", "b", "c", "d", "e"].map((id) => ({ id }));
 const order = (installed, active = [], shown = []) =>
@@ -29,4 +29,10 @@ test("a card with a running job stays where it was shown while the others reorde
 test("a job already running when the page opens sorts by what is installed", () => {
   assert.equal(order(["c"], ["a"]), "cabde");
   assert.equal(orderMarketCards(cards, () => false, new Set(["a"]), ["gone"]).length, cards.length);
+});
+
+test("a delisted plugin stays in the market only while it is installed", () => {
+  const listed = [{ id: "a" }, { id: "clock", delisted: true }, { id: "b" }];
+  assert.deepEqual(listedMarketCards(listed, () => false).map((card) => card.id), ["a", "b"]);
+  assert.deepEqual(listedMarketCards(listed, (id) => id === "clock").map((card) => card.id), ["a", "clock", "b"]);
 });

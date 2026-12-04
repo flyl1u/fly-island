@@ -23,7 +23,7 @@ Rust `weather/` 用已有 reqwest 异步请求固定 Open-Meteo 端点；城市�
 `plugins/eye-care/` 是独立护眼插件：`clock.rs` 管理单调时钟与一次推迟状态，`panel.rs` 输出宿主面板，`win32/` 只隔离空闲 / 全屏探测。0.2.0 多屏休息窗口由宿主 `src-tauri/src/eye_care` 与 `src/windows/eye-care` 按需创建，复用共享主题与控件。它只依赖插件 SDK 与 Windows API，不向主程序引入依赖；配置复用宿主插件设置，生命周期随启停和 stdin EOF 结束。详见 [护眼插件](../plugins/eye-care.md)。
 
 
-内置 `centeredClock` 插件复用市场安装/启用状态，在独立设置页管理显示格式；折叠岛只在没有更高优先级内容时将时钟居中显示。它不启动插件进程或访问网络。与 `clockWeather` 并装时，居中时钟显示期间代替原时间槽，天气与原偏好保留。细节见 [居中时钟](../plugins/centered-clock.md)。
+内置 `centeredClock` 插件复用市场安装/启用状态，在独立设置页管理显示格式；折叠岛只在没有更高优先级内容时将时钟居中显示。它不启动插件进程或访问网络。与 `clockWeather` 并装时，居中时钟显示期间代替原时间槽，天气与原偏好保留。2026-12-03 起下架：目录项带 `delisted`，市场只在已安装时显示它的卡片（`marketOrder.ts` 的 `listedMarketCards`）。细节见 [居中时钟](../plugins/centered-clock.md)。
 
 ## 正式市场包
 

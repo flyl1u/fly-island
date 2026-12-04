@@ -181,7 +181,8 @@ if (!query.has("test")) {
   await install("device-battery");
   check(appIcon(cardIcon("device-battery"), "device-battery")
     && one(".settings-sidebar__item[data-category='devices'] svg.lucide-battery-medium"), "Device battery has its app icon on the card and a battery in the sidebar");
-  const iconIds = Object.keys(market.items) as (keyof typeof market.items)[];
+  // The delisted centered clock has no card while it is not installed.
+  const iconIds = (Object.keys(market.items) as (keyof typeof market.items)[]).filter((id) => id !== "centeredClock");
   const tiles = iconIds.map((id) => cardIcon(id));
   check(tiles.every((tile, index) => appIcon(tile, iconIds[index]))
     && !document.querySelector(".plugin-card .plugin-card__icon svg:not(.lucide-check)")
