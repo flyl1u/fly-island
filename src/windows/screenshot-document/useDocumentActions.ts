@@ -67,7 +67,7 @@ export function useDocumentActions(editor:EditorState,crop:Region|null){
           setRows([]);
           const unlisten=await onDocumentRecognition(value=>{
             if(generation.current!==token||value.requestId!==token)return;
-            setRows(value.lines.map(text=>({text})));setProgress(Math.round(value.completed/value.total*100));
+            setRows(value.lines.map(text=>({text})));setProgress(value.total>0?Math.round(value.completed/value.total*100):0);
           });
           if(generation.current!==token){unlisten();return;}recognitionOff.current=unlisten;
           try{text=await recognizeDocument(token);}finally{if(recognitionOff.current===unlisten){unlisten();recognitionOff.current=null;}}
@@ -90,7 +90,7 @@ export function useDocumentActions(editor:EditorState,crop:Region|null){
             batch: texts => translateTextBatch(texts, language, service), single: text => translateText(text, language, service),
           }, batch => {
             completed += batch.length;
-            setProgress(Math.round(completed / total * 100));
+            setProgress(total > 0 ? Math.round(completed / total * 100) : 100);
             setRows(current => {
               if (!current) return null;
               const updated = [...current];

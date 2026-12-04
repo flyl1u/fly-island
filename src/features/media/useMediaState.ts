@@ -25,6 +25,8 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
   const [mediaCommandError, setMediaCommandError] = useState<string | null>(
     null,
   );
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
   const mediaTargetRef = useRef<string | null>(null);
   const isRefreshingMediaState = useRef(false);
   // A change event that came while a read was under way: read again once it is done.
@@ -56,6 +58,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
   const archivedKey = JSON.stringify(archivedMusicSources.map((source) => source.id));
 
   const refreshMediaState = useCallback(async () => {
+    if (!enabledRef.current) return;
     if (isRefreshingMediaState.current) {
       refreshAgain.current = true;
       return;
@@ -68,6 +71,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
       const read = await getMediaState(
         mediaTargetRef.current ?? undefined,
       );
+      if (!enabledRef.current) return;
       // With no other player in the order to pick, Windows answers with its current session; when
       // that is an archived player the island shows no music, keeping only the session list.
       const nextMediaState: MediaState = read.activeSessionId && archivedIdsRef.current.has(read.activeSessionId)
@@ -131,12 +135,12 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
       });
     } catch (error) {
       console.error("Failed to read media state", error);
-      setMediaState(DEFAULT_MEDIA_STATE);
+      if (enabledRef.current) setMediaState(DEFAULT_MEDIA_STATE);
     } finally {
       isRefreshingMediaState.current = false;
       if (refreshAgain.current) {
         refreshAgain.current = false;
-        void refreshMediaState();
+        if (enabledRef.current) void refreshMediaState();
       }
     }
   }, []);

@@ -1,3 +1,4 @@
+import { readJson, writeJson } from "../../lib/storage.ts";
 import {
   DEFAULT_TRANSLATION_PROVIDER,
   LEGACY_TRANSLATION_PROVIDER,
@@ -66,13 +67,9 @@ export function normalizeTranslationSettings(stored: unknown): TranslationSettin
 }
 
 export function loadSettings(): TranslationSettings {
-  try {
-    return normalizeTranslationSettings(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null"));
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
+  return normalizeTranslationSettings(readJson(STORAGE_KEY));
 }
 
-export function saveTranslationSettings(settings: TranslationSettings) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+export function saveTranslationSettings(settings: TranslationSettings): boolean {
+  return writeJson(STORAGE_KEY, settings);
 }

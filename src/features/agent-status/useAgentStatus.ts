@@ -10,16 +10,19 @@ import { DEFAULT_AGENT_STATUS, listAgentStatuses } from "./status";
 export function useAgentStatus(enabled = true) {
   const [agentStatus, setAgentStatus] =
     useState<AgentStatusSnapshot>(DEFAULT_AGENT_STATUS);
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
   const isRefreshingAgentStatus = useRef(false);
 
   const refreshAgentStatus = useCallback(async () => {
-    if (isRefreshingAgentStatus.current) {
+    if (!enabledRef.current || isRefreshingAgentStatus.current) {
       return;
     }
 
     isRefreshingAgentStatus.current = true;
     try {
       const snapshot = await getAgentStatus();
+      if (!enabledRef.current) return;
       setAgentStatus((currentState) => {
         const current = listAgentStatuses(currentState);
         const next = listAgentStatuses(snapshot);
@@ -37,7 +40,7 @@ export function useAgentStatus(enabled = true) {
       });
     } catch (error) {
       console.error("Failed to read agent status", error);
-      setAgentStatus(DEFAULT_AGENT_STATUS);
+      if (enabledRef.current) setAgentStatus(DEFAULT_AGENT_STATUS);
     } finally {
       isRefreshingAgentStatus.current = false;
     }
@@ -53,10 +56,17 @@ export function useAgentStatus(enabled = true) {
 
     const interval = window.setInterval(() => {
       // A change waits out the island's motion (islandMotion.ts): it re-renders the whole island.
-      if (!isIslandMoving()) void refreshAgentStatus();
+      if (!document.hidden && !isIslandMoving()) void refreshAgentStatus();
     }, 200);
+    const onVisibility = () => {
+      if (!document.hidden && !isIslandMoving()) void refreshAgentStatus();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [enabled, refreshAgentStatus]);
 
   return agentStatus;

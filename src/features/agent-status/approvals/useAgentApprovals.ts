@@ -67,26 +67,40 @@ export function useAgentApprovals({ enabled, whenInFront = false, isOpenOnAgents
   const drop = useCallback((id: number) => setQueue((items) => items.filter((item) => item.id !== id)), []);
 
   useEffect(() => {
+    let cancelled = false;
+    // Remembers ids closed while an async front-window check is still in flight.
+    const closedIds = new Set<number>();
+    const rememberClosed = (id: number) => {
+      closedIds.add(id);
+      if (closedIds.size > 200) {
+        const oldest = closedIds.values().next().value;
+        if (oldest !== undefined) closedIds.delete(oldest);
+      }
+    };
     const handBack = (request: AgentApprovalRequest) => {
       void decideAgentApproval(request.id, "terminal").catch(report);
     };
     const admit = (request: AgentApprovalRequest) => {
+      if (cancelled || closedIds.has(request.id)) return;
       if (!latest.current.enabled) return handBack(request);
-      const queue = () => setQueue((items) => (items.some((item) => item.id === request.id) ? items : [...items, request]));
-      if (latest.current.whenInFront) return queue();
+      const enqueue = () => setQueue((items) => (items.some((item) => item.id === request.id) ? items : [...items, request]));
+      if (latest.current.whenInFront) return enqueue();
       void agentSessionsInFront([{ provider: request.agent, sessionId: request.sessionId }])
         .catch(() => [] as string[])
         .then((inFront) => {
+          if (cancelled || closedIds.has(request.id)) return;
           if (inFront.includes(request.sessionId) || !latest.current.enabled) handBack(request);
-          else queue();
+          else enqueue();
         });
     };
 
-    let cancelled = false;
     const stops: (() => void)[] = [];
     const keep = (stop: () => void) => (cancelled ? stop() : stops.push(stop));
     void listenAgentApprovalRequested(admit).then(keep).catch(report);
-    void listenAgentApprovalClosed((closed) => drop(closed.id)).then(keep).catch(report);
+    void listenAgentApprovalClosed((closed) => {
+      rememberClosed(closed.id);
+      drop(closed.id);
+    }).then(keep).catch(report);
     // Requests that arrived before this window (re)loaded.
     void getPendingAgentApprovals()
       .then((pending) => {

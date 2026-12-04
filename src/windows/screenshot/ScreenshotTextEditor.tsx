@@ -71,6 +71,7 @@ export function ScreenshotTextEditor({ editor, rect, point }: TextEditorProps) {
         onPointerDown={startTextDrag}
         onPointerMove={onTextDragMove}
         onPointerUp={onTextDragUp}
+        onPointerCancel={onTextDragUp}
         onDoubleClick={(event) => {
           event.stopPropagation();
           const index = selected;

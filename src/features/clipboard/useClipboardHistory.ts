@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { deleteClipboardItems, copyClipboardItem, deleteClipboardItem, getClipboardHistory, listenClipboardHistoryChanged, listenClipboardHistoryShortcut, setClipboardItemNote, toggleClipboardFavorite, type ClipboardHistorySnapshot } from "./api";
 import { DEFAULT_CLIPBOARD_HISTORY } from "./settings";
 
@@ -6,69 +6,80 @@ import { DEFAULT_CLIPBOARD_HISTORY } from "./settings";
 export function useClipboardHistory(onShortcut?: () => void) {
   const [clipboardHistory, setClipboardHistory] =
     useState<ClipboardHistorySnapshot>(DEFAULT_CLIPBOARD_HISTORY);
+  // Prevents an earlier slower read/mutation response from overwriting a newer snapshot.
+  const snapshotSeqRef = useRef(0);
+  const applySnapshot = useCallback((seq: number, snapshot: ClipboardHistorySnapshot) => {
+    if (seq === snapshotSeqRef.current) setClipboardHistory(snapshot);
+  }, []);
 
   const refreshClipboardHistory = useCallback(async () => {
+    const seq = ++snapshotSeqRef.current;
     try {
       const snapshot = await getClipboardHistory();
-      setClipboardHistory(snapshot);
+      applySnapshot(seq, snapshot);
     } catch (error) {
       console.error("Failed to read clipboard history", error);
     }
-  }, []);
+  }, [applySnapshot]);
 
   const copyClipboardHistoryItem = useCallback(async (id: string) => {
+    const seq = ++snapshotSeqRef.current;
     try {
       const snapshot = await copyClipboardItem(id);
-      setClipboardHistory(snapshot);
+      applySnapshot(seq, snapshot);
       return true;
     } catch (error) {
       console.error("Failed to copy clipboard history item", error);
       return false;
     }
-  }, []);
+  }, [applySnapshot]);
 
   const toggleClipboardHistoryFavorite = useCallback(async (id: string) => {
+    const seq = ++snapshotSeqRef.current;
     try {
       const snapshot = await toggleClipboardFavorite(id);
-      setClipboardHistory(snapshot);
+      applySnapshot(seq, snapshot);
     } catch (error) {
       console.error("Failed to toggle clipboard history favorite", error);
     }
-  }, []);
+  }, [applySnapshot]);
 
   const updateClipboardHistoryItemNote = useCallback(
     async (id: string, note: string) => {
+      const seq = ++snapshotSeqRef.current;
       try {
         const snapshot = await setClipboardItemNote(id, note);
-        setClipboardHistory(snapshot);
+        applySnapshot(seq, snapshot);
         return true;
       } catch (error) {
         console.error("Failed to update clipboard history item note", error);
         return false;
       }
     },
-    [],
+    [applySnapshot],
   );
 
   const deleteClipboardHistoryItem = useCallback(async (id: string) => {
+    const seq = ++snapshotSeqRef.current;
     try {
       const snapshot = await deleteClipboardItem(id);
-      setClipboardHistory(snapshot);
+      applySnapshot(seq, snapshot);
     } catch (error) {
       console.error("Failed to delete clipboard history item", error);
     }
-  }, []);
+  }, [applySnapshot]);
 
   const deleteClipboardHistoryItems = useCallback(async (ids: string[]) => {
+    const seq = ++snapshotSeqRef.current;
     try {
       const snapshot = await deleteClipboardItems(ids);
-      setClipboardHistory(snapshot);
+      applySnapshot(seq, snapshot);
       return true;
     } catch (error) {
       console.error("Failed to delete clipboard history items", error);
       return false;
     }
-  }, []);
+  }, [applySnapshot]);
 
   useEffect(() => {
     void refreshClipboardHistory();

@@ -31,10 +31,12 @@ export function useAgentUsages(enabled: boolean, show: SessionFilter = ALL_SOURC
       return;
     }
     let cancelled = false;
+    let requestSeq = 0;
     let zcodeRevision = 0;
     let unlisten: (() => void) | undefined;
     let relayUnlisten: (() => void) | undefined;
     const refresh = () => {
+      const seq = ++requestSeq;
       const revision = zcodeRevision;
       const log = (what: string) => (error: unknown) => {
         console.error(`Failed to read the ${what} usage`, error);
@@ -49,7 +51,7 @@ export function useAgentUsages(enabled: boolean, show: SessionFilter = ALL_SOURC
         showAntigravity ? getAntigravityUsage().catch(log("Antigravity")) : Promise.resolve(null),
         showRelay ? getRelayUsage().catch(log("Relay")) : Promise.resolve(null),
       ]).then(([claude, codex, dsh, kimi, zcode, antigravity, relay]) => {
-        if (cancelled) return;
+        if (cancelled || seq !== requestSeq) return;
         const now = Date.now();
         setUsages((previous) => ({
           claude: withoutPastWindows(claude ?? null, now),

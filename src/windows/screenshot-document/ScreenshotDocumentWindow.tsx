@@ -20,7 +20,8 @@ export function ScreenshotDocumentWindow(){
   const editor=useScreenshotEditor(),crop=useDocumentCrop(editor),actions=useDocumentActions(editor,crop.crop);
   const {snapshot,pinned,busy,error}=actions;const [zoom,setZoom]=useState(.7);const fitted=useRef(false);
   useEffect(()=>{if(snapshot&&!fitted.current){fitted.current=true;setZoom(Math.min(1,Math.max(.01,(innerWidth-70)/snapshot.original.width)));}},[snapshot]);
-  useEffect(()=>{const key=(event:KeyboardEvent)=>{
+  const keyHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (event: KeyboardEvent) => {
     if(actions.saveOpen){if(event.key==='Escape'){event.preventDefault();actions.setSaveOpen(false);}return;}
     if(event.target instanceof HTMLElement&&event.target.closest("input,textarea,[contenteditable=true]")){
       if(event.target.matches(".screenshot-text-input")&&buildShortcutFromEvent(event)===preferences.actions.undo){event.preventDefault();editor.undo();}return;}
@@ -32,7 +33,8 @@ export function ScreenshotDocumentWindow(){
       save:actions.capture.save,copy:()=>{void actions.capture.copy();},pin:actions.capture.pin,recognize:()=>{void actions.capture.recognize();},translate:()=>{void actions.capture.translateInline();}};
       if(commands[binding]){event.preventDefault();commands[binding]();return;}}
     const tool=TOOL_SHORTCUTS[event.key.toLowerCase()];if(!event.ctrlKey&&!event.altKey&&!event.metaKey&&tool){event.preventDefault();crop.cancel();editor.setSelected(null);editor.setTool(tool);}
-  };window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);});
+  };
+  useEffect(()=>{const key=(event:KeyboardEvent)=>keyHandlerRef.current(event);window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[]);
   const visible=pinned?snapshot?.current:crop.crop??snapshot?.original;
   return <div className={`document-window${pinned?" document-pinned":""}`}>
     <header className="document-title"><strong onPointerDown={()=>void getCurrentWindow().startDragging()}>{pinned?s.pin:s.edit} · {visible?.width??0} × {visible?.height??0} px</strong>

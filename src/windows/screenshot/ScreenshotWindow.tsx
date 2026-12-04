@@ -175,6 +175,7 @@ export function ScreenshotWindow() {
       onPointerDown={scroll.capturing ? undefined : (event) => gestures.onOverlayDown(event, windowRects.current)}
       onPointerMove={scroll.capturing ? undefined : (event) => gestures.onOverlayMove(event, windowRects.current)}
       onPointerUp={scroll.capturing ? undefined : gestures.onOverlayUp}
+      onPointerCancel={scroll.capturing ? undefined : gestures.onOverlayUp}
       onWheel={scroll.capturing ? undefined : (event) => gestures.onWheel(event, windowRects.current)}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -252,6 +253,7 @@ export function ScreenshotWindow() {
             onPointerDown={gestures.onCanvasDown}
             onPointerMove={gestures.onCanvasMove}
             onPointerUp={gestures.onCanvasUp}
+            onPointerCancel={gestures.onCanvasUp}
             onDoubleClick={(event) => {
               event.stopPropagation();
               const at = { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY };
@@ -278,6 +280,10 @@ export function ScreenshotWindow() {
                   onPointerDown={gestures.startNode(node.key)}
                   onPointerMove={gestures.onNodeMove}
                   onPointerUp={() => {
+                    editor.drag.current = null;
+                    editor.setDragging(false);
+                  }}
+                  onPointerCancel={() => {
                     editor.drag.current = null;
                     editor.setDragging(false);
                   }}

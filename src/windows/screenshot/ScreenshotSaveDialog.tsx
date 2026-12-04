@@ -72,12 +72,15 @@ export function ScreenshotSaveDialog({ png, source, onDone, onClose }: Props) {
     return () => target.removeEventListener("wheel", resize);
   }, []);
 
+  const seededOriginalRef = useRef<string | null>(null);
   useEffect(() => {
-    if (original.width && !width) {
-      setWidth(original.width);
-      setHeight(original.height);
-    }
-  }, [original, width, height]);
+    if (!original.width || !original.height) return;
+    const key = `${original.width}x${original.height}`;
+    if (seededOriginalRef.current === key) return;
+    seededOriginalRef.current = key;
+    setWidth(original.width);
+    setHeight(original.height);
+  }, [original.width, original.height]);
 
   const validName = !!name.trim() && !/[<>:"/\\|?*\x00-\x1f]/.test(name) && !/[. ]$/.test(name) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name);
   const validSize = Number.isInteger(width) && Number.isInteger(height) && width > 0 && height > 0
