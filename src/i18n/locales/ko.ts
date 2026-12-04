@@ -1698,7 +1698,7 @@ const ko: Translations = {
     legacyUi: {
       title: "설정 모양",
       label: "이전 설정 인터페이스",
-      hint: "기본으로 켜짐: 3.5 이하의 텍스트 전용 목록입니다. 끄면 3.6.2의 컬러 아이콘을 사용합니다.",
+      hint: "기본으로 켜짐: 3.5 이하의 라인 아이콘입니다. 끄면 3.6.2의 컬러 아이콘을 사용합니다.",
     },
       collapsedScale: "축소된 크기",
       expandedScale: "확장된 크기",
