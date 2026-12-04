@@ -177,3 +177,10 @@ fn search_words_are_limited() {
     assert_eq!(search_keywords("Song (Live) (feat. X)", "A feat. B", 2).len(), 2);
     assert!(search_keywords("", "", 3).is_empty());
 }
+
+#[test]
+fn primary_artist_cuts_at_the_marker_when_lowercase_changes_length() {
+    // "İ" lowercases to three bytes; full lowercasing used to shift the cut by one.
+    assert_eq!(primary_artist("İbrahim Tatlıses feat. X"), "İbrahim Tatlıses");
+    assert_eq!(primary_artist("周杰伦 Feat. 方文山"), "周杰伦");
+}

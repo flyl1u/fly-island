@@ -53,7 +53,9 @@ pub(super) fn drag_paths_for(
         .find(|item| item.id == id)
         .ok_or("Clipboard item was not found.")?;
     let mut paths = item.files.clone().unwrap_or_default();
-    if let Some(image) = &item.image {
+    // An image copied as a file in Explorer drags out as that file while it is still there.
+    let files_present = !paths.is_empty() && paths.iter().all(|p| Path::new(p).exists());
+    if let Some(image) = item.image.as_ref().filter(|_| !files_present) {
         let path = managed_path(directory, &image.original_path)?;
         return Ok(vec![path.to_string_lossy().into_owned()]);
     }

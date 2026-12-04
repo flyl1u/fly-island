@@ -7,7 +7,7 @@ use tauri::Emitter;
 
 use super::hotkey::{request_hotkey_refresh, HOTKEY_EVENT};
 use super::store::{
-    create_item_id, encode_png, hash_bytes, make_thumbnail, preview_text,
+    create_item_id, encode_png, hash_bytes, make_thumbnail, preview_text, write_history_file,
     PersistedClipboardHistory, MAX_IMAGE_PNG_BYTES,
 };
 use super::{
@@ -184,9 +184,13 @@ impl ClipboardHistoryService {
     pub(super) fn delete_item(&self, id: &str) -> Result<ClipboardHistorySnapshot, String> {
         let mut state = self.state.lock().map_err(|error| error.to_string())?;
         if let Some(index) = state.items.iter().position(|item| item.id == id) {
+            // Files go only once the history no longer lists the item, as in delete_items.
             let item = state.items.remove(index);
+            if let Err(error) = self.persist_locked(&state) {
+                state.items.insert(index, item);
+                return Err(error);
+            }
             self.remove_item_files(&item);
-            self.persist_locked(&state)?;
         }
         let snapshot = Self::snapshot_locked(&state);
         drop(state);
@@ -197,11 +201,17 @@ impl ClipboardHistoryService {
 
     pub(super) fn clear(&self) -> Result<ClipboardHistorySnapshot, String> {
         let mut state = self.state.lock().map_err(|error| error.to_string())?;
-        for item in state.items.iter().filter(|item| !item.favorite) {
+        // Files go only once the history no longer lists the items, as in delete_items.
+        let original = std::mem::take(&mut state.items);
+        let (kept, removed): (Vec<_>, Vec<_>) = original.iter().cloned().partition(|item| item.favorite);
+        state.items = kept;
+        if let Err(error) = self.persist_locked(&state) {
+            state.items = original;
+            return Err(error);
+        }
+        for item in &removed {
             self.remove_item_files(item);
         }
-        state.items.retain(|item| item.favorite);
-        self.persist_locked(&state)?;
         let snapshot = Self::snapshot_locked(&state);
         drop(state);
 
@@ -441,7 +451,7 @@ impl ClipboardHistoryService {
         };
         let content = serde_json::to_string_pretty(&history)
             .map_err(|error| format!("Failed to serialize clipboard history: {error}"))?;
-        fs::write(self.history_path(), content)
+        write_history_file(&self.history_path(), &content)
             .map_err(|error| format!("Failed to write clipboard history: {error}"))
     }
 

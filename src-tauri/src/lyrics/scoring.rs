@@ -356,7 +356,8 @@ fn trim_trailing_brackets(text: &str) -> String {
 
 /// The first singer of a field with several ("A feat. B" / "A、B").
 fn primary_artist(artist: &str) -> String {
-    let lower = artist.to_lowercase();
+    // ASCII lowering keeps byte offsets, so `at` is valid in `artist` (the markers are ASCII).
+    let lower = artist.to_ascii_lowercase();
     let mut cut = artist.len();
     for marker in [" feat.", " feat ", " ft.", " ft ", " featuring ", " with ", " vs "] {
         if let Some(at) = lower.find(marker) {

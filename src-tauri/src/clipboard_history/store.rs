@@ -39,6 +39,16 @@ pub(super) fn load_history(history_path: &Path) -> PersistedClipboardHistory {
         .unwrap_or_default()
 }
 
+/// Writes beside the target and renames: a crash mid-write would otherwise leave half a file,
+/// which `load_history` reads as an empty history that the next capture then saves over.
+pub(super) fn write_history_file(path: &Path, content: &str) -> std::io::Result<()> {
+    let temporary = path.with_extension("json.tmp");
+    fs::write(&temporary, content)?;
+    fs::rename(&temporary, path).inspect_err(|_| {
+        let _ = fs::remove_file(&temporary);
+    })
+}
+
 pub(super) fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, String> {
     let mut bytes = Cursor::new(Vec::new());
     DynamicImage::ImageRgba8(image.clone())
