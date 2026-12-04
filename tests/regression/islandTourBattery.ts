@@ -95,16 +95,18 @@ export async function runBatteryTour(
 
     const full = fixture === "full";
     if (full) {
-      const refresh = async (state: FullBatteryState) => {
+      const refresh = async (state: FullBatteryState, ready?: () => boolean) => {
         fullBatteryState = state;
         await act(async () => window.dispatchEvent(new Event("focus")));
         await settle(650);
+        // The width animation can outlast 650 ms on a slow CI runner: wait for it, up to 3 s more.
+        for (let waited = 0; ready && !ready() && waited < 3000; waited += 50) await settle(50);
       };
       check(!slot(), "A fully charged battery hides its collapsed reading by default");
       const hiddenWidth = island().getBoundingClientRect().width;
-      await refresh("unplugged");
-      check(slot()?.title.includes(t.state.onBattery) && island().getBoundingClientRect().width > hiddenWidth + 20,
-        "Unplugging at 100% restores the reading and makes room for it");
+      const roomForReading = () => !!slot()?.title.includes(t.state.onBattery) && island().getBoundingClientRect().width > hiddenWidth + 20;
+      await refresh("unplugged", roomForReading);
+      check(roomForReading(), "Unplugging at 100% restores the reading and makes room for it");
       await refresh("full");
       check(!slot(), "Connecting power at 100% hides the reading again");
       await refresh("charging");
