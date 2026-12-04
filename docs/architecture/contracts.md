@@ -113,6 +113,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `fly-island-locale` | `i18n/index.ts` |
 | `fly-island-community-invite-seen`（`"true"`：在「关于」里点开过用户交流群；没有或其他值时，岛屿的设置按钮、侧栏「关于」和交流群那一行显示红点。2026-11-12 起） | `features/updater/storage.ts` |
 | `fly-island-auto-update`（`"false"`：关闭自动更新，只在「关于」里手动检查；缺失或其他值都算开启。开启时启动检查、每 3 小时再查、失败退避重试，下载好后在小岛收起且 1 分钟无交互时自动安装。2026-11-13 起） | `features/updater/storage.ts` |
+| `fly-island-github-mirror`（`{ enabled, site }`：GitHub 加速，`enabled` 为 false 时更新、插件和截图模型只直连 GitHub；`site` 为 `null` 时每次下载竞速全部镜像，否则是固定的站点地址（如 `https://gh-proxy.com`，无结尾斜杠）。缺失、损坏或 `enabled` 不是布尔值时按 `{ enabled: true, site: null }`；原生端不认识的站点按 `null` 处理。主窗口启动时和设置改动时交给原生端，2026-12-04 起） | `features/updater/storage.ts` |
 | `fly-island-update-dot-seen`（2026-11-14 已移除：更新红点不再记录已看过，只要有待安装的更新（含安装失败）就显示，直到安装。旧数据不再被读取，可以残留） | 已删除 `features/updater/storage.ts` 中的读写 |
 | `fly-island-update-channel`（`"stable"` / `"beta"`；3.0.2 及更早的设置写入，现已不读，一律按稳定版检查） | — |
 
@@ -184,6 +185,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 - 新增 `save_todo_markdown_if_unchanged({ directory, date, content, expectedVersion, recoveryContent })`，返回 `{ saved, snapshot }`，snapshot 与读取命令同型。版本不符（包括文件不存在/被新建）时 `saved: false` 并返回新快照，不写入；在 Windows 写入/删除排他锁内比较和写入。`recoveryContent` 为 null 时普通写入，否则先在同一目录创建两侧冲突副本。恢复副本是 `YYYY-MM-DD.conflict-<Unix 纳秒>-island.md` / `-file.md`，不被当作每日文件读取。既有 `save_todo_markdown` 契约和关闭开关时的行为不变；本应用命令不需要额外插件权限。
 
 - 测试版通道（2026-11-18）：`updater_check` 新增可选参数 `allowDowngrade`（缺省 false，与旧版相同）；为 true 时清单里任何不同的版本都算更新，用于从测试版还原到正式版。`channel` 仍为 `"stable"` / `"beta"`。主窗口与设置窗口之间的 `fly-island-update-request` 新增 action `beta`、`restore`，`fly-island-update-state` 新增字段 `target`。无新增 localStorage key。
+- GitHub 加速（2026-12-04，PR #178）：新增命令 `github_mirror_sites()`（返回站点地址列表，无结尾斜杠）、`set_github_mirror_policy({ enabled, site })`（`site` 为 `null` 或列表中的站点，其他值按 `null`）、`github_mirror_probe({ proxy })`（返回 `[{ site, ms }]`，`ms` 为负表示 6 秒内没有响应）。策略只存在原生进程内存，前端从 `fly-island-github-mirror` 恢复。`tauri.conf.json` 的 updater `endpoints` 收敛为 GitHub 一条，镜像由 `system/github_sources.rs` 的 `SITES` 运行时展开；`latest.json` 格式不变。无新增事件，自有命令不需要额外权限。
 - 托盘（2026-11-19）：新增命令 `set_tray_language({ language })`（`"en"` 为英文，其余为中文）与 `set_tray_visible({ visible })`。托盘图标启动时先隐藏，主窗口同步 `fly-island-tray-visible` 后决定显示与否；3 秒内没有同步时兜底显示。托盘隐藏时再次启动 Fly Island 会额外打开设置。无新增应用数据文件。
 - 问题排查日志（2026-11-18）：新增命令 `get_app_log_state()`、`set_app_log_enabled({ enabled })`（都返回 `{ enabled, path, bytes }`）、`append_app_log({ entries: [{ level: "error" | "warn", message }] })`、`open_app_log_folder()`、`clear_app_log()`，事件 `app-log-changed`（payload 为是否开启）。应用数据目录新增 `app-log.json` 与 `logs/fly-island.log`、`logs/fly-island.1.log`。无新增 localStorage key。
 - `fly-island-settings` 的 behavior 块增加 `keepVisibleWhileAgentRunning`、`keepVisibleWhileLyrics`、`keepVisibleWhileTodoRunning`（2026-11-13）：三项独立布尔值，默认 false；缺失或非 boolean 回退 false。仅暂停收起态闲置贴边计时，不新增 key、命令或事件。

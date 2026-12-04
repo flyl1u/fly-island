@@ -11,10 +11,12 @@ impl Drop for Temp { fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
 #[test]
 fn downloads_try_mirrors_before_github() {
     let urls = download::candidate_urls(manifest::PLUGIN.url);
-    assert_eq!(urls.len(), 3);
-    assert!(urls[0].starts_with("https://ghfast.top/https://github.com/"));
-    assert!(urls[1].starts_with("https://gh-proxy.com/https://github.com/"));
-    assert_eq!(urls[2], manifest::PLUGIN.url);
+    let sites = crate::system::github_sources::SITES;
+    assert_eq!(urls.len(), sites.len() + 1);
+    for (url, site) in urls.iter().zip(sites) {
+        assert_eq!(*url, format!("{site}{}", manifest::PLUGIN.url));
+    }
+    assert_eq!(urls[sites.len()], manifest::PLUGIN.url);
 }
 #[test]
 fn bundled_files_are_used_without_downloading() {

@@ -20,7 +20,7 @@ pub(super) fn verify(path: &Path, asset: &Asset) -> bool {
 }
 const USER_AGENT: &str = "Fly-Island-MediaPlugins/1.0";
 
-/// 测速没有结论时的顺序：GitHub 在国内常常很慢，先走两个加速镜像，最后才直连 GitHub。
+/// 测速没有结论时的顺序：GitHub 在国内常常很慢，先走设置允许的加速镜像，最后才直连 GitHub。
 /// 文件的大小和 SHA256 都写死在清单里，镜像返回的内容对不上就丢弃、换下一个来源。
 pub(super) fn candidate_urls(url: &str) -> Vec<String> {
     let mut urls = github_sources::mirrored(url);
@@ -28,7 +28,7 @@ pub(super) fn candidate_urls(url: &str) -> Vec<String> {
     urls
 }
 
-/// 先让 GitHub 和两个镜像（直连、经系统代理各一路）赛跑，最快送来开头数据的排在前面
+/// 先让 GitHub 和各加速镜像（直连、经系统代理各一路）赛跑，最快送来开头数据的排在前面
 /// （`system/github_sources.rs`）；都没跑完时照旧按 `candidate_urls` 的顺序、走系统代理。
 async fn routes(url: &str) -> Vec<Route> {
     let urls = candidate_urls(url);

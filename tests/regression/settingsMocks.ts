@@ -122,6 +122,8 @@ mockIPC((command, payload) => {
       return args.shortcut;
     case "updater_configured": return true;
     case "get_updater_proxy": return null;
+    case "github_mirror_sites": return ["https://gh-proxy.com", "https://wget.la"];
+    case "github_mirror_probe": return [{ site: "https://gh-proxy.com", ms: 420 }, { site: "https://wget.la", ms: -1 }];
     case "plugin:app|version": return "0.0.0-test";
     case "get_agent_hooks_state": return { codex: "notInstalled", claudeCode: "notInstalled", scriptsOutdated: false };
     case "list_sound_packs": return [{ id: "chimes-1", name: "Chimes", author: "Ann", license: "CC0-1.0", sounds: { complete: "complete.wav", error: "error.wav" } }];

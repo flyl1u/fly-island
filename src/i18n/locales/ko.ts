@@ -1651,6 +1651,17 @@ const ko: Translations = {
         restore: "안정으로 돌아 가기",
         restoreLatest: "이미 최신 안정 릴리스에 있음",
       },
+      githubMirror: {
+        title: "GitHub 가속",
+        enabled: "GitHub 다운로드 가속",
+        enabledHint: "업데이트, 플러그인, 모델을 받을 때 이 역방향 프록시도 함께 시도하고 실측으로 가장 빠른 경로를 사용합니다. 모두 응답하지 않으면 GitHub에 직접 연결합니다.",
+        site: "프록시 사이트",
+        siteHint: "자동은 다운로드할 때마다 모든 사이트를 동시에 시도해 가장 먼저 응답한 곳을 사용합니다. 사이트를 고정하면 그것만 사용합니다.",
+        auto: "자동(가장 빠른 곳)",
+        probe: "측정",
+        probing: "측정 중…",
+        unavailable: "사용 불가",
+      },
     },
     language: {
       title: "언어",
