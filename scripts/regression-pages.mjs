@@ -52,6 +52,7 @@ export const PAGES = [
   "config-transfer.html",
   "config-transfer.html?lang=en",
   "first-launch-defaults.html",
+  "first-run.html?test=1",
   "diagnostic-bundle.html",
   "diagnostic-bundle.html?lang=en",
   "agent-alert-card.html",

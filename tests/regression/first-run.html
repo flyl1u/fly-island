@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="UTF-8" />
+  <title>新用户第一次打开的小岛</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    /* A plain desktop wallpaper behind the transparent island window. */
+    #wallpaper { position: fixed; inset: 0; z-index: -1; background: linear-gradient(160deg, #3b5a86 0%, #6d7fa6 45%, #c9a98f 100%); }
+    #root { position: relative; width: 1100px; height: 460px; margin-left: calc(50% - 550px); }
+    #caption { position: fixed; left: 16px; bottom: 12px; color: rgba(255, 255, 255, 0.85); font: 12px "Microsoft YaHei", sans-serif; }
+    #results { position: fixed; right: 16px; bottom: 12px; margin: 0; max-width: 420px; color: rgba(255, 255, 255, 0.9); font: 12px/1.4 Consolas, monospace; white-space: pre-wrap; }
+  </style>
+  <div id="wallpaper"></div>
+  <div id="root"></div>
+  <div id="caption">模拟新用户第一次启动：清空 fly-island-* 存储，按真实首启流程写入默认值；电脑上没有在放的歌、没有消息和 Agent 会话。</div>
+  <pre id="results"></pre>
+  <script type="module" src="./first-run.tsx"></script>
+</html>
