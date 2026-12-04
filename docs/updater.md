@@ -29,7 +29,7 @@
 
 ## 检查与安装流程
 
-1. 主窗口调用 `updater_check`（按通道选端点，`src-tauri/src/system/update_channel.rs`），先让各端点（GitHub 直连、`ghfast.top`、`gh-proxy.com`，每个都分「直连」和「经系统代理」两路）同时取一次清单测速，最快拿到的那一路决定是否走代理并排在最前，其余按快慢跟上，再交给更新插件依次读取（测速没有任何一路跑完时照旧按配置顺序、走系统代理）。
+1. 主窗口调用 `updater_check`（按通道选端点，`src-tauri/src/system/update_channel.rs`），先把配置里的 GitHub 端点按「设置 → 关于 → GitHub 加速」展开成 GitHub 直连加各镜像站（站点表在 `src-tauri/src/system/github_sources.rs` 的 `SITES`；关闭加速时只有直连，固定站点时只有那一个），每个地址都分「直连」和「经系统代理」两路同时取一次清单测速，最快拿到的那一路决定是否走代理并排在最前，其余按快慢跟上，再交给更新插件依次读取（测速没有任何一路跑完时，每组只按顺序读前 3 个地址、走系统代理，避免逐个超时拖上几分钟）。
 2. 清单里的 `version` 高于当前版本时，「关于」页显示「发现新版本 vX.Y.Z」，随即在后台下载（`updater_download`），边下边用清单里的 `signature` 校验。
 3. 下载好后，点待办或「关于」里的按钮，或自动更新等到小岛空闲，调用 `updater_install` 安装。
 4. Windows 走 NSIS 安装模式 `passive`：显示安装进度条，装完由安装器拉起新版本，旧进程自动退出。
@@ -52,8 +52,8 @@
 
 GitHub 的 `github.com` 在国内经常连不上（`api.github.com` 往往还能通），所以检查更新做了两层兜底：
 
-- **多端点**：`tauri.conf.json` 里配了 GitHub 直连和两个公共加速前缀，插件会按顺序尝试，任一成功即返回。面板失败时会显示「原因：…」方便判断是网络问题还是清单缺失。
-- **测速选路**（2026-12-03，issue #171：代理太卡导致更新很慢）：检查和下载前都先赛跑——每个 GitHub 地址加上两个镜像，直连和经系统代理各跑一路，清单取全文、安装包取开头 256 KB，最多 6～8 秒，最先跑完的排第一。走代理不一定更快：便宜的代理比直连镜像还慢时，会自动改走直连镜像。安装包无论从哪里下载都要通过清单里的签名校验，镜像无法替换内容。实现在 `src-tauri/src/system/github_sources.rs`，网易云精准进度插件的下载和插件市场也用它。
+- **多端点**：`tauri.conf.json` 里只配 GitHub 一条，运行时按「设置 → 关于 → GitHub 加速」展开成直连加各公共加速站（2026-12-04 起，PR #178；此前是写死的两个前缀），插件会按顺序尝试，任一成功即返回。面板失败时会显示「原因：…」方便判断是网络问题还是清单缺失。
+- **测速选路**（2026-12-03，issue #171：代理太卡导致更新很慢）：检查和下载前都先赛跑——每个 GitHub 地址加上设置允许的镜像（默认是 `SITES` 里的全部站点，可在设置里关闭或固定一个），直连和经系统代理各跑一路，清单取全文、安装包取开头 256 KB，最多 6～8 秒，最先跑完的排第一。走代理不一定更快：便宜的代理比直连镜像还慢时，会自动改走直连镜像。安装包无论从哪里下载都要通过清单里的签名校验，镜像无法替换内容。实现在 `src-tauri/src/system/github_sources.rs`，网易云精准进度插件的下载和插件市场也用它。
 - **系统代理**：前端每次检查前调用 `get_updater_proxy`（`src-tauri/src/system/updater.rs`），依次读 `HTTPS_PROXY` / `HTTP_PROXY` 环境变量和 Windows 系统代理（`Internet Settings\ProxyServer`），把结果传给 `check()` / `downloadAndInstall()`。开了 Clash 之类的系统代理时，更新自动走代理；启动后才开关代理，下一次检查也会跟上。按协议分写的代理（`http=a:1;https=a:1;socks=b:2`）取 https、其次 http 那一项；只有 `socks=`（或 `ftp=`）时不用代理直连，而不是拼成 `http://socks=…` 这种无效地址。
 
 清单同时提供 `windows-x86_64-nsis` 与 `windows-x86_64-msi`，客户端按当前安装格式选择对应包；通用 `windows-x86_64` 入口保留为 NSIS 回退。
@@ -64,7 +64,7 @@ GitHub 的 `github.com` 在国内经常连不上（`api.github.com` 往往还能
 # 默认：直连 GitHub，海外用户最稳
 node scripts/release/make-latest-json.mjs
 
-# 国内分发：安装包也走加速前缀（清单里额外的那两个端点会返回同一份清单）
+# 国内分发：安装包也走加速前缀
 node scripts/release/make-latest-json.mjs --base-url "https://ghfast.top/https://github.com/<owner>/<repo>/releases/download/v0.2.12"
 ```
 

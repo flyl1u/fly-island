@@ -146,19 +146,28 @@ pub(crate) fn endpoint_order(ranked: &[Route], groups: &[Vec<String>]) -> (Vec<S
     (urls, proxy)
 }
 
+/// How many addresses of each group to read when the race decides nothing: GitHub and the first
+/// mirrors. The updater reads them one after another, each with `CHECK_TIMEOUT`, so every mirror
+/// would keep a failing check going for minutes.
+const FALLBACK_PER_GROUP: usize = 3;
+
+/// The addresses to read when the race decides nothing, group by group in their listed order.
+pub(crate) fn fallback_order(groups: &[Vec<String>]) -> Vec<String> {
+    groups.iter().flat_map(|group| group.iter().take(FALLBACK_PER_GROUP).cloned()).collect()
+}
+
 /// The endpoints fastest first, and the proxy to reach them through. When the race decides nothing
-/// they stay in their configured order behind the system proxy, as before.
+/// the first addresses of each group are read in order behind the system proxy, as before.
 async fn ranked_endpoints(endpoints: Vec<Url>, proxy: Option<String>) -> Result<(Vec<Url>, Option<String>), String> {
     // Each configured endpoint also goes through every mirror the settings allow, so the race
-    // compares real routes rather than three fixed addresses.
+    // compares real routes rather than a fixed list in tauri.conf.json.
     let groups: Vec<Vec<String>> = endpoint_groups(&endpoints)
         .into_iter()
         .map(|group| group.iter().flat_map(|url| github_sources::mirrored(url)).collect())
         .collect();
     let urls: Vec<String> = groups.concat();
     let race = github_sources::fastest_first(github_sources::routes(&urls, proxy.as_deref()), github_sources::SMALL_FILE, USER_AGENT).await;
-    if !race.decided { return Ok((endpoints, proxy)); }
-    let (ordered, proxy) = endpoint_order(&race.routes, &groups);
+    let (ordered, proxy) = if race.decided { endpoint_order(&race.routes, &groups) } else { (fallback_order(&groups), proxy) };
     let ordered = ordered.iter().map(|url| Url::parse(url).map_err(|error| error.to_string())).collect::<Result<_, _>>()?;
     Ok((ordered, proxy))
 }
@@ -300,14 +309,17 @@ mod tests {
     fn packages_try_the_manifest_address_first_then_each_mirror() {
         let url = Url::parse("https://github.com/o/r/releases/download/v1/app-setup.exe").expect("url");
         let candidates: Vec<String> = package_urls(&url).iter().map(ToString::to_string).collect();
-        assert_eq!(
-            candidates,
-            [
-                "https://github.com/o/r/releases/download/v1/app-setup.exe",
-                "https://ghfast.top/https://github.com/o/r/releases/download/v1/app-setup.exe",
-                "https://gh-proxy.com/https://github.com/o/r/releases/download/v1/app-setup.exe",
-            ]
-        );
+        let expected: Vec<String> = std::iter::once(url.to_string())
+            .chain(github_sources::SITES.iter().map(|site| format!("{site}{url}")))
+            .collect();
+        assert_eq!(candidates, expected);
+    }
+
+    #[test]
+    fn an_undecided_race_reads_the_first_addresses_of_each_group_in_order() {
+        let group = |name: &str, count: usize| (0..count).map(|index| format!("{name}{index}")).collect::<Vec<_>>();
+        let groups = vec![group("beta", 9), group("stable", 2)];
+        assert_eq!(fallback_order(&groups), ["beta0", "beta1", "beta2", "stable0", "stable1"]);
     }
 
     #[test]

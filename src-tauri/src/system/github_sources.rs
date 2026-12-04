@@ -1,6 +1,7 @@
 //! Where to download a GitHub file from. GitHub itself is often slow or unreachable from mainland
 //! China, and a system proxy (the user's VPN) can be slower still (issue #171: a cheap proxy made
-//! every update crawl). So each GitHub address also goes through two public mirrors, both with and
+//! every update crawl). So each GitHub address also goes through the public mirrors in `SITES` (only
+//! the one the user picked, or none when acceleration is off in Settings → About), both with and
 //! without the system proxy, and a short race decides the order to try them in: the first route
 //! to deliver the opening bytes goes first.
 //!
@@ -251,15 +252,15 @@ mod tests {
     }
 
     fn two_mirrors() -> Vec<String> {
-        vec!["https://ghfast.top/".into(), "https://gh-proxy.com/".into()]
+        vec!["https://gh-proxy.com/".into(), "https://wget.la/".into()]
     }
 
     #[test]
     fn github_addresses_gain_the_mirrors_and_others_stay_alone() {
         assert_eq!(mirrored_with(ASSET, &two_mirrors()), vec![
             ASSET.to_owned(),
-            format!("https://ghfast.top/{ASSET}"),
             format!("https://gh-proxy.com/{ASSET}"),
+            format!("https://wget.la/{ASSET}"),
         ]);
         assert!(is_github("https://objects.githubusercontent.com/x"));
         assert_eq!(mirrored_with("https://example.com/a.zip", &two_mirrors()), vec!["https://example.com/a.zip".to_owned()]);

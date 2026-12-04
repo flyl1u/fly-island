@@ -29,7 +29,6 @@ const ScreenshotDocumentWindow = React.lazy(() => import("./windows/screenshot-d
 const PinnedImageWindow = React.lazy(() => import("./windows/pinned-image/PinnedImageWindow").then((module) => ({ default: module.PinnedImageWindow })));
 // First, so errors while the window starts are in the diagnostic log when it is on.
 installAppLogCapture();
-applySavedGithubMirrorPolicy();
 
 /** 兜底：截图窗口渲染出错时显示错误信息，而不是整页白屏。 */
 class ScreenshotErrorBoundary extends React.Component<{ children: React.ReactNode }, { message: string | null }> {
@@ -71,6 +70,8 @@ async function mountApp() {
     trackIslandTopEdge();
     // Settings can be shown inside the island, which then shares this window with it.
     installSameWindowStorageEvents();
+    // The native side keeps the mirror policy for the whole process; one window hands it over.
+    applySavedGithubMirrorPolicy();
   }
 
   window.addEventListener(

@@ -72,7 +72,7 @@ export type SettingsProjectText = {
     restoreLatest: string;
   };
   /** GitHub 加速：镜像开关、站点选择与测速。 */
-  githubMirror?: {
+  githubMirror: {
     title: string;
     enabled: string;
     enabledHint: string;
@@ -153,8 +153,8 @@ export const zhCN: SettingsProjectText = {
     enabled: "启用 GitHub 加速",
     enabledHint: "下载更新、插件和模型时同时尝试这些反向代理站，按实测速度取最快；都不可用时直连 GitHub。",
     site: "代理站",
-    siteHint: "「自动」先测速再竞速；固定某个站点后只用它。",
-    auto: "自动（测速）",
+    siteHint: "「自动」每次下载时同时尝试所有站点，用最先响应的；固定某个站点后只用它。",
+    auto: "自动（最快）",
     probe: "测速",
     probing: "测速中…",
     unavailable: "不可用",
@@ -229,8 +229,8 @@ export const en: SettingsProjectText = {
     enabled: "Accelerate GitHub downloads",
     enabledHint: "Updates, plugins and models also try these reverse-proxy sites and keep whichever is fastest. When none answers, GitHub is used directly.",
     site: "Proxy site",
-    siteHint: "Automatic measures them first and then races them; picking one uses only that site.",
-    auto: "Automatic (measured)",
+    siteHint: "Automatic tries every site on each download and uses whichever answers first; picking one uses only that site.",
+    auto: "Automatic (fastest)",
     probe: "Measure",
     probing: "Measuring…",
     unavailable: "unavailable",

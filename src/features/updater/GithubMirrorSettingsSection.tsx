@@ -18,19 +18,6 @@ import "./GithubMirrorSettingsSection.css";
 
 const AUTOMATIC = "__automatic__";
 
-/** 只为简体中文和英文写了这一节；其他界面语言先用英文文案。 */
-const FALLBACK = {
-  title: "GitHub acceleration",
-  enabled: "Accelerate GitHub downloads",
-  enabledHint: "Updates, plugins and models also try these reverse-proxy sites and keep whichever is fastest. When none answers, GitHub is used directly.",
-  site: "Proxy site",
-  siteHint: "Automatic measures them first and then races them; picking one uses only that site.",
-  auto: "Automatic (measured)",
-  probe: "Measure",
-  probing: "Measuring…",
-  unavailable: "unavailable",
-};
-
 function latencyLabel(ms: number, unavailable: string) {
   if (ms < 0) return unavailable;
   return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`;
@@ -42,7 +29,7 @@ function latencyLabel(ms: number, unavailable: string) {
  * are a preview, not the routing decision.
  */
 export function GithubMirrorSettingsSection() {
-  const text = useTranslation().settings.project.githubMirror ?? FALLBACK;
+  const text = useTranslation().settings.project.githubMirror;
   const [policy, setPolicy] = useState<GithubMirrorPolicy>(loadGithubMirrorPolicy);
   const [sites, setSites] = useState<string[]>([]);
   const [probes, setProbes] = useState<MirrorProbe[]>([]);
@@ -71,9 +58,10 @@ export function GithubMirrorSettingsSection() {
       .catch((error) => console.error("Failed to load the GitHub mirror sites", error));
   }, []);
 
+  // Measuring reaches every third-party site, so it waits until acceleration is on.
   useEffect(() => {
-    void measure();
-  }, [measure]);
+    if (policy.enabled) void measure();
+  }, [policy.enabled, measure]);
 
   const options = useMemo<SelectOption<string>[]>(() => {
     const latency = new Map(probes.map((probe) => [probe.site, probe.ms]));
@@ -91,6 +79,9 @@ export function GithubMirrorSettingsSection() {
       }),
     ];
   }, [sites, probes, text.auto, text.unavailable]);
+
+  // A site a later build dropped races them all on the native side; show that.
+  const shownSite = policy.site && (sites.length === 0 || sites.includes(policy.site)) ? policy.site : AUTOMATIC;
 
   const update = (patch: Partial<GithubMirrorPolicy>) => {
     setPolicy((current) => {
@@ -115,7 +106,7 @@ export function GithubMirrorSettingsSection() {
         control={
           <div className="github-mirror-picker">
             <SettingsSelect
-              value={policy.site ?? AUTOMATIC}
+              value={shownSite}
               options={options}
               ariaLabel={text.site}
               disabled={!policy.enabled}
