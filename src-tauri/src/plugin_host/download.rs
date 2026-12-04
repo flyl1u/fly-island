@@ -1,11 +1,14 @@
 //! Streaming downloads for the plugin index and packages. There is no limit on the whole
 //! request: a large package on a slow link keeps going as long as bytes keep arriving.
 //! A dropped transfer is retried, resuming with a Range request when the server allows it.
+//! A GitHub address also goes through the mirrors (system/github_sources.rs), fastest first; the
+//! next route is tried when one fails. The index's SHA-256 checks what a mirror delivers.
 
 use std::{fs::File, io::{Read, Write}, path::Path, time::{Duration, Instant}};
 use reqwest::{header, StatusCode, Url};
 use sha2::{Digest, Sha256};
 use super::{jobs::{CancelToken, CANCELLED}, packages::IndexEntry};
+use crate::system::github_sources::{self, Route};
 
 pub const TIMEOUT: &str = "plugin_download_timeout";
 pub const INTERRUPTED: &str = "plugin_download_interrupted";
@@ -19,6 +22,7 @@ pub const REFUSED: &str = "plugin_source_refused";
 pub const INSTALL_FAILED: &str = "plugin_install_failed";
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
+const USER_AGENT: &str = concat!("Fly-Island-Plugins/", env!("CARGO_PKG_VERSION"));
 
 #[derive(Clone, Copy)]
 pub struct Limits {
@@ -103,14 +107,31 @@ fn source(url: &str, local: bool) -> Result<Source, Failure> {
     Ok(Source::Network(parsed))
 }
 
-fn client(local: bool, limits: Limits) -> Result<reqwest::Client, Failure> {
+/// `route` sets the proxy (or none); without one the client keeps reqwest's own proxy choice.
+fn client(local: bool, limits: Limits, route: Option<&Route>) -> Result<reqwest::Client, Failure> {
     let redirects = reqwest::redirect::Policy::custom(move |attempt| {
         if attempt.previous().len() >= 5 { attempt.error("Too many plugin redirects") }
         else if !network_source_allowed(attempt.url(), local) { attempt.error("Unsupported plugin redirect") }
         else { attempt.follow() }
     });
-    reqwest::Client::builder().connect_timeout(limits.connect).read_timeout(limits.idle)
-        .redirect(redirects).build().map_err(transport)
+    let builder = reqwest::Client::builder().user_agent(USER_AGENT).connect_timeout(limits.connect).read_timeout(limits.idle)
+        .redirect(redirects);
+    match route { Some(route) => route.client(builder), None => builder.build() }.map_err(transport)
+}
+
+/// One place to download from: an address, and the route's proxy when a race chose it.
+struct Attempt { url: Url, route: Option<Route> }
+
+/// A GitHub address and its mirrors (only the address itself with `origin_only`), fastest route
+/// first. Anything else, or a race that decides nothing, keeps the plain order and client.
+async fn attempts(url: &Url, local: bool, origin_only: bool) -> Vec<Attempt> {
+    if local || !github_sources::is_github(url.as_str()) { return vec![Attempt { url: url.clone(), route: None }]; }
+    let urls = if origin_only { vec![url.to_string()] } else { github_sources::mirrored(url.as_str()) };
+    let proxy = crate::system::updater::get_updater_proxy();
+    let race = github_sources::fastest_first(github_sources::routes(&urls, proxy.as_deref()), github_sources::LARGE_FILE, USER_AGENT).await;
+    let plain = || urls.iter().filter_map(|url| Url::parse(url).ok()).map(|url| Attempt { url, route: None }).collect();
+    if !race.decided { return plain(); }
+    race.routes.into_iter().filter_map(|route| Url::parse(&route.url).ok().map(|url| Attempt { url, route: Some(route) })).collect()
 }
 
 /// Where the bytes go. `restart` is called when a retry cannot resume.
@@ -118,6 +139,8 @@ trait Sink: Send {
     fn received(&self) -> u64;
     fn restart(&mut self) -> Result<(), Failure>;
     fn write(&mut self, chunk: &[u8]) -> Result<(), Failure>;
+    /// Checks what arrived, so a route that delivered the wrong bytes gives way to the next.
+    fn finished(&self) -> Result<(), Failure> { Ok(()) }
 }
 
 async fn attempt(client: &reqwest::Client, url: &Url, limit: u64, sink: &mut dyn Sink) -> Result<(), Failure> {
@@ -155,11 +178,30 @@ async fn attempt(client: &reqwest::Client, url: &Url, limit: u64, sink: &mut dyn
     Ok(())
 }
 
-async fn transfer(url: &Url, local: bool, limit: u64, limits: Limits, sink: &mut dyn Sink, complete: Option<u64>) -> Result<(), Failure> {
-    let client = client(local, limits)?;
+/// Tries each route in turn; returns whether the bytes came straight from the address (not a mirror).
+async fn transfer(url: &Url, local: bool, limit: u64, limits: Limits, sink: &mut dyn Sink, complete: Option<u64>, origin_only: bool) -> Result<bool, Failure> {
+    let mut last = Failure::new(FAILED, "No download source");
+    for (index, attempt) in attempts(url, local, origin_only).await.into_iter().enumerate() {
+        if index > 0 { sink.restart()?; }
+        let result = async {
+            let client = client(local, limits, attempt.route.as_ref())?;
+            retrying(&client, &attempt.url, limit, limits, sink, complete).await?;
+            sink.finished()
+        }.await;
+        match result {
+            Ok(()) => return Ok(!github_sources::is_mirror(attempt.url.as_str())),
+            // Cancelled, or the disk refused the bytes: no other route changes that.
+            Err(failure) if matches!(failure.code, CANCELLED | DISK_FULL | INSTALL_FAILED) => return Err(failure),
+            Err(failure) => last = failure,
+        }
+    }
+    Err(last)
+}
+
+async fn retrying(client: &reqwest::Client, url: &Url, limit: u64, limits: Limits, sink: &mut dyn Sink, complete: Option<u64>) -> Result<(), Failure> {
     let mut retries = 0;
     loop {
-        let result = attempt(&client, url, limit, sink).await.and_then(|()| {
+        let result = attempt(client, url, limit, sink).await.and_then(|()| {
             // A connection that closes cleanly but early is still an interruption.
             if complete.is_some_and(|size| sink.received() < size) {
                 Err(Failure::new(INTERRUPTED, format!("Connection closed after {} bytes", sink.received())))
@@ -182,14 +224,18 @@ impl Sink for Memory {
     fn write(&mut self, chunk: &[u8]) -> Result<(), Failure> { self.0.extend_from_slice(chunk); Ok(()) }
 }
 
-/// The small plugin index, kept in memory.
-pub async fn fetch(url: &str, local: bool, limit: u64, limits: Limits) -> Result<Vec<u8>, Failure> {
+/// A small file kept in memory, and whether it came straight from its address rather than a mirror.
+#[derive(Debug)]
+pub struct Fetched { pub bytes: Vec<u8>, pub origin: bool }
+
+/// The small plugin index or its signature. `origin_only` leaves the mirrors out.
+pub async fn fetch(url: &str, local: bool, limit: u64, limits: Limits, origin_only: bool) -> Result<Fetched, Failure> {
     match source(url, local)? {
-        Source::Local(path) => read_local(&path, limit),
+        Source::Local(path) => read_local(&path, limit).map(|bytes| Fetched { bytes, origin: true }),
         Source::Network(url) => {
             let mut sink = Memory(Vec::new());
-            transfer(&url, local, limit, limits, &mut sink, None).await?;
-            Ok(sink.0)
+            let origin = transfer(&url, local, limit, limits, &mut sink, None, origin_only).await?;
+            Ok(Fetched { bytes: sink.0, origin })
         }
     }
 }
@@ -213,6 +259,7 @@ struct Package<'a> {
     reported: Option<Instant>,
     progress: &'a (dyn Fn(u64) + Send + Sync),
     cancel: &'a CancelToken,
+    entry: &'a IndexEntry,
 }
 
 impl Sink for Package<'_> {
@@ -240,6 +287,13 @@ impl Sink for Package<'_> {
         }
         Ok(())
     }
+
+    fn finished(&self) -> Result<(), Failure> {
+        if self.received != self.entry.size || format!("{:x}", self.hash.clone().finalize()) != self.entry.sha256.to_lowercase() {
+            return Err(Failure::new(INTEGRITY, "Plugin SHA-256 or size mismatch"));
+        }
+        Ok(())
+    }
 }
 
 /// Downloads one package into `target` and checks its size and SHA-256 against the index.
@@ -260,7 +314,7 @@ async fn write_package(
 ) -> Result<(), Failure> {
     let source = source(&entry.url, local)?;
     let file = File::create(target).map_err(|e| Failure::io(&e))?;
-    let mut sink = Package { file, hash: Sha256::new(), received: 0, reported: None, progress, cancel };
+    let mut sink = Package { file, hash: Sha256::new(), received: 0, reported: None, progress, cancel, entry };
     let limit = entry.size.min(super::packages::PACKAGE_LIMIT);
     match source {
         Source::Local(path) => {
@@ -268,7 +322,7 @@ async fn write_package(
             if bytes.len() as u64 > limit { return Err(Failure::new(INTEGRITY, "Plugin SHA-256 or size mismatch")); }
             sink.write(&bytes)?;
         }
-        Source::Network(url) => transfer(&url, local, limit, limits, &mut sink, Some(entry.size)).await?,
+        Source::Network(url) => { transfer(&url, local, limit, limits, &mut sink, Some(entry.size), false).await?; }
     }
     progress(sink.received);
     verifying();

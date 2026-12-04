@@ -29,7 +29,7 @@
 
 ## 检查与安装流程
 
-1. 主窗口调用 `updater_check`（按通道选端点，`src-tauri/src/system/update_channel.rs`），依次尝试各端点：GitHub 直连、`ghfast.top`、`gh-proxy.com`，第一个能取到清单的胜出。
+1. 主窗口调用 `updater_check`（按通道选端点，`src-tauri/src/system/update_channel.rs`），先让各端点（GitHub 直连、`ghfast.top`、`gh-proxy.com`，每个都分「直连」和「经系统代理」两路）同时取一次清单测速，最快拿到的那一路决定是否走代理并排在最前，其余按快慢跟上，再交给更新插件依次读取（测速没有任何一路跑完时照旧按配置顺序、走系统代理）。
 2. 清单里的 `version` 高于当前版本时，「关于」页显示「发现新版本 vX.Y.Z」，随即在后台下载（`updater_download`），边下边用清单里的 `signature` 校验。
 3. 下载好后，点待办或「关于」里的按钮，或自动更新等到小岛空闲，调用 `updater_install` 安装。
 4. Windows 走 NSIS 安装模式 `passive`：显示安装进度条，装完由安装器拉起新版本，旧进程自动退出。
@@ -53,6 +53,7 @@
 GitHub 的 `github.com` 在国内经常连不上（`api.github.com` 往往还能通），所以检查更新做了两层兜底：
 
 - **多端点**：`tauri.conf.json` 里配了 GitHub 直连和两个公共加速前缀，插件会按顺序尝试，任一成功即返回。面板失败时会显示「原因：…」方便判断是网络问题还是清单缺失。
+- **测速选路**（2026-12-03，issue #171：代理太卡导致更新很慢）：检查和下载前都先赛跑——每个 GitHub 地址加上两个镜像，直连和经系统代理各跑一路，清单取全文、安装包取开头 256 KB，最多 6～8 秒，最先跑完的排第一。走代理不一定更快：便宜的代理比直连镜像还慢时，会自动改走直连镜像。安装包无论从哪里下载都要通过清单里的签名校验，镜像无法替换内容。实现在 `src-tauri/src/system/github_sources.rs`，网易云精准进度插件的下载和插件市场也用它。
 - **系统代理**：前端每次检查前调用 `get_updater_proxy`（`src-tauri/src/system/updater.rs`），依次读 `HTTPS_PROXY` / `HTTP_PROXY` 环境变量和 Windows 系统代理（`Internet Settings\ProxyServer`），把结果传给 `check()` / `downloadAndInstall()`。开了 Clash 之类的系统代理时，更新自动走代理；启动后才开关代理，下一次检查也会跟上。按协议分写的代理（`http=a:1;https=a:1;socks=b:2`）取 https、其次 http 那一项；只有 `socks=`（或 `ftp=`）时不用代理直连，而不是拼成 `http://socks=…` 这种无效地址。
 
 清单同时提供 `windows-x86_64-nsis` 与 `windows-x86_64-msi`，客户端按当前安装格式选择对应包；通用 `windows-x86_64` 入口保留为 NSIS 回退。
@@ -205,5 +206,6 @@ gh release edit v0.3.2 --repo flyl1u/fly-island --prerelease --latest=false   # 
 
 1. 收录时先改 `plugins/market-packages.json`；更新已收录插件的内容时提升该插件的 manifest 版本，不需要改应用版本。市场索引最低宿主默认 `3.3.0`；插件如果需要更新的宿主 API，可在其目录下增加 `min-app-version.txt`。
 2. 先运行 `pnpm release:plugins --no-upload`：构建市场 ZIP、生成索引、核对文件大小和 SHA-256、打印资产清单。不运行 GitHub 上传命令。用本地产物验证安装链路后，由维护者运行 `pnpm release:plugins`。
-3. 脚本只上传新版本 ZIP，校验远端 ZIP 再更新 `plugins-index.json`，下载并核对远端索引。已存在的同名 ZIP 不覆盖：能用上一份索引验证的原样保留，不能验证则中止。不要同时运行两次发布，不要清理仍可能被缓存索引引用的 ZIP。GitHub 替换索引期间可能短暂不可达，稍后重试。
+3. 脚本只上传新版本 ZIP，校验远端 ZIP 再更新 `plugins-index.json`，下载并核对远端索引，然后用更新包的同一把私钥签名索引（`tauri signer sign`），上传并核对 `plugins-index.json.sig`。已存在的同名 ZIP 不覆盖：能用上一份索引验证的原样保留，不能验证则中止。不要同时运行两次发布，不要清理仍可能被缓存索引引用的 ZIP。GitHub 替换索引期间可能短暂不可达，稍后重试。
+   插件 ZIP 可以经镜像下载（索引里的 SHA-256 会校验）；索引本身经镜像取到时，只有 `.sig` 用应用内置的更新公钥验证通过才采用，否则改从 GitHub 直连重新读取（`src-tauri/src/plugin_host/index_signature.rs`）。所以发布插件也需要签名私钥；没有签名的旧索引照样能用，只是镜像上的那份不会被采用。
 4. 下一个应用版本带上新市场清单；已收录插件可以单独维护，不必同步发应用。单独本地构建见 [插件快速开始](plugins/quickstart.md)。

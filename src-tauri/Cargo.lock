@@ -1295,6 +1295,7 @@ dependencies = [
  "keyring",
  "keyring-core",
  "mailparse",
+ "minisign-verify",
  "native-tls",
  "ndarray",
  "ort",

@@ -41,7 +41,7 @@ export function useNeteasePlugin(enabled = true) {
     if (active.current) return;
     active.current = true;
     lastRemove.current = remove;
-    setBusy(true); setError(null); setResult(null); setRemoved(false); setRestarted(false); setManualReady(false); setProgress({ stage: "downloading" });
+    setBusy(true); setError(null); setResult(null); setRemoved(false); setRestarted(false); setManualReady(false); setProgress({ stage: remove ? "copying" : "verifying" });
     try {
       if (closeFirst) await closeNetease(false);
       const value = await (remove ? uninstallNeteasePlugin() : installNeteasePlugin());

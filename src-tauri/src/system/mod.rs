@@ -6,6 +6,7 @@ mod browser_apps;
 pub(crate) mod folder_dialog;
 pub(crate) mod fonts;
 pub(crate) mod fullscreen;
+pub(crate) mod github_sources;
 mod fullscreen_hold;
 pub(crate) mod theme_file;
 pub(crate) mod startup;

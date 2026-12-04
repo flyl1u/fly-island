@@ -192,7 +192,7 @@ fn download_policy_and_file_limits_are_enforced() {
         ("http://127.0.0.1/a", true, true), ("http://127.0.0.1/a", false, false),
         ("https://user:password@example.com/a", false, false), ("file:///C:/a", false, false),
     ] { assert_eq!(download::network_source_allowed(&reqwest::Url::parse(url).unwrap(), dev), allowed, "{url}"); }
-    let fetch = |url: &str, local, limit| tauri::async_runtime::block_on(download::fetch(url, local, limit, Default::default()));
+    let fetch = |url: &str, local, limit| tauri::async_runtime::block_on(download::fetch(url, local, limit, Default::default(), false));
     let root = temporary("local-bound");
     let path = root.join("file"); std::fs::write(&path, [1; 32]).unwrap();
     assert!(fetch(path.to_str().unwrap(), true, 16).is_err());
@@ -211,7 +211,7 @@ fn redirects_cannot_escape_the_local_http_policy() {
         let mut request = [0; 2048]; let _ = stream.read(&mut request).unwrap();
         stream.write_all(b"HTTP/1.1 302 Found\r\nLocation: http://example.com/not-local\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
     });
-    let error = tauri::async_runtime::block_on(download::fetch(&url, true, 1024, Default::default())).unwrap_err();
+    let error = tauri::async_runtime::block_on(download::fetch(&url, true, 1024, Default::default(), false)).unwrap_err();
     server.join().unwrap();
     assert_eq!(error.code, download::REFUSED);
     assert!(!error.detail.contains("example.com"), "URL omitted from diagnostics: {}", error.detail);

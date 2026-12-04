@@ -289,7 +289,8 @@ if (new URLSearchParams(location.search).get("view") === "diagnostic") {
   const link = box(".media-notice__link");
   check(Math.abs((primary.top + primary.bottom) / 2 - (link.top + link.bottom) / 2) <= 2, "一键启用和了解详情在同一条线上居中对齐");
   await act(async () => installButton().click());
-  check(installButton().disabled && installButton().textContent?.includes("下载"), "pending installation disables action and shows download phase");
+  // The bundled files need no download: the pending install starts on "verifying", not "downloading".
+  check(installButton().disabled && installButton().textContent?.includes("校验"), "pending installation disables action and shows the verifying phase");
   await act(async () => failInstall!({ kind: "NeedsClose", detail: "cloudmusic.exe is running" }));
   const alert = () => document.querySelector(".media-notice [role=alert]")?.textContent ?? "";
   check(alert().includes("需要先关闭网易云音乐") && !alert().includes("cloudmusic.exe") && alert().includes("关闭网易云并继续"),

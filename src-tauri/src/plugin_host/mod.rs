@@ -1,4 +1,5 @@
 mod download;
+mod index_signature;
 mod jobs;
 mod manifest;
 mod packages;

@@ -33,6 +33,8 @@ imap = "3.0.0-alpha.15"
 imap-proto = "0.16"
 keyring = { version = "4.2", default-features = false, features = ["v1", "windows-native-keyring-store"] }
 mailparse = "0.17"
+# Checks the plugin index's signature with the updater key (already in the tree through tauri-plugin-updater).
+minisign-verify = "0.2"
 native-tls = "0.2"
 pollster = "0.4"
 regex = "1"

@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadSigningEnvironment } from "./release-signing.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const REPO = "flyl1u/fly-island";
@@ -10,6 +11,9 @@ const TAG = "plugins-channel";
 const BASE_URL = `https://github.com/${REPO}/releases/download/${TAG}`;
 const OUTPUT = join(ROOT, "artifacts", "plugins");
 const INDEX = "plugins-index.json";
+// Signed with the updater key: the island accepts an index that came through a GitHub mirror only
+// when this signature checks out (src-tauri/src/plugin_host/index_signature.rs).
+const SIGNATURE = `${INDEX}.sig`;
 const MAX_PACKAGE_BYTES = 100 * 1024 * 1024;
 const VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
@@ -93,6 +97,22 @@ function printAssets(packages, index) {
   console.log(`${sha256}  ${INDEX}  (${size} bytes)`);
 }
 
+/** Writes `<index>.sig` next to the index with the same key that signs the updater packages. */
+function signIndex(indexPath) {
+  const env = loadSigningEnvironment();
+  if (!env.TAURI_SIGNING_PRIVATE_KEY?.trim()) throw new Error("TAURI_SIGNING_PRIVATE_KEY is not set; cannot sign the plugin index.");
+  // The local configuration names a key file; `signer sign` reads the variable only as key text.
+  const keyPath = env.TAURI_SIGNING_PRIVATE_KEY.trim();
+  const fromFile = existsSync(keyPath);
+  const childEnv = { ...env };
+  if (fromFile) delete childEnv.TAURI_SIGNING_PRIVATE_KEY;
+  const result = spawnSync("pnpm", ["tauri", "signer", "sign", ...(fromFile ? ["-f", keyPath] : []), indexPath], {
+    cwd: ROOT, env: childEnv, stdio: "inherit", shell: process.platform === "win32", windowsHide: true,
+  });
+  if (result.error || result.status !== 0) throw new Error("Signing the plugin index failed.");
+  return readFileSync(`${indexPath}.sig`);
+}
+
 function publish(local, indexPath) {
   let remote = getRelease(true);
   if (!remote) {
@@ -121,6 +141,9 @@ function publish(local, indexPath) {
     release(["upload", TAG, indexPath, ...(assets.has(INDEX) ? ["--clobber"] : [])]);
   }
   if (!index.equals(download(INDEX))) throw new Error("Remote plugin index verification failed.");
+  const signature = signIndex(indexPath);
+  release(["upload", TAG, `${indexPath}.sig`, ...(assets.has(SIGNATURE) ? ["--clobber"] : [])]);
+  if (!signature.equals(download(SIGNATURE))) throw new Error("Remote plugin index signature verification failed.");
   console.log(`Verified ${packages.length} packages and the remote ${INDEX}.`);
 }
 

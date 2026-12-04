@@ -1,6 +1,7 @@
 use std::{fs, io::{Read, Write}, path::{Path, PathBuf}, time::Duration};
 use sha2::{Digest, Sha256};
 use super::{manifest::Asset, PluginError};
+use crate::system::github_sources::{self, Route};
 
 pub(super) fn hash(path: &Path) -> std::io::Result<String> {
     let mut file = fs::File::open(path)?;
@@ -17,12 +18,24 @@ pub(super) fn verify(path: &Path, asset: &Asset) -> bool {
     fs::metadata(path).is_ok_and(|m| m.len() == asset.size)
         && hash(path).is_ok_and(|h| h == asset.sha256)
 }
-/// GitHub 在国内常常很慢，先走与应用更新相同的两个加速镜像，最后才直连 GitHub。
-/// 文件的大小和 SHA256 都写死在清单里，镜像返回的内容对不上就丢弃、换下一个来源。
-const MIRRORS: [&str; 3] = ["https://ghfast.top/", "https://gh-proxy.com/", ""];
+const USER_AGENT: &str = "Fly-Island-MediaPlugins/1.0";
 
+/// 测速没有结论时的顺序：GitHub 在国内常常很慢，先走两个加速镜像，最后才直连 GitHub。
+/// 文件的大小和 SHA256 都写死在清单里，镜像返回的内容对不上就丢弃、换下一个来源。
 pub(super) fn candidate_urls(url: &str) -> Vec<String> {
-    MIRRORS.iter().map(|mirror| format!("{mirror}{url}")).collect()
+    let mut urls = github_sources::mirrored(url);
+    urls.rotate_left(1);
+    urls
+}
+
+/// 先让 GitHub 和两个镜像（直连、经系统代理各一路）赛跑，最快送来开头数据的排在前面
+/// （`system/github_sources.rs`）；都没跑完时照旧按 `candidate_urls` 的顺序、走系统代理。
+async fn routes(url: &str) -> Vec<Route> {
+    let urls = candidate_urls(url);
+    let proxy = crate::system::updater::get_updater_proxy();
+    let race = github_sources::fastest_first(github_sources::routes(&urls, proxy.as_deref()), github_sources::LARGE_FILE, USER_AGENT).await;
+    if race.decided { return race.routes; }
+    urls.into_iter().map(|url| Route { url, proxy: proxy.clone() }).collect()
 }
 
 /// 安装包自带的文件（`resources/media-plugins`）校验通过就直接用，不联网；
@@ -34,13 +47,13 @@ pub(super) async fn fetch(directory: &Path, bundled: Option<&Path>, asset: &Asse
     fs::create_dir_all(directory)?;
     let target = directory.join(asset.name);
     if verify(&target, asset) { return Ok(target); }
-    let client = reqwest::Client::builder().user_agent("Fly-Island-MediaPlugins/1.0")
+    let builder = || reqwest::Client::builder().user_agent(USER_AGENT)
         .connect_timeout(Duration::from_secs(8)).read_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(90))
-        .build().map_err(PluginError::network)?;
+        .timeout(Duration::from_secs(90));
     let mut last = PluginError::new("Network", "No download source");
-    for url in candidate_urls(asset.url) {
-        match fetch_from(&client, &url, directory, &target, asset).await {
+    for route in routes(asset.url).await {
+        let client = route.client(builder()).map_err(PluginError::network)?;
+        match fetch_from(&client, &route.url, directory, &target, asset).await {
             Ok(path) => return Ok(path),
             Err(error) if error.kind == "Io" => return Err(error),
             Err(error) => last = error,
