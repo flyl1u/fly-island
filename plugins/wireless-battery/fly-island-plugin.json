@@ -1,0 +1,92 @@
+{
+  "id": "wireless-battery",
+  "name": {
+    "zh-CN": "无线设备电量",
+    "en": "Wireless Battery"
+  },
+  "description": {
+    "zh-CN": "显示无线设备电量并提供可配置的低电量提醒",
+    "en": "Show wireless device batteries with configurable low-battery alerts"
+  },
+  "version": "0.2.1",
+  "apiVersion": 1,
+  "runtime": {
+    "command": "wireless-battery.exe"
+  },
+  "permissions": [
+    "panel",
+    "system-devices",
+    "write-home-files",
+    "notifications"
+  ],
+  "contributes": [
+    "panel",
+    "notifications"
+  ],
+  "panel": {
+    "icon": "battery"
+  },
+  "settings": [
+    {
+      "key": "language",
+      "label": {
+        "zh-CN": "面板语言",
+        "en": "Panel language"
+      },
+      "type": "select",
+      "default": "zh-CN",
+      "options": [
+        {
+          "value": "zh-CN",
+          "label": {
+            "zh-CN": "中文",
+            "en": "Chinese"
+          }
+        },
+        {
+          "value": "en",
+          "label": {
+            "zh-CN": "英文",
+            "en": "English"
+          }
+        }
+      ]
+    },
+    {
+      "key": "low-battery-alert",
+      "label": {
+        "zh-CN": "低电量提醒",
+        "en": "Low-battery alerts"
+      },
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "alert-percent",
+      "label": {
+        "zh-CN": "提醒电量（%）",
+        "en": "Alert below or at (%)"
+      },
+      "type": "number",
+      "default": "20",
+      "min": 1,
+      "max": 99
+    }
+  ],
+  "actions": [
+    {
+      "id": "refresh",
+      "label": {
+        "zh-CN": "刷新",
+        "en": "Refresh"
+      }
+    },
+    {
+      "id": "next",
+      "label": {
+        "zh-CN": "下一页",
+        "en": "Next page"
+      }
+    }
+  ]
+}

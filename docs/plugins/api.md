@@ -151,6 +151,7 @@ fn main() {
 | SDK 函数 / Function | 行为 / Behavior |
 | --- | --- |
 | `run(interval,poll,action)` | 初始化、poll、action、shutdown/EOF；settings.interval 若为可解析整数字符串则覆盖 interval，夹到 1–3600 秒 / Initialize, poll, action, shutdown/EOF; a parseable integer-string settings.interval overrides interval, clamped to 1–3600 seconds |
+| `run_manual_publish(interval,poll,action)` | 生命周期同 run；poll 返回 Result<(), String>，插件自行在状态锁内调用 publish，SDK 不再额外发布旧快照。适合后台读取器；不增加硬件轮询频率 / Same lifecycle; poll returns Result<(), String> and publishes under the adapter's state lock, without an additional SDK snapshot. For asynchronous readers; does not increase hardware polling. |
 | `empty()` / `now()` | 空三数组 / Unix 毫秒 / Empty three arrays / Unix milliseconds |
 | `quota(id,label,percent,balance,reset)` | secondary 为 null、updatedAt 为 now，percent 夹到 0–100 / Null secondary, current updatedAt, clamped percentage |
 | `session(id,title,cwd,status,updated,action)` | 使用传入真实时间 / Uses supplied real timestamp |
