@@ -3,6 +3,7 @@
 pub(crate) mod file_icon;
 mod hotkey;
 mod image_access;
+mod listener;
 mod smart_slice;
 mod location;
 mod selection;
@@ -19,7 +20,7 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
-use service::{notify_clipboard_changed, start_workers};
+use listener::{notify_clipboard_changed, start_workers};
 pub(crate) use service::copy_transient_text;
 use location::{custom_directory, ClipboardStorageInfo, StorageLocation};
 use store::load_history;
