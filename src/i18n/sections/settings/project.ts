@@ -71,6 +71,18 @@ export type SettingsProjectText = {
     restore: string;
     restoreLatest: string;
   };
+  /** GitHub 加速：镜像开关、站点选择与测速。 */
+  githubMirror?: {
+    title: string;
+    enabled: string;
+    enabledHint: string;
+    site: string;
+    siteHint: string;
+    auto: string;
+    probe: string;
+    probing: string;
+    unavailable: string;
+  };
 };
 
 export const zhCN: SettingsProjectText = {
@@ -136,6 +148,17 @@ export const zhCN: SettingsProjectText = {
     restore: "还原到正式版",
     restoreLatest: "已是正式版的最新版本",
   },
+  githubMirror: {
+    title: "GitHub 加速",
+    enabled: "启用 GitHub 加速",
+    enabledHint: "下载更新、插件和模型时同时尝试这些反向代理站，按实测速度取最快；都不可用时直连 GitHub。",
+    site: "代理站",
+    siteHint: "「自动」先测速再竞速；固定某个站点后只用它。",
+    auto: "自动（测速）",
+    probe: "测速",
+    probing: "测速中…",
+    unavailable: "不可用",
+  },
 };
 
 export const en: SettingsProjectText = {
@@ -200,5 +223,16 @@ export const en: SettingsProjectText = {
     restoreHint: "New betas keep coming; go back to the latest stable release whenever you like.",
     restore: "Back to stable",
     restoreLatest: "Already on the latest stable release",
+  },
+  githubMirror: {
+    title: "GitHub acceleration",
+    enabled: "Accelerate GitHub downloads",
+    enabledHint: "Updates, plugins and models also try these reverse-proxy sites and keep whichever is fastest. When none answers, GitHub is used directly.",
+    site: "Proxy site",
+    siteHint: "Automatic measures them first and then races them; picking one uses only that site.",
+    auto: "Automatic (measured)",
+    probe: "Measure",
+    probing: "Measuring…",
+    unavailable: "unavailable",
   },
 };

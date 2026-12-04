@@ -16,6 +16,7 @@ import { installAppLogCapture } from "./features/diagnostics/appLogCapture";
 import { logStartupSettings } from "./features/diagnostics/islandSettings";
 import { restoreConfigBeforeMount } from "./features/config-transfer/bootstrap";
 import { initHolidayOverrides } from "./features/todos/calendar-marks/holidayOverrides";
+import { applySavedGithubMirrorPolicy } from "./features/updater/applyMirrorPolicy";
 
 const windowKind = new URLSearchParams(window.location.search).get("window");
 const TranslationWindow = React.lazy(() => import("./windows/translation/TranslationWindow").then((module) => ({ default: module.TranslationWindow })));
@@ -28,6 +29,7 @@ const ScreenshotDocumentWindow = React.lazy(() => import("./windows/screenshot-d
 const PinnedImageWindow = React.lazy(() => import("./windows/pinned-image/PinnedImageWindow").then((module) => ({ default: module.PinnedImageWindow })));
 // First, so errors while the window starts are in the diagnostic log when it is on.
 installAppLogCapture();
+applySavedGithubMirrorPolicy();
 
 /** 兜底：截图窗口渲染出错时显示错误信息，而不是整页白屏。 */
 class ScreenshotErrorBoundary extends React.Component<{ children: React.ReactNode }, { message: string | null }> {

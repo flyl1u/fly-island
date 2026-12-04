@@ -149,7 +149,12 @@ pub(crate) fn endpoint_order(ranked: &[Route], groups: &[Vec<String>]) -> (Vec<S
 /// The endpoints fastest first, and the proxy to reach them through. When the race decides nothing
 /// they stay in their configured order behind the system proxy, as before.
 async fn ranked_endpoints(endpoints: Vec<Url>, proxy: Option<String>) -> Result<(Vec<Url>, Option<String>), String> {
-    let groups = endpoint_groups(&endpoints);
+    // Each configured endpoint also goes through every mirror the settings allow, so the race
+    // compares real routes rather than three fixed addresses.
+    let groups: Vec<Vec<String>> = endpoint_groups(&endpoints)
+        .into_iter()
+        .map(|group| group.iter().flat_map(|url| github_sources::mirrored(url)).collect())
+        .collect();
     let urls: Vec<String> = groups.concat();
     let race = github_sources::fastest_first(github_sources::routes(&urls, proxy.as_deref()), github_sources::SMALL_FILE, USER_AGENT).await;
     if !race.decided { return Ok((endpoints, proxy)); }

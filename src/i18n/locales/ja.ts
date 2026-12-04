@@ -1651,6 +1651,17 @@ const ja: Translations = {
         restore: "安定した場所に戻る",
         restoreLatest: "すでに最新の安定版リリースがリリースされています",
       },
+    githubMirror: {
+      title: "GitHub 高速化",
+      enabled: "GitHub のダウンロードを高速化",
+      enabledHint: "更新・プラグイン・モデルの取得時にこれらの逆プロキシも試し、実測で最も速い経路を使います。どれも応答しない場合は GitHub に直接接続します。",
+      site: "プロキシサイト",
+      siteHint: "「自動」はまず計測してから競争させます。サイトを固定するとそれだけを使います。",
+      auto: "自動（計測）",
+      probe: "計測",
+      probing: "計測中…",
+      unavailable: "利用不可",
+    },
     },
     language: {
       title: "言語",

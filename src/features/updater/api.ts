@@ -37,6 +37,24 @@ export function getUpdaterProxy() {
   return invoke<string | null>("get_updater_proxy");
 }
 
+/** Mirrors MirrorProbe in src-tauri/src/system/github_sources.rs. */
+export type MirrorProbe = { site: string; ms: number };
+
+/** Every mirror site the build knows, such as `https://gh-proxy.com`. */
+export function getGithubMirrorSites() {
+  return invoke<string[]>("github_mirror_sites");
+}
+
+/** Turns mirror acceleration on or off; `site` null means race them all. */
+export function setGithubMirrorPolicy(enabled: boolean, site: string | null) {
+  return invoke<void>("set_github_mirror_policy", { enabled, site });
+}
+
+/** Measures every known site against the same small GitHub file the update check reads. */
+export function probeGithubMirrors(proxy: string | null) {
+  return invoke<MirrorProbe[]>("github_mirror_probe", { proxy });
+}
+
 /** Mirrors UpdateInfo in src-tauri/src/system/update_channel.rs. */
 export type UpdateInfo = { version: string; body: string | null };
 

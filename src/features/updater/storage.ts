@@ -1,4 +1,4 @@
-import { readString, writeString } from "../../lib/storage.ts";
+import { readJson, readString, writeJson, writeString } from "../../lib/storage.ts";
 // Whether the community invite was seen: until the user first clicks the island's settings button,
 // About in the sidebar or the group row, those carry a red dot. Never reset, upgrades included.
 export const COMMUNITY_INVITE_SEEN_KEY = "fly-island-community-invite-seen";
@@ -23,5 +23,29 @@ export function loadAutoUpdate(): boolean {
 
 export function saveAutoUpdate(enabled: boolean) {
   return writeString(AUTO_UPDATE_KEY, enabled ? "true" : "false");
+}
+
+// GitHub 加速：镜像开关与固定站点。默认开启并让后端竞速选路；固定站点后只用它。
+export const GITHUB_MIRROR_KEY = "fly-island-github-mirror";
+
+export type GithubMirrorPolicy = {
+  enabled: boolean;
+  /** `null`: race every site. Otherwise the full site address, such as `https://gh-proxy.com`. */
+  site: string | null;
+};
+
+export function loadGithubMirrorPolicy(): GithubMirrorPolicy {
+  const raw = readJson(GITHUB_MIRROR_KEY);
+  if (raw && typeof raw === "object") {
+    const value = raw as Record<string, unknown>;
+    if (typeof value.enabled === "boolean") {
+      return { enabled: value.enabled, site: typeof value.site === "string" ? value.site : null };
+    }
+  }
+  return { enabled: true, site: null };
+}
+
+export function saveGithubMirrorPolicy(policy: GithubMirrorPolicy) {
+  return writeJson(GITHUB_MIRROR_KEY, policy);
 }
 

@@ -1651,6 +1651,17 @@ const es: Translations = {
         restore: "Volver al establo",
         restoreLatest: "Ya en la última versión estable",
       },
+    githubMirror: {
+      title: "Aceleración de GitHub",
+      enabled: "Acelerar las descargas de GitHub",
+      enabledHint: "Las actualizaciones, los complementos y los modelos también prueban estos proxies inversos y se quedan con el más rápido. Si ninguno responde, se usa GitHub directamente.",
+      site: "Sitio proxy",
+      siteHint: "Automático los mide primero y luego compite entre ellos; si eliges uno, solo se usa ese.",
+      auto: "Automático (medido)",
+      probe: "Medir",
+      probing: "Midiendo…",
+      unavailable: "no disponible",
+    },
     },
     language: {
       title: "Idioma",
