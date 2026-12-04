@@ -882,6 +882,11 @@ const ja: Translations = {
     checked: "最後に確認された",
     unconfirmed: "未確認",
     trust: "切り替えると、通信出力とマイクを維持しながら、システムとメディア出力が変更されます。",
+    lowEnabled: "低残量の通知",
+    lowEnabledHint: "端末の残量がしきい値以下になると、折りたたみ中の島に一度表示します。充電または残量の回復で再び通知します。",
+    lowThreshold: "通知しきい値",
+    lowThresholdHint: "このパーセント以下になったら通知します。",
+    reset: "既定値に戻す",
     lowAlert: (device, percent) => `${device} ${percent}% — 充電時間`,
   },
   offWorkCountdown: {
@@ -1690,6 +1695,11 @@ const ja: Translations = {
       textSizeTitle: "テキスト",
       sizeTitle: "サイズ",
       cornersTitle: "コーナー",
+    legacyUi: {
+      title: "設定の外観",
+      label: "旧設定インターフェース",
+      hint: "既定でオン：3.5 以前の文字だけの一覧です。オフにすると 3.6.2 のカラーアイコンになります。",
+    },
       collapsedScale: "折りたたみサイズ",
       expandedScale: "拡大サイズ",
       pageButtons: "ページボタン",
