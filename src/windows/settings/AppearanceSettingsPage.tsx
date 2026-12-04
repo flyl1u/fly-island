@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
+import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
 import { CollapsedDimensionRows } from "../../features/appearance/CollapsedDimensionRows";
 import { CollapsedIslandSection } from "../../features/appearance/CollapsedIslandSection";
@@ -15,6 +16,7 @@ import { TopEdgeShoulderRows } from "../../features/appearance/TopEdgeShoulderRo
 import { TuckLookRows } from "../../features/appearance/TuckLookRows";
 import type { IslandSettings } from "../../features/appearance/types";
 import { appearancePreviewMode } from "./appearancePreview";
+import { saveLegacySettingsUi, useLegacySettingsUi } from "./legacyUi";
 import type { PanelPreviewMode, RequestPanelPreview } from "./panelPreview";
 
 /**
@@ -36,6 +38,12 @@ export function AppearanceSettingsPage({
 }) {
   const t = useTranslation();
   const text = t.settings.appearance;
+  const legacyText = text.legacyUi ?? {
+    title: "Settings look",
+    label: "Legacy settings interface",
+    hint: "Hide the coloured category icons in the sidebar and go back to the text-only list of 3.4.4 and earlier.",
+  };
+  const legacyUi = useLegacySettingsUi();
   const [expandedScalePreview, setExpandedScalePreview] = useState<number | null>(null);
   const [fontSizePreview, setFontSizePreview] = useState<number | null>(null);
   const updateAppearance = (next: IslandSettings, mode = appearancePreviewMode(settings, next), width?: number) => {
@@ -81,6 +89,14 @@ export function AppearanceSettingsPage({
         <TuckLookRows settings={settings} onSettingsChange={(next) => updateAppearance(next, "tucked")} live={standalone} />
       </SettingsGroup>
       <AppearancePresetSection {...rows} />
+      <SettingsGroup title={legacyText.title}>
+        <SettingsToggleRow
+          title={legacyText.label}
+          description={legacyText.hint}
+          checked={legacyUi}
+          onChange={saveLegacySettingsUi}
+        />
+      </SettingsGroup>
     </>
   );
 }
