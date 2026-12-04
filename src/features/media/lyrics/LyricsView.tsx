@@ -28,7 +28,7 @@ function SungWords({ words, positionMs, playing }: { words: LyricWord[]; positio
 /**
  * Synced lyrics: the line being sung, large and bright, between the ones before and after.
  * `centered` (the classic page) shows three centred lines; `list` (the vinyl page) shows five
- * left-aligned lines that fade towards the edges. A line with a translation shows it under itself
+ * centred lines that fade towards the edges. A line with a translation shows it under itself
  * in place of the next line. `offsetMs` moves the lyrics later (positive) or earlier.
  */
 export function LyricsView({ lines, mediaState, offsetMs, onPosition, wordFillEnabled = true, variant = "centered" }: {
@@ -83,7 +83,7 @@ export function LyricsView({ lines, mediaState, offsetMs, onPosition, wordFillEn
 
   return (
     <div className={`lyrics-view lyrics-view--${variant}`} aria-label={t.music.lyricsLabel}>
-      {lyricRows(lines, index, variant === "list" ? 4 : 2).map((entry) => row(entry, content(entry)))}
+      {lyricRows(lines, index, variant === "list" ? 3 : 2).map((entry) => row(entry, content(entry)))}
     </div>
   );
 }

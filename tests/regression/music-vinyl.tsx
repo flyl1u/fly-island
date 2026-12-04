@@ -192,12 +192,13 @@ if (view) {
       .filter((row) => getComputedStyle(row).opacity !== "0");
     check(list.classList.contains("lyrics-view--list") && getComputedStyle(list).textAlign === "center",
       "唱片样式的歌词是居中的多行列表");
-    check(rows.length >= 6, `歌词列表一直排到进度条上方 (${rows.length} 行)`);
+    check(rows.length === 5, `歌词列表显示五行，不再挤满七行 (${rows.length} 行)`);
     const centres = rows.map((row) => centerOf(row.getBoundingClientRect()).y).sort((a, b) => a - b);
     const steps = centres.slice(1).map((y, i) => y - centres[i]);
     check(steps.every((step) => step >= 20), `歌词行距留出半行空气 (${steps.map((step) => step.toFixed(1)).join(" / ")}px)`);
-    check(Number.parseInt(getComputedStyle(el(".lyrics-view__line--current")).fontWeight, 10) < 600,
-      "当前句靠字号和亮度区分，不加粗（微软雅黑没有半粗，600 会画成全粗）");
+    check(Number.parseInt(getComputedStyle(el(".lyrics-view__line--current")).fontWeight, 10) >= 600
+      && Number.parseFloat(getComputedStyle(el(".lyrics-view__line--current")).fontSize) >= 16,
+      "当前句加粗、字号不小于 16px（歌词原来偏细）");
     const current = el(".lyrics-view__line--current");
     const centerX = (selector: string) => { const r = box(selector); return r.left + r.width / 2; };
     const textCenter = (element: HTMLElement) => {
