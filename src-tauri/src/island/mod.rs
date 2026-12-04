@@ -356,7 +356,7 @@ pub(crate) fn wake_island_webview(app: &AppHandle) {
 fn schedule_suspend(window: WebviewWindow) {
     let generation = SUSPEND_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(suspend_delay()).await;
+        tokio::time::sleep(SUSPEND_AFTER_HIDDEN).await;
         if SUSPEND_GENERATION.load(Ordering::SeqCst) != generation { return; }
         if window.is_visible().unwrap_or(true) { return; }
         SUSPEND_REQUESTED.store(true, Ordering::SeqCst);
@@ -365,27 +365,6 @@ fn schedule_suspend(window: WebviewWindow) {
             eprintln!("failed to suspend the hidden island: {error}");
         }
     });
-}
-
-fn suspend_delay() -> Duration {
-    std::env::var("FLY_ISLAND_SUSPEND_SECS").ok()
-        .and_then(|seconds| seconds.parse::<u64>().ok())
-        .map(Duration::from_secs)
-        .unwrap_or(SUSPEND_AFTER_HIDDEN)
-}
-
-/// 仅测试用：显式隐藏/显示岛屿，需设置 FLY_ISLAND_ALLOW_DEBUG_ISLAND=1。
-#[tauri::command]
-pub fn island_debug_hide(app: AppHandle) -> Result<(), String> {
-    if std::env::var_os("FLY_ISLAND_ALLOW_DEBUG_ISLAND").is_none() { return Err("Debug island control is disabled".into()); }
-    hide_island(&app);
-    Ok(())
-}
-
-#[tauri::command]
-pub fn island_debug_show(app: AppHandle) -> Result<(), String> {
-    if std::env::var_os("FLY_ISLAND_ALLOW_DEBUG_ISLAND").is_none() { return Err("Debug island control is disabled".into()); }
-    show_island(&app)
 }
 
 /// Game mode's quiet changed (see `state::set_game_quiet`).
@@ -412,8 +391,6 @@ macro_rules! tauri_commands {
             crate::island::memory::set_island_webview_memory_low,
             crate::island::set_island_game_quiet,
             crate::island::show_ready_island,
-            crate::island::island_debug_hide,
-            crate::island::island_debug_show,
             crate::island::minimize_island,
             crate::island::focus::take_island_hover_focus,
             crate::island::focus::release_island_hover_focus,
