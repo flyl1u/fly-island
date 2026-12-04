@@ -44,6 +44,7 @@ pub(crate) mod uia_tabs;
 pub(crate) mod window;
 pub(crate) mod window_rects;
 pub(crate) mod webview_memory;
+pub(crate) mod webview_suspend;
 pub(crate) mod webview_gpu;
 
 pub(crate) mod media_plugin_registry;
