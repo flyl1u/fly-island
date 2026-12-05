@@ -882,6 +882,11 @@ const ko: Translations = {
     checked: "마지막 확인",
     unconfirmed: "확인되지 않음",
     trust: "전환하면 통신 출력과 마이크를 유지하면서 시스템과 미디어 출력이 변경됩니다.",
+    lowEnabled: "배터리 부족 알림",
+    lowEnabledHint: "기기 배터리가 임계값 이하로 떨어지면 접힌 섬에 한 번 표시합니다. 충전하거나 배터리가 회복되면 다시 알립니다.",
+    lowThreshold: "알림 임계값",
+    lowThresholdHint: "이 퍼센트 이하일 때 알립니다.",
+    reset: "기본값",
     lowAlert: (device, percent) => `${percent}%의 ${device} — 충전 시간`,
   },
   offWorkCountdown: {
@@ -1690,6 +1695,11 @@ const ko: Translations = {
       textSizeTitle: "텍스트",
       sizeTitle: "크기",
       cornersTitle: "코너",
+    legacyUi: {
+      title: "설정 모양",
+      label: "이전 설정 인터페이스",
+      hint: "켜짐: 3.5 이하의 라인 아이콘. 꺼짐: 3.6.2의 컬러 아이콘.",
+    },
       collapsedScale: "축소된 크기",
       expandedScale: "확장된 크기",
       pageButtons: "페이지 버튼",

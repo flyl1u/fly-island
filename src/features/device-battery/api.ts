@@ -10,7 +10,7 @@ let batteryRequest: {
 } | null = null;
 
 // Rust: device_battery/mod.rs; underlying helper types: AudioReading and battery schema 2.
-export function readDeviceAudio(settings: DeviceBatterySettings, target: "speaker" | "headset" | null = null) {
+export function readDeviceAudio(settings: Pick<DeviceBatterySettings, "speakerId" | "headsetId">, target: "speaker" | "headset" | null = null) {
   const key = JSON.stringify([settings.speakerId, settings.headsetId, target]);
   const current = audioRequests.get(key);
   if (current) return current;
