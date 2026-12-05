@@ -259,6 +259,7 @@ fn open_document(app: &tauri::AppHandle, id: &str, region: ScreenRect) -> Result
                 (width, height, Some(pos))
             });
             let mut builder = tauri::WebviewWindowBuilder::new(&handle, &label, tauri::WebviewUrl::App("index.html?window=screenshot-document".into()))
+                .additional_browser_args(crate::webview_options::BROWSER_ARGS)
                 .title("Fly Island").inner_size(width, height).min_inner_size(180.0, 200.0).decorations(false)
                 .always_on_top(true).skip_taskbar(true);
             if position.is_none() { builder = builder.center(); }

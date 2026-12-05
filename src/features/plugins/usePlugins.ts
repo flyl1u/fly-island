@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
 import { getPlugins, onPluginsChanged, type PluginsSnapshot } from "./api";
 import { PLUGIN_RUNTIME_ENABLED } from "../releaseFlags.ts";
 
@@ -9,6 +10,7 @@ let reading: Promise<void> | undefined;
 let dirty = false;
 let generation = 0;
 let unlisten: (() => void) | undefined;
+let stopVisibilityRefresh: (() => void) | undefined;
 
 async function readPending() {
   while (dirty) {
@@ -37,6 +39,7 @@ function subscribe(listener: () => void) {
   if (!PLUGIN_RUNTIME_ENABLED) return () => {};
   listeners.add(listener);
   if (listeners.size === 1) {
+    stopVisibilityRefresh = refreshWhenVisible(refreshPlugins);
     const subscribed = ++generation;
     void onPluginsChanged(() => { void refreshPlugins(); }).then((stop) => {
       if (subscribed !== generation) { stop(); return; }
@@ -50,6 +53,8 @@ function subscribe(listener: () => void) {
       generation += 1;
       unlisten?.();
       unlisten = undefined;
+      stopVisibilityRefresh?.();
+      stopVisibilityRefresh = undefined;
     }
   };
 }

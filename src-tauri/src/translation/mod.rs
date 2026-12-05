@@ -89,6 +89,7 @@ fn toggle(app: &AppHandle) -> Result<(), String> {
             .clone();
         WebviewWindowBuilder::from_config(app, &config)
             .map_err(|error| error.to_string())?
+            .additional_browser_args(crate::webview_options::BROWSER_ARGS)
             .visible(false)
             .build()
             .map_err(|error| error.to_string())?
@@ -399,7 +400,7 @@ impl WindowMessages for TranslationHotkeyWindow {
             if let Some(app) = APP.get().filter(|_| ENABLED.load(Ordering::SeqCst)) {
                 if OPENS_IN_ISLAND.load(Ordering::SeqCst) {
                     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
-                        let _ = window.show();
+                        let _ = crate::island::reveal_window(&window);
                         crate::island::focus::focus_island_for_shortcut(&window);
                     }
                     let _ = app.emit(TRANSLATION_ISLAND_SHORTCUT_EVENT, ());

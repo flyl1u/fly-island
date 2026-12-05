@@ -10,6 +10,7 @@ const transpile = (path) => ts.transpileModule(
 ).outputText;
 const source = transpile("../../src/features/updater/updaterController.ts");
 const apiSource = transpile("../../src/features/updater/api.ts");
+const islandWindowSource = transpile("../../src/lib/island-window/api.ts");
 const scheduleSource = transpile("../../src/features/updater/autoUpdateSchedule.ts");
 const schedule = {};
 runInNewContext(scheduleSource, { exports: schedule });
@@ -51,6 +52,11 @@ async function controller({
         calls.push(command);
         const send = (event) => args.onEvent.onmessage(event);
         if (command === "updater_configured") return configured;
+        if (command === "wake_island_for_event") {
+          await settle();
+          calls.push("island_awake");
+          return;
+        }
         if (command === "is_autostart_launch") return autostart;
         if (command === "get_updater_proxy") return proxies.shift() ?? null;
         if (command === "updater_check") {
@@ -68,10 +74,16 @@ async function controller({
         return () => {};
       },
       emit: async (name, payload) => emitted.push({ name, payload }),
-      emitTo: async (target, name, payload) => emitted.push({ target, name, payload }),
+      emitTo: async (target, name, payload) => {
+        calls.push(`emit:${payload.action}`);
+        emitted.push({ target, name, payload });
+      },
     },
   };
   mocks["./updateChannel.ts"] = channel;
+  const islandWindow = {};
+  runInNewContext(islandWindowSource, { exports: islandWindow, require: (name) => mocks[name] });
+  mocks["../../lib/island-window/api.ts"] = islandWindow;
   const api = {};
   runInNewContext(apiSource, { exports: api, require: (name) => mocks[name] });
   mocks["./api"] = api;
@@ -193,7 +205,10 @@ test("no update leaves the island on latest; an unconfigured build never checks"
 test("the settings window forwards actions to the main window instead of checking", async () => {
   const updater = await controller({ windowKind: "settings" });
   await updater.checkForUpdate();
-  assert.ok(!updater.calls.includes("updater_check"));
+  assert.deepEqual(updater.calls, [
+    "wake_island_for_event", "island_awake", "emit:snapshot",
+    "wake_island_for_event", "island_awake", "emit:check",
+  ]);
   assert.deepEqual(
     JSON.stringify(updater.emitted.filter((event) => event.target === "main").map((event) => event.payload)),
     JSON.stringify([{ action: "snapshot" }, { action: "check" }]),
@@ -255,6 +270,7 @@ test("the settings window saves the switch and the main window applies it", asyn
   settings.setAutoUpdate(false);
   assert.deepEqual(settings.saved, [false]);
   assert.equal(settings.getUpdateState().autoUpdate, false);
+  await settle();
   assert.ok(settings.emitted.some((event) => event.target === "main" && event.payload.action === "auto" && event.payload.enabled === false));
 
   const main = await controller();

@@ -272,7 +272,7 @@ pub async fn read_clipboard_history_thumbnail(id: String) -> Result<String, Stri
 pub async fn show_clipboard_history_island(app: AppHandle) -> Result<(), String> {
     let window = app.get_webview_window(MAIN_WINDOW_LABEL)
         .ok_or_else(|| "Main island window was not found.".to_string())?;
-    window.show().map_err(|error| error.to_string())?;
+    crate::island::reveal_window(&window)?;
     crate::island::focus::focus_island_for_shortcut(&window);
     Ok(())
 }

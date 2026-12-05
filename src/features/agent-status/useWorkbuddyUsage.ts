@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
 import { getWorkbuddyUsage, onWorkbuddyUsageChanged, type WorkbuddyState } from "./api";
 
 const SIGNED_OUT: WorkbuddyState = { status: "signedOut" };
@@ -33,10 +34,12 @@ export function useWorkbuddyUsage(enabled: boolean, polling = enabled) {
     // The native cache limits successful billing requests to every five minutes. Checking the
     // local connection more often notices expiry and updates the two island windows together.
     const timer = polling ? window.setInterval(refresh, WORKBUDDY_POLL_MS) : undefined;
+    const stopVisibilityRefresh = refreshWhenVisible(refresh);
     return () => {
       disposed = true;
       unlisten?.();
       window.clearInterval(timer);
+      stopVisibilityRefresh();
     };
   }, [enabled, polling]);
 

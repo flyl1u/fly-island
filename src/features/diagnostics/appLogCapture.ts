@@ -1,4 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
+import { refreshWhenVisible } from "../../lib/refreshWhenVisible.ts";
 import { appendAppLog, getAppLogState, listenAppLogChanged, type AppLogEntry } from "./api.ts";
 
 // Each window's console errors and warnings, and errors nothing caught, go to the diagnostic log
@@ -49,5 +50,7 @@ export function installAppLogCapture() {
   window.addEventListener("error", (event) => record("error", [event.error ?? event.message]));
   window.addEventListener("unhandledrejection", (event) => record("error", ["Unhandled rejection:", event.reason]));
   void listenAppLogChanged((next) => { enabled = next; });
-  void getAppLogState().then((state) => { enabled = state.enabled; }).catch(() => {});
+  const refresh = () => { void getAppLogState().then((state) => { enabled = state.enabled; }).catch(() => {}); };
+  refresh();
+  refreshWhenVisible(refresh);
 }

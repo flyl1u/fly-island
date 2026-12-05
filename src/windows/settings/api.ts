@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import type { LocaleCode } from "../../i18n";
+import { wakeIslandForEvent } from "../../lib/island-window/api";
 import { loadDetachedSettings, requestSettingsFocus, type SettingsFocusSection } from "./storage";
 
 // Mirrors SETTINGS_OPEN_REQUESTED_EVENT in src-tauri/src/settings_window/mod.rs: the tray
@@ -40,7 +41,7 @@ export function openSettingsWindow(section?: SettingsFocusSection) {
     ? invoke<void>("open_settings_window")
     : isMainWindow
       ? Promise.resolve(void window.dispatchEvent(new Event(OPEN_SETTINGS_PAGE_EVENT)))
-      : emitTo("main", SETTINGS_OPEN_REQUESTED_EVENT);
+      : wakeIslandForEvent().then(() => emitTo("main", SETTINGS_OPEN_REQUESTED_EVENT));
   void opened.catch((error) => {
     console.error("Failed to open settings", error);
   });

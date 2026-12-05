@@ -312,12 +312,14 @@ pub async fn get_lyrics(app: AppHandle, query: LyricsQuery) -> Result<Option<Lyr
 pub async fn set_apple_music_token(app: AppHandle, token: String) -> Result<(), String> {
     applemusic::write_token(&token)?;
     use tauri::Emitter;
+    crate::island::wake_island_webview(&app);
     app.emit(APPLE_TOKEN_CHANGED, ()).map_err(|error| error.to_string())
 }
 #[tauri::command]
 pub async fn clear_apple_music_token(app: AppHandle) -> Result<(), String> {
     applemusic::clear_token()?;
     use tauri::Emitter;
+    crate::island::wake_island_webview(&app);
     app.emit(APPLE_TOKEN_CHANGED, ()).map_err(|error| error.to_string())
 }
 #[tauri::command]

@@ -56,6 +56,7 @@ pub(crate) fn open(app: &AppHandle) -> Result<(), String> {
     config.height = size.height.max(min.height);
     let window = WebviewWindowBuilder::from_config(app, &config)
         .map_err(|error| error.to_string())?
+        .additional_browser_args(crate::webview_options::BROWSER_ARGS)
         .visible(false)
         .build()
         .map_err(|error| error.to_string())?;

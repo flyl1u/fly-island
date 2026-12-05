@@ -1,5 +1,6 @@
 import { useTranslation } from "../../../i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { refreshWhenVisible } from "../../../lib/refreshWhenVisible";
 import { isTauri } from "@tauri-apps/api/core";
 import { nextQQPreview, type QQPreviewTiming } from "../qqNotificationTiming";
 import { clearQQNotifications, dismissQQContact, getQQNotificationState, launchQQ, listenQQNotificationsChanged, openQQNotificationSettings, requestQQNotificationAccess, setQQNotificationsEnabled, type QQNotificationSnapshot } from "./api";
@@ -87,7 +88,12 @@ export function useQQNotifications(canPreview: boolean, previewSeconds = 5) {
     }).finally(() => {
       if (!cancelled) setBusy(false);
     });
-    return () => { cancelled = true; unlisten?.(); };
+    const stopVisibilityRefresh = refreshWhenVisible(() => {
+      void getQQNotificationState().then((next) => {
+        if (!cancelled) acceptSnapshot(next);
+      }).catch((error: unknown) => { if (!cancelled) setActionError(String(error)); });
+    });
+    return () => { cancelled = true; unlisten?.(); stopVisibilityRefresh(); };
   }, [acceptSnapshot]);
 
   useEffect(() => {

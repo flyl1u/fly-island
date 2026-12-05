@@ -256,6 +256,7 @@ fn poll(wake: mpsc::SyncSender<()>, receiver: mpsc::Receiver<()>) {
         client.subscribe(wake.clone());
         toasts.sort_by_key(|toast| toast.created_at);
         let mut changed = false;
+        let mut sound_pending = false;
         {
             let Ok(mut s) = STATE.lock() else { continue };
             if !s.config.enabled {
@@ -291,6 +292,8 @@ fn poll(wake: mpsc::SyncSender<()>, receiver: mpsc::Receiver<()>) {
                 {
                     continue;
                 }
+                sound_pending |= !filtered
+                    && rule.capture_sound.as_deref().unwrap_or(&s.config.capture_sound) != "off";
                 new_items.push(Captured {
                     id,
                     app_id: t.app_id,
@@ -316,6 +319,10 @@ fn poll(wake: mpsc::SyncSender<()>, receiver: mpsc::Receiver<()>) {
             s.seen = seen;
         }
         if let Some(app) = APP.get().filter(|_| changed) {
+            // The main page plays the capture sound, including while the island is hidden.
+            if sound_pending {
+                crate::island::wake_island_webview(app);
+            }
             let _ = app.emit(EVENT, ());
         }
     }

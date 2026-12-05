@@ -30,6 +30,7 @@ mod office_im;
 mod screenshot;
 mod weather;
 mod wechat_reminders;
+mod webview_options;
 mod win32;
 
 use tauri::{Manager, WindowEvent};

@@ -73,6 +73,7 @@ fn document_export_and_ocr(app:&tauri::AppHandle,source:&image::RgbaImage){
     let (send,receive)=mpsc::channel();let handle=app.clone();
     app.run_on_main_thread(move||{
         let result=WebviewWindowBuilder::new(&handle,&label,WebviewUrl::App("index.html?window=screenshot-document".into()))
+            .additional_browser_args(crate::webview_options::BROWSER_ARGS)
             .title("Fly Island image export verification").inner_size(1100.0,760.0).center().visible(true).build().map_err(|e|e.to_string());
         let _=send.send(result);
     }).unwrap();let view=receive.recv_timeout(Duration::from_secs(8)).unwrap().unwrap();
@@ -138,6 +139,7 @@ fn real_webview_scrolls_both_ways_without_extra_input(){
                 let handle = app.clone();
                 app.run_on_main_thread(move || {
                     let overlay = WebviewWindowBuilder::new(&handle, "scroll-hole-probe", WebviewUrl::External("about:blank".parse().unwrap()))
+                        .additional_browser_args(crate::webview_options::BROWSER_ARGS)
                         .fullscreen(true).decorations(false).always_on_top(true).focused(true).build().unwrap();
                     crate::win32::screenshot_region::cut(overlay.hwnd().unwrap(), [region.0, region.1, region.2, region.3]).unwrap();
                     ready.send(overlay).unwrap();

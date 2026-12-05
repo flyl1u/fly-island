@@ -1,4 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
+import { refreshWhenVisible } from "../../lib/refreshWhenVisible.ts";
 import { getIslandTopAttachment, listenIslandTopAttachment } from "./api.ts";
 import "./IslandTopEdge.css";
 
@@ -26,10 +27,10 @@ export function setIslandTopEdgeCapsule(isCapsule: boolean) {
 export function trackIslandTopEdge() {
   if (!isTauri()) return;
 
+  const refresh = () => getIslandTopAttachment().then(applyTopEdge);
+  const report = (error: unknown) => console.error("Failed to track the island top edge", error);
+  refreshWhenVisible(() => { void refresh().catch(report); });
   void listenIslandTopAttachment(applyTopEdge)
-    .then(() => getIslandTopAttachment())
-    .then(applyTopEdge)
-    .catch((error) => {
-      console.error("Failed to track the island top edge", error);
-    });
+    .then(refresh)
+    .catch(report);
 }

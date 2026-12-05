@@ -1,5 +1,6 @@
 import { useTranslation } from "../../../i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { refreshWhenVisible } from "../../../lib/refreshWhenVisible";
 import { isTauri } from "@tauri-apps/api/core";
 import type { MessagePreview } from "../messagePreview";
 import {
@@ -81,7 +82,12 @@ export function useWeChatReminders(canPreview: boolean, { restore = true, previe
     }).finally(() => {
       if (!cancelled) setBusy(false);
     });
-    return () => { cancelled = true; unlisten?.(); };
+    const stopVisibilityRefresh = refreshWhenVisible(() => {
+      void getWeChatReminderState().then((next) => {
+        if (!cancelled) acceptSnapshot(next);
+      }).catch((error: unknown) => { if (!cancelled) setActionError(String(error)); });
+    });
+    return () => { cancelled = true; unlisten?.(); stopVisibilityRefresh(); };
   }, [acceptSnapshot, restore]);
 
   useEffect(() => {

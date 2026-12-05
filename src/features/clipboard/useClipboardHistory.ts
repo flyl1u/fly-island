@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
 import { deleteClipboardItems, copyClipboardItem, deleteClipboardItem, getClipboardHistory, listenClipboardHistoryChanged, listenClipboardHistoryShortcut, setClipboardItemNote, toggleClipboardFavorite, type ClipboardHistorySnapshot } from "./api";
 import { DEFAULT_CLIPBOARD_HISTORY } from "./settings";
 
@@ -89,6 +90,7 @@ export function useClipboardHistory(onShortcut?: () => void) {
 
   useEffect(() => {
     void refreshClipboardHistory();
+    const stopVisibilityRefresh = refreshWhenVisible(refreshClipboardHistory);
 
     let didCancel = false;
     let unlistenChanges: (() => void) | null = null;
@@ -128,6 +130,7 @@ export function useClipboardHistory(onShortcut?: () => void) {
       didCancel = true;
       unlistenChanges?.();
       unlistenShortcut?.();
+      stopVisibilityRefresh();
     };
   }, [hasShortcutHandler, refreshClipboardHistory]);
 

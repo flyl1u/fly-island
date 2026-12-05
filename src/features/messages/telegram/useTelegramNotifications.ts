@@ -1,5 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { refreshWhenVisible } from "../../../lib/refreshWhenVisible";
 import type { MessagePreview } from "../messagePreview";
 import {
   activateTelegramNotice, getTelegramNotifications, launchTelegram, listenTelegramNotifications, openTelegramAccessSettings,
@@ -41,6 +42,11 @@ export function useTelegramNotifications(canPreview = false, previewSeconds = 5,
     if (!isTauri()) return;
     let cancelled = false;
     let unlisten: (() => void) | undefined;
+    const refresh = async () => {
+      const next = await getTelegramNotifications();
+      if (!cancelled && next) accept(next);
+    };
+    const report = (error: unknown) => { if (!cancelled) setActionError(String(error)); };
     void (async () => {
       unlisten = await listenTelegramNotifications(({ payload }) => {
         if (cancelled || !accept(payload.snapshot)) return;
@@ -50,13 +56,10 @@ export function useTelegramNotifications(canPreview = false, previewSeconds = 5,
         }
       });
       if (cancelled) { unlisten(); return; }
-      const next = await getTelegramNotifications();
-      if (cancelled || !next) return;
-      accept(next);
-    })().catch((error: unknown) => {
-      if (!cancelled) setActionError(String(error));
-    });
-    return () => { cancelled = true; unlisten?.(); };
+      await refresh();
+    })().catch(report);
+    const stopVisibilityRefresh = refreshWhenVisible(() => { void refresh().catch(report); });
+    return () => { cancelled = true; unlisten?.(); stopVisibilityRefresh(); };
   }, [accept]);
 
   // Without the plugin both sides are off already, so nothing is called and nothing listens.

@@ -2,6 +2,7 @@ import { useTranslation } from "../../../i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { refreshWhenVisible } from "../../../lib/refreshWhenVisible";
 import { getMailState, invokeMailCommand, listenMailChanged, type MailEvent, type MailSnapshot, type MailCommand } from "./api";
 import { loadMailAccounts, saveMailAccounts } from "./storage";
 import { orderMailboxes, rememberMailbox, totalUnread, upsertMailbox } from "./mailAccounts";
@@ -73,7 +74,12 @@ export function useMailAccounts({ restore, onSnapshot, onEvent }: {
     })().catch((error: unknown) => {
       if (!cancelled) setActionError(String(error));
     }).finally(() => { if (!cancelled) setBusy(false); });
-    return () => { cancelled = true; unlisten?.(); };
+    const stopVisibilityRefresh = refreshWhenVisible(() => {
+      void getMailState().then((current) => {
+        if (!cancelled) for (const snapshot of current) acceptSnapshot(snapshot, false);
+      }).catch((error: unknown) => { if (!cancelled) setActionError(String(error)); });
+    });
+    return () => { cancelled = true; unlisten?.(); stopVisibilityRefresh(); };
   }, [acceptSnapshot, restore]);
 
   const run = useCallback(async (command: MailCommand, args: Record<string, unknown>) => {

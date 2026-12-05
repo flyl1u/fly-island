@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "../../i18n";
+import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
 import { ShortcutResetButton } from "../../components/controls/ShortcutResetButton";
 import { ShortcutRecordButton } from "../../components/controls/ShortcutRecordButton";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
@@ -25,12 +26,16 @@ export function ClipboardShortcutRows({ clipboardSettings, onClipboardSettingsCh
   useEffect(() => {
     let didCancel = false;
     let unlisten: (() => void) | null = null;
-    void getClipboardShortcutError()
-      .then((error) => { if (!didCancel) setRegisterError(error ?? ""); })
-      .catch(() => {});
+    const refresh = () => {
+      void getClipboardShortcutError()
+        .then((error) => { if (!didCancel) setRegisterError(error ?? ""); })
+        .catch(() => {});
+    };
+    refresh();
+    const stopVisibilityRefresh = refreshWhenVisible(refresh);
     void listenClipboardShortcutStatus((error) => setRegisterError(error ?? ""))
       .then((nextUnlisten) => { if (didCancel) nextUnlisten(); else unlisten = nextUnlisten; });
-    return () => { didCancel = true; unlisten?.(); };
+    return () => { didCancel = true; unlisten?.(); stopVisibilityRefresh(); };
   }, []);
 
   /** Saves new keys for the service to register; keys another row uses are refused. */

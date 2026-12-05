@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
 import { getForegroundFullscreen, listenForegroundFullscreen, setIslandGameQuiet } from "./api";
 import { gameModeEffects, type FullscreenState, type GameModeEffects, type GameModeSettings } from "./gameMode";
 import type { IslandMode } from "./types";
@@ -49,12 +50,17 @@ export function useGameMode(
         else unlisten = nextUnlisten;
       })
       .catch(logError);
-    void getForegroundFullscreen()
-      .then((value) => { if (!didCancel) setFullscreen(value); })
-      .catch(logError);
+    const refresh = () => {
+      void getForegroundFullscreen()
+        .then((value) => { if (!didCancel) setFullscreen(value); })
+        .catch(logError);
+    };
+    refresh();
+    const stopVisibilityRefresh = refreshWhenVisible(refresh);
     return () => {
       didCancel = true;
       unlisten?.();
+      stopVisibilityRefresh();
     };
   }, [watching]);
 

@@ -272,6 +272,7 @@ pub(crate) async fn screenshot_pin_image(
     app.run_on_main_thread(move || {
         if let Err(error) = runtime::require_enabled() { let _ = sender.send(Err(error)); return; }
         let builder = WebviewWindowBuilder::new(&app_for_build, &label_for_build, WebviewUrl::App(url.into()))
+            .additional_browser_args(crate::webview_options::BROWSER_ARGS)
             .title("Fly Island")
             .inner_size(width, height)
             .decorations(false)
