@@ -1,11 +1,11 @@
-use super::{check_space, destination, paths, publish, Control, Geometry, Snapshot};
+use super::{cache, check_space, publish, Control, Geometry, Snapshot};
 use super::options::{Codec, Options};
 use crate::win32::{
     com::WinRtApartment,
-    recording::{audio::{self as audio_capture, AudioStream, CHANNELS, SAMPLE_RATE}, encoder::{Encoder, MediaFoundation}, video::Desktop},
+    recording::{audio::{self as audio_capture, AudioStream, CHANNELS, SAMPLE_RATE}, encoder::{Encoder, Encoding, MediaFoundation, AUDIO_BITRATE}, video::Desktop},
 };
 use std::{
-    fs, io, path::Path, sync::mpsc,
+    path::Path, sync::mpsc,
     time::{Duration, Instant},
 };
 use tauri::AppHandle;
@@ -20,48 +20,52 @@ const AUDIO_LEAD: Duration = Duration::from_millis(60);
 pub(super) fn run(app: &AppHandle, id: u64, monitor: RECT, geometry: Geometry, options: Options, receive: mpsc::Receiver<Control>) -> Result<Snapshot, String> {
     let _apartment = WinRtApartment::multithreaded().map_err(|error| error.to_string())?;
     let _foundation = MediaFoundation::start().map_err(|error| format!("Media Foundation could not start: {error}"))?;
-    let folder = destination(options.folder.clone())?;
-    let (partial, final_path) = paths(&folder)?;
+    let draft = cache::Draft::new(app)?;
+    if !check_space(draft.folder())? { return Err("Recording needs at least 512 MB of free cache space.".into()); }
     let mut desktop = Desktop::start(monitor, geometry, options.cursor)
         .map_err(|error| format!("Screen capture could not start: {error}"))?;
     let mut audio = Sound::start(&options)?;
-    let mut file = PartialFile { path: &partial, keep: false };
-    let encoder = match Encoder::start(&partial, desktop.device(), geometry, options.fps, options.bitrate(geometry),
-        options.codec, audio.enabled()) {
-        Ok(encoder) => encoder,
-        Err(error) => {
-            let hint = if options.codec == Codec::H265 { " Try H.264." } else { " Try a lower frame rate or resolution." };
-            return Err(format!("The encoder could not start: {error}.{hint}"));
-        }
-    };
+    let settings = Encoding { codec: options.codec, fps: options.fps, bitrate: options.bitrate(geometry),
+        quality: options.quality, audio: audio.enabled() };
+    let encoder = Encoder::start(&draft.video(), desktop.device(), geometry, settings).map_err(|error| {
+        let hint = if options.codec == Codec::H265 { " Try H.264." } else { " Try a lower frame rate or resolution." };
+        format!("The encoder could not start: {error}.{hint}")
+    })?;
+    log_encoding(geometry, settings, &encoder);
 
     let mut stats = Snapshot { phase: "recording", ..Default::default() };
-    let run = sample(app, id, &folder, &mut desktop, encoder, &mut audio, &options, receive, &mut stats);
-    if stats.frames == 0 {
-        return match run {
-            Ok(()) => Err("The recording ended before receiving a video frame.".into()),
-            Err(error) => Err(error),
-        };
-    }
-    file.keep = true;
-    // Finalization failures leave the already written fragments available on disk.
-    run.map_err(|error| format!("{error} Partial recording: {}", partial.display()))?;
-    fs::rename(&partial, &final_path).map_err(|error| format!("Could not rename {}: {error}", partial.display()))?;
-    super::export::register(id, final_path.clone(), stats.elapsed_ms);
+    let result = sample(app, id, draft.folder(), &mut desktop, encoder, &mut audio, &options, receive, &mut stats);
+    log_result(&audio, &stats);
+    result?;
+    if stats.frames == 0 { return Err("The recording ended before receiving a video frame.".into()); }
     stats.phase = "done";
-    stats.path = Some(final_path.to_string_lossy().into_owned());
+    stats.draft = Some(super::export::register(id, draft, stats.elapsed_ms));
     Ok(stats)
 }
 
-struct PartialFile<'a> { path: &'a Path, keep: bool }
-impl Drop for PartialFile<'_> {
-    fn drop(&mut self) {
-        if !self.keep {
-            if let Err(error) = fs::remove_file(self.path) {
-                if error.kind() != io::ErrorKind::NotFound { eprintln!("Could not remove {}: {error}", self.path.display()); }
-            }
-        }
-    }
+fn log_encoding(g: Geometry, settings: Encoding, encoder: &Encoder) {
+    use crate::app_log::{event, Category};
+    event(Category::Screenshot, "recording_encoding", &[
+        ("capture", &format!("{}x{}", g.width, g.height)),
+        ("output", &format!("{}x{}", g.output_width, g.output_height)),
+        ("codec", &format!("{:?}", settings.codec)), ("profile", &encoder.profile.to_string()),
+        ("preset", &format!("{:?}", settings.quality)), ("fps", &settings.fps.to_string()),
+        ("rate_control", if encoder.quality_mode { "quality" } else { "bitrate" }),
+        ("target_video_bps", &settings.bitrate.to_string()),
+        ("audio_hz", &if settings.audio { SAMPLE_RATE } else { 0 }.to_string()),
+        ("audio_bps", &if settings.audio { AUDIO_BITRATE } else { 0 }.to_string()),
+    ]);
+}
+
+fn log_result(audio: &Sound, stats: &Snapshot) {
+    use crate::app_log::{event, Category};
+    event(Category::Screenshot, "recording_finished", &[
+        ("elapsed_ms", &stats.elapsed_ms.to_string()),
+        ("video_frames", &stats.frames.to_string()), ("dropped", &stats.dropped.to_string()),
+        ("audio_frames", &audio.written.to_string()),
+        ("system", &format!("{:?}", audio.system.as_ref().map(AudioStream::stats))),
+        ("microphone", &format!("{:?}", audio.microphone.as_ref().map(AudioStream::stats))),
+    ]);
 }
 
 #[derive(Default)]
@@ -93,10 +97,9 @@ fn sample(app: &AppHandle, id: u64, folder: &Path, desktop: &mut Desktop, encode
             match receive.recv_timeout(STEP) {
                 Ok(Control::Stop) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 Ok(Control::Pause) if !paused => {
-                    audio.poll()?;
-                    audio.flush(&encoder, clock.elapsed())?;
-                    audio.pause()?;
                     clock.pause();
+                    audio.flush_tail(&encoder, clock.elapsed())?;
+                    audio.pause()?;
                     paused = true;
                     stats.phase = "paused";
                     publish(app, id, stats.clone());
@@ -125,7 +128,7 @@ fn sample(app: &AppHandle, id: u64, folder: &Path, desktop: &mut Desktop, encode
             let tick = (elapsed.as_nanos() * u128::from(options.fps) / 1_000_000_000) as u64;
             if tick >= next_frame {
                 if let Some(frame) = desktop.frame(options.highlight).map_err(|error| format!("Screen capture stopped: {error}"))? {
-                    if stats.frames == 0 { audio.clear(); audio.anchor()?; clock.resume(); }
+                    if stats.frames == 0 { audio.anchor()?; clock.resume(); }
                     stats.dropped += tick.saturating_sub(next_frame);
                     let time = (tick as i64 * SECOND) / i64::from(options.fps);
                     let next = ((tick + 1) as i64 * SECOND) / i64::from(options.fps);
@@ -145,7 +148,8 @@ fn sample(app: &AppHandle, id: u64, folder: &Path, desktop: &mut Desktop, encode
                 report_at = Instant::now();
             }
         }
-        if stats.frames != 0 { audio.flush(&encoder, clock.elapsed())?; }
+        clock.pause();
+        if stats.frames != 0 && !paused { audio.flush_tail(&encoder, clock.elapsed())?; }
         Ok(())
     })();
     stats.elapsed_ms = clock.elapsed().as_millis() as u64;
@@ -183,13 +187,9 @@ impl Sound {
         Ok(())
     }
 
-    fn clear(&mut self) {
-        for stream in [&mut self.system, &mut self.microphone].into_iter().flatten() { stream.clear(); }
-    }
-
     fn anchor(&mut self) -> Result<(), String> {
         if self.enabled() {
-            self.host_time = audio_capture::clock().map_err(|error| error.to_string())?;
+            self.host_time = audio_capture::to_frame(audio_capture::clock().map_err(|error| error.to_string())?);
             self.first_frame = self.written;
         }
         Ok(())
@@ -209,17 +209,36 @@ impl Sound {
         Ok(())
     }
 
+    fn flush_tail(&mut self, encoder: &Encoder, elapsed: Duration) -> Result<(), String> {
+        if self.enabled() {
+            // The endpoint reports packets after their last sample. Let it deliver the tail
+            // before writing silence into the last few milliseconds.
+            std::thread::sleep(Duration::from_millis(25));
+            self.poll()?;
+            self.flush(encoder, elapsed)?;
+        }
+        Ok(())
+    }
+
     fn flush(&mut self, encoder: &Encoder, elapsed: Duration) -> Result<(), String> {
         if !self.enabled() { return Ok(()); }
         let target = (elapsed.as_nanos() * u128::from(SAMPLE_RATE) / 1_000_000_000) as u64;
         let mut pcm = [0i16; 960 * CHANNELS as usize];
+        let mut microphone = [0i16; 960 * CHANNELS as usize];
         while self.written < target {
             let frames = (target - self.written).min(960);
             let used = frames as usize * CHANNELS as usize;
             pcm[..used].fill(0);
-            let host_time = self.host_time + ((self.written - self.first_frame) as i64 * SECOND) / i64::from(SAMPLE_RATE);
-            for stream in [&mut self.system, &mut self.microphone].into_iter().flatten() {
-                stream.mix(host_time, &mut pcm[..used]);
+            let host_time = self.host_time + (self.written - self.first_frame) as i64;
+            if let Some(stream) = &mut self.system { stream.mix(host_time, &mut pcm[..used]); }
+            if let Some(stream) = &mut self.microphone {
+                if self.system.is_some() {
+                    microphone[..used].fill(0);
+                    stream.mix(host_time, &mut microphone[..used]);
+                    for (output, mic) in pcm[..used].iter_mut().zip(&microphone[..used]) {
+                        *output = ((i32::from(*output) + i32::from(*mic)) / 2) as i16;
+                    }
+                } else { stream.mix(host_time, &mut pcm[..used]); }
             }
             let begin = (self.written as i64 * SECOND) / i64::from(SAMPLE_RATE);
             let end = ((self.written + frames) as i64 * SECOND) / i64::from(SAMPLE_RATE);

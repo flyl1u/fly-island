@@ -6,13 +6,13 @@ export type RecordingAudio = "silent" | "system" | "microphone" | "both";
 export type RecordingOptions = {
   rect: number[]; fps: 15 | 30 | 60; codec: RecordingCodec; audio: RecordingAudio;
   microphoneId: string | null; cursor: boolean; highlight: boolean;
-  maxHeight: number | null; maxMinutes: number | null; folder: string | null;
-  quality: "small" | "standard" | "high";
+  maxMinutes: number | null;
+  quality: "original" | "high" | "standard";
 };
 export type RecordingStatus = {
   id: number; phase: "recording" | "paused" | "saving" | "done" | "error";
   elapsedMs: number; systemPeak: number; microphonePeak: number;
-  frames: number; dropped: number; path?: string; reason?: string;
+  frames: number; dropped: number; draft?: boolean; reason?: string;
 };
 export type RecordingDevices = { hevc: boolean; microphones: { id: string; name: string }[]; folder: string };
 
@@ -30,6 +30,6 @@ export const controlRecording = (id: number, action: "pause" | "resume" | "stop"
 export const onRecordingStatus = (handler: (status: RecordingStatus) => void) =>
   listen<RecordingStatus>("screenshot-recording-status", ({ payload }) => handler(payload));
 export const openRecordingPreview = (id: number) =>
-  invoke<string>("screenshot_recording_preview", { id });
-export const exportRecording = (id: number, fromMs: number, toMs: number, gif: { width: number; fps: number } | null) =>
-  invoke<string>("screenshot_recording_export", { id, fromMs, toMs, gif });
+  invoke<{ path: string; suggestedName: string }>("screenshot_recording_preview", { id });
+export const exportRecording = (id: number, fromMs: number, toMs: number, gif: { width: number; fps: number } | null, target: string) =>
+  invoke<string>("screenshot_recording_export", { id, fromMs, toMs, gif, target });

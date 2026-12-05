@@ -124,7 +124,7 @@ export function ScreenshotWindow() {
     actions: preferences.actions, scrolling: scroll.capturing || recordingLive, recordingPrepared: recording.armed,
     escapeScroll: () => {
       if (recordingLive) {
-        if (recording.status?.phase === "done" || recording.status?.phase === "error") close();
+        if (recording.status?.phase === "error") close();
         return true;
       }
       if (recording.armed && rect) { recording.back(); return true; }

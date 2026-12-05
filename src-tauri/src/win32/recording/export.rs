@@ -7,7 +7,7 @@ use windows::{
     Media::{
         Editing::{MediaClip, MediaComposition, MediaTrimmingPreference},
         MediaProperties::{MediaEncodingProfile, VideoEncodingQuality},
-        Transcoding::TranscodeFailureReason,
+        Transcoding::{MediaTranscoder, TranscodeFailureReason},
     },
     Storage::StorageFile,
     Win32::Media::MediaFoundation::*,
@@ -32,25 +32,53 @@ fn trim_windows(input: &Path, out: &Path, start: u64, end: u64) -> windows::core
     let start = (start * 10_000) as i64;
     let end = ((end * 10_000) as i64).min(duration);
     if start >= end { return Err(windows::Win32::Foundation::E_INVALIDARG.into()); }
-    clip.SetTrimTimeFromStart(TimeSpan { Duration: start })?;
-    clip.SetTrimTimeFromEnd(TimeSpan { Duration: duration - end })?;
+    let target = storage(out)?;
     let original = clip.GetVideoEncodingProperties()?;
     let profile = MediaEncodingProfile::CreateMp4(VideoEncodingQuality::HD1080p)?;
     let video = profile.Video()?;
     video.SetWidth(original.Width()?)?;
     video.SetHeight(original.Height()?)?;
-    let rate = original.FrameRate()?;
-    if rate.Numerator()? != 0 && rate.Denominator()? != 0 {
-        video.FrameRate()?.SetNumerator(rate.Numerator()?)?;
-        video.FrameRate()?.SetDenominator(rate.Denominator()?)?;
+    let frame_rate = original.FrameRate()?;
+    if frame_rate.Numerator()? != 0 && frame_rate.Denominator()? != 0 {
+        video.FrameRate()?.SetNumerator(frame_rate.Numerator()?)?;
+        video.FrameRate()?.SetDenominator(frame_rate.Denominator()?)?;
     }
     if original.Bitrate()? > 0 { video.SetBitrate(original.Bitrate()?)?; }
+    let h264 = video.Subtype()?;
+    video.SetSubtype(&original.Subtype()?)?;
+    let audio = profile.Audio()?;
+    audio.SetSampleRate(super::audio::SAMPLE_RATE)?;
+    audio.SetChannelCount(super::audio::CHANNELS)?;
+    audio.SetBitrate(super::encoder::AUDIO_BITRATE)?;
+    if preferred_trim(&file, &target, &profile, start, end).is_ok() {
+        let length = MediaClip::CreateFromFileAsync(&target).and_then(|task| task.get())
+            .and_then(|clip| clip.OriginalDuration());
+        if length.is_ok_and(|time| (time.Duration - (end - start)).abs() <= 500_000) { return Ok(()); }
+    }
+    clip.SetTrimTimeFromStart(TimeSpan { Duration: start })?;
+    clip.SetTrimTimeFromEnd(TimeSpan { Duration: duration - end })?;
     let composition = MediaComposition::new()?;
     composition.Clips()?.Append(&clip)?;
-    let result = composition.RenderToFileWithProfileAsync(&storage(out)?, MediaTrimmingPreference::Precise, &profile)?.get()?;
+    let render = || composition.RenderToFileWithProfileAsync(&target, MediaTrimmingPreference::Precise, &profile)?.get();
+    let result = render();
+    let result = if original.Subtype()? != h264 && !matches!(result, Ok(TranscodeFailureReason::None)) {
+        video.SetSubtype(&h264)?;
+        render()
+    } else { result }?;
     if result == TranscodeFailureReason::None { Ok(()) } else {
         Err(windows::core::Error::new(windows::Win32::Foundation::E_FAIL, format!("Windows transcoder status {}", result.0)))
     }
+}
+
+fn preferred_trim(file: &StorageFile, target: &StorageFile, profile: &MediaEncodingProfile, start: i64, end: i64) -> windows::core::Result<()> {
+    let transcoder = MediaTranscoder::new()?;
+    transcoder.SetAlwaysReencode(false)?;
+    transcoder.SetHardwareAccelerationEnabled(true)?;
+    transcoder.SetTrimStartTime(TimeSpan { Duration: start })?;
+    transcoder.SetTrimStopTime(TimeSpan { Duration: end })?;
+    let prepared = transcoder.PrepareFileTranscodeAsync(file, target, profile)?.get()?;
+    if !prepared.CanTranscode()? { return Err(windows::Win32::Foundation::E_FAIL.into()); }
+    prepared.TranscodeAsync()?.get()
 }
 
 fn mf<T>(result: windows::core::Result<T>) -> Result<T, String> {

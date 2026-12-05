@@ -190,6 +190,7 @@ fn abort(app: &AppHandle, id: u64) {
 
 fn hide_overlay(app: &AppHandle, overlay: Option<&WebviewWindow>, id: u64) -> Result<(), String> {
     super::recording::panel::forget(id);
+    super::recording::export::discard(app, id);
     super::frame::clear();
     if let Ok(mut pending) = PENDING.lock() { *pending = None; }
     super::hotkey::set_escape(false);
@@ -241,18 +242,20 @@ pub(crate) async fn screenshot_frame(id: u64) -> Result<tauri::ipc::Response, St
         .map(tauri::ipc::Response::new)
 }
 
-pub(crate) fn destroyed() {
+pub(crate) fn destroyed(app: &AppHandle) {
     super::recording::stop_active();
     READY.store(false, Ordering::Release);
     if let Ok(mut pending) = PENDING.lock() { *pending = None; }
     super::frame::clear();
     super::hotkey::set_escape(false);
-    if let Some(id) = SESSION.active_id() {
+    let id = SESSION.active_id();
+    SESSION.invalidate();
+    if let Some(id) = id {
+        super::recording::export::discard(app, id);
         super::recording::panel::forget(id);
         super::scroll_capture::cancel(id);
         super::hotkey::release_activation(id);
     }
-    SESSION.invalidate();
 }
 
 pub(crate) async fn shutdown(app: &AppHandle) -> Result<(), String> {
@@ -262,7 +265,7 @@ pub(crate) async fn shutdown(app: &AppHandle) -> Result<(), String> {
         if let Some(id) = SESSION.active_id() {
             let _ = hide_overlay(&handle, handle.get_webview_window(WINDOW_LABEL).as_ref(), id);
         }
-        destroyed();
+        destroyed(&handle);
         restore_main(&handle);
         let mut errors = Vec::new();
         for (label, window) in handle.webview_windows() {

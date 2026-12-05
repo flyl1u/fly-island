@@ -1,12 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Circle, Grip, Pause, Play, Square, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useLocale } from "../../i18n";
 import { recordingText } from "../../i18n/sections/settings/recording";
 import { recordingDevices, type RecordingDevices, type RecordingOptions } from "../../features/screenshot/recording/api";
-import { updateScreenshotSettings, useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
+import { useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
 import type { ScreenRect } from "../../features/screenshot/api";
 import type { ScreenRecording } from "./useScreenRecording";
 import { useToolbarDrag } from "./useToolbarDrag";
@@ -15,7 +14,7 @@ import { RecordingEditor } from "./RecordingEditor";
 import "./RecordingPanel.css";
 
 const SOUND = ["silent", "system", "microphone", "both"] as const;
-const QUALITY = ["small", "standard", "high"] as const;
+const QUALITY = ["original", "high", "standard"] as const;
 
 function timer(ms: number) {
   const total = Math.floor(ms / 1000);
@@ -32,17 +31,17 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
   const [issue, setIssue] = useState("");
   const [delay, setDelay] = useState(0);
   const [countdown, setCountdown] = useState<number | null>(null);
-  const [editing, setEditing] = useState(false);
   const [resultPath, setResultPath] = useState<string>();
   const [opts, setOpts] = useState<Omit<RecordingOptions, "rect">>({
     fps: 30, codec: "h264", audio: "silent", microphoneId: null, cursor: true, highlight: false,
-    maxHeight: null, maxMinutes: null, folder: recordingFolder, quality: "standard",
+    maxMinutes: null, quality: "high",
   });
   const panelRef = useRef<HTMLElement>(null);
   const draft = useRef<{ panel: HTMLElement; options: RecordingOptions } | null>(null);
   const drag = useToolbarDrag();
   const { starting, compact, status, resize, start, control } = recording;
   const [viewport] = useState(() => ({ width: innerWidth, height: innerHeight }));
+  const [captureWidth, captureHeight] = [pixels[2] & ~1, pixels[3] & ~1];
   const live = starting || status?.phase === "recording" || status?.phase === "paused" || status?.phase === "saving";
   const clipped = live || status != null;
   const [size, setSize] = useState({ width: 330, height: 412 });
@@ -92,13 +91,13 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
 
   const patch = <K extends keyof typeof opts>(key: K, value: (typeof opts)[K]) =>
     setOpts((prev) => ({ ...prev, [key]: value }));
-  const folder = (value: string | null) => { patch("folder", value); updateScreenshotSettings({ recordingFolder: value }); };
-  const output = resultPath ?? status?.path;
+  const hasDraft = Boolean(status?.draft && !resultPath);
+  const output = resultPath;
   const mic = opts.audio === "microphone" || opts.audio === "both";
   const system = opts.audio === "system" || opts.audio === "both";
   const reveal = (path: string) => void revealItemInDir(path).catch((error) => setIssue(String(error)));
   return <section
-    ref={panelRef} className="recording-panel" data-editor={editing || undefined} data-compact={compact || undefined} aria-label={t.name}
+    ref={panelRef} className="recording-panel" data-editor={hasDraft || undefined} data-compact={compact || undefined} aria-label={t.name}
     style={{ left: compact ? 0 : x, top: compact ? 0 : y,
       "--recording-available-width": `${viewport.width - 16}px`,
       "--recording-available-height": `${viewport.height - 8}px`,
@@ -117,8 +116,8 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
       onPointerUp={drag.up} onPointerCancel={drag.up} onLostPointerCapture={drag.up}>
       <Grip size={16} />
       <strong>{t.name}</strong>
-      <span className="recording-panel__dimensions">{pixels[2]} × {pixels[3]}</span>
-      {!live && <button aria-label={t.close} title={t.close} onClick={() => { if (clipped) close(); else recording.back(); }}><X size={16} /></button>}
+      <span className="recording-panel__dimensions">{captureWidth} × {captureHeight}</span>
+      {!live && !hasDraft && <button aria-label={t.close} title={t.close} onClick={() => { if (clipped) close(); else recording.back(); }}><X size={16} /></button>}
     </header>
 
     {!clipped && <div className="recording-panel__body">
@@ -138,9 +137,6 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
         <label>{t.fps}<select disabled={countdown !== null} value={opts.fps} onChange={(e) => patch("fps", Number(e.target.value) as typeof opts.fps)}>
           {[15, 30, 60].map((fps) => <option key={fps}>{fps}</option>)}
         </select></label>
-        <label>{t.resolution}<select disabled={countdown !== null} value={opts.maxHeight ?? ""} onChange={(e) => patch("maxHeight", Number(e.target.value) || null)}>
-          <option value="">{t.original}</option>{[720, 1080, 1440, 2160].filter((height) => height < pixels[3]).map((height) => <option key={height} value={height}>{height}p</option>)}
-        </select></label>
         <label>{t.quality}<select disabled={countdown !== null} value={opts.quality} onChange={(e) => patch("quality", e.target.value as typeof opts.quality)}>
           {QUALITY.map((value, i) => <option key={value} value={value}>{t.qualities[i]}</option>)}
         </select></label>
@@ -155,12 +151,7 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
         <label className="recording-panel__check"><input type="checkbox" checked={opts.highlight} disabled={countdown !== null}
           onChange={(e) => patch("highlight", e.target.checked)} />{t.highlight}</label>
       </div>
-      <div className="recording-panel__folder"><span title={opts.folder ?? devices?.folder}>{opts.folder ?? devices?.folder ?? t.useDefault}</span>
-        <button disabled={countdown !== null} onClick={() => void open({ directory: true, title: t.folder,
-          defaultPath: opts.folder ?? devices?.folder }).then((path) => { if (typeof path === "string") folder(path); })
-          .catch((error) => setIssue(String(error)))}>{t.chooseFolder}</button>
-        {opts.folder && <button disabled={countdown !== null} onClick={() => folder(null)} aria-label={t.useDefault} title={t.useDefault}><X size={14} /></button>}
-      </div>
+      {captureWidth !== pixels[2] || captureHeight !== pixels[3] ? <span className="recording-panel__hint">{t.evenPixels}</span> : null}
       <div className="recording-panel__actions">
         <button onClick={() => { if (countdown !== null) { draft.current = null; setCountdown(null); } else recording.back(); }}>{countdown !== null ? t.close : t.back}</button>
         <button className="recording-panel__primary" disabled={countdown !== null || draggingSelection || pixels[2] < 16 || pixels[3] < 16}
@@ -189,13 +180,16 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
       </div>
     </div>}
 
+    {hasDraft && recording.id !== undefined && <div className="recording-panel__body">
+      <span>{status?.reason === "disk" ? t.lowDisk : status?.reason === "time" ? t.timeLimit : t.draftReady}</span>
+      <RecordingEditor id={recording.id} t={t} elapsedMs={status?.elapsedMs} defaultFolder={recordingFolder || devices?.folder}
+        onSave={setResultPath} discard={close} />
+    </div>}
     {output && <div className="recording-panel__body">
-      <span>{status?.reason === "disk" ? t.lowDisk : status?.reason === "time" ? t.timeLimit : t.saved}</span>
-      {editing && recording.id !== undefined ? <RecordingEditor id={recording.id} t={t} elapsedMs={status?.elapsedMs}
-        onExport={(path) => { setResultPath(path); reveal(path); }} /> : null}
+      <span>{t.saved}</span>
       <div className="recording-panel__actions">
         <button onClick={() => reveal(output)}>{t.reveal}</button>
-        {!editing && <button className="recording-panel__primary" onClick={() => setEditing(true)}><Play size={15} />{t.edit}</button>}
+        <button className="recording-panel__primary" onClick={() => close()}>{t.close}</button>
       </div>
     </div>}
     {status?.phase === "error" && <div className="recording-panel__body"><button onClick={() => void recording.retry()}>{t.settings}</button></div>}
