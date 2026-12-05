@@ -24,6 +24,7 @@
 
 use fly_island_plugin_sdk::{json, run, session, Value};
 use std::{
+    collections::HashMap,
     ffi::c_void,
     mem::size_of,
     os::windows::ffi::OsStrExt,
@@ -148,7 +149,7 @@ unsafe fn window_title(hwnd: HWND) -> String {
 
 /// `PROCESS_QUERY_LIMITED_INFORMATION` 就是给"跨权限级别看一眼"用的：普通权限的插件读
 /// 管理员权限运行的豆包也能拿到路径，不需要提权。受保护进程、进程正在退出这类情况下会失败，
-/// 这时交给 [`process_image_name`] 兜底，不要据此认为窗口没了。
+/// 这时交给 [`process_images`] 的映像名兜底，不要据此认为窗口没了。
 unsafe fn process_exe(pid: u32) -> Option<String> {
     let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
     let mut buffer = [0u16; 1024];
@@ -168,27 +169,27 @@ unsafe fn process_exe(pid: u32) -> Option<String> {
     name.eq_ignore_ascii_case(PROCESS).then_some(full)
 }
 
-/// 进程映像名，用 Toolhelp 快照按 pid 查。快照不打开目标进程，所以管理员权限、受保护的
-/// 豆包也读得到名字，用来回答"这个窗口背后的进程还是豆包吗"。
-fn process_image_name(pid: u32) -> Option<String> {
-    if pid == 0 {
-        return None;
-    }
-    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }.ok()?;
+/// 所有进程的映像名（pid → 名字），一次扫描只拍一张快照。快照不打开目标进程，所以管理员
+/// 权限、受保护的豆包也查得到名字。放在枚举窗口之前拍，避免在 `EnumWindows` 回调里做系统枚举。
+fn process_images() -> HashMap<u32, String> {
+    let mut images = HashMap::new();
+    let snapshot = match unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) } {
+        Ok(snapshot) => snapshot,
+        Err(_) => return images,
+    };
     let mut entry =
         PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
     let mut more = unsafe { Process32FirstW(snapshot, &mut entry) }.is_ok();
-    let mut found = None;
     while more {
-        if entry.th32ProcessID == pid {
-            let raw = String::from_utf16_lossy(&entry.szExeFile);
-            found = Some(raw.trim_end_matches('\0').to_string());
-            break;
+        let name = String::from_utf16_lossy(&entry.szExeFile);
+        let name = name.trim_end_matches('\0');
+        if !name.is_empty() {
+            images.insert(entry.th32ProcessID, name.to_string());
         }
         more = unsafe { Process32NextW(snapshot, &mut entry) }.is_ok();
     }
     let _ = unsafe { CloseHandle(snapshot) };
-    found.filter(|name| !name.is_empty())
+    images
 }
 
 /// 判定窗口背后是不是豆包：完整路径优先，其次进程映像名。两条都拿不到就放弃这个窗口 ——
@@ -207,8 +208,8 @@ fn owner_verdict(path: Option<String>, image: Option<String>) -> Option<String> 
 
 /// 这个窗口背后是不是豆包。返回 `Some(路径)` / `Some("")`（是豆包、路径未知），
 /// 确认不了或者确认是别的程序都返回 `None`。
-fn doubao_owner(pid: u32) -> Option<String> {
-    owner_verdict(unsafe { process_exe(pid) }, process_image_name(pid))
+fn doubao_owner(pid: u32, images: &HashMap<u32, String>) -> Option<String> {
+    owner_verdict(unsafe { process_exe(pid) }, images.get(&pid).cloned())
 }
 
 struct Seen {
@@ -219,6 +220,7 @@ struct Seen {
 
 struct Search {
     found: Vec<Seen>,
+    images: HashMap<u32, String>,
 }
 
 /// 所有打开了会话的豆包顶层窗口，附带标题里那个会话名和进程路径。
@@ -233,16 +235,25 @@ fn scan() -> Vec<Seen> {
         if let Some(conversation) = conversation_title(&title) {
             let mut pid = 0u32;
             unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-            if let Some(exe) = doubao_owner(pid) {
+            if let Some(exe) = doubao_owner(pid, &search.images) {
                 search.found.push(Seen { hwnd: hwnd.0 as isize, title: conversation, exe });
             }
         }
         true.into()
     }
-    let mut search = Search { found: Vec::new() };
+    let mut search = Search { found: Vec::new(), images: process_images() };
     // SAFETY: visit 只在本调用期间被枚举器调用，Search 活到 EnumWindows 返回。
     let _ = unsafe { EnumWindows(Some(visit), LPARAM((&mut search as *mut Search) as isize)) };
     search.found
+}
+
+/// 选哪个窗口代表豆包。正常只有一个；真有多个时优先前台那个，其次句柄最小的那个，
+/// 这样同一组窗口每次算出来的结果完全一样，卡片不会在两行之间来回跳。
+fn best_window(windows: &[Seen], foreground: isize) -> Option<&Seen> {
+    windows
+        .iter()
+        .find(|window| window.hwnd == foreground)
+        .or_else(|| windows.iter().min_by_key(|window| window.hwnd))
 }
 
 /// 设置里的 `enabled` 是插件自己的总开关（宿主对本地插件不给开关）；缺省按开启处理。
@@ -278,13 +289,7 @@ fn should_keep(alive: bool, age_ms: i64, keep_ms: i64) -> bool {
 ///
 /// 跟踪表就是"卡片数据"本身（一张卡一条），关掉插件开关时只停发布、不动它，重新打开还能接上。
 fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i64) {
-    // 正常只有一个窗口。真有第二个时选择是确定性的：优先前台那个，其次句柄最小的那个，
-    // 这样同样的一组窗口每次算出来的结果完全一样，卡片不会在两行之间来回跳。
-    let Some(window) = windows
-        .iter()
-        .find(|window| window.hwnd == foreground)
-        .or_else(|| windows.iter().min_by_key(|window| window.hwnd))
-    else {
+    let Some(window) = best_window(windows, foreground) else {
         // 一个豆包窗口都没有了（进程真的退出）：别让卡片继续指着已经销毁的句柄，转成"已结束"。
         // 注意能走到这里只代表"窗口不存在"，最小化 / 收进托盘不算。
         for entry in tracked.iter_mut() {
@@ -298,7 +303,11 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
         Some(entry) => {
             entry.hwnd = Some(window.hwnd);
             entry.title = window.title.clone();
-            entry.exe = window.exe.clone();
+            // 这次读不到路径（受保护进程之类）时别把上次记下的路径冲掉，否则窗口关掉后就
+            // 没法自动拉起了。
+            if !window.exe.is_empty() {
+                entry.exe = window.exe.clone();
+            }
             entry.last_seen = now;
             if window.hwnd == foreground {
                 entry.last_active = now;
@@ -611,11 +620,11 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
     };
 
     // 记下来的句柄可能已经过期（豆包中途重启过）：以这次扫描为准，凭句柄找到就按句柄，
-    // 找不到就取句柄最小的那个豆包窗口（确定性选择，不靠标题相似度）。身份是应用级的，
+    // 找不到就按同样的规则重选一个豆包窗口（前台优先、其次句柄最小）。身份是应用级的，
     // 所以这里不存在认错对话的问题。
     let windows = scan();
     let matched = recorded.filter(|hwnd| windows.iter().any(|window| window.hwnd == *hwnd));
-    let fallback = windows.iter().min_by_key(|window| window.hwnd).map(|window| window.hwnd);
+    let fallback = best_window(&windows, 0).map(|window| window.hwnd);
     if let Some(hwnd) = matched.or(fallback) {
         let focused = unsafe { focus_window(HWND(hwnd as *mut _)) };
         // 不打日志里的会话标题：标题就是用户在豆包里聊的东西，不该落到磁盘上。
@@ -634,7 +643,7 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
         return Err("读不到豆包的可执行文件路径，无法自动启动".into());
     }
     if !trusted_launcher(&exe) {
-        return Err("记下的豆包路径校验不通过（文件不在，或签名不是字节跳动的），请手动打开豆包".into());
+        return Err("记下的豆包路径校验没通过（文件不在，或签名不是豆包的），请手动打开豆包".into());
     }
     std::process::Command::new(&exe)
         .spawn()
@@ -642,8 +651,7 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
     let deadline = std::time::Instant::now() + LAUNCH_WAIT;
     while std::time::Instant::now() < deadline {
         std::thread::sleep(LAUNCH_POLL);
-        let found = scan().iter().min_by_key(|window| window.hwnd).map(|window| window.hwnd);
-        if let Some(hwnd) = found {
+        if let Some(hwnd) = best_window(&scan(), 0).map(|window| window.hwnd) {
             let _ = unsafe { focus_window(HWND(hwnd as *mut _)) };
             eprintln!("doubao-sessions: launched and focused");
             return Ok(json!(true));
@@ -720,6 +728,17 @@ mod tests {
         sync(&mut tracked, &[seen(11, "插件开发", "")], 11, 1_000);
         assert_eq!(tracked.len(), 1);
         assert_eq!(tracked[0].exe, "");
+        assert_eq!(tracked[0].hwnd, Some(11));
+    }
+
+    #[test]
+    fn a_known_launch_path_survives_a_scan_that_cannot_read_it() {
+        // 先正常读到路径，之后某次扫描只认出了映像名（路径读不到）：不能把记下的路径清空，
+        // 否则窗口关掉后就再也拉不起来。
+        let mut tracked = Vec::new();
+        sync(&mut tracked, &[seen(11, "插件开发", "C:\\D\\Doubao.exe")], 11, 1_000);
+        sync(&mut tracked, &[seen(11, "插件开发", "")], 11, 2_000);
+        assert_eq!(tracked[0].exe, "C:\\D\\Doubao.exe");
         assert_eq!(tracked[0].hwnd, Some(11));
     }
 
