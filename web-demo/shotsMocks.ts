@@ -65,6 +65,7 @@ export function installShotMocks(language: "zh" | "en", approval: boolean, calm:
   const demo = internals.invoke.bind(internals);
   const now = Date.now();
   const sessions = shotsSessions(language, now, calm);
+  let glassActive = false;
   const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
     get_media_state: () => ({
       ...DEFAULT_MEDIA_STATE, available: true, audioActive: true, playbackStatus: "playing",
@@ -73,6 +74,7 @@ export function installShotMocks(language: "zh" | "en", approval: boolean, calm:
       album: language === "zh" ? "叶惠美" : "Ye Hui Mei",
       thumbnail: qingtianCover,
       positionMs: 93_000, durationMs: 269_000, canNext: true, canPrevious: true, canSeek: true,
+      canRepeat: true, repeatMode: "list", canShuffle: true, volume: 0.7, activeSessionId: "netease",
       sourceApp: "NetEase Cloud Music", updatedAt: Date.now(),
     }),
     get_lyrics: () => ({ source: "lrclib", lrc: QINGTIAN_LRC }),
@@ -92,6 +94,16 @@ export function installShotMocks(language: "zh" | "en", approval: boolean, calm:
     get_plugins: () => ({ registry: { installed: {}, developerMode: false, indexUrl: "" }, live: {} }),
     get_plugins_index: () => [],
     get_plugin_installs: () => [],
+    start_glass_capture: () => {
+      glassActive = true;
+      queueMicrotask(() => { if (glassActive) document.documentElement.dataset.glassBackdrop = "live"; });
+      return true;
+    },
+    stop_glass_capture: () => {
+      glassActive = false;
+      return null;
+    },
+    set_glass_capture_region: () => null,
     agent_approval_pending: () => (approval ? [{
       id: 1, kind: "permission", agent: "claudeCode", sessionId: "s0", cwd: "D:\\Projects\\fly-island-website", toolName: "Bash",
       toolInput: { command: "pnpm build && pnpm preview --port 4173", description: language === "en" ? "Build the site and preview it locally" : "构建官网并在本地预览" },
