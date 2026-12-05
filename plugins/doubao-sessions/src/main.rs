@@ -18,18 +18,39 @@
 //!   也不能把别的应用（标题同样以 ` - 豆包` 结尾的浏览器标签页之类）的标题当会话发布。
 //! - 把窗口带到前台不涉及跨进程发消息，不需要额外权限，但仍受系统的前台锁定规则约束：用户正在
 //!   别的窗口里输入时，这次聚焦可能被系统拒绝，卡片只是不会跳过去。
+//! - 重新拉起豆包前不只查"文件在不在、是不是叫 Doubao.exe"：那挡不住有人把同名程序放到这个路径。
+//!   插件会验一次 Authenticode 签名（`WinVerifyTrust`，不联网、不查吊销），再看签名主体是不是
+//!   已知的豆包发布方，两条都过才启动，否则报错让人手动打开。
 
 use fly_island_plugin_sdk::{json, run, session, Value};
 use std::{
+    ffi::c_void,
     mem::size_of,
+    os::windows::ffi::OsStrExt,
     path::Path,
     sync::{Mutex, PoisonError},
     time::Duration,
 };
 use windows::{
-    core::{BOOL, PWSTR},
+    core::{BOOL, PCWSTR, PWSTR},
     Win32::{
-        Foundation::{CloseHandle, HWND, LPARAM},
+        Foundation::{CloseHandle, HANDLE, HWND, LPARAM},
+        Security::{
+            Cryptography::{
+                CertCloseStore, CertFindCertificateInStore, CertFreeCertificateContext,
+                CertGetNameStringW, CryptMsgClose, CryptMsgGetParam, CryptQueryObject,
+                CERT_FIND_SUBJECT_CERT, CERT_INFO, CERT_NAME_SIMPLE_DISPLAY_TYPE,
+                CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED, CERT_QUERY_FORMAT_FLAG_BINARY,
+                CERT_QUERY_OBJECT_FILE, CMSG_SIGNER_INFO, CMSG_SIGNER_INFO_PARAM, HCERTSTORE,
+                PKCS_7_ASN_ENCODING, X509_ASN_ENCODING,
+            },
+            WinTrust::{
+                WinVerifyTrust, WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_DATA,
+                WINTRUST_DATA_0, WINTRUST_FILE_INFO, WTD_CHOICE_FILE, WTD_REVOKE_NONE,
+                WTD_SAFER_FLAG, WTD_STATEACTION_CLOSE, WTD_STATEACTION_VERIFY,
+                WTD_UICONTEXT_EXECUTE, WTD_UI_NONE,
+            },
+        },
         System::{
             Diagnostics::ToolHelp::{
                 CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
@@ -378,15 +399,157 @@ unsafe fn focus_window(hwnd: HWND) -> bool {
     focused
 }
 
-/// 重新启动之前校验记下来的路径：文件得还在、是普通文件、名字确实叫 `Doubao.exe`。
-/// 位置是被记住的，万一那台机器上这个路径被换成别的程序，也不能照着旧记录去启动它。
-fn launchable(exe: &str) -> bool {
+/// 第一道筛：路径存在、是普通文件、文件名确实是 `Doubao.exe`。这一步只挡明显的错路径，
+/// 挡不住"同名程序被放到这个位置"，真正的身份判断在 [`trusted_launcher`]。
+fn looks_like_doubao(exe: &str) -> bool {
     let path = Path::new(exe);
     let named_right = path
         .file_name()
         .and_then(|name| name.to_str())
         .is_some_and(|name| name.eq_ignore_ascii_case(PROCESS));
     named_right && std::fs::metadata(path).map(|meta| meta.is_file()).unwrap_or(false)
+}
+
+/// 豆包可执行文件的签名主体白名单。实测官方安装包签名主体是「北京春田知韵科技有限公司」，
+/// 英文 / 旧版本也可能出现字节跳动字样，所以几者都认。豆包换签名主体时这里要一起更新，
+/// 否则插件会拒绝自动拉起（会提示手动打开，不会启动来路不明的程序）。
+const KNOWN_PUBLISHERS: [&str; 3] = ["北京春田知韵科技有限公司", "bytedance", "字节跳动"];
+
+/// 签名主体是不是已知的豆包发布方。
+fn publisher_is_known(publisher: &str) -> bool {
+    let lower = publisher.to_ascii_lowercase();
+    KNOWN_PUBLISHERS.iter().any(|known| lower.contains(&known.to_ascii_lowercase()))
+}
+
+/// 验一次 Authenticode 签名并取出签名主体。签名无效、文件被改过或读取失败都返回 None。
+///
+/// 只验结构不验身份是不够的：把另一个同名程序放到这个路径，文件检查照样通过。所以这里既要
+/// 签名有效（文件是发布者签下的那一份、没被替换内容），也要签名主体对得上。
+fn signed_publisher(path: &Path) -> Option<String> {
+    if !signature_valid(path) {
+        return None;
+    }
+    unsafe { signer_name(path) }
+}
+
+/// `WinVerifyTrust` 只做本地校验：不联网、不查吊销（`WTD_REVOKE_NONE`），所以插件仍然不联网。
+fn signature_valid(path: &Path) -> bool {
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let mut file = WINTRUST_FILE_INFO {
+        cbStruct: size_of::<WINTRUST_FILE_INFO>() as u32,
+        pcwszFilePath: PCWSTR(wide.as_ptr()),
+        hFile: HANDLE::default(),
+        pgKnownSubject: std::ptr::null_mut(),
+    };
+    let mut data = WINTRUST_DATA {
+        cbStruct: size_of::<WINTRUST_DATA>() as u32,
+        pPolicyCallbackData: std::ptr::null_mut(),
+        pSIPClientData: std::ptr::null_mut(),
+        dwUIChoice: WTD_UI_NONE,
+        fdwRevocationChecks: WTD_REVOKE_NONE,
+        dwUnionChoice: WTD_CHOICE_FILE,
+        Anonymous: WINTRUST_DATA_0 { pFile: &mut file },
+        dwStateAction: WTD_STATEACTION_VERIFY,
+        hWVTStateData: HANDLE::default(),
+        pwszURLReference: PWSTR::null(),
+        dwProvFlags: WTD_SAFER_FLAG,
+        dwUIContext: WTD_UICONTEXT_EXECUTE,
+        pSignatureSettings: std::ptr::null_mut(),
+    };
+    let mut action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
+    let verdict = unsafe {
+        WinVerifyTrust(HWND::default(), &mut action, (&mut data as *mut WINTRUST_DATA).cast())
+    };
+    // 校验结束必须再调一次 CLOSE，否则 trust 内部的状态数据会泄漏。
+    data.dwStateAction = WTD_STATEACTION_CLOSE;
+    let _ =
+        unsafe { WinVerifyTrust(HWND::default(), &mut action, (&mut data as *mut WINTRUST_DATA).cast()) };
+    verdict == 0
+}
+
+/// 从嵌入的签名里取签名者证书的显示名。
+unsafe fn signer_name(path: &Path) -> Option<String> {
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let mut store = HCERTSTORE::default();
+    let mut message: *mut c_void = std::ptr::null_mut();
+    // SAFETY: wide 以 NUL 结尾；store 与 message 由 CryptQueryObject 分配。
+    unsafe {
+        CryptQueryObject(
+            CERT_QUERY_OBJECT_FILE,
+            wide.as_ptr() as *const c_void,
+            CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED,
+            CERT_QUERY_FORMAT_FLAG_BINARY,
+            0,
+            None,
+            None,
+            None,
+            Some(&mut store),
+            Some(&mut message),
+            None,
+        )
+        .ok()?;
+    }
+    let name = unsafe { signer_name_from(message, store) };
+    if !message.is_null() {
+        let _ = unsafe { CryptMsgClose(Some(message as *const c_void)) };
+    }
+    let _ = unsafe { CertCloseStore(Some(store), 0) };
+    name
+}
+
+/// 取签名者证书主体名；证书只在本次调用内有效，取完就释放。
+unsafe fn signer_name_from(message: *mut c_void, store: HCERTSTORE) -> Option<String> {
+    let mut size = 0u32;
+    // SAFETY: 先问长度再取内容，两步都用同一个消息句柄。
+    unsafe { CryptMsgGetParam(message as *const c_void, CMSG_SIGNER_INFO_PARAM, 0, None, &mut size) }
+        .ok()?;
+    if size == 0 {
+        return None;
+    }
+    let mut raw = vec![0u8; size as usize];
+    unsafe {
+        CryptMsgGetParam(
+            message as *const c_void,
+            CMSG_SIGNER_INFO_PARAM,
+            0,
+            Some(raw.as_mut_ptr().cast()),
+            &mut size,
+        )
+    }
+    .ok()?;
+    // SAFETY: raw 由上面的调用按 CMSG_SIGNER_INFO 布局填满。
+    let signer = unsafe { &*(raw.as_ptr() as *const CMSG_SIGNER_INFO) };
+    // SAFETY: 只填 issuer + 序列号，其余字段仅作为 CertFindCertificateInStore 的容器、不被读取。
+    let mut wanted: CERT_INFO = unsafe { std::mem::zeroed() };
+    wanted.Issuer = signer.Issuer;
+    wanted.SerialNumber = signer.SerialNumber;
+    let cert = unsafe {
+        CertFindCertificateInStore(
+            store,
+            X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+            0,
+            CERT_FIND_SUBJECT_CERT,
+            Some((&wanted as *const CERT_INFO).cast()),
+            None,
+        )
+    };
+    if cert.is_null() {
+        return None;
+    }
+    let length = unsafe { CertGetNameStringW(cert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, None, None) };
+    let mut buffer = vec![0u16; length.max(1) as usize];
+    let written = unsafe {
+        CertGetNameStringW(cert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, None, Some(&mut buffer))
+    };
+    let name = (written > 1).then(|| String::from_utf16_lossy(&buffer[..written as usize - 1]));
+    let _ = unsafe { CertFreeCertificateContext(Some(cert)) };
+    name
+}
+
+/// 拉起前的完整校验：结构对，并且签名有效、签名主体在已知发布方名单里。
+fn trusted_launcher(exe: &str) -> bool {
+    looks_like_doubao(exe)
+        && signed_publisher(Path::new(exe)).is_some_and(|publisher| publisher_is_known(&publisher))
 }
 
 /// 点卡片：窗口还在就带到前台，被关掉了就把它重新拉起来再带到前台。
@@ -427,8 +590,8 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
     if exe.is_empty() {
         return Err("读不到豆包的可执行文件路径，无法自动启动".into());
     }
-    if !launchable(&exe) {
-        return Err("记录的豆包路径已经不可用，请手动打开豆包".into());
+    if !trusted_launcher(&exe) {
+        return Err("记下的豆包路径校验不通过（文件不在，或签名不是字节跳动的），请手动打开豆包".into());
     }
     std::process::Command::new(&exe)
         .spawn()
@@ -551,22 +714,50 @@ mod tests {
 
     #[test]
     fn a_recorded_launch_path_is_checked_before_use() {
-        assert!(!launchable(""));
-        assert!(!launchable("C:\\definitely\\not\\here\\Doubao.exe"));
+        assert!(!looks_like_doubao(""));
+        assert!(!looks_like_doubao("C:\\definitely\\not\\here\\Doubao.exe"));
         let dir = std::env::temp_dir().join(format!("fly-doubao-path-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let right = dir.join("Doubao.exe");
         let wrong = dir.join("notepad.exe");
         std::fs::write(&right, b"stub").unwrap();
         std::fs::write(&wrong, b"stub").unwrap();
-        assert!(launchable(right.to_str().unwrap()));
-        // 路径被换成别的程序时不能照着启动。
-        assert!(!launchable(wrong.to_str().unwrap()));
+        assert!(looks_like_doubao(right.to_str().unwrap()));
+        // 路径被换成别的程序时名字就对不上。
+        assert!(!looks_like_doubao(wrong.to_str().unwrap()));
         // 目录同名也不算。
         let folder = dir.join("Doubao.exe.d");
         std::fs::create_dir_all(&folder).unwrap();
-        assert!(!launchable(folder.to_str().unwrap()));
+        assert!(!looks_like_doubao(folder.to_str().unwrap()));
+        // 光是名字对还不够：签名验不过的 exe 不能拿来启动。
+        assert!(!trusted_launcher(right.to_str().unwrap()));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn only_known_publishers_are_trusted() {
+        // 本机实测：官方豆包的签名主体是这家公司，不是 ByteDance 字样。
+        assert!(publisher_is_known("北京春田知韵科技有限公司"));
+        assert!(publisher_is_known("Beijing ByteDance Technology Co., Ltd."));
+        assert!(publisher_is_known("BYTEDANCE PTE. LTD."));
+        assert!(publisher_is_known("北京字节跳动科技有限公司"));
+        assert!(!publisher_is_known("Contoso Ltd."));
+        assert!(!publisher_is_known(""));
+        // 签名验不过的普通 exe 不该被当成豆包启动器。
+        let own = std::env::current_exe().unwrap();
+        assert!(!trusted_launcher(own.to_string_lossy().as_ref()));
+    }
+
+    #[test]
+    #[ignore = "needs a locally installed Doubao desktop app"]
+    fn the_installed_doubao_is_signed_by_a_known_publisher() {
+        let base = std::env::var("LOCALAPPDATA").unwrap();
+        let exe = format!("{base}\\Doubao\\Application\\app\\Doubao.exe");
+        assert!(looks_like_doubao(&exe), "本机没找到豆包：{exe}");
+        let publisher = signed_publisher(Path::new(&exe)).expect("豆包的可执行文件应该带有效签名");
+        eprintln!("doubao publisher = {publisher}");
+        assert!(publisher_is_known(&publisher), "签名主体是 {publisher}");
+        assert!(trusted_launcher(&exe));
     }
 
     #[test]
