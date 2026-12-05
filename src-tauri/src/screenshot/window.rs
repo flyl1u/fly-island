@@ -38,6 +38,7 @@ fn build(app: &AppHandle) -> Result<WebviewWindow, String> {
     // 注意：URL 里只能有 window=screenshot 这一个查询参数。
     // 额外参数会让资产解析丢掉查询串，页面就会退化成小岛、收不到快捷键事件。
     let window = WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("index.html?window=screenshot".into()))
+        .additional_browser_args(crate::webview_options::BROWSER_ARGS)
         .decorations(false)
         // 不透明：整屏画面由页面自己画，透明窗口会让 WebView2 不合成、不接收点击。
         .transparent(false)

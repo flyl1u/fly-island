@@ -30,7 +30,9 @@ fn foreign_scroll_source(){
     let app=tauri::Builder::default().any_thread().setup(|app|{
         let monitor=app.primary_monitor()?.unwrap();let scale=monitor.scale_factor();let size=monitor.size();
         let width=1000.0f64.min(f64::from(size.width)/scale*0.85);let height=650.0f64.min(f64::from(size.height)/scale*0.80);
-        let source=WebviewWindowBuilder::new(app,"owned-source",WebviewUrl::External("about:blank".parse()?)).title("Fly Island isolated scrolling source")
+        let source=WebviewWindowBuilder::new(app,"owned-source",WebviewUrl::External("about:blank".parse()?))
+            .additional_browser_args(crate::webview_options::BROWSER_ARGS)
+            .title("Fly Island isolated scrolling source")
             .inner_size(width,height).center().always_on_top(true).visible(true).build()?;
         std::thread::spawn(move||{
             std::thread::sleep(Duration::from_millis(500));

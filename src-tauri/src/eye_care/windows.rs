@@ -130,6 +130,7 @@ fn create(app: &AppHandle, runtime: &mut Runtime) -> Result<(), String> {
             &label,
             WebviewUrl::App("index.html?window=eye-care".into()),
         )
+        .additional_browser_args(crate::webview_options::BROWSER_ARGS)
         .title(title)
         .visible(false)
         .focused(false)

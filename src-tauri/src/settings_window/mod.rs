@@ -63,6 +63,7 @@ pub fn open(app: &AppHandle) -> Result<(), String> {
 
     let window = WebviewWindowBuilder::from_config(app, &config)
         .map_err(|error| error.to_string())?
+        .additional_browser_args(crate::webview_options::BROWSER_ARGS)
         .visible(false)
         .build()
         .map_err(|error| error.to_string())?;

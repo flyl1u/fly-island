@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "main",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-sync --disable-breakpad --no-first-run --metrics-recording-only",
         "title": "fly-island",
         "width": 1100,
         "height": 460,
@@ -26,6 +27,7 @@
       },
       {
         "label": "translation",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-sync --disable-breakpad --no-first-run --metrics-recording-only",
         "create": false,
         "title": "fly-island 翻译",
         "url": "index.html?window=translation",
@@ -43,6 +45,7 @@
       },
       {
         "label": "clipboard",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-sync --disable-breakpad --no-first-run --metrics-recording-only",
         "create": false,
         "title": "fly-island",
         "url": "index.html?window=clipboard",
@@ -59,6 +62,7 @@
       },
       {
         "label": "settings",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-sync --disable-breakpad --no-first-run --metrics-recording-only",
         "create": false,
         "title": "fly-island",
         "url": "index.html?window=settings",

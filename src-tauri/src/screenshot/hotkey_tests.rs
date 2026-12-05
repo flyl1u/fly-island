@@ -34,7 +34,9 @@ fn conflict_then_rebind_held_keys_keeps_settings_responsive() {
     let (tx, rx) = mpsc::channel();
     let app=tauri::Builder::default().any_thread().setup(move|app|{
         crate::screenshot::init(app.handle());
-        let source=WebviewWindowBuilder::new(app,"owned-settings",WebviewUrl::External("about:blank".parse()?)).title("Fly Island shortcut test").inner_size(600.0,400.0).center().always_on_top(true).build()?;
+        let source=WebviewWindowBuilder::new(app,"owned-settings",WebviewUrl::External("about:blank".parse()?))
+            .additional_browser_args(crate::webview_options::BROWSER_ARGS)
+            .title("Fly Island shortcut test").inner_size(600.0,400.0).center().always_on_top(true).build()?;
         hotkey::register(source.hwnd()?,73,7,0x86)?;
         let app=app.handle().clone();std::thread::spawn(move||{
             let outcome=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||{

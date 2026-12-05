@@ -191,6 +191,7 @@ pub(super) fn login_window(app: &AppHandle) -> Result<WebviewWindow, String> {
         WINDOW_LABEL,
         WebviewUrl::External(Url::parse("about:blank").map_err(|e| e.to_string())?),
     )
+    .additional_browser_args(crate::webview_options::BROWSER_ARGS)
     .title("WorkBuddy · fly-island")
     .inner_size(850.0, 690.0)
     .prevent_overflow()

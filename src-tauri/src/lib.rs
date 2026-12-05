@@ -30,6 +30,7 @@ mod office_im;
 mod screenshot;
 mod weather;
 mod wechat_reminders;
+mod webview_options;
 mod win32;
 
 use tauri::{Manager, WindowEvent};
@@ -46,15 +47,6 @@ macro_rules! collect_commands {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Fewer background services and a smaller V8 heap for every WebView2 in this process: the
-    // island needs neither the component updater nor sync, and a capped old space keeps the
-    // renderer from growing on long sessions. An explicit override from the environment wins.
-    if std::env::var_os("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").is_none() {
-        std::env::set_var(
-            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-            "--disable-background-networking --disable-component-update --disable-sync --disable-breakpad --no-first-run --metrics-recording-only --js-flags=--max-old-space-size=192",
-        );
-    }
     system::startup::note_launch();
     let verification_identifier = notification_diagnostics::verification_identifier();
     let isolated = verification_identifier.is_some();
