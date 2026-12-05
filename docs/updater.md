@@ -112,9 +112,23 @@ pnpm tauri signer generate -w $env:USERPROFILE\.tauri\fly-island.key
 
 显式提供公钥或私钥时，脚本不会混入本机的另一套密钥，CI 仍需完整提供下面三项环境变量。
 
+## 发布前自动准备无线设备电量插件
+
+`pnpm release` 和独立的 `pnpm release:plugins` 默认先查询 BatteryHub 上游默认分支的最新提交，然后构建该精确提交。上游有变化时，自动递增 wireless-battery 的插件版本（已手动提升时保留），同步清单、Cargo.toml 和 plugins/Cargo.lock，并写入 `plugins/wireless-battery/upstream-release.json`。上游未变化且缓存校验通过时不重复编译。
+
+也可以先单独准备，不需要签名密钥或 GitHub 登录：
+
+```powershell
+pnpm release:prepare
+```
+
+准备阶段有源码变更时，默认发布命令会停止，退出码为 2（`release:plugins` 外层可能返回 1），不会上传。先验证、检查并提交上述四个文件，再按原流程发布。`release:prepare` 成功时返回 0，便于在提交前运行。上游查询或构建失败会中止，禁止悄悄退回旧读取器。
+
+正式宿主构建结束后，内部使用 `release:plugins --prepared`，只校验已准备的提交、版本、读取器哈希和源码/许可，不再查询上游。已有对应读取器缓存、需要离线复现已提交版本时，也可显式运行 `pnpm release:plugins --prepared --no-upload`；它不会自动跟进上游。公共打包脚本同样检查活动缓存与来源记录一致。以上命令不自动提交，不覆盖已发布的同版本 ZIP，也不自动提升宿主版本。
+
 ## 发布一个可自动更新的版本
 
-1. 三处版本号一起改，保持一致：`package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`。
+1. 先执行 `pnpm release:prepare`；有上游更新时验证并提交插件版本和来源记录。再将三处宿主版本号一起改，保持一致：`package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`。
    - **版本号只加最后一位**：在上一个版本上把最后一位加 1（3.5.1 → 3.5.2）；最后一位到 9 之后才进到中间位（3.4.9 → 3.5.0）。不管这次改动多大，都不自行跳中间位或主版本，除非用户明确指定版本号。v3.5.2 → v3.6.0 就是违反这条的一次跳号，下一版从 3.6.1 接着走。
 2. 写发布说明 `docs/releases/vX.Y.Z.md`，它会成为 `latest.json` 里的 `notes`，同时作为 Release 正文。
 3. Windows 发布机器配置一次上述本机凭据即可；其他机器或 CI 设置发布环境变量：
@@ -135,11 +149,13 @@ pnpm tauri signer generate -w $env:USERPROFILE\.tauri\fly-island.key
 
    脚本会依次：
 
+   - 先检查并准备无线设备电量插件；有新的来源/版本记录时停止，等待验证和提交；
    - 校验三处版本号一致、`docs/releases/vX.Y.Z.md` 存在、工作区没有未提交改动、`gh` 已登录；
    - 生成 `src-tauri/tauri.release.conf.json`（公钥 + `createUpdaterArtifacts`，该文件已被 git 忽略）；
    - `tauri build --config` 出带签名的 NSIS、MSI 安装包与各自 `.sig`；
    - 生成 `latest.json`；
    - 生成两种安装包的 `SHA256SUMS.txt`；
+   - 构建、校验并发布批准的市场插件，失败时不公开宿主；
    - 创建指向当前提交的 Release 草稿，上传安装包、`.sig`、`latest.json` 与校验文件；
    - 比较 GitHub 上每个文件的 SHA-256 与本地产物，一致后才公开并设为最新版本；已存在的版本会被拒绝，避免覆盖用户正在下载的更新包。
 
@@ -202,7 +218,7 @@ gh release edit v0.3.2 --repo flyl1u/fly-island --prerelease --latest=false   # 
 
 ## 可下载功能插件
 
-应用发布 `pnpm release` 不构建或上传插件，不改 `latest.json` 的格式或更新端点。插件使用独立的 `plugins-channel` 预发布，创建时设为非 latest；不要把它转为正式版本或标为 latest。v3.3.0 及以前的正式版不受影响。
+`pnpm release` 在宿主构建完成后调用 `release-plugins.mjs`，构建、校验并发布批准的市场插件（含 `wireless-battery`），成功后才公开宿主。`pnpm release --no-upload` 同时验证宿主和插件，不上传。插件仍可用 `pnpm release:plugins` 独立更新；`latest.json` 格式不变。插件使用独立的 `plugins-channel` 预发布，创建时设为非 latest；不要把它转为正式版本或标为 latest。v3.3.0 及以前的正式版不受影响。
 
 1. 收录时先改 `plugins/market-packages.json`；更新已收录插件的内容时提升该插件的 manifest 版本，不需要改应用版本。市场索引最低宿主默认 `3.3.0`；插件如果需要更新的宿主 API，可在其目录下增加 `min-app-version.txt`。
 2. 先运行 `pnpm release:plugins --no-upload`：构建市场 ZIP、生成索引、核对文件大小和 SHA-256、打印资产清单。不运行 GitHub 上传命令。用本地产物验证安装链路后，由维护者运行 `pnpm release:plugins`。

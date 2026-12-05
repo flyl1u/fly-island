@@ -9,11 +9,11 @@
 - 默认 20% 低电量提醒，可设置 1–99% 或关闭；充电或回升到阈值以上 5 个百分点后重新允许。alerts.json 保存哈希标记避免重播。
 - 0.2.1 起无插件内更新按钮、无运行时编译或联网。普通用户不需要任何构建工具；维护者更新上游、提高版本号、编译测试，再发布新 ZIP/索引。
 - 用户目录为 %LOCALAPPDATA%/FlyIslandWirelessBattery/，仅用于释放内嵌内容和保存提醒标记。旧 active.txt/versions 不再参与读取器选择，不自动删除。
-- build.rs、build.ps1、Update-Upstream.ps1 是维护者工具；后者不嵌入运行程序。首次构建或显式刷新才准备上游；复用缓存不会取得最新适配。
-- 通过市场审核后使用既有 release:plugins 流程。宿主发布与插件发布入口仍独立，维护者可在发布任务中显式串接；不声明最低宿主版本。
+- build.rs、build.ps1、Update-Upstream.ps1 是维护者工具；后者不嵌入运行程序。普通开发构建首次或显式刷新时准备上游。发布命令默认查询上游最新提交，有变化时构建、提升插件版本并记录 upstream-release.json，停止等待验证和提交；可先运行 pnpm release:prepare。后续打包校验该记录，不再次查询上游。
+- 已加入市场批准列表，pnpm release 自动发布市场插件后再公开宿主；pnpm release:plugins 仍可独立更新。目标为 flyl1u/fly-island，不声明最低宿主版本。
 - 0.2.2 起按功能类插件归入侧栏独立栏目，复用原创全彩 SVG 图标；翻页不重新扫描，只发布变化；通知至少间隔 10 秒，停用主动取消并回收读取器。中英文动态文案可选。
 - 真实设备、主题/语言/窄窗口/免打扰/停用场景、录屏和进程树 CPU/内存测量仍需实机验收。
 
 ## English
 
-A single-EXE API v1 native panel with configurable low-battery alerts. Users install maintainer-built packages and require no build tools. Runtime upstream updating and network permission have been removed; legacy update pointers no longer override the embedded reader. Maintainers refresh upstream, bump versions, build/test and publish through the existing plugin channel after approval. Version 0.2.2 registers standalone settings and an original full-colour icon, adds reader cancellation on shutdown/EOF and ten-second notification throttling, and pages through cached data. Common packaging, market approval and host release tasks are unchanged. Real-device, visual, DND and performance acceptance remains required.
+A single-EXE API v1 native panel with configurable low-battery alerts. Users install maintainer-built packages and require no build tools. Runtime upstream updating and network permission have been removed; legacy update pointers no longer override the embedded reader. Maintainers refresh upstream, bump versions, build/test and publish through the existing plugin channel after approval. Version 0.2.2 registers standalone settings and an original full-colour icon, adds reader cancellation on shutdown/EOF and ten-second notification throttling, and pages through cached data. The plugin is included in the approved market selection; host releases publish market packages to flyl1u/fly-island before the host. Standalone plugin releases remain available. Real-device, visual, DND and performance acceptance remains required.
