@@ -7,7 +7,7 @@
   flex-direction: column;
   gap: 9px;
   min-height: 0;
-  padding: 10px 10px 12px 8px;
+  padding: 10px 6px 12px 8px;
   color: var(--text-1);
   font-family: var(--island-font-family);
   font-size: calc(12px * var(--island-font-scale, 1));
@@ -19,7 +19,31 @@
   min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding-right: 2px;
+  /* Room between the temperatures and the thin bar, so the numbers do not sit on it. */
+  padding-right: 12px;
+}
+
+/* The WebView is the only engine here, so the bar is drawn with the pseudo-elements only:
+   mixing in scrollbar-width would hand it back to the system bar, arrows and all. */
+.forecast-panel__scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.forecast-panel__scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.forecast-panel__scroll::-webkit-scrollbar-button {
+  display: none;
+}
+
+.forecast-panel__scroll::-webkit-scrollbar-thumb {
+  background: var(--color-white-a18);
+  border-radius: var(--radius-pill);
+}
+
+.forecast-panel__scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--overlay-rgb), 0.32);
 }
 
 .forecast-panel--empty {
