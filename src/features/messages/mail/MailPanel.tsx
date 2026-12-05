@@ -121,7 +121,7 @@ export function MailPanel({ controller, navigation, onRead, onBack, onOpenSettin
         returnFocus.current = null;
       }
     }
-    if (selectedMailId && readerRef.current) { returnFocus.current = selectedMailId; readerRef.current.scrollTop = 0; readerRef.current.focus(); }
+    if (selectedMailId && readerRef.current) { returnFocus.current = selectedMailId; readerRef.current.scrollTop = 0; readerRef.current.focus({ preventScroll: true }); }
   }, [selectedMailId, readerAccount]);
 
 

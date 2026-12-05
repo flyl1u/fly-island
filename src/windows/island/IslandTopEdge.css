@@ -179,8 +179,10 @@
       border-bottom-right-radius: var(--island-outline-bottom-radius);
     }
 
+    /* clip like .island__surface (IslandShell.css): a scrolled wrapper moved the text (#177). */
     &:not(.island--preparing.island--collapsed) .island__surface-contents {
       overflow: hidden;
+      overflow: clip;
     }
 
     &::after {

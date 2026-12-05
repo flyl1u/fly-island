@@ -44,7 +44,7 @@ export function checkMaterial(check: (condition: unknown, message: string) => vo
   const glassLayer = island.querySelector(".island__glass")!;
   if (getComputedStyle(materialLayer).clipPath === "none") {
     const surface = island.querySelector(".island__surface")!;
-    check(getComputedStyle(materialLayer).display === "contents" && getComputedStyle(surface).overflow === "hidden"
+    check(getComputedStyle(materialLayer).display === "contents" && getComputedStyle(surface).overflow === "clip"
       && getComputedStyle(glassLayer).borderRadius === getComputedStyle(surface).borderRadius,
     "关闭贴边圆角时，玻璃仍由原岛身裁剪并继承同一圆角");
   }

@@ -28,6 +28,13 @@ body,
   background: transparent;
 }
 
+/* No box outside the pages' own lists may scroll: a focus() there moved the whole window's
+   contents (#177). html keeps hidden, which passes to the viewport, where clip means hidden. */
+body,
+#root {
+  overflow: clip;
+}
+
 body {
   user-select: none;
 }
