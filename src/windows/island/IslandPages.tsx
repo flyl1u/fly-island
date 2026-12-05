@@ -23,6 +23,8 @@ import type { IslandSettings } from "../../features/appearance/types";
 import { ClipboardHistoryPanel } from "../../features/clipboard/ClipboardHistoryPanel";
 import type { useClipboardHistory } from "../../features/clipboard/useClipboardHistory";
 import { MusicPlayerPanel } from "../../features/media/MusicPlayerPanel";
+import { ForecastPanel } from "../../features/weather";
+import type { WeatherForecast } from "../../features/weather";
 import type { useMediaState } from "../../features/media/useMediaState";
 import { FileShelfPanel } from "../../features/file-shelf/FileShelfPanel";
 import { NotificationHistoryPanel } from "../../features/notification-capture/NotificationHistoryPanel";
@@ -75,6 +77,8 @@ type IslandPagesProps = {
   fileShelf: ReturnType<typeof useFileShelf>;
   isShelfDropping: boolean;
   notebookProps: ReturnType<typeof useTodos>["notebookProps"];
+  /** The 15-day outlook for the weather page, or null before the first answer. */
+  forecast?: WeatherForecast | null;
 };
 
 /** The expanded island's page panels; the one for `page` shows. */
@@ -108,6 +112,7 @@ export function IslandPages({
   fileShelf,
   isShelfDropping,
   notebookProps,
+  forecast = null,
 }: IslandPagesProps): ReactNode {
   const {
     mediaState,
@@ -130,6 +135,7 @@ export function IslandPages({
   return (
     <Suspense fallback={null}>
       {page === "history" && <NotificationHistoryPanel />}
+      {page === "forecast" && <ForecastPanel forecast={forecast} />}
       {page === "settings" && (
         <div className="island-settings">
           <SettingsPanel

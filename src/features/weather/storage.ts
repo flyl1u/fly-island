@@ -1,4 +1,5 @@
 import { readJson, writeJson } from "../../lib/storage.ts";
+import { normalizeForecastCache, type ForecastCache } from "./forecast.ts";
 import {
   normalizeClockWeatherSettings, normalizeWeatherCache, normalizeWeatherLocation,
   type ClockWeatherSettings, type WeatherCache, type WeatherLocation,
@@ -25,3 +26,7 @@ export function saveClockWeatherSettings(update: ClockWeatherSettingsUpdate): bo
 }
 export const loadWeatherCache = () => normalizeWeatherCache(readJson(WEATHER_CACHE_KEY));
 export const saveWeatherCache = (cache: WeatherCache) => writeJson(WEATHER_CACHE_KEY, cache);
+
+export const FORECAST_CACHE_KEY = "fly-island-weather-forecast";
+export const loadForecastCache = () => normalizeForecastCache(readJson(FORECAST_CACHE_KEY));
+export const saveForecastCache = (cache: ForecastCache) => writeJson(FORECAST_CACHE_KEY, cache);
