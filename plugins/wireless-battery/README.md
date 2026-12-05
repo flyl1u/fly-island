@@ -12,6 +12,7 @@
 - 只有档位的电量显示为「低电量 (≈25%)」等约值，不显示精确百分比进度条。提醒同样标注约值；阈值仍按上游估算百分比比较。
 - 低电量提醒默认开启，阈值 20%，可设置 1–99% 或关闭。仅使用本轮已连接、未休眠、未充电的有效读数。每轮低电量提醒一次，充电或回升到阈值以上 5 个百分点才重新允许，多设备同轮低电量合并为一条消息。
 - alerts.json 仅保存设备键的 SHA-256，避免重启或设置重载重播。宿主管理消息显示和免打扰。
+- 偶发漏读时按设备保留最后读数与进度条，在百分比后提示「暂时读取失败 · 显示上次电量」。从最后成功读取起满两分钟移除，连续刷新不延长期限；缓存仅存内存、最多 256 台，不参与提醒或去重重置。恢复读数后清除提示。
 - 每轮最多合并 8 台设备提醒，同一来源至少间隔 10 秒，其余设备留待后续读取，实际发出提醒才记录已提醒标记，避免遗漏。
 - 从插件卡片「打开设置」进入「功能 → 无线设备电量」，修改语言和提醒阈值。目录声明为独立功能栏目；低电量消息仍通过宿主消息页展示。
 - 停用、关闭或 stdin EOF 时主动取消读取、终止并回收读取器子进程；不会等待 180 秒的读取超时。
@@ -72,6 +73,8 @@ The native panel displays BatteryHub readings with refresh, pagination and confi
 Maintainers refresh upstream with build.ps1 -UpdateUpstream, validate and publish a new plugin version through the existing release:plugins channel after market approval. Cached developer builds alone do not refresh upstream. Host and standalone plugin releases now query upstream HEAD by default, build that exact commit and update the plugin version, lockfile and upstream-release.json when it changes. Preparation stops publishing until those changes are validated and committed; pnpm release:prepare can run separately. Prepared builds verify the pinned cache without querying upstream again. Fetch/build failures abort instead of falling back to an old reader. Build tools and network access are required only on the maintainer machine. Bump manifest/Cargo versions and update the lockfile before publishing changed code/readers; published ZIPs are immutable. Wireless Battery is included in the approved market selection; host releases publish market plugins to flyl1u/fly-island before the host. --no-upload validates both without uploading. Common packaging is reused; no minimum host version is declared.
 
 Alerts default to 20%, configurable to 1–99% or off. Only current connected, awake, discharging readings trigger alerts. Hashed per-device latches prevent replay after restart; charging or recovery five points above the threshold rearms them. The host controls messages and DND. Dynamic copy uses the declared language setting; manifest labels follow the host language.
+
+Missed devices retain their last percentage and progress bar with a warning beside the percentage. Cached entries expire two minutes after their last successful read regardless of refresh frequency. This in-memory cache holds at most 256 devices and never triggers or rearms alerts. Fresh readings clear the warning.
 
 Coarse levels retain their label and approximate percentage; exact percentage bars are hidden for these readings. Notifications use at most eight devices per scan and defer overflow to later scans without marking it as notified. Asynchronous snapshots are published under the state lock using the SDK manual-publication loop, so a completed read cannot be overwritten by an older SDK snapshot.
 

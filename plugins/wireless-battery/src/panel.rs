@@ -16,7 +16,8 @@ pub fn snapshot(state: &State, settings: &Value) -> Value {
             else if valid_percent.is_none() { text("电量未知", "Battery unknown") }
             else { "" };
         let coarse = if valid_percent.is_some() && !d.level.is_empty() { d.battery_label(en) } else { String::new() };
-        let detail = [d.via.as_str(), d.detail.as_str(), coarse.as_str(), status].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+        let cached = if state.readings.stale(&d.key) { text("暂时读取失败 · 显示上次电量", "Reading temporarily failed · Showing last reading") } else { "" };
+        let detail = [d.via.as_str(), d.detail.as_str(), coarse.as_str(), status, cached].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
         json!({"id":format!("battery:{}", d.key),"title":d.name,"detail":detail,"percent":percent,
             "tone":if valid_percent.is_some_and(|p| p <= crate::alerts::threshold(settings)) && !d.charging {"warning"} else {"normal"}})
     }).collect();

@@ -51,3 +51,11 @@ The host advertises `_host-wireless-battery-receipts=true` in transient initiali
 后续设备触发提醒时，保留之前已展示的消息及原 ID、时间和确认状态，不再覆盖。每条已展示消息仍保留五分钟；历史最多 99 条、序列化合计 128 KiB，超限先淘汰最早记录，另留一个当前事件位置。失效的待展示批次可独立撤销，不删除历史或提前确认其他设备。旧宿主的一次性通知同样保留历史。历史只存于内存，既有持久化去重文件格式不变。
 
 Later device alerts retain earlier confirmed messages with their original IDs, timestamps and receipt states. Confirmed messages still expire individually after five minutes. History is bounded to 99 events and 128 KiB of serialized event data, evicting oldest entries first and reserving one slot for the current event. Invalid pending batches can be withdrawn independently without deleting history or confirming other devices. Legacy hosts also retain prior notifications. History stays in memory; the persisted deduplication file format is unchanged.
+
+## 0.2.8 读数缓存 / Reading cache
+
+按设备 key 缓存本轮报告的读数和单调时钟时间。部分漏读或整轮失败时保留遗漏设备，百分比后显示「暂时读取失败 · 显示上次电量」，进度条保留；新读数恢复后清除提示。从最后成功读取起满 120 秒移除，SDK 每秒调度时清理，长时间读取中同样生效，连续刷新不延长期限。缓存最多 256 台设备，仅存于内存。提醒只接收本轮读取结果；缓存不触发提醒、不解除去重，失效待展示批次照常撤销。
+
+沿用 API v1：panel.rows.detail 末尾附加上述中文或 `Reading temporarily failed · Showing last reading`，新版仪表盘将该后缀放在百分比后；旧宿主仍能在 detail 中显示。清单、RPC 和持久化文件格式不变。
+
+Readings are cached by device key with a monotonic timestamp. Missing devices survive partial or complete read failures with their previous percentage and progress bar; a warning follows the percentage. Returning readings remove the warning. Entries expire 120 seconds after their last successful read, including during a long scan, independently of manual refresh frequency. The in-memory cache holds at most 256 devices. Alerts consume only the current scan, never cached readings; stale readings cannot trigger or rearm an alert, and invalid pending batches are withdrawn. The existing API v1 row detail carries a localized warning suffix, displayed beside the percentage by the updated dashboard and as detail by older hosts. RPC and persisted file formats are unchanged.

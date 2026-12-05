@@ -5,8 +5,21 @@
 }
 
 .wireless-battery-dashboard .device-dashboard__level {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   font-size: calc(var(--island-text-size-display) * 32 / 15);
   font-weight: var(--island-text-weight);
+}
+
+.wireless-battery-dashboard__cached {
+  min-width: 0;
+  color: var(--text-3);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  line-height: var(--island-text-line-height);
+  overflow-wrap: anywhere;
 }
 
 .wireless-battery-dashboard .device-dashboard__name,

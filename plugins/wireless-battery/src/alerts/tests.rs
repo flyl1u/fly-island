@@ -1,6 +1,36 @@
 use super::*;
 
 fn receipt_settings() -> Value { json!({"_host-wireless-battery-receipts":true}) }
+
+#[test] fn failed_scan_keeps_cached_bars_without_rearming_or_confirming_alerts() {
+    let start = Instant::now();
+    let mut state = crate::State::default();
+    state.alerts.notified.insert(identity("mouse"));
+    state.readings.update(&mut state.devices, vec![Device { charging: true, ..device(30) }], start);
+    state.finish_read(Err("temporary failure".into()), &receipt_settings(), start + Duration::from_secs(60));
+    assert!(state.read_failed);
+    assert_eq!(state.devices[0].percent, 30);
+    assert!(state.alerts.notified.contains(&identity("mouse")));
+    assert!(state.alerts.notifications(&receipt_settings()).is_empty());
+    let view = crate::panel::snapshot(&state, &json!({}));
+    assert_eq!(view["panel"]["rows"][1]["percent"], 30);
+    assert!(view["panel"]["rows"][1]["detail"].as_str().unwrap().ends_with("暂时读取失败 · 显示上次电量"));
+    let view = crate::panel::snapshot(&state, &json!({"language":"en"}));
+    assert!(view["panel"]["rows"][1]["detail"].as_str().unwrap().ends_with("Reading temporarily failed · Showing last reading"));
+}
+
+#[test] fn missing_low_device_keeps_its_cached_reading_but_withdraws_unshown_alert() {
+    let start = Instant::now();
+    let mut state = crate::State::default();
+    state.alerts.evaluate_at(&[device(10)], &receipt_settings(), start);
+    let token = receipt(&state.alerts);
+    state.readings.update(&mut state.devices, vec![device(10)], start);
+    state.finish_read(Ok(vec![]), &receipt_settings(), start + Duration::from_secs(60));
+    assert_eq!(state.devices[0].percent, 10);
+    assert!(state.alerts.notifications(&receipt_settings()).is_empty());
+    assert!(state.alerts.confirmed(&token).is_none());
+    assert!(state.alerts.notified.is_empty());
+}
 fn device(percent: i32) -> Device {
     Device { key: "mouse".into(), name: "Mouse".into(), via: String::new(), percent, level: String::new(), detail: String::new(), charging: false, asleep: false, connected: true }
 }

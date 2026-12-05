@@ -56,14 +56,18 @@ export function WirelessBatteryDashboard({ onOpenSettings }: { onOpenSettings: (
   };
   return <section className="device-dashboard wireless-battery-dashboard" aria-label={plugin.manifest.name[locale === "zh-CN" ? "zh-CN" : "en"]}>
     <div className="device-dashboard__cards" aria-busy={refreshing}>
-      {rows.map((row) => <article className="device-dashboard__card" key={row.id} data-tone={row.tone}>
+      {rows.map((row) => {
+        const cached = ["暂时读取失败 · 显示上次电量", "Reading temporarily failed · Showing last reading"].find((text) => row.detail?.endsWith(text));
+        const detail = cached ? row.detail?.slice(0, -cached.length).replace(/ · $/, "") : row.detail;
+        return <article className="device-dashboard__card" key={row.id} data-tone={row.tone}>
         <div className="device-dashboard__card-top"><Battery size={20} strokeWidth={1.5} aria-hidden="true" /><span className="device-dashboard__name" title={row.title}>{row.title}</span></div>
-        <div className="device-dashboard__level">{row.percent === null ? <span className="device-dashboard__unknown">{t.unknown}</span> : <>{Math.round(row.percent)}<span className="device-dashboard__percent">%</span></>}</div>
+        <div className="device-dashboard__level"><span>{row.percent === null ? <span className="device-dashboard__unknown">{t.unknown}</span> : <>{Math.round(row.percent)}<span className="device-dashboard__percent">%</span></>}</span>{cached && <span className="wireless-battery-dashboard__cached">{cached}</span>}</div>
         {row.percent !== null && <div className="device-dashboard__meter" role="progressbar" aria-label={row.title} aria-valuenow={row.percent} aria-valuemin={0} aria-valuemax={100}>
           <span style={{ width: `${row.percent}%` }} />
         </div>}
-        {row.detail && <span className="device-dashboard__status" title={row.detail}>{row.detail}</span>}
-      </article>)}
+        {detail && <span className="device-dashboard__status" title={detail}>{detail}</span>}
+      </article>;
+      })}
       {!rows.length && <div className="device-dashboard__empty" role="status"><Battery size={28} strokeWidth={1.5} aria-hidden="true" /><span>{note || (panel ? t.empty : waiting)}</span></div>}
     </div>
     {rows.length > 0 && note && <p className="wireless-battery-dashboard__note">{note}</p>}

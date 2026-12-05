@@ -67,6 +67,17 @@ const cards = () => [...fixture.querySelectorAll<HTMLElement>("article")];
 try {
   await render();
   check(!fixture.textContent?.includes("BatteryHub"), "Idle dashboard hides the reader brand");
+  const previousDetail = rows[0].detail;
+  const cachedNote = locale === "zh-CN" ? "暂时读取失败 · 显示上次电量" : "Reading temporarily failed · Showing last reading";
+  rows[0].detail = `Receiver · ${cachedNote}`;
+  await render();
+  check(cards()[0].querySelector(".device-dashboard__level")?.textContent === `82%${cachedNote}`, "Cached reading warning follows the percentage");
+  check(cards()[0].querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow") === "82", "Cached reading retains the previous progress bar");
+  check(cards()[0].querySelector(".device-dashboard__status")?.textContent === "Receiver", "Cached warning is not repeated below the progress bar");
+  check(cards()[0].scrollWidth <= cards()[0].clientWidth + 1, "Cached reading copy wraps within a narrow card");
+  rows[0].detail = previousDetail;
+  await render();
+  check(!cards()[0].querySelector(".wireless-battery-dashboard__cached"), "A fresh reading removes the cache warning");
   hold = true;
   await click(footer()[0]);
   check(footer()[0].disabled && footer()[0].textContent === t.refreshing, "Refresh button shows reading while the action is pending");

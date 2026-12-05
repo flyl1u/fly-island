@@ -3,6 +3,7 @@ mod panel;
 mod embedded;
 mod alerts;
 mod audio;
+mod readings;
 #[cfg(windows)] mod win32;
 
 use fly_island_plugin_sdk::{json, run_manual_publish as run};
@@ -11,6 +12,7 @@ use std::{sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}}, thread::JoinHandle
 #[derive(Default)]
 struct State {
     devices: Vec<reader::Device>,
+    readings: readings::Readings,
     reading: bool,
     read_failed: bool,
     page: usize,
@@ -24,6 +26,13 @@ struct State {
 }
 
 impl State {
+    fn finish_read(&mut self, result: Result<Vec<reader::Device>, String>, settings: &fly_island_plugin_sdk::Value, instant: Instant) {
+        self.reading = false;
+        self.read_failed = result.is_err();
+        let fresh = result.unwrap_or_default();
+        self.alerts.observe(&fresh, settings);
+        self.readings.update(&mut self.devices, fresh, instant);
+    }
     fn should_read(&self) -> bool {
         !self.reading && (self.refresh_requested || self.next_read.is_none_or(|next| Instant::now() >= next))
     }
@@ -45,6 +54,8 @@ fn main() {
     let stop = Arc::clone(&cancelled);
     let result = run(Duration::from_secs(1), move |settings| {
         let mut value = polling.lock().map_err(|_| "State unavailable")?;
+        let State { readings, devices, .. } = &mut *value;
+        if readings.expire(devices, Instant::now()) { value.alerts.observe(&[], settings); }
         if value.next_audio_read.is_none_or(|next| Instant::now() >= next) {
             value.audio = audio::system(None);
             value.next_audio_read = Some(Instant::now() + Duration::from_secs(5));
@@ -61,11 +72,7 @@ fn main() {
                 let result = reader::read(&stop);
                 if stop.load(Ordering::Acquire) { return; }
                 if let Ok(mut state) = worker.lock() {
-                    state.reading = false;
-                    state.read_failed = result.is_err();
-                    state.devices = result.unwrap_or_default();
-                    let devices = state.devices.clone();
-                    state.alerts.observe(&devices, &settings);
+                    state.finish_read(result, &settings, Instant::now());
                     let _ = state.publish(&settings);
                 }
             }));
