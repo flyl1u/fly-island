@@ -11,7 +11,7 @@ import { checkIslandTourPageButtons } from "./islandTourPageButtons";
 import { checkExpandedIslandGestures, dragIslandFrom } from "./islandTourGestures";
 import { checkAgentVisibleRows } from "./islandTourAgentRows";
 import { checkTuckMorph } from "./islandTourTuck";
-import { checkCollapsedShape, checkIslandShapeMotion } from "./islandTourShape";
+import { checkCollapsedShape, checkIslandShapeMotion } from "./islandTourShape"; import { checkStructuralClip } from "./islandTourScrollGuard";
 import { checkCollapsedItemSwitch } from "./islandTourCollapsedItem"; import { checkIslandAutoWidth } from "./islandTourAutoWidth";
 import { checkMusicWaveform } from "./islandTourMusicWaveform";
 import { checkClassicShoulders, checkGlassShoulders, checkMaterial, checkTone } from "./islandTourTheme";
@@ -218,7 +218,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
       "自定义刘海尺寸同时传给原生窗口，文字使用独立字号");
     }
     const barItems = [...bar.querySelectorAll<HTMLElement>("button, .island__pulse")].map((item) => item.getBoundingClientRect()).filter((rect) => rect.width > 0);
-    check(barItems.every((rect) => rect.left >= collapsed.left + 10 && rect.right <= collapsed.right - 10), "收起的岛上的内容离两侧圆角有距离");
+    check(barItems.every((rect) => rect.left >= collapsed.left + 10 && rect.right <= collapsed.right - 10), "收起的岛上的内容离两侧圆角有距离"); checkStructuralClip(check);
 
     if (query.has("update")) {
       check(document.querySelector(".dot-button--todo .island-update-dot") && document.querySelector(".island__collapsed .island-update-dot"),

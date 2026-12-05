@@ -54,13 +54,13 @@ export function MusicPlayModeMenu({ mediaState, onSetMode, showModes = true, vin
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     window.addEventListener("pointerdown", closeOutside, true);
-    menuRef.current?.querySelector<HTMLButtonElement>("[aria-checked='true'], button:not(:disabled)")?.focus();
+    menuRef.current?.querySelector<HTMLButtonElement>("[aria-checked='true'], button:not(:disabled)")?.focus({ preventScroll: true });
     return () => window.removeEventListener("pointerdown", closeOutside, true);
   }, [open]);
 
   const close = (refocus: boolean) => {
     setOpen(false);
-    if (refocus) buttonRef.current?.focus();
+    if (refocus) buttonRef.current?.focus({ preventScroll: true });
   };
   const onMenuKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" || event.key === "Tab") {
@@ -72,7 +72,7 @@ export function MusicPlayModeMenu({ mediaState, onSetMode, showModes = true, vin
     event.preventDefault();
     const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
     const at = items.indexOf(document.activeElement as HTMLButtonElement);
-    items[(at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+    items[(at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus({ preventScroll: true });
   };
 
   return (

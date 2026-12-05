@@ -109,10 +109,16 @@
   }
 }
 
+/*
+ * clip, not hidden: hidden only hides the scrollbar, and focus() or scrollIntoView() inside the
+ * taller page panel could still scroll this box. The scroll stayed, so the collapsed text and the
+ * open page sat higher than the frame until a restart (#177). hidden stays for old engines.
+ */
 .island__surface {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  overflow: clip;
   border-radius: inherit;
   corner-shape: var(--island-corner-shape, round);
 }

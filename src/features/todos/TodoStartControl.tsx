@@ -69,7 +69,7 @@ export function TodoStartControl({ todo, isActive, activeTimer, timerEnabled, ti
           reminder={timerReminder}
           onChange={onDurationChange}
           onStart={(chosen, remindMinutes) => { setChoosing(false); onStart(todo.id, chosen, remindMinutes); }}
-          onClose={(refocus) => { setChoosing(false); if (refocus) watch.current?.focus(); }}
+          onClose={(refocus) => { setChoosing(false); if (refocus) watch.current?.focus({ preventScroll: true }); }}
         />
       )}
     </div>

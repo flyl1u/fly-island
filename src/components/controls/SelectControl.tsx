@@ -29,9 +29,16 @@ export function SelectControl<T extends string>({
   const selectedIndex = options.findIndex((option) => option.value === value);
   const optionId = (index: number) => `${listId}-${index}`;
 
+  // Scroll the list alone: scrollIntoView also scrolled the island and settings boxes around it (#177).
   useEffect(() => {
-    if (isOpen) document.getElementById(optionId(activeIndex))?.scrollIntoView({ block: "nearest" });
-    // optionId only depends on listId, which never changes.
+    const list = isOpen ? document.getElementById(listId) : null;
+    const option = document.getElementById(optionId(activeIndex));
+    if (list && option) {
+      const bottom = option.offsetTop + option.offsetHeight;
+      if (option.offsetTop < list.scrollTop) list.scrollTop = option.offsetTop;
+      else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+    }
+    // listId never changes, and optionId only depends on it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, isOpen]);
 

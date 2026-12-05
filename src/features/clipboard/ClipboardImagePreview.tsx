@@ -13,16 +13,16 @@ export function ClipboardImagePreview({ item, onClose }: { item: ClipboardHistor
   const thumbnail = useClipboardThumbnail(item).url;
   useEffect(() => {
     const previous = document.activeElement;
-    closeRef.current?.focus();
+    closeRef.current?.focus({ preventScroll: true });
     const trapTab = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
       event.preventDefault();
-      closeRef.current?.focus();
+      closeRef.current?.focus({ preventScroll: true });
     };
     document.addEventListener("keydown", trapTab, true);
     return () => {
       document.removeEventListener("keydown", trapTab, true);
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
     };
   }, []);
   return (

@@ -57,7 +57,7 @@ export function TodoDurationPicker({ anchor, minutes, reminder = false, onChange
     setPlace({ top: below ? rect.bottom + GAP : rect.top - GAP - size.height, left, below });
   }, [anchor, reminder, remindMinutes]);
 
-  useEffect(() => startButton.current?.focus(), []);
+  useEffect(() => startButton.current?.focus({ preventScroll: true }), []);
 
   // Outside clicks and a scrolling list close it; the list would leave it pointing at nothing.
   // Only a scroll that moved the watch counts: scroll events arrive a frame late, and the list
