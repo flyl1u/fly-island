@@ -882,6 +882,11 @@ const es: Translations = {
     checked: "Último confirmado",
     unconfirmed: "Sin confirmar",
     trust: "La conmutación cambia el sistema y la salida de medios mientras preserva la salida de comunicaciones y los micrófonos.",
+    lowEnabled: "Aviso de batería baja",
+    lowEnabledHint: "La isla recogida avisa una vez si queda poca batería. Puede volver a avisar después de cargarla o si se recupera el nivel.",
+    lowThreshold: "Umbral de aviso",
+    lowThresholdHint: "Avisar con este porcentaje o menos.",
+    reset: "Restablecer",
     lowAlert: (device, percent) => `${device} al ${percent}%: tiempo de carga`,
   },
   offWorkCountdown: {
@@ -1474,6 +1479,9 @@ const es: Translations = {
       trayVisibleHint: "Restáurelo aquí o inicie Fly Island nuevamente para abrir la configuración",
       traySaveFailed: "No se pudo guardar esta preferencia; el icono puede reaparecer la próxima vez",
       trayUpdateFailed: (reason) => `No se pudo cambiar el ícono de la bandeja: ${reason}`,
+      settingsWindowTitle: "Ventana de configuración",
+      legacyIcons: "Iconos de configuración clásicos",
+      legacyIconsHint: "Activado: usa iconos de línea monocromáticos en la barra lateral; desactivado: usa iconos de categoría en color",
     },
     keepVisible: {
       title: "Manténgase visible mientras",

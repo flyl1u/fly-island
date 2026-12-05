@@ -88,6 +88,15 @@
   height: 18px;
 }
 
+/* Keep the 16px line icon (14px in the island) centred in the same 18px/16px slot as the colour tile. */
+.settings-sidebar--legacy .settings-sidebar__item > svg:not(.settings-sidebar__external) {
+  margin-inline: 1px;
+}
+
+.settings-sidebar--legacy .settings-sidebar__item:hover > svg:not(.settings-sidebar__external) {
+  opacity: 1;
+}
+
 .settings-sidebar__item--link { text-decoration: none; }
 
 /* Something new on the page (the community group on About), until it has been opened. */

@@ -882,6 +882,11 @@ const ja: Translations = {
     checked: "最後に確認された",
     unconfirmed: "未確認",
     trust: "切り替えると、通信出力とマイクを維持しながら、システムとメディア出力が変更されます。",
+    lowEnabled: "低残量の通知",
+    lowEnabledHint: "残量が少なくなると、折りたたんだ島に一度表示します。充電や残量の回復後は、再び残量が減ると通知します。",
+    lowThreshold: "通知しきい値",
+    lowThresholdHint: "このパーセント以下になったら通知します。",
+    reset: "既定値に戻す",
     lowAlert: (device, percent) => `${device} ${percent}% — 充電時間`,
   },
   offWorkCountdown: {
@@ -1474,6 +1479,9 @@ const ja: Translations = {
       trayVisibleHint: "ここで復元するか、Fly Island を再度起動して設定を開きます",
       traySaveFailed: "この設定を保存できませんでした。アイコンは次回再び表示される可能性があります",
       trayUpdateFailed: (reason) => `トレイアイコンを変更できませんでした: ${reason}`,
+      settingsWindowTitle: "設定ウィンドウ",
+      legacyIcons: "クラシック設定アイコン",
+      legacyIconsHint: "オンではサイドバーに単色のラインアイコンを使い、オフではカラーのカテゴリアイコンを使います",
     },
     keepVisible: {
       title: "表示されたままにする",

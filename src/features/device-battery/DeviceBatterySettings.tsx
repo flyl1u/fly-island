@@ -4,7 +4,10 @@ import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import { SettingsSelect } from "../../components/settings/SettingsSelect";
 import { SettingsChoice } from "../../components/settings/SettingsChoice";
+import { SettingsSliderRow } from "../../components/settings/SettingsSliderRow";
+import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
+import { LOW_BATTERY_THRESHOLD } from "./model";
 import { saveDeviceBatterySettings, useDeviceBatterySettings } from "./storage";
 import { useDeviceBattery } from "./useDeviceBattery";
 
@@ -17,6 +20,14 @@ export function DeviceBatterySettings() {
   const [error, setError] = useState("");
   const save = (next: typeof settings) => { if (!saveDeviceBatterySettings(next)) setError(t.saveFailed); else setError(""); };
   return <SettingsGroup title={t.title} footer={t.trust}>
+    <SettingsToggleRow title={t.lowEnabled} description={t.lowEnabledHint}
+      checked={settings.lowBattery.enabled}
+      onChange={(enabled) => save({ ...settings, lowBattery: { ...settings.lowBattery, enabled } })} />
+    {settings.lowBattery.enabled && <SettingsSliderRow
+      title={t.lowThreshold} description={t.lowThresholdHint}
+      value={settings.lowBattery.percent} {...LOW_BATTERY_THRESHOLD}
+      format={(value) => `${value}%`} resetLabel={t.reset}
+      onChange={(percent) => save({ ...settings, lowBattery: { ...settings.lowBattery, percent } })} />}
     <DeviceAudioBindings settings={settings} onSave={save} />
     {error && <p role="alert">{error}</p>}
   </SettingsGroup>;

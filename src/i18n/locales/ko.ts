@@ -882,6 +882,11 @@ const ko: Translations = {
     checked: "마지막 확인",
     unconfirmed: "확인되지 않음",
     trust: "전환하면 통신 출력과 마이크를 유지하면서 시스템과 미디어 출력이 변경됩니다.",
+    lowEnabled: "배터리 부족 알림",
+    lowEnabledHint: "배터리가 부족하면 접힌 섬에 한 번 표시합니다. 충전하거나 잔량이 회복된 뒤에는 다시 부족할 때 알립니다.",
+    lowThreshold: "알림 임계값",
+    lowThresholdHint: "이 퍼센트 이하일 때 알립니다.",
+    reset: "재설정",
     lowAlert: (device, percent) => `${percent}%의 ${device} — 충전 시간`,
   },
   offWorkCountdown: {
@@ -1474,6 +1479,9 @@ const ko: Translations = {
       trayVisibleHint: "여기에서 복원하거나 Fly Island를 다시 실행하여 설정을 엽니다.",
       traySaveFailed: "이 환경설정을 저장할 수 없습니다. 다음에 아이콘이 다시 나타날 수 있습니다.",
       trayUpdateFailed: (reason) => `트레이 아이콘을 변경할 수 없습니다: ${reason}`,
+      settingsWindowTitle: "설정 창",
+      legacyIcons: "클래식 설정 아이콘",
+      legacyIconsHint: "켜면 사이드바에 단색 선 아이콘을 사용하고, 끄면 컬러 카테고리 아이콘을 사용합니다",
     },
     keepVisible: {
       title: "동안에도 눈에 띄게 유지",
