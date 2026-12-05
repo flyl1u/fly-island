@@ -36,6 +36,7 @@ localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify((query.get("plugins") ??
 localStorage.setItem("fly-island-message-source-order", JSON.stringify(["wechat", "dingtalk", "feishu", "wecom", "qq", "qqMail"]));
 localStorage.setItem("fly-island-settings", JSON.stringify({
   lyricsOnline: true,
+  musicPageStyle: "vinyl",
   // Smaller corners than the default, as most people set them.
   islandCornerRadius: 20,
   collapsedCornerRadius: 12,
@@ -63,9 +64,19 @@ const WALLPAPERS: Record<string, string> = {
   dawn: "radial-gradient(120% 140% at 0% 100%, #f2b38a 0%, transparent 60%), radial-gradient(120% 140% at 100% 0%, #9fb7f0 0%, transparent 55%), linear-gradient(135deg, #e8a7a0, #a6b9ee)",
   forest: "radial-gradient(120% 140% at 0% 0%, #2f8a7a 0%, transparent 60%), radial-gradient(120% 140% at 100% 100%, #2d5d9a 0%, transparent 55%), linear-gradient(135deg, #1f5f5a, #2c4f86)",
 };
-document.documentElement.style.background = WALLPAPERS[query.get("wallpaper") ?? "dusk"] ?? WALLPAPERS.dusk;
+const WALLPAPER_LUMA: Record<string, number> = { dusk: 0.35, ocean: 0.35, dawn: 0.72, forest: 0.35 };
+const wallpaperName = query.get("wallpaper") ?? "dusk";
+const wallpaper = WALLPAPERS[wallpaperName] ?? WALLPAPERS.dusk;
+document.documentElement.style.background = wallpaper;
 document.documentElement.style.minHeight = "100%";
 document.body.style.background = "transparent";
+const material = query.get("material");
+if (material === "liquidGlass" || material === "frostedGlass") {
+  const glassStyle = document.createElement("style");
+  const luma = WALLPAPER_LUMA[wallpaperName] ?? 0.35;
+  glassStyle.textContent = `.island__glass-backdrop { background: ${wallpaper}; --glass-backdrop-luma: ${luma}; }`;
+  document.head.appendChild(glassStyle);
+}
 if (!query.has("approval")) {
   const style = document.createElement("style");
   style.textContent = ".island--agents.island--expanded, .island--agents .island__expanded { --expanded-island-height: 332px !important; height: 332px !important; }"
