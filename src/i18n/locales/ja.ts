@@ -1479,6 +1479,9 @@ const ja: Translations = {
       trayVisibleHint: "ここで復元するか、Fly Island を再度起動して設定を開きます",
       traySaveFailed: "この設定を保存できませんでした。アイコンは次回再び表示される可能性があります",
       trayUpdateFailed: (reason) => `トレイアイコンを変更できませんでした: ${reason}`,
+      settingsWindowTitle: "設定ウィンドウ",
+      legacyIcons: "クラシック設定アイコン",
+      legacyIconsHint: "オンではサイドバーに単色のラインアイコンを使い、オフではカラーのカテゴリアイコンを使います",
     },
     keepVisible: {
       title: "表示されたままにする",
