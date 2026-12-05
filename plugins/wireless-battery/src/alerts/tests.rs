@@ -1,15 +1,31 @@
 use super::*;
 
+fn receipt_settings() -> Value { json!({"_host-wireless-battery-receipts":true}) }
 fn device(percent: i32) -> Device {
     Device { key: "mouse".into(), name: "Mouse".into(), via: String::new(), percent, level: String::new(), detail: String::new(), charging: false, asleep: false, connected: true }
 }
 fn evaluate(alerts: &mut Alerts, devices: &[Device], seconds: u64) {
-    alerts.evaluate_at(devices, &json!({}), Instant::now() + Duration::from_secs(seconds));
+    alerts.evaluate_at(devices, &receipt_settings(), Instant::now() + Duration::from_secs(seconds));
 }
 fn receipt(alerts: &Alerts) -> String { alerts.event.as_ref().unwrap()["action"].as_str().unwrap().to_owned() }
 fn confirm(alerts: &mut Alerts, instant: Instant) {
     let next = alerts.confirmed(&receipt(alerts)).expect("current receipt");
     alerts.commit_receipt(next, instant);
+}
+
+#[test] fn older_hosts_keep_legacy_notifications_and_persistent_deduplication() {
+    let mut a = Alerts::default();
+    let start = Instant::now();
+    assert!(a.evaluate_at(&[device(20)], &json!({}), start));
+    assert_eq!(a.notified.len(), 1);
+    assert!(a.pending.is_empty());
+    assert_eq!(a.event.as_ref().unwrap()["action"], Value::Null);
+    let previous = a.event.clone();
+    a.evaluate_at(&[device(19)], &json!({}), start + Duration::from_secs(60));
+    assert_eq!(a.event, previous);
+    let mut restored = Alerts { notified: a.notified.clone(), ..Alerts::default() };
+    restored.evaluate_at(&[device(19)], &json!({}), start);
+    assert!(restored.event.is_none());
 }
 
 #[test] fn discovery_is_not_delivery_and_pending_does_not_expire_in_quiet_mode() {
@@ -18,7 +34,7 @@ fn confirm(alerts: &mut Alerts, instant: Instant) {
     let token = receipt(&a);
     assert!(a.notified.is_empty());
     a.event.as_mut().unwrap()["receivedAt"] = json!(now() - 600_000);
-    assert_eq!(a.notifications(&json!({})).len(), 1);
+    assert_eq!(a.notifications(&receipt_settings()).len(), 1);
     evaluate(&mut a, &[device(19)], 60);
     assert_eq!(receipt(&a), token);
     assert!(a.notified.is_empty());
@@ -63,7 +79,7 @@ fn confirm(alerts: &mut Alerts, instant: Instant) {
     let other = receipt(&a);
     evaluate(&mut a, &[], 2);
     assert!(a.confirmed(&other).is_none());
-    assert!(a.notifications(&json!({})).is_empty());
+    assert!(a.notifications(&receipt_settings()).is_empty());
     evaluate(&mut a, &[device(5)], 3);
     assert_ne!(receipt(&a), old);
 }
@@ -74,7 +90,7 @@ fn confirm(alerts: &mut Alerts, instant: Instant) {
     let start = Instant::now();
     for (i, count) in [8, 16, 17].into_iter().enumerate() {
         let instant = start + Duration::from_secs(i as u64 * 60);
-        a.evaluate_at(&devices, &json!({}), instant);
+        a.evaluate_at(&devices, &receipt_settings(), instant);
         assert_eq!(a.pending.len(), count - a.notified.len());
         confirm(&mut a, instant);
         assert_eq!(a.notified.len(), count);
@@ -84,12 +100,12 @@ fn confirm(alerts: &mut Alerts, instant: Instant) {
 #[test] fn actual_deliveries_have_a_ten_second_gap() {
     let mut a = Alerts::default();
     let start = Instant::now();
-    a.evaluate_at(&[device(5)], &json!({}), start);
+    a.evaluate_at(&[device(5)], &receipt_settings(), start);
     confirm(&mut a, start);
     let devices = [device(5), Device {key:"other".into(), ..device(5)}];
-    a.evaluate_at(&devices, &json!({}), start + Duration::from_secs(9));
+    a.evaluate_at(&devices, &receipt_settings(), start + Duration::from_secs(9));
     assert!(a.pending.is_empty());
-    a.evaluate_at(&devices, &json!({}), start + Duration::from_secs(10));
+    a.evaluate_at(&devices, &receipt_settings(), start + Duration::from_secs(10));
     assert_eq!(a.pending.len(), 1);
     assert!(!a.notified.contains(&identity("other")));
 }

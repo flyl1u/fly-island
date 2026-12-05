@@ -22,6 +22,7 @@ let status = "running";
 let current = "spk";
 let disconnected = false;
 let failure: string | null = null;
+let publishedFailure: string | null = null;
 let malformed = false;
 let finish: (() => void) | undefined;
 let hold = false;
@@ -39,9 +40,12 @@ mockIPC(async (command, payload) => {
     const action = String(args.action);
     calls.push(action);
     if (hold) await new Promise<void>((resolve) => { finish = resolve; });
+    publishedFailure = action === "audio-outputs" ? null : failure;
     if (!failure && action === "switch-headset") current = "hp";
     if (!failure && action === "switch-speaker") current = "spk";
-    return malformed ? { invalid: true } : { devices: [{ id: "spk", name: "Desk speakers" }, ...(!disconnected ? [{ id: "hp", name: "Wireless headphones with a deliberately long device name" }] : []), { id: "usb", name: "USB speakers" }], currentId: current, error: failure };
+    const result = malformed ? { invalid: true } : { devices: [{ id: "spk", name: "Desk speakers" }, ...(!disconnected ? [{ id: "hp", name: "Wireless headphones with a deliberately long device name" }] : []), { id: "usb", name: "USB speakers" }], currentId: current, error: publishedFailure };
+    await refreshPlugins();
+    return result;
   }
   return null;
 }, { shouldMockEvents: true });
@@ -68,7 +72,7 @@ try {
   await click(buttons()[0]);
   check(buttons()[1].getAttribute("aria-pressed") === "true" && fixture.querySelector('[role="alert"]')?.textContent?.includes(t.switchFailed), "Failure keeps actual selected output and explains rollback");
   failure = "rollback-failed";
-  await click(refresh());
+  await click(buttons()[0]);
   check(fixture.querySelector('[role="alert"]')?.textContent?.includes(t.restoreFailed), "Failed rollback directs users to Windows sound settings");
   failure = null;
   disconnected = true;

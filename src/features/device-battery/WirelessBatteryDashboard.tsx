@@ -34,8 +34,8 @@ export function WirelessBatteryDashboard({ onOpenSettings }: { onOpenSettings: (
   const actions = islandPanelActions(panel).filter((id) => plugin.manifest.actions.some((action) => action.id === id));
   const blocked = !active || Boolean(pending) || reading || audio.busy;
   const current = audio.snapshot?.devices.find((device) => device.id === audio.snapshot?.currentId)?.name ?? t.unknown;
-  const audioError = audio.snapshot?.error === "rollback-failed" ? t.restoreFailed : audio.snapshot?.error === "switch-failed" ? t.switchFailed
-    : audio.snapshot?.error === "unbound" ? t.chooseOutputs : audio.snapshot?.error === "disconnected" ? t.outputDisconnected : t.audioUnavailable;
+  const audioError = audio.error === "rollback-failed" ? t.restoreFailed : audio.error === "switch-failed" ? t.switchFailed
+    : audio.error === "unbound" ? t.chooseOutputs : audio.error === "disconnected" ? t.outputDisconnected : t.audioUnavailable;
   const waiting = state?.status === "failed" ? allText.settings.plugins.status.failed : allText.pluginPanel.waiting;
   const run = async (action: string) => {
     if (blocked || inFlight.current || !actions.includes(action)) return;

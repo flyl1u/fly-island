@@ -8,7 +8,7 @@
     "zh-CN": "显示无线设备电量、低电量提醒及扬声器与耳机切换",
     "en": "Wireless device batteries, low-battery alerts and speaker/headphone switching"
   },
-  "version": "0.2.5",
+  "version": "0.2.6",
   "apiVersion": 1,
   "runtime": {
     "command": "wireless-battery.exe"

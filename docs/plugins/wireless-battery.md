@@ -37,3 +37,11 @@ The host reuses device-battery's dashboard CSS: two-column battery cards, a full
 默认开启、阈值 20%，保持 1–99% 可调；充电或回升到阈值 +5% 后重新允许提醒。发现低电量只产生待展示批次（最多 8 台），免打扰或消息占用不会写入已提醒集合。宿主在收起消息/阅读器的可见帧，或展开消息页卡片进入可视区后，发送该事件的动态 action 回执；插件先成功写入 alerts.json，再确认。持久化失败可重试，旧事件回执不能确认新的批次。未展示事件在新读数不再有效时撤销；确认后的消息保留最多五分钟，两次实际确认至少间隔十秒。旧 alerts.json 格式和已有历史标记保留，不新增权限、RPC 或用户文件。自动确认需要新版宿主与 0.2.5 插件同时使用；旧版插件通知保持原有行为。
 
 Enabled by default at 20%, configurable to 1–99%. Charging or recovery to threshold +5 rearms the device. Discovery only creates a pending batch of up to eight devices. DND and occupied preview slots do not mark it delivered. After visible frames or a visible card on the expanded Messages page, the host sends the event-specific action receipt; the plugin persists confirmation before accepting it. Failed writes are retryable and stale receipts cannot confirm replacement events. Invalid pending readings withdraw the event. Confirmed history lasts up to five minutes, with a ten-second gap between confirmations. Existing latch files retain their format and historical entries. Automatic receipts require both the updated host and plugin; legacy notifications retain their previous behavior.
+
+## 0.2.6 兼容性与状态修复 / Compatibility and state fixes
+
+宿主在 initialize 的临时 settings 中声明 `_host-wireless-battery-receipts=true`。具备能力时使用实际展示回执；旧宿主未声明时，插件回退到旧版一次性通知与持久化去重，通知 action 为 null，不会等待不存在的回执。旧宿主沿用旧版免打扰语义；“被拦住不计为已展示”的保证由新宿主的展示确认实现。该能力不写入用户偏好，不改变 API v1 或 alerts.json 格式，因此市场包仍兼容旧宿主。
+
+音频后台枚举与切换操作错误分开：发布状态不会取消进行中的动作，切换/回滚失败提示保留到用户主动重试。失败后重新扫描会优先显示读取状态。低电量消息经过既有悬停和文字选择保留机制，离开或清除选区后释放，失效通知及时撤销。
+
+The host advertises `_host-wireless-battery-receipts=true` in transient initialize settings. Capable hosts use visible-delivery receipts; older hosts retain legacy one-shot notifications and persistent deduplication with a null notification action. Legacy hosts keep their original DND semantics; the updated host provides deferred delivery confirmation. The flag is not saved in preferences and requires no API v1 or latch-file migration. Background audio enumeration preserves operation failures until explicit retry and does not supersede in-flight actions. Retry scans show reading state ahead of previous failures. Battery notices share the existing hover/selection hold behavior and release when reading ends or the event is withdrawn.

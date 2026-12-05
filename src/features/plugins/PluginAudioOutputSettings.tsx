@@ -14,11 +14,11 @@ export function PluginAudioOutputSettings({ plugin, active, disabled, onSave }: 
   const t = allText.deviceBattery;
   const speaker = String(plugin.settings["speaker-output"] ?? "");
   const headset = String(plugin.settings["headset-output"] ?? "");
-  const { snapshot, busy, failed, request } = usePluginAudioOutputs(plugin.manifest.id, active, speaker, headset);
+  const { snapshot, busy, failed, error, request } = usePluginAudioOutputs(plugin.manifest.id, active, speaker, headset);
   const outputs = snapshot?.devices ?? [];
   const blocked = disabled || !active || busy;
-  const errorText = snapshot?.error === "rollback-failed" ? t.restoreFailed : snapshot?.error === "switch-failed" ? t.switchFailed
-    : snapshot?.error === "unbound" ? t.chooseOutputs : snapshot?.error === "disconnected" ? t.outputDisconnected : t.audioUnavailable;
+  const errorText = error === "rollback-failed" ? t.restoreFailed : error === "switch-failed" ? t.switchFailed
+    : error === "unbound" ? t.chooseOutputs : error === "disconnected" ? t.outputDisconnected : t.audioUnavailable;
   const selected = speaker !== headset
     ? speaker && snapshot?.currentId === speaker ? "speaker" : headset && snapshot?.currentId === headset ? "headset" : ""
     : "";

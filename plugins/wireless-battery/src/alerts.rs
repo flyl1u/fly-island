@@ -74,6 +74,13 @@ impl Alerts {
             self.event = None;
         }
         self.pending = keys;
+        if settings["_host-wireless-battery-receipts"] != true && !self.pending.is_empty() {
+            // Older hosts have no display callbacks; keep their existing one-shot notification path.
+            self.notified.extend(self.pending.iter().cloned());
+            self.pending.clear();
+            self.last_event_at = Some(instant);
+            if let Some(event) = &mut self.event { event["action"] = Value::Null; }
+        }
         before != self.notified
     }
 

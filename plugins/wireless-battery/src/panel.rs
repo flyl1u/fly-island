@@ -31,8 +31,8 @@ pub fn snapshot(state: &State, settings: &Value) -> Value {
     };
     rows.insert(0, json!({"id":"audio-output","title":text("当前输出", "Current output"),"detail":audio_detail,
         "tone":if state.audio.error.is_some() {"warning"} else {"normal"}}));
-    let note = if state.read_failed { text("暂时读不到设备电量，请稍后刷新", "Battery readings are unavailable. Try refreshing later") }
-        else if state.reading { text("正在读取设备", "Reading devices") }
+    let note = if state.reading { text("正在读取设备", "Reading devices") }
+        else if state.read_failed { text("暂时读不到设备电量，请稍后刷新", "Battery readings are unavailable. Try refreshing later") }
         else if state.devices.is_empty() { text("没有取得设备电量，接收器存在不代表设备已连接", "No battery readings; a receiver alone does not confirm a connection") }
         else { "BatteryHub" };
     let mut actions = vec!["refresh"];
@@ -48,6 +48,11 @@ pub fn snapshot(state: &State, settings: &Value) -> Value {
 
 #[cfg(test)] mod tests {
     use super::*;
+    #[test] fn retry_shows_reading_before_the_previous_failure() {
+        let state = State { reading: true, read_failed: true, ..State::default() };
+        assert_eq!(snapshot(&state, &json!({}))["panel"]["note"], "正在读取设备");
+        assert_eq!(snapshot(&state, &json!({"language":"en"}))["panel"]["note"], "Reading devices");
+    }
     #[test] fn coarse_level_is_not_rendered_as_an_exact_percentage() {
         let devices = crate::reader::parse(br#"[{"key":"pad","name":"Controller","percent":25,"level":"Low"}]"#).expect("fixture");
         let view = snapshot(&State { devices, ..State::default() }, &json!({"language":"en"}));

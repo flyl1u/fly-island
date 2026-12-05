@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQQNotifications } from "../../features/messages/qq-notifications/QQNotifications";
 import { useWeChatReminders } from "../../features/messages/wechat/WeChatReminders";
 import { useMail } from "../../features/messages/mail/MailPanel";
-import { usePluginPreview } from "../../features/messages/pluginNotifications";
+import { usePluginNotifications, usePluginPreview } from "../../features/messages/pluginNotifications";
 import { useOfficeIm } from "../../features/messages/office-im/useOfficeIm";
 import { useTelegramNotifications } from "../../features/messages/telegram/useTelegramNotifications";
 import { latestMessagePreview, type MessagePreview } from "../../features/messages/messagePreview";
@@ -36,10 +36,13 @@ export function useIslandNotices(settings: IslandSettings, { mode, isTucked, qui
   const preview = useHeldPreview(latest, !quiet, (held) =>
     held.source !== "telegram" || telegram.snapshot.items.some(({ id }) => id === held.telegramId));
   const batteryPreview = useDeferredBatteryNotice(canPreviewMessages && !preview, settings.messageAutoExpand || quiet ? previewSeconds : undefined);
+  const pluginNotices = usePluginNotifications();
+  const heldBatteryPreview = useHeldPreview(batteryPreview, !quiet && canPreviewMessages, (held) => pluginNotices.some((n) =>
+    n.pluginId === held.pluginReceipt?.pluginId && `ack-low-battery:${n.id}` === held.pluginReceipt.action));
   const hasMessagePreview = Boolean(
-    qqNotifications.preview || wechatReminders.preview || qqMail.preview || pluginPreview || office.preview || telegram.preview || preview || batteryPreview,
+    qqNotifications.preview || wechatReminders.preview || qqMail.preview || pluginPreview || office.preview || telegram.preview || preview || heldBatteryPreview,
   );
-  return { qqNotifications, wechatReminders, qqMail, telegram, preview: preview ?? batteryPreview, hasMessagePreview };
+  return { qqNotifications, wechatReminders, qqMail, telegram, preview: preview ?? heldBatteryPreview, hasMessagePreview };
 }
 
 /**

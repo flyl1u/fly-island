@@ -24,6 +24,7 @@ let current = "spk";
 let disconnected = false;
 let malformed = false;
 let failure: string | null = null;
+let publishedFailure: string | null = null;
 let status = "running";
 let showPanel = true;
 let hold = false;
@@ -32,16 +33,19 @@ let opened = 0;
 const calls: string[] = [];
 mockIPC(async (command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
-  if (command === "get_plugins") return structuredClone({ registry: { developerMode: false, indexUrl: "", installed: { "wireless-battery": installed } }, live: { "wireless-battery": { status, quota: [], sessions: [], notifications: [], panel: showPanel ? { headline: "Devices 1/2", note, rows: [{ ...row("audio-output", null), title: "Current output", detail: current }, ...rows], actions: ["refresh", "next", "switch-speaker", "switch-headset"], islandActions: null, attention: false } : null } } });
+  if (command === "get_plugins") return structuredClone({ registry: { developerMode: false, indexUrl: "", installed: { "wireless-battery": installed } }, live: { "wireless-battery": { status, quota: [], sessions: [], notifications: [], panel: showPanel ? { headline: "Devices 1/2", note, rows: [{ ...row("audio-output", null), title: "Current output", detail: publishedFailure ?? current }, ...rows], actions: ["refresh", "next", "switch-speaker", "switch-headset"], islandActions: null, attention: false } : null } } });
   if (command === "run_plugin_action") {
     const action = String(args.action);
     calls.push(action);
     if (hold) await new Promise<void>((resolve) => { finish = resolve; });
     if (action === "next") { rows = [row("battery:next-page", 65)]; return true; }
     if (action === "refresh") return true;
+    publishedFailure = action === "audio-outputs" ? null : failure;
     if (!failure && action === "switch-headset") current = "hp";
     if (!failure && action === "switch-speaker") current = "spk";
-    return malformed ? { invalid: true } : { devices: [{ id: "spk", name: "Desk speakers" }, ...(!disconnected ? [{ id: "hp", name: "Headphones with a deliberately long output name" }] : [])], currentId: current, error: failure };
+    const result = malformed ? { invalid: true } : { devices: [{ id: "spk", name: "Desk speakers" }, ...(!disconnected ? [{ id: "hp", name: "Headphones with a deliberately long output name" }] : [])], currentId: current, error: publishedFailure };
+    await refreshPlugins();
+    return result;
   }
   return null;
 }, { shouldMockEvents: true });
@@ -101,12 +105,22 @@ try {
   failure = "switch-failed";
   await click(outputs()[0]);
   check(outputs()[1].getAttribute("aria-pressed") === "true" && fixture.querySelector('[role="alert"]')?.textContent === t.switchFailed, "Failed switch keeps actual output and explains rollback");
+  publishedFailure = null;
+  await render();
+  check(fixture.querySelector('[role="alert"]')?.textContent === t.switchFailed, "Background enumeration cannot erase the failed switch result");
+  failure = "rollback-failed";
+  await click(outputs()[0]);
+  check(fixture.querySelector('[role="alert"]')?.textContent === t.restoreFailed, "A rollback failure survives publication before the action response");
+  publishedFailure = null;
+  await render();
+  check(fixture.querySelector('[role="alert"]')?.textContent === t.restoreFailed, "Periodic readback preserves rollback guidance until explicit retry");
   failure = null;
   current = "spk";
   await render();
   check(outputs()[0].getAttribute("aria-pressed") === "true" && calls[calls.length - 1] === "audio-outputs", "Published output changes refresh verified selection without switching");
   disconnected = true;
   await click(footer()[0]);
+  check(!fixture.querySelector('[role="alert"]'), "Explicit successful refresh clears the previous operation error");
   check(outputs()[1].disabled && !outputs()[0].disabled, "Disconnected target is disabled independently");
   malformed = true;
   await click(footer()[0]);

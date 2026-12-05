@@ -88,3 +88,9 @@ The host settings page uses existing selectors to bind active speakers/headphone
 默认 20%、充电或回升 5 个百分点后重新允许提醒，沿用 alerts.json 持久化去重。发现低电量只排队，不把免打扰期间的事件当成已收到。新版宿主实际显示收起消息/阅读器，或展开消息卡片进入可视区后，通过既有通知 action 确认精确批次；成功写盘后才标记已提醒。磁盘失败可重试，过期批次回执不影响新事件。待展示事件不按五分钟直接丢弃，但新扫描确认失效时会撤销；已确认历史仍保留五分钟。旧文件格式和历史标记兼容，不迁移；自动展示确认需要新版宿主配合。
 
 Discovery queues an event instead of persisting a delivered latch. The updated host acknowledges the exact event only after visible collapsed/adaptive previews or an in-view card on the expanded Messages page. Persistence must succeed before confirmation; failures retry and stale receipts cannot consume replacement events. Defaults remain 20%, charging or threshold +5 for rearming, persistent deduplication and ten-second confirmation spacing. Pending events await display while readings remain valid; confirmed history expires after five minutes. Existing latch format/history are preserved. Automatic delivery confirmation requires the updated host.
+
+### Compatibility and notification state (0.2.6)
+
+新版宿主通过临时 `_host-wireless-battery-receipts=true` 声明实际展示确认能力；旧宿主回退到原有的一次性通知和持久化去重，不等待回执。新宿主仍遵循默认 20%、充电或回升 5% 后重新允许、免打扰时不提前确认的规则。旧宿主保持其原有免打扰语义。音频失败提示不会被后台枚举覆盖，扫描重试显示读取状态，低电量预览支持悬停及选区保留。
+
+Updated hosts negotiate delivery receipts through a transient initialize capability. Older hosts retain their legacy one-shot notification, persistent deduplication and DND behavior. Updated hosts retain the 20% threshold, charging/threshold +5 rearming and confirmation only after visible delivery. Background reads no longer erase audio failures, retry scans show reading status, and battery previews can be held while hovering or selecting text.

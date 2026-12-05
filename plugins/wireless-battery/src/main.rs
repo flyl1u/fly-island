@@ -51,6 +51,7 @@ fn main() {
         }
         if value.should_read() {
             value.reading = true;
+            value.read_failed = false;
             value.refresh_requested = false;
             value.next_read = Some(Instant::now() + Duration::from_secs(60));
             let worker = Arc::clone(&polling);
