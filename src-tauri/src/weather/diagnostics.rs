@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use crate::app_log::{event, Category};
 
-use super::{CurrentWeather, LocatedWeather, WeatherCity};
+use super::{CurrentWeather, LocatedWeather, WeatherCity, WeatherForecast};
 
 fn failure(error: &str) -> &'static str {
     if error.starts_with("Enter a city name") {
@@ -101,6 +101,29 @@ pub(super) fn forecast(
     event(
         Category::Weather,
         "forecast",
+        &[
+            (
+                "reason",
+                result
+                    .as_ref()
+                    .map_or_else(|error| failure(error), |_| "success"),
+            ),
+            ("latitude", &latitude.to_string()),
+            ("longitude", &longitude.to_string()),
+            ("elapsed_ms", &start.elapsed().as_millis().to_string()),
+        ],
+    );
+}
+
+pub(super) fn outlook(
+    start: Instant,
+    latitude: f64,
+    longitude: f64,
+    result: &Result<WeatherForecast, String>,
+) {
+    event(
+        Category::Weather,
+        "outlook",
         &[
             (
                 "reason",
