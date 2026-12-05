@@ -1,0 +1,233 @@
+/* The weather page: one card for now and what to wear, then the two weeks as plain lines.
+   Quiet labels and normal-weight values, like the Battery and Off-work cards. */
+.forecast-panel {
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+  padding: 10px 6px 12px 8px;
+  color: var(--text-1);
+  font-family: var(--island-font-family);
+  font-size: calc(12px * var(--island-font-scale, 1));
+}
+
+/* Only the days move; the reading now and what to wear stay in sight while the two weeks scroll. */
+.forecast-panel__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  /* Room between the temperatures and the thin bar, so the numbers do not sit on it. */
+  padding-right: 12px;
+}
+
+/* The WebView is the only engine here, so the bar is drawn with the pseudo-elements only:
+   mixing in scrollbar-width would hand it back to the system bar, arrows and all. */
+.forecast-panel__scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.forecast-panel__scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.forecast-panel__scroll::-webkit-scrollbar-button {
+  display: none;
+}
+
+.forecast-panel__scroll::-webkit-scrollbar-thumb {
+  background: var(--color-white-a18);
+  border-radius: var(--radius-pill);
+}
+
+.forecast-panel__scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--overlay-rgb), 0.32);
+}
+
+.forecast-panel--empty {
+  align-items: center;
+  justify-content: center;
+  color: var(--text-3);
+}
+
+.forecast-panel__now {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 13px;
+  border-radius: var(--corner-lg);
+  corner-shape: var(--corner-shape);
+  background: var(--color-white-a6, rgba(255, 255, 255, 0.06));
+}
+
+.forecast-panel__headline {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.forecast-panel__temperature {
+  font-size: calc(30px * var(--island-font-scale, 1));
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-panel__condition {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: calc(12.5px * var(--island-font-scale, 1));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.forecast-panel__facts,
+.forecast-panel__sky {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 11px;
+  color: var(--text-2);
+  font-size: calc(11.5px * var(--island-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-panel__sky-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.forecast-panel__sky-item svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+.forecast-panel__advice {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 0;
+  font-size: calc(11.5px * var(--island-font-scale, 1));
+  line-height: 1.4;
+}
+
+.forecast-panel__advice-icon {
+  flex: none;
+  margin-block-start: 1px;
+  color: var(--color-accent);
+}
+
+.forecast-panel__trend {
+  flex: none;
+  margin: 0;
+  padding-inline: 2px;
+  color: var(--color-warning);
+  font-size: calc(11.5px * var(--island-font-scale, 1));
+  font-weight: 600;
+}
+
+.forecast-panel__trend[data-warmer] {
+  color: var(--color-success);
+}
+
+.forecast-panel__days {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.forecast-day {
+  display: grid;
+  grid-template-columns: 62px 20px minmax(0, 1fr) 32px 64px;
+  align-items: center;
+  gap: 8px;
+  padding-block: 6px;
+  border-top: 1px solid var(--color-white-a6, rgba(255, 255, 255, 0.06));
+}
+
+.forecast-day:first-child {
+  border-top: 0;
+}
+
+.forecast-day svg {
+  flex: none;
+}
+
+.forecast-day__date {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.forecast-day__name {
+  font-weight: 600;
+}
+
+.forecast-day__month-day {
+  color: var(--text-3);
+  font-size: calc(10.5px * var(--island-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-day__condition {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-2);
+}
+
+.forecast-day__condition-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.forecast-day__note {
+  flex: none;
+  padding-inline: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-white-a12, rgba(255, 255, 255, 0.12));
+  color: var(--text-2);
+  font-size: calc(10px * var(--island-font-scale, 1));
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.forecast-day__precip {
+  color: var(--text-3);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.forecast-day__precip[data-wet] {
+  color: var(--color-sky);
+  font-weight: 600;
+}
+
+.forecast-day__temps {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-day__max {
+  font-weight: 600;
+}
+
+.forecast-day__min {
+  color: var(--text-3);
+}

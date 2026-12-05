@@ -292,3 +292,20 @@
   max-width: min(220px, calc(100% - 36px));
   pointer-events: none;
 }
+
+/* The weather is a target now: pressing it opens the outlook page. */
+.island__weather-button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.island__weather-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring-soft);
+  border-radius: var(--corner-sm);
+}
