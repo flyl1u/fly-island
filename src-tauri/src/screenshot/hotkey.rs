@@ -26,6 +26,12 @@ use crate::{
 };
 
 const HOTKEY_ID: i32 = 0x5301;
+const RECORDING_HOTKEY_ID: i32 = 0x5304;
+const RECORDING_REBIND: u32 = WM_APP + 44;
+const RECORDING_RELEASE_TIMER: usize = 0x5305;
+static RECORDING_ACTIVE: Mutex<Option<ShortcutBinding>> = Mutex::new(None);
+static RECORDING_PENDING: Mutex<Option<Pending>> = Mutex::new(None);
+static RECORDING_RELEASE_GATE: Mutex<ReleaseGate> = Mutex::new(ReleaseGate(None));
 const ESCAPE_ID: i32 = 0x5302;
 const REBIND_MESSAGE: u32 = WM_APP + 40;
 const ESCAPE_ON: u32 = WM_APP + 41;
@@ -99,6 +105,14 @@ pub async fn set_screenshot_shortcut(shortcut: String) -> Result<String, String>
 }
 
 pub(crate) fn set_shortcut(shortcut: String) -> Result<String, String> {
+    queue_binding(shortcut, &PENDING, REBIND_MESSAGE)
+}
+
+pub(crate) fn set_recording_shortcut(shortcut: String) -> Result<String, String> {
+    queue_binding(shortcut, &RECORDING_PENDING, RECORDING_REBIND)
+}
+
+fn queue_binding(shortcut: String, slot: &Mutex<Option<Pending>>, message: u32) -> Result<String, String> {
     let binding = if shortcut.trim().is_empty() {
         None
     } else {
@@ -109,14 +123,14 @@ pub(crate) fn set_shortcut(shortcut: String) -> Result<String, String> {
     let hwnd = wait_for_window()?;
     let (sender, receiver) = mpsc::channel();
     {
-        let mut pending = PENDING.lock().map_err(|error| error.to_string())?;
+        let mut pending = slot.lock().map_err(|error| error.to_string())?;
         if pending.is_some() {
             return Err("快捷键正在更新。".to_string());
         }
         *pending = Some((binding, sender));
     }
-    if let Err(error) = message_window::post_message(HWND(hwnd as *mut _), REBIND_MESSAGE) {
-        if let Ok(mut pending) = PENDING.lock() {
+    if let Err(error) = message_window::post_message(HWND(hwnd as *mut _), message) {
+        if let Ok(mut pending) = slot.lock() {
             *pending = None;
         }
         return Err(format!("无法更新快捷键：{error}"));
@@ -164,45 +178,51 @@ fn run_loop() -> Result<(), String> {
     message_window::run_message_loop();
     let _ = hotkey::unregister(hwnd, HOTKEY_ID);
     let _ = hotkey::unregister(hwnd, ESCAPE_ID);
+    let _ = hotkey::unregister(hwnd, RECORDING_HOTKEY_ID);
     Ok(())
 }
 
-fn apply_pending(hwnd: HWND) {
-    let pending = PENDING.lock().ok().and_then(|mut value| value.take());
+fn apply_pending(hwnd: HWND, recording: bool) {
+    let (slot, bindings, id, gate, timer) = if recording {
+        (&RECORDING_PENDING, &RECORDING_ACTIVE, RECORDING_HOTKEY_ID, &RECORDING_RELEASE_GATE, RECORDING_RELEASE_TIMER)
+    } else {
+        (&PENDING, &ACTIVE, HOTKEY_ID, &RELEASE_GATE, RELEASE_TIMER)
+    };
+    let pending = slot.lock().ok().and_then(|mut value| value.take());
     let Some((binding, sender)) = pending else { return };
-    let previous = ACTIVE.lock().ok().and_then(|mut value| value.take());
+    let previous = bindings.lock().ok().and_then(|mut value| value.take());
     if binding.as_ref().map(|value| &value.label) == previous.as_ref().map(|value| &value.label) {
         let label = previous.as_ref().map(|value| value.label.clone()).unwrap_or_default();
-        prime_release_gate(hwnd, previous.as_ref());
-        if let Ok(mut active) = ACTIVE.lock() { *active = previous; }
+        prime_release_gate(hwnd, gate, timer, previous.as_ref());
+        if let Ok(mut active) = bindings.lock() { *active = previous; }
         let _ = sender.send(Ok(label));
         return;
     }
     if previous.is_some() {
-        let _ = hotkey::unregister(hwnd, HOTKEY_ID);
+        let _ = hotkey::unregister(hwnd, id);
     }
     let Some(binding) = binding else {
-        prime_release_gate(hwnd, None);
+        prime_release_gate(hwnd, gate, timer, None);
         let _ = sender.send(Ok(String::new()));
         return;
     };
-    let result = hotkey::register(hwnd, HOTKEY_ID, binding.modifiers, binding.key_code)
+    let result = hotkey::register(hwnd, id, binding.modifiers, binding.key_code)
         .map(|()| binding.label.clone())
         .map_err(|error| format!("快捷键 {} 已被占用或无法注册：{error}", binding.label));
     let selected = if result.is_ok() {
         Some(binding)
     } else {
-        previous.and_then(|old| hotkey::register(hwnd, HOTKEY_ID, old.modifiers, old.key_code).ok().map(|()| old))
+        previous.and_then(|old| hotkey::register(hwnd, id, old.modifiers, old.key_code).ok().map(|()| old))
     };
-    prime_release_gate(hwnd, selected.as_ref());
-    if let Ok(mut active) = ACTIVE.lock() { *active = selected; }
+    prime_release_gate(hwnd, gate, timer, selected.as_ref());
+    if let Ok(mut active) = bindings.lock() { *active = selected; }
     let _ = sender.send(result);
 }
 
-fn prime_release_gate(hwnd: HWND, binding: Option<&ShortcutBinding>) {
-    if let Ok(mut gate) = RELEASE_GATE.lock() {
+fn prime_release_gate(hwnd: HWND, gate: &Mutex<ReleaseGate>, timer: usize, binding: Option<&ShortcutBinding>) {
+    if let Ok(mut gate) = gate.lock() {
         gate.prime(binding.map(|binding| binding.key_code), hotkey::key_down);
-        hotkey::release_timer(hwnd, RELEASE_TIMER, gate.0.is_some());
+        hotkey::release_timer(hwnd, timer, gate.0.is_some());
     }
 }
 
@@ -210,12 +230,17 @@ struct ScreenshotHotkeyWindow;
 
 impl WindowMessages for ScreenshotHotkeyWindow {
     fn handle(hwnd: HWND, message: u32, wparam: WPARAM, _: LPARAM) -> Option<LRESULT> {
-        if message == WM_HOTKEY && wparam.0 == HOTKEY_ID as usize {
-            if RELEASE_GATE.lock().is_ok_and(|gate| gate.0.is_some()) {
+        if message == WM_HOTKEY && (wparam.0 == HOTKEY_ID as usize || wparam.0 == RECORDING_HOTKEY_ID as usize) {
+            let recording = wparam.0 == RECORDING_HOTKEY_ID as usize;
+            let gate = if recording { &RECORDING_RELEASE_GATE } else { &RELEASE_GATE };
+            if gate.lock().is_ok_and(|gate| gate.0.is_some()) {
+                return Some(LRESULT(0));
+            }
+            if recording && (!super::recording::enabled() || super::recording::stop_active()) {
                 return Some(LRESULT(0));
             }
             if let Some(app) = APP.get() {
-                if let Err(error) = crate::screenshot::window::show_from_hotkey(app, hwnd) {
+                if let Err(error) = crate::screenshot::window::show_from_hotkey(app, hwnd, recording) {
                     eprintln!("failed to open the screenshot overlay: {error}");
                 }
             }
@@ -226,8 +251,8 @@ impl WindowMessages for ScreenshotHotkeyWindow {
             let _ = hotkey::register(hwnd, ESCAPE_ID, 0, VK_ESCAPE);
         } else if message == ESCAPE_OFF {
             let _ = hotkey::unregister(hwnd, ESCAPE_ID);
-        } else if message == REBIND_MESSAGE {
-            apply_pending(hwnd);
+        } else if message == REBIND_MESSAGE || message == RECORDING_REBIND {
+            apply_pending(hwnd, message == RECORDING_REBIND);
         } else if message == HIDE_ANCHOR {
             if ANCHOR_SESSION.compare_exchange(wparam.0 as u64, 0, Ordering::AcqRel, Ordering::Acquire).is_ok() {
                 crate::win32::capture_activation::hide_anchor(hwnd);
@@ -236,6 +261,10 @@ impl WindowMessages for ScreenshotHotkeyWindow {
             && !RELEASE_GATE.lock().is_ok_and(|mut gate| gate.observe(hotkey::key_down))
         {
             hotkey::release_timer(hwnd, RELEASE_TIMER, false);
+        } else if message == WM_TIMER && wparam.0 == RECORDING_RELEASE_TIMER
+            && !RECORDING_RELEASE_GATE.lock().is_ok_and(|mut gate| gate.observe(hotkey::key_down))
+        {
+            hotkey::release_timer(hwnd, RECORDING_RELEASE_TIMER, false);
         }
         None
     }

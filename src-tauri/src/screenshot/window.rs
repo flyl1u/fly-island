@@ -77,21 +77,34 @@ pub(crate) fn prewarm(app: &AppHandle) {
 
 /// 打开覆盖层。截图进行中或正在关闭时再按直接忽略，不排队。
 pub(crate) fn show_overlay(app: &AppHandle) -> Result<(), String> {
-    open(app, None)
+    open(app, None, false)
 }
 
-pub(super) fn show_from_hotkey(app: &AppHandle, anchor: windows::Win32::Foundation::HWND) -> Result<(), String> {
-    open(app, Some(anchor))
+pub(super) fn show_from_hotkey(app: &AppHandle, anchor: windows::Win32::Foundation::HWND, recording: bool) -> Result<(), String> {
+    open(app, Some(anchor), recording)
 }
 
-fn open(app: &AppHandle, anchor: Option<windows::Win32::Foundation::HWND>) -> Result<(), String> {
+pub(super) fn show_recording(app: &AppHandle) -> Result<(), String> {
+    open(app, None, true)
+}
+
+pub(super) fn return_recording_focus(window: &WebviewWindow) {
+    let overlay = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        if let Ok(hwnd) = overlay.hwnd() {
+            activation::return_foreground(hwnd.0 as isize, PREVIOUS_FOREGROUND.load(Ordering::Acquire));
+        }
+    });
+}
+
+fn open(app: &AppHandle, anchor: Option<windows::Win32::Foundation::HWND>, recording: bool) -> Result<(), String> {
     super::runtime::require_enabled()?;
     let Some(id) = SESSION.open() else { return Ok(()) };
     let previous = activation::foreground_id();
     let frozen = crate::win32::window::cursor_monitor_rect()
         .ok_or_else(|| "找不到可用的显示器".to_string())
         .and_then(|monitor| super::frame::freeze(id, (monitor.left, monitor.top, monitor.right, monitor.bottom)));
-    let payload = match frozen {
+    let mut payload = match frozen {
         Ok(payload) => payload,
         Err(error) => {
             if SESSION.begin_close(id) { SESSION.finish_close(id); }
@@ -102,6 +115,7 @@ fn open(app: &AppHandle, anchor: Option<windows::Win32::Foundation::HWND>) -> Re
         super::frame::discard(id);
         return Ok(());
     }
+    payload.recording = recording;
     PREVIOUS_FOREGROUND.store(previous, Ordering::Release);
     // Retain the foreground grant while the UI thread positions and paints the WebView.
     if let Some(anchor) = anchor { super::hotkey::prepare_activation(anchor, id); }
@@ -220,6 +234,7 @@ pub(crate) async fn screenshot_frame(id: u64) -> Result<tauri::ipc::Response, St
 }
 
 pub(crate) fn destroyed() {
+    super::recording::stop_active();
     READY.store(false, Ordering::Release);
     if let Ok(mut pending) = PENDING.lock() { *pending = None; }
     super::frame::clear();

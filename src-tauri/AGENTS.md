@@ -37,6 +37,7 @@ src-tauri/src/
 ├── translation/             # 快捷翻译：窗口、全局快捷键、凭据与共享 HTTP 客户端（mod.rs）；截图批量协议（batch.rs）
 ├── screenshot/              # runtime.rs：可选插件门控与扩展能力；frame.rs：快捷键线程上的 GDI 冻结帧；空闲 OCR 缓存、保存、快捷键（截图期间接管 Esc）、常驻覆盖层与贴图/文字识别窗口生命周期
 │                            # scroll_capture / scroll_match / scroll_samples / scroll_static：长截图采集、双向配准与固定栏处理；document_*：分块缓存、条带 OCR、PNG/JPEG 保存
+│                            # recording/：录制会话、磁盘预算、按时间戳混音、回放和片段导出；原生 API 放在 win32/recording/
 ├── settings_window/         # 设置窗口：按需创建与显示（mod.rs）；sizing.rs 按屏幕缩放窗口尺寸，剪贴板窗口共用
 ├── clipboard_window/        # 剪贴板历史独立窗口：按需创建、显示、关闭与位置记忆
 ├── legacy_migration/        # 改名前安装的一次性迁移（数据目录、自启、凭据、日志名、Hook 文本），在 tauri::Builder 前运行；唯一允许出现旧产品名的 Rust 模块

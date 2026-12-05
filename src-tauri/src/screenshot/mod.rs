@@ -22,6 +22,7 @@ mod scroll_desktop_tests;
 #[cfg(test)]
 mod scroll_source_tests;
 pub(crate) mod runtime;
+pub(crate) mod recording;
 mod session;
 mod start_failure;
 mod ocr;
@@ -569,6 +570,13 @@ macro_rules! tauri_commands {
             crate::screenshot::window::screenshot_close,
             crate::screenshot::hotkey::set_screenshot_shortcut,
             crate::screenshot::runtime::configure_screenshot_plugin,
+            crate::screenshot::runtime::configure_screenshot_recording,
+            crate::screenshot::recording::screenshot_recording_devices,
+            crate::screenshot::recording::screenshot_recording_clip,
+            crate::screenshot::recording::screenshot_recording_start,
+            crate::screenshot::recording::screenshot_recording_control,
+            crate::screenshot::recording::export::screenshot_recording_preview,
+            crate::screenshot::recording::export::screenshot_recording_export,
             crate::screenshot::runtime::screenshot_capabilities,
             crate::screenshot::runtime::screenshot_start_task,
             crate::screenshot::window::screenshot_ready,

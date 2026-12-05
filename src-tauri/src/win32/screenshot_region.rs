@@ -48,6 +48,19 @@ pub(crate) fn cut(window: HWND, rect: [i32; 4]) -> Result<(), String> {
     Ok(())
 }
 
+pub(crate) fn keep(window: HWND, [left, top, right, bottom]: [i32; 4]) -> Result<(), String> {
+    let mut bounds = RECT::default();
+    // SAFETY: this is the live overlay HWND; the output region is in window coordinates.
+    unsafe { GetWindowRect(window, &mut bounds) }.map_err(|error| error.to_string())?;
+    let region = Region::new([left - bounds.left, top - bounds.top, right - bounds.left, bottom - bounds.top])?;
+    // SAFETY: the window owns the region only on success.
+    if unsafe { SetWindowRgn(window, Some(region.0), true) } == 0 {
+        return Err("Cannot display the recording controls.".into());
+    }
+    std::mem::forget(region);
+    Ok(())
+}
+
 pub(crate) fn restore(window: HWND) -> Result<(), String> {
     let mut bounds = RECT::default();
     // SAFETY: the live overlay HWND accepts a region query and reset on its owning thread.

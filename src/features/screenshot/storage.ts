@@ -15,11 +15,17 @@ export const SCREENSHOT_SETTINGS_KEY = "fly-island-screenshot-settings";
 export type ScreenshotSettings = {
   shortcutIssue: { shortcut: string; reason: string } | null;
   scrollEnabled: boolean;
+  recordingEnabled: boolean;
+  recordingShortcut: string;
+  recordingFolder: string | null;
   actions: typeof DEFAULT_CAPTURE_ACTIONS;
   shortcut: string; shortcutEnabled: boolean; showMagnifier: boolean; windowSnapping: boolean; showHints: boolean;
 };
 export const DEFAULT_SCREENSHOT_SETTINGS: ScreenshotSettings = {
   scrollEnabled: true,
+  recordingEnabled: true,
+  recordingShortcut: "",
+  recordingFolder: null,
   actions: { ...DEFAULT_CAPTURE_ACTIONS },
   shortcutIssue: null, shortcut: "Alt+A", shortcutEnabled: true, showMagnifier: true, windowSnapping: true, showHints: true,
 };
@@ -28,6 +34,9 @@ export function normalizeScreenshotSettings(value: unknown): ScreenshotSettings 
   const defaults = DEFAULT_SCREENSHOT_SETTINGS;
   const issue = raw.shortcutIssue as Record<string, unknown> | null;
   return {
+    recordingEnabled: typeof raw.recordingEnabled === "boolean" ? raw.recordingEnabled : defaults.recordingEnabled,
+    recordingFolder: typeof raw.recordingFolder === "string" && raw.recordingFolder.length <= 4096 ? raw.recordingFolder : null,
+    recordingShortcut: typeof raw.recordingShortcut === "string" && raw.recordingShortcut.length <= 80 ? raw.recordingShortcut.trim() : "",
     scrollEnabled: typeof raw.scrollEnabled === "boolean" ? raw.scrollEnabled : defaults.scrollEnabled,
     actions: normalizeCaptureActions(raw.actions),
     shortcutIssue: issue && typeof issue.shortcut === "string" && typeof issue.reason === "string"
