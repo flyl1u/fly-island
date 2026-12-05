@@ -19,7 +19,7 @@ const TOOLS = [
   { tool: "arrow", label: "toolArrow", icon: "arrow" },
   { tool: "pen", label: "toolPen", icon: "pen" },
   { tool: "number", label: "toolNumber", icon: "number" },
-  { tool: "mosaic", label: "toolMosaic", icon: "mosaic" },
+  { tool: "blur", label: "toolBlur", icon: "mosaic" },
   { tool: "text", label: "toolText", icon: "text" },
 ] as const;
 
@@ -63,7 +63,7 @@ export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea
   const selectedShape = selected?.kind === "rect" || selected?.kind === "ellipse" ? selected.kind : null;
   const shape = selectedShape ?? editor.shape;
   const kind = selected?.kind;
-  const selectedTool = kind === "rect" || kind === "ellipse" ? "shape" : kind;
+  const selectedTool = kind === "rect" || kind === "ellipse" ? "shape" : kind === "mosaic" || kind === "gaussian" ? "blur" : kind;
   const optionTool = hideToolSelection ? "move" : editor.editing ? "text" : selectedTool ?? editor.tool;
   const showScroll = !!scroll && scrollEnabled;
   const { selectionSource } = editor;

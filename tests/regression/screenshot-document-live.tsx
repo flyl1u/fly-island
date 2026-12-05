@@ -64,7 +64,7 @@ const initialReads=reads;check(initialReads>6,"initial viewport decodes more tha
 const host=document.querySelector<HTMLElement>(".document-canvas-viewport")!,box=host.getBoundingClientRect();
 const image=document.querySelector<HTMLCanvasElement>(".document-canvas-viewport canvas")!.getBoundingClientRect();
 let gestureReads=0,toolRow=0;
-for(const tool of [t.shapeRect,t.toolArrow,t.toolPen,t.toolMosaic]){
+for(const tool of [t.shapeRect,t.toolArrow,t.toolPen,t.toolBlur]){
   await click(tool);await act(async()=>{await pause(250);});const before=pixels(),beforeReads=reads;
   const top=box.y+40+toolRow++*100;
   await event(host,"pointerdown",image.x+90,top);
@@ -74,7 +74,7 @@ for(const tool of [t.shapeRect,t.toolArrow,t.toolPen,t.toolMosaic]){
   gestureReads+=reads-beforeReads;
 }
 check(gestureReads===0,"drawing four tools reuses the background without any extra PNG IPC or decoding");
-await click(t.toolMosaic);await act(async()=>{await pause(250);});
+await click(t.toolBlur);await act(async()=>{await pause(250);});
 const moveReads=reads;
 await event(host,"pointerdown",image.x+200,box.y+370);const beforeMove=pixels();
 await event(host,"pointermove",image.x+240,box.y+410);

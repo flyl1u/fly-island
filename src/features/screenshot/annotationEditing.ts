@@ -1,9 +1,11 @@
 import { arrowHeadContains, type ArrowHeads } from "./arrowGeometry.ts";
 import { hitText, type Annotation, type Dash, type NumberStyle, type Point, type Shape } from "./annotations.ts";
+import { isBlur, MAX_BLUR_SIZE, type BlurEffect } from "./blurGeometry.ts";
 
 export type AnnotationStylePatch = {
   color?: string; width?: number; dash?: Dash; filled?: boolean; shape?: Shape;
   size?: number; numberStyle?: NumberStyle; arrowHeads?: ArrowHeads;
+  blurEffect?: BlurEffect; brushWidth?: number;
 };
 
 /** Only apply properties supported by the selected annotation; geometry stays unchanged. */
@@ -18,9 +20,13 @@ export function patchAnnotation(item: Annotation, patch: AnnotationStylePatch): 
     if (patch.filled !== undefined) next.filled = patch.filled;
     if (patch.shape !== undefined) next = { ...next, kind: patch.shape };
   }
+  if (isBlur(next)) {
+    if (patch.blurEffect !== undefined) next.kind = patch.blurEffect;
+    if ("brushWidth" in next && patch.brushWidth !== undefined) next.brushWidth = patch.brushWidth;
+  }
   if (patch.size !== undefined && "size" in next) {
-    const min = next.kind === "mosaic" ? 4 : next.kind === "number" ? 12 : 8;
-    const max = next.kind === "mosaic" ? 40 : next.kind === "number" ? 120 : 160;
+    const min = next.kind === "gaussian" ? 2 : next.kind === "mosaic" ? 4 : next.kind === "number" ? 12 : 8;
+    const max = isBlur(next) ? MAX_BLUR_SIZE : next.kind === "number" ? 120 : 160;
     next.size = Math.max(min, Math.min(max, patch.size));
   }
   if (patch.arrowHeads !== undefined && next.kind === "arrow") next.heads = patch.arrowHeads;
@@ -39,7 +45,7 @@ export function wheelAnnotation(item: Annotation, deltaY: number): Annotation {
 export function moveAnnotation(item: Annotation, dx: number, dy: number): Annotation {
   const move = (point: Point) => ({ x: point.x + dx, y: point.y + dy });
   if ("from" in item) return { ...item, from: move(item.from), to: move(item.to) };
-  if (item.kind === "pen") return { ...item, points: item.points.map(move) };
+  if ("points" in item) return { ...item, points: item.points.map(move) };
   return { ...item, at: move(item.at) };
 }
 
@@ -59,8 +65,9 @@ export function hitAnnotation(items: Annotation[], point: Point): number | null 
     else if (item.kind === "number") {
       const radius = item.size / 2;
       if (Math.hypot(point.x - item.at.x - radius, point.y - item.at.y - radius) <= radius + near) return index;
-    } else if (item.kind === "pen") {
-      if (item.points.some((at, i) => segmentDistance(point, at, item.points[Math.max(0, i - 1)]) <= near)) return index;
+    } else if ("points" in item) {
+      const radius = "brushWidth" in item ? item.brushWidth / 2 : near;
+      if (item.points.some((at, i) => segmentDistance(point, at, item.points[Math.max(0, i - 1)]) <= radius)) return index;
     } else if (item.kind === "arrow") {
       if (segmentDistance(point, item.from, item.to) <= near || arrowHeadContains(item, point)) return index;
     } else {
@@ -73,7 +80,7 @@ export function hitAnnotation(items: Annotation[], point: Point): number | null 
         if (item.filled ? distance <= 1 + near / Math.min(rx, ry) : Math.abs(distance - 1) * Math.min(rx, ry) <= near) return index;
       } else {
         const inside = point.x >= left && point.x <= left + width && point.y >= top && point.y <= top + height;
-        if (inside && (item.kind === "mosaic" || item.filled)) return index;
+        if (inside && (isBlur(item) || item.filled)) return index;
         const corners = [{ x: left, y: top }, { x: left + width, y: top }, { x: left + width, y: top + height }, { x: left, y: top + height }];
         if (corners.some((at, i) => segmentDistance(point, at, corners[(i + 1) % 4]) <= near)) return index;
       }
@@ -86,7 +93,7 @@ export function resizeAnnotation(item: Annotation, handle: string, dx: number, d
   if (item.kind === "arrow") return handle === "from"
     ? { ...item, from: { x: item.from.x + dx, y: item.from.y + dy } }
     : { ...item, to: { x: item.to.x + dx, y: item.to.y + dy } };
-  if (item.kind !== "rect" && item.kind !== "ellipse" && item.kind !== "mosaic") return item;
+  if (!("from" in item)) return item;
   let left = Math.min(item.from.x, item.to.x), right = Math.max(item.from.x, item.to.x);
   let top = Math.min(item.from.y, item.to.y), bottom = Math.max(item.from.y, item.to.y);
   if (handle.includes("w")) left = Math.min(right - 4, left + dx);

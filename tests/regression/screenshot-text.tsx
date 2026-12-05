@@ -72,11 +72,15 @@ check(fontEnumerations === 1, "rapid repeated screenshots enumerate installed fo
 await pressButton(t.toolText);
 await pointer(document.querySelector(".screenshot-canvas")!, "pointerdown", 120, 120);
 const input = document.querySelector<HTMLTextAreaElement>(".screenshot-text-input")!;
+check(document.activeElement === input, "one pointer press on the selection focuses the text editor");
 const text = "Fly Island 字体测试";
 await setValue(input, text);
 input.focus(); input.setSelectionRange(0, text.length);
 await act(async () => input.dispatchEvent(new Event("select", { bubbles: true })));
 const font = document.querySelector<HTMLSelectElement>(`[aria-label="${t.fontFamilyLabel}"]`)!;
+const fontMeasure = document.createElement("canvas").getContext("2d")!;
+fontMeasure.font = getComputedStyle(font).font;
+check(font.clientWidth >= fontMeasure.measureText(font.value).width + 35, "font selector fits the family name plus the dropdown arrow");
 await pointer(font, "pointerdown"); font.focus();
 check(document.querySelector(".screenshot-text-input") === input && input.value === text, "opening font dropdown does not commit or remove selected text");
 await setValue(font, "Consolas"); await act(async () => { await wait(); });

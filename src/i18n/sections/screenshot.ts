@@ -35,7 +35,13 @@ export type ScreenshotText = {
   toolPen: string;
   toolNumber: string;
   toolText: string;
+  toolBlur: string;
   toolMosaic: string;
+  gaussianBlur: string;
+  blurRectangle: string;
+  blurBrush: string;
+  blurStrength: string;
+  brushSize: string;
   displayNotReady: string;
   /** 放大镜底部的快捷键说明。 */
   magnifierHint: string;
@@ -142,7 +148,13 @@ export const zhCN: ScreenshotText = {
   toolPen: "画笔",
   toolNumber: "序号",
   toolText: "文字",
+  toolBlur: "模糊",
   toolMosaic: "马赛克",
+  gaussianBlur: "高斯模糊",
+  blurRectangle: "框选模糊",
+  blurBrush: "模糊画笔",
+  blurStrength: "模糊程度",
+  brushSize: "画笔宽度",
   displayNotReady: "显示器缩放布局尚未就绪，请按 Esc 后重试截图",
   magnifierHint: "按 Ctrl+C 复制色值",
   magnifierPosition: "坐标",
@@ -245,7 +257,13 @@ export const en: ScreenshotText = {
   toolPen: "Pen",
   toolNumber: "Number",
   toolText: "Text",
+  toolBlur: "Blur",
   toolMosaic: "Mosaic",
+  gaussianBlur: "Gaussian blur",
+  blurRectangle: "Blur selection",
+  blurBrush: "Blur brush",
+  blurStrength: "Blur strength",
+  brushSize: "Brush width",
   displayNotReady: "Display scaling is not ready. Press Esc and try capturing again.",
   magnifierHint: "Ctrl+C to copy color",
   magnifierPosition: "Position",
