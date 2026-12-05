@@ -122,7 +122,11 @@ Rust `weather/` 只按显式城市搜索或已保存坐标请求 Open-Meteo；�
 
 ## 日历标记、MiniMax Code 与设备电量
 
-日历标记沿用内置插件的安装/停用记录。设备的音频绑定写入 WebView localStorage 的 fly-island-device-battery，设备读数及低电量状态仅在内存。MiniMax 可选密钥走宿主凭据管理器，额度和会话只读 MiniMax 本机数据。审批接入由用户在插件设置中显式启用，仅修改 ~/.minimax/hooks.json 内本插件登记的处理器，临时审批保存在 %LOCALAPPDATA%/fly-island-minimax/approvals.json。
+日历标记沿用内置插件的安装/停用记录。
+
+设备音频绑定（`speakerId`、`headsetId`）和低电量提醒偏好（`lowBattery.enabled`、`lowBattery.percent`）写入 WebView localStorage 的 `fly-island-device-battery`。旧配置读取时自动补齐提醒开关和阈值，默认开启、阈值 20%，保存时保留已有绑定。设备读数和本轮放电的提醒记录仅保存在内存中。
+
+MiniMax 可选密钥走宿主凭据管理器，额度和会话只读 MiniMax 本机数据。审批接入由用户在插件设置中显式启用，仅修改 ~/.minimax/hooks.json 内本插件登记的处理器，临时审批保存在 %LOCALAPPDATA%/fly-island-minimax/approvals.json。
 
 ## Antigravity 额度缓存（2026-11-26）
 

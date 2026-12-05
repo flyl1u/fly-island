@@ -7,6 +7,7 @@ import { SettingsChoice } from "../../components/settings/SettingsChoice";
 import { SettingsSliderRow } from "../../components/settings/SettingsSliderRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
+import { LOW_BATTERY_THRESHOLD } from "./model";
 import { saveDeviceBatterySettings, useDeviceBatterySettings } from "./storage";
 import { useDeviceBattery } from "./useDeviceBattery";
 
@@ -24,8 +25,8 @@ export function DeviceBatterySettings() {
       onChange={(enabled) => save({ ...settings, lowBattery: { ...settings.lowBattery, enabled } })} />
     {settings.lowBattery.enabled && <SettingsSliderRow
       title={t.lowThreshold} description={t.lowThresholdHint}
-      value={settings.lowBattery.percent} min={5} max={50} step={5}
-      format={(value) => `${value}%`} defaultValue={20} resetLabel={t.reset}
+      value={settings.lowBattery.percent} {...LOW_BATTERY_THRESHOLD}
+      format={(value) => `${value}%`} resetLabel={t.reset}
       onChange={(percent) => save({ ...settings, lowBattery: { ...settings.lowBattery, percent } })} />}
     <DeviceAudioBindings settings={settings} onSave={save} />
     {error && <p role="alert">{error}</p>}

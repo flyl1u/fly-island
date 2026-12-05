@@ -1,44 +1,68 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { readDeviceBatteries } from "./api";
 import { BATTERY_ALERT_MS, createLowBatteryState, takeLowBatteryAlert, type BatteryAlert } from "./lowBattery";
+import type { BatterySnapshot } from "./model";
 import { useDeviceBatterySettings } from "./storage";
 
 const SCAN_INTERVAL_MS = 180_000;
 
-/**
- * One alert per discharge of each device at or below 20%, shown on the collapsed
- * island beside the usage alert; charging arms the next one.
- */
 export function useLowBatteryAlert(enabled: boolean, canShow: boolean): BatteryAlert | null {
-  const settings = useDeviceBatterySettings();
-  const alertsOn = settings.lowBattery.enabled;
-  const threshold = settings.lowBattery.percent;
+  const { enabled: alertsOn, percent: threshold } = useDeviceBatterySettings().lowBattery;
+  const canScan = enabled && canShow;
+  const canAlert = canScan && alertsOn;
   const [alert, setAlert] = useState<BatteryAlert | null>(null);
   const state = useRef(createLowBatteryState());
+  const latestScan = useRef<{ snapshot: BatterySnapshot; evaluated: boolean } | null>(null);
   const lastScan = useRef(-Infinity);
+  const scanning = useRef(false);
+  const mounted = useRef(false);
+
   useEffect(() => {
-    if (!enabled || !canShow || !alertsOn) {
-      setAlert(null);
-      return;
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  const evaluate = useEffectEvent(() => {
+    const reading = latestScan.current;
+    if (!canAlert || !reading) return;
+    const { devices, errors } = reading.snapshot;
+    // A partial or failed scan can temporarily omit a device. Do not rearm it.
+    if (errors.length > 0 && devices.length === 0) return;
+    const next = takeLowBatteryAlert(state.current, devices, errors.length === 0, threshold, { recheck: reading.evaluated });
+    reading.evaluated = true;
+    if (next) setAlert(next);
+  });
+
+  const scan = useEffectEvent(async () => {
+    const now = performance.now();
+    if (!canAlert || scanning.current || now - lastScan.current < SCAN_INTERVAL_MS) return;
+    // Count the attempt at launch so effect cleanup or failure cannot bypass the throttle.
+    lastScan.current = now;
+    scanning.current = true;
+    try {
+      const snapshot = await readDeviceBatteries();
+      if (!mounted.current) return;
+      latestScan.current = { snapshot, evaluated: false };
+      evaluate();
+    } catch {
+      // A failed scan cannot confirm the previous reading is still current.
+      latestScan.current = null;
+    } finally {
+      scanning.current = false;
     }
-    let disposed = false;
-    const scan = async () => {
-      const now = performance.now();
-      if (now - lastScan.current < SCAN_INTERVAL_MS) return;
-      try {
-        const result = await readDeviceBatteries();
-        if (disposed) return;
-        // A partial or failed scan can temporarily omit a device. Do not rearm it.
-        if (result.errors.length > 0 && result.devices.length === 0) return;
-        const next = takeLowBatteryAlert(state.current, result.devices, result.errors.length === 0, threshold);
-        if (next) setAlert(next);
-      } catch { /* The Devices page reports scan errors. */ }
-      finally { if (!disposed) lastScan.current = now; }
-    };
+  });
+
+  useEffect(() => {
+    if (!canScan) return;
     void scan();
     const timer = window.setInterval(() => { void scan(); }, SCAN_INTERVAL_MS);
-    return () => { disposed = true; window.clearInterval(timer); };
-  }, [enabled, canShow, alertsOn, threshold]);
+    return () => window.clearInterval(timer);
+  }, [canScan]);
+
+  useEffect(() => {
+    if (canAlert) evaluate();
+    else setAlert(null);
+  }, [canAlert, threshold]);
 
   useEffect(() => {
     if (alert === null) return;
@@ -46,5 +70,5 @@ export function useLowBatteryAlert(enabled: boolean, canShow: boolean): BatteryA
     return () => window.clearTimeout(timer);
   }, [alert]);
 
-  return enabled && canShow && alertsOn ? alert : null;
+  return canAlert ? alert : null;
 }

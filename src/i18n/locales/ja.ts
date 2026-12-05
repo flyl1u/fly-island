@@ -883,7 +883,7 @@ const ja: Translations = {
     unconfirmed: "未確認",
     trust: "切り替えると、通信出力とマイクを維持しながら、システムとメディア出力が変更されます。",
     lowEnabled: "低残量の通知",
-    lowEnabledHint: "端末の残量がしきい値以下になると、折りたたみ中の島に一度表示します。充電または残量の回復で再び通知します。",
+    lowEnabledHint: "残量が少なくなると、折りたたんだ島に一度表示します。充電や残量の回復後は、再び残量が減ると通知します。",
     lowThreshold: "通知しきい値",
     lowThresholdHint: "このパーセント以下になったら通知します。",
     reset: "既定値に戻す",
