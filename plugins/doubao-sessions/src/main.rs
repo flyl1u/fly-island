@@ -8,16 +8,19 @@
 //! 标题、重启会换句柄，卡片都还是同一张，所以不需要"按标题认领"这种猜测，也就不会分裂出幽灵卡。
 //!
 //! 权限与窗口行为：
-//! - 最小化不影响识别：`EnumWindows` 照样枚举到最小化的顶层窗口，`WS_VISIBLE` 也还在，
-//!   所以 `IsWindowVisible` 仍为真、标题照旧读得到；
-//! - 豆包以管理员权限运行时，普通权限的插件用 `PROCESS_QUERY_LIMITED_INFORMATION` 仍能读到
-//!   它的路径，不需要提权；只有进程正在退出那一瞬间才可能读不到，此时卡片照常显示，只是没法
-//!   自动拉起豆包；
+//! - "窗口还在"和"窗口可见"是两件事，这里只认前者：`EnumWindows` 本来就枚举最小化、被
+//!   `SW_HIDE` 收进托盘的顶层窗口，所以识别不看 `IsWindowVisible`，只有聚焦时才按需要
+//!   `SW_RESTORE` / `SW_SHOW` 把窗口放出来。最小化不会让卡片消失。
+//! - 豆包以管理员权限或受保护进程形态运行时，普通权限的插件用
+//!   `PROCESS_QUERY_LIMITED_INFORMATION` 读路径通常仍然可以；万一失败，就用 Toolhelp
+//!   快照按 pid 查映像名（不需要打开进程）确认"这是不是豆包"，确认是就照常算开着，
+//!   只是没有完整路径、暂时不能自动拉起。两条都查不到才当成别的程序，不当成"已关闭"。
 //! - 把窗口带到前台不涉及跨进程发消息，不需要额外权限，但仍受系统的前台锁定规则约束：用户正在
 //!   别的窗口里输入时，这次聚焦可能被系统拒绝，卡片只是不会跳过去。
 
 use fly_island_plugin_sdk::{json, run, session, Value};
 use std::{
+    mem::size_of,
     path::Path,
     sync::{Mutex, PoisonError},
     time::Duration,
@@ -26,9 +29,15 @@ use windows::{
     core::{BOOL, PWSTR},
     Win32::{
         Foundation::{CloseHandle, HWND, LPARAM},
-        System::Threading::{
-            AttachThreadInput, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
-            PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION,
+        System::{
+            Diagnostics::ToolHelp::{
+                CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+                TH32CS_SNAPPROCESS,
+            },
+            Threading::{
+                AttachThreadInput, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
+                PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION,
+            },
         },
         UI::WindowsAndMessaging::*,
     },
@@ -115,8 +124,8 @@ unsafe fn window_title(hwnd: HWND) -> String {
 }
 
 /// `PROCESS_QUERY_LIMITED_INFORMATION` 就是给"跨权限级别看一眼"用的：普通权限的插件读
-/// 管理员权限运行的豆包也能拿到路径，不需要提权。拿不到（进程正在退出之类）时返回 None，
-/// 卡片照常显示，只是没法自动拉起豆包。
+/// 管理员权限运行的豆包也能拿到路径，不需要提权。受保护进程、进程正在退出这类情况下会失败，
+/// 这时交给 [`process_image_name`] 兜底，不要据此认为窗口没了。
 unsafe fn process_exe(pid: u32) -> Option<String> {
     let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
     let mut buffer = [0u16; 1024];
@@ -136,6 +145,44 @@ unsafe fn process_exe(pid: u32) -> Option<String> {
     name.eq_ignore_ascii_case(PROCESS).then_some(full)
 }
 
+/// 进程映像名，用 Toolhelp 快照按 pid 查。快照不打开目标进程，所以管理员权限、受保护的
+/// 豆包也读得到名字，用来回答"这个窗口背后的进程还是豆包吗"。
+fn process_image_name(pid: u32) -> Option<String> {
+    if pid == 0 {
+        return None;
+    }
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }.ok()?;
+    let mut entry =
+        PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+    let mut more = unsafe { Process32FirstW(snapshot, &mut entry) }.is_ok();
+    let mut found = None;
+    while more {
+        if entry.th32ProcessID == pid {
+            let raw = String::from_utf16_lossy(&entry.szExeFile);
+            found = Some(raw.trim_end_matches('\0').to_string());
+            break;
+        }
+        more = unsafe { Process32NextW(snapshot, &mut entry) }.is_ok();
+    }
+    let _ = unsafe { CloseHandle(snapshot) };
+    found.filter(|name| !name.is_empty())
+}
+
+/// 这个窗口背后是不是豆包。路径查得到就认路径（顺带拿到拉起用的完整路径）；查不到就退一步
+/// 认进程映像名。返回 `Some("")` 表示"是豆包，但路径未知"，`None` 表示确认是别的程序——
+/// 后者的典型是标题里带 ` - 豆包` 的浏览器标签页，不能算进来。
+fn doubao_owner(pid: u32) -> Option<String> {
+    if let Some(path) = unsafe { process_exe(pid) } {
+        return Some(path);
+    }
+    match process_image_name(pid) {
+        Some(name) if name.eq_ignore_ascii_case(PROCESS) => Some(String::new()),
+        Some(_) => None,
+        // 两条路都查不到（快照也失败）：窗口明明还在，宁可当成豆包，也不要把开着的卡片判成已关闭。
+        None => Some(String::new()),
+    }
+}
+
 struct Seen {
     hwnd: isize,
     title: String,
@@ -148,24 +195,18 @@ struct Search {
 
 /// 所有打开了会话的豆包顶层窗口，附带标题里那个会话名和进程路径。
 ///
-/// 最小化的窗口也在枚举结果里：最小化只是收起窗口，`WS_VISIBLE` 并不会被清掉，所以
-/// `IsWindowVisible` 仍为真、标题也读得到。查询进程路径失败时保留窗口、只把路径留空，
-/// 让卡片先能用，不至于因为一次权限查询失败就整张卡消失。
+/// 这里刻意不看 `IsWindowVisible`：最小化、甚至被 `SW_HIDE` 收进托盘的窗口都还"在"，
+/// 枚举得到、标题也读得到，卡片就该继续亮着。可见性只影响聚焦时要不要把窗口放出来。
 fn scan() -> Vec<Seen> {
     unsafe extern "system" fn visit(hwnd: HWND, lparam: LPARAM) -> BOOL {
         // SAFETY: EnumWindows 同步回调，lparam 指向存活到调用结束的 Search。
         let search = unsafe { &mut *(lparam.0 as *mut Search) };
         let title = unsafe { window_title(hwnd) };
         if let Some(conversation) = conversation_title(&title) {
-            if unsafe { IsWindowVisible(hwnd).as_bool() } {
-                let mut pid = 0u32;
-                unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-                let seen = Seen {
-                    hwnd: hwnd.0 as isize,
-                    title: conversation,
-                    exe: unsafe { process_exe(pid) }.unwrap_or_default(),
-                };
-                search.found.push(seen);
+            let mut pid = 0u32;
+            unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+            if let Some(exe) = doubao_owner(pid) {
+                search.found.push(Seen { hwnd: hwnd.0 as isize, title: conversation, exe });
             }
         }
         true.into()
@@ -209,10 +250,15 @@ fn should_keep(alive: bool, age_ms: i64, keep_ms: i64) -> bool {
 ///
 /// 跟踪表就是"卡片数据"本身（一张卡一条），关掉插件开关时只停发布、不动它，重新打开还能接上。
 fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i64) {
-    // 正常只有一个窗口；真有第二个时优先认前台那个，保证卡片跟着用户正在看的对话。
-    let Some(window) = windows.iter().find(|window| window.hwnd == foreground).or_else(|| windows.first())
+    // 正常只有一个窗口。真有第二个时选择是确定性的：优先前台那个，其次句柄最小的那个，
+    // 这样同样的一组窗口每次算出来的结果完全一样，卡片不会在两行之间来回跳。
+    let Some(window) = windows
+        .iter()
+        .find(|window| window.hwnd == foreground)
+        .or_else(|| windows.iter().min_by_key(|window| window.hwnd))
     else {
-        // 豆包关掉了：别让卡片继续指着一个已经销毁的句柄，转成"已结束"等 `keep` 过期。
+        // 一个豆包窗口都没有了（进程真的退出）：别让卡片继续指着已经销毁的句柄，转成"已结束"。
+        // 注意能走到这里只代表"窗口不存在"，最小化 / 收进托盘不算。
         for entry in tracked.iter_mut() {
             entry.hwnd = None;
         }
@@ -326,6 +372,17 @@ unsafe fn focus_window(hwnd: HWND) -> bool {
     focused
 }
 
+/// 重新启动之前校验记下来的路径：文件得还在、是普通文件、名字确实叫 `Doubao.exe`。
+/// 位置是被记住的，万一那台机器上这个路径被换成别的程序，也不能照着旧记录去启动它。
+fn launchable(exe: &str) -> bool {
+    let path = Path::new(exe);
+    let named_right = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case(PROCESS));
+    named_right && std::fs::metadata(path).map(|meta| meta.is_file()).unwrap_or(false)
+}
+
 /// 点卡片：窗口还在就带到前台，被关掉了就把它重新拉起来再带到前台。
 fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
     if !enabled(settings) {
@@ -342,10 +399,12 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
     };
 
     // 记下来的句柄可能已经过期（豆包中途重启过）：以这次扫描为准，凭句柄找到就按句柄，
-    // 找不到就用现成的豆包窗口。身份是应用级的，所以这里不存在认错对话的问题。
+    // 找不到就取句柄最小的那个豆包窗口（确定性选择，不靠标题相似度）。身份是应用级的，
+    // 所以这里不存在认错对话的问题。
     let windows = scan();
     let matched = recorded.filter(|hwnd| windows.iter().any(|window| window.hwnd == *hwnd));
-    if let Some(hwnd) = matched.or_else(|| windows.first().map(|window| window.hwnd)) {
+    let fallback = windows.iter().min_by_key(|window| window.hwnd).map(|window| window.hwnd);
+    if let Some(hwnd) = matched.or(fallback) {
         let focused = unsafe { focus_window(HWND(hwnd as *mut _)) };
         // 不打日志里的会话标题：标题就是用户在豆包里聊的东西，不该落到磁盘上。
         eprintln!(
@@ -362,13 +421,16 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
     if exe.is_empty() {
         return Err("读不到豆包的可执行文件路径，无法自动启动".into());
     }
+    if !launchable(&exe) {
+        return Err("记录的豆包路径已经不可用，请手动打开豆包".into());
+    }
     std::process::Command::new(&exe)
         .spawn()
         .map_err(|error| format!("启动豆包失败：{error}"))?;
     let deadline = std::time::Instant::now() + LAUNCH_WAIT;
     while std::time::Instant::now() < deadline {
         std::thread::sleep(LAUNCH_POLL);
-        let found = scan().first().map(|window| window.hwnd);
+        let found = scan().iter().min_by_key(|window| window.hwnd).map(|window| window.hwnd);
         if let Some(hwnd) = found {
             let _ = unsafe { focus_window(HWND(hwnd as *mut _)) };
             eprintln!("doubao-sessions: launched and focused");
@@ -446,6 +508,44 @@ mod tests {
         assert_eq!(tracked.len(), 1);
         assert_eq!(tracked[0].exe, "");
         assert_eq!(tracked[0].hwnd, Some(11));
+    }
+
+    #[test]
+    fn the_window_choice_is_deterministic() {
+        // 没有前台窗口时按句柄取最小，和枚举顺序无关：同一组窗口每次算出来都是同一个。
+        let forward = [seen(90, "甲", "C:\\D\\Doubao.exe"), seen(20, "乙", "C:\\D\\Doubao.exe")];
+        let backward = [seen(20, "乙", "C:\\D\\Doubao.exe"), seen(90, "甲", "C:\\D\\Doubao.exe")];
+        let mut first = Vec::new();
+        sync(&mut first, &forward, 0, 1_000);
+        let mut second = Vec::new();
+        sync(&mut second, &backward, 0, 1_000);
+        assert_eq!(first[0].hwnd, Some(20));
+        assert_eq!(second[0].hwnd, Some(20));
+        assert_eq!(first[0].title, second[0].title);
+        // 前台窗口优先，用户正在看的那个对话说了算。
+        let mut third = Vec::new();
+        sync(&mut third, &backward, 90, 1_000);
+        assert_eq!(third[0].hwnd, Some(90));
+    }
+
+    #[test]
+    fn a_recorded_launch_path_is_checked_before_use() {
+        assert!(!launchable(""));
+        assert!(!launchable("C:\\definitely\\not\\here\\Doubao.exe"));
+        let dir = std::env::temp_dir().join(format!("fly-doubao-path-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let right = dir.join("Doubao.exe");
+        let wrong = dir.join("notepad.exe");
+        std::fs::write(&right, b"stub").unwrap();
+        std::fs::write(&wrong, b"stub").unwrap();
+        assert!(launchable(right.to_str().unwrap()));
+        // 路径被换成别的程序时不能照着启动。
+        assert!(!launchable(wrong.to_str().unwrap()));
+        // 目录同名也不算。
+        let folder = dir.join("Doubao.exe.d");
+        std::fs::create_dir_all(&folder).unwrap();
+        assert!(!launchable(folder.to_str().unwrap()));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
