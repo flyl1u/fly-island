@@ -549,8 +549,14 @@ unsafe fn signer_from_message(message: *mut c_void, store: HCERTSTORE) -> Option
         )
     }
     .ok()?;
-    // SAFETY: raw 由上面的调用按 CMSG_SIGNER_INFO 布局填满。
-    let signer = unsafe { &*(raw.as_ptr() as *const CMSG_SIGNER_INFO) };
+    // 结构体按值读之前先确认缓冲够大：read_unaligned 会一次读满 size_of::<CMSG_SIGNER_INFO>()。
+    if (size as usize) < size_of::<CMSG_SIGNER_INFO>() {
+        return None;
+    }
+    // SAFETY: `Vec<u8>` 只保证 1 字节对齐，不能直接当 `CMSG_SIGNER_INFO` 引用解引用；按值
+    // read_unaligned 复制一份再读字段。结构体里的指针指向 `raw` 内部，所以 `raw` 必须活到
+    // Issuer / SerialNumber 用完为止——它就在下面两行之后才失效，满足这个前提。
+    let signer = unsafe { std::ptr::read_unaligned(raw.as_ptr() as *const CMSG_SIGNER_INFO) };
     // SAFETY: 只填 issuer + 序列号，其余字段仅作为 CertFindCertificateInStore 的容器、不被读取。
     let mut wanted: CERT_INFO = unsafe { std::mem::zeroed() };
     wanted.Issuer = signer.Issuer;
