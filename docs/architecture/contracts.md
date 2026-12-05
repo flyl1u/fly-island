@@ -234,6 +234,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 - 重装保留开机自启（2026-12-04）：非更新卸载（例如手动安装新版本时默认的「先卸载再安装」）删除 `Fly Island` Run 值前，在 `HKCU\Software\flyisland\fly-island` 写 `RestoreLaunchAtStartup = "1"`；下一次安装读到它且 Run 值不存在时，按同样的值名和 `"<exe>" --autostart` 重新登记，然后删除标记。勾选「删除应用数据」时标记随键删除。Windows「启动应用」的启用状态保持不变。
 - 卸载清理（2026-11-17，3.2.6）：可执行文件新增命令行参数 `--remove-agent-hooks`，由卸载程序在勾选「Delete the application data」且不是更新卸载时调用（`src-tauri/nsis/installer-hooks.nsh` 的 `NSIS_HOOK_PREUNINSTALL`），只删 Codex 受管区块、Claude Code 里带 `fly-island-agent-` 签名的条目和回复标记规则文件，随后退出，不启动岛屿。
 - 新增 Tauri 命令 `set_island_game_quiet`（`quiet: boolean`，2026-11-17）：前端把游戏模式的 quiet 告诉原生侧，贴边的岛在游戏全屏时不再命中、不置顶、不抢焦点。
+- 跨窗口发送设置或更新请求前，调用内部 Tauri 命令 `wake_island_for_event()` 恢复主岛 WebView2 的脚本执行。外层窗口维持当前可见状态。
 - 展开面板（v3.4.7）：读取 `fly-island-settings` 时忽略旧图钉保存的 `islandPinned` 字段。面板收起与贴边继续由各自的设置控制。
 - 岛屿设置 `fly-island-settings` 新增 `positionLocked`（布尔，默认 false）：只在明确保存为 true 时禁止拖动。旧数据缺失或类型无效时保持可拖动。`set_island_interaction` 增加可选参数 `positionLocked`，缺失时按 false；`start_island_drag` 在锁定时不启动拖动。复位和贴边隐藏不受影响。
 - 同一设置对象新增 `expandedCtrlDrag`（布尔，默认 true），只在明确保存为 false 时关闭展开态的 Ctrl 拖动。`start_island_drag` 新增可选参数 `withCtrl`（Rust `with_ctrl`），用于让展开态的 Ctrl 手势启动原生拖动。已有 `fromHeader` 调用继续有效。

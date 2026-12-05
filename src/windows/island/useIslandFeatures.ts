@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
 import type { IslandSettings } from "../../features/appearance/types";
 import type { MessageView } from "../../features/messages/Messages";
 import type { MailController } from "../../features/messages/mail/MailPanel";
@@ -59,7 +60,8 @@ export function useIslandFeatures({
       if (cancelled) unlisten();
       else off = unlisten;
     }).catch(() => {});
-    return () => { cancelled = true; off?.(); };
+    const stopVisibilityRefresh = refreshWhenVisible(load);
+    return () => { cancelled = true; off?.(); stopVisibilityRefresh(); };
   }, []);
   const hasPluginMessages = Object.values(plugins.registry.installed).some((p) => p.enabled && p.manifest.contributes.includes("notifications"));
   const pluginPages = useMemo(

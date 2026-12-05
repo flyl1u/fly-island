@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCheck, X } from "lucide-react";
 import { useTranslation } from "../../i18n";
+import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
 import { getNotificationHistory, clearNotificationHistory, removeCaptured, listenCaptureChanged, type Captured } from "./api";
 import "./NotificationHistoryPanel.css";
 
@@ -17,7 +18,8 @@ export function NotificationHistoryPanel() {
       if (cancelled) unlisten();
       else off = unlisten;
     }).catch(() => {});
-    return () => { cancelled = true; off?.(); };
+    const stopVisibilityRefresh = refreshWhenVisible(load);
+    return () => { cancelled = true; off?.(); stopVisibilityRefresh(); };
   }, []);
   return (
     <div className="nh-panel">

@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { emit, emitTo, listen } from "@tauri-apps/api/event";
+import { wakeIslandForEvent } from "../../lib/island-window/api.ts";
 import type { UpdateState } from "./updaterController";
 import { checkArguments, type UpdateTarget } from "./updateChannel.ts";
 
@@ -21,7 +22,8 @@ export function publishUpdateState(state: UpdateState) {
   return emit(UPDATE_STATE_EVENT, state);
 }
 
-export function requestUpdateAction(request: UpdateRequest) {
+export async function requestUpdateAction(request: UpdateRequest) {
+  await wakeIslandForEvent();
   return emitTo("main", UPDATE_REQUEST_EVENT, request);
 }
 

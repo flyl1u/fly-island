@@ -67,6 +67,7 @@ pub fn init(app: &AppHandle) -> Result<(), String> {
     let (mut saved, mut changed) = config::load_config(&path)?;
     let emitter = app.clone();
     let notify: server::Notify = Arc::new(move |event| {
+        crate::island::wake_island_webview(&emitter);
         let _ = match event {
             ApprovalEvent::Requested(request) => emitter.emit(REQUESTED_EVENT, request),
             ApprovalEvent::Closed { id, reason } => emitter.emit(CLOSED_EVENT, ClosedPayload { id, reason }),

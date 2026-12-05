@@ -9,6 +9,7 @@ import { X } from "lucide-react";
 import "./NotificationCaptureSettings.css";
 import { openQQNotificationSettings } from "../messages/qq-notifications/api";
 import { useTranslation } from "../../i18n";
+import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
 import { getCaptureConfig, setCaptureConfig, clearFiltered, removeCaptured, listAppEntries, importCaptureSound, readCaptureSound, getNotificationHistory, clearNotificationHistory, listenCaptureChanged, type CaptureConfig, type AppRule, type Captured, type AppEntry } from "./api";
 import { previewAgentSound } from "../agent-status/sounds/player";
 import { loadAgentSoundSettings } from "../agent-status/sounds/storage";
@@ -32,13 +33,15 @@ export function NotificationCaptureSettings() {
     reload();
     let off: (() => void) | undefined;
     let cancelled = false;
-    void listenCaptureChanged(() => {
+    const loadHistory = () => {
       void getNotificationHistory().then((items) => { if (!cancelled) setHistory(items); }).catch(() => {});
-    }).then((unlisten) => {
+    };
+    const stopVisibilityRefresh = refreshWhenVisible(loadHistory);
+    void listenCaptureChanged(loadHistory).then((unlisten) => {
       if (cancelled) unlisten();
       else off = unlisten;
     }).catch(() => {});
-    return () => { cancelled = true; off?.(); };
+    return () => { cancelled = true; off?.(); stopVisibilityRefresh(); };
   }, []);
   const dirty = original !== null && JSON.stringify(original) !== JSON.stringify(draft);
   const patch = (appId: string, p: Partial<AppRule>) => setDraft((d) => {

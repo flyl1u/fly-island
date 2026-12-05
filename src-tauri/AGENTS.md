@@ -51,6 +51,8 @@ src-tauri/src/
                              # icon、chinese、process_env / process_tree / process_memory、file_version（exe 文件版本）、std_handle（重定向标准错误、本地时间）、uia_tabs / uia_list、caption_close、taskbar、webview_gpu（DXGI 首选显卡、结束 WebView2 GPU 进程让它重选）
 ```
 
+WebView2 启动选项集中在 `webview_options.rs`，主岛的挂起状态由 `island/suspension.rs` 管理，COM 调用封装在 `win32/webview_suspend.rs`。
+
 ## lib.rs 与模块组织
 
 - `lib.rs` 只做组装：`mod` 声明、插件注册、`setup`、托盘创建、命令注册。不写业务逻辑、不定义命令。

@@ -154,7 +154,7 @@ pub async fn open_settings_window(app: AppHandle) -> Result<(), String> {
 /// this window (the choice is the island's, saved in its storage). Shows the island first.
 pub fn request(app: &AppHandle) -> Result<(), String> {
     crate::island::show_island(app)?;
-    app.emit_to("main", SETTINGS_OPEN_REQUESTED_EVENT, ())
+    app.emit_to(crate::island::WINDOW_LABEL, SETTINGS_OPEN_REQUESTED_EVENT, ())
         .map_err(|error| error.to_string())
 }
 

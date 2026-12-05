@@ -199,6 +199,12 @@ impl MailService {
             .app
             .get_webview_window("main")
             .is_some_and(|window| window.is_visible().unwrap_or(false));
+        // The island may copy a newly received code even when no preview can be shown.
+        if otp_message_id.is_some() || newest_id.as_ref().is_some_and(|id| {
+            snapshot.items.iter().any(|item| &item.id == id && item.otp_code.is_some())
+        }) {
+            crate::island::wake_island_webview(&self.app);
+        }
         let _ = self.app.emit(
             EVENT,
             MailEvent {

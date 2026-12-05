@@ -195,7 +195,9 @@ fn hide_overlay(app: &AppHandle, overlay: Option<&WebviewWindow>, id: u64) -> Re
 
 fn restore_main(app: &AppHandle) {
     if RESTORE_MAIN.swap(false, Ordering::AcqRel) {
-        if let Some(main) = app.get_webview_window("main") { let _ = main.show(); }
+        if let Ok(main) = crate::island::main_window(app) {
+            let _ = crate::island::reveal_window(&main);
+        }
     }
 }
 

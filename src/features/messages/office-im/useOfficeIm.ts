@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { refreshWhenVisible } from "../../../lib/refreshWhenVisible";
 import { useNativePlugins } from "../../plugins";
 import { OFFICE_SOURCES, type MessagePreview, type OfficeSource } from "../messagePreview";
 import { clearOfficeIm, getOfficeImState, listenOfficeImChanged, openOfficeIm, setOfficeImEnabled, type OfficeClientState, type OfficeImSnapshot } from "./api";
@@ -14,7 +15,7 @@ const listeners = new Set<() => void>();
 const attentionListeners = new Set<(source: OfficeSource) => void>();
 let stop: (() => void) | undefined;
 
-function accept(next: OfficeImSnapshot | null | undefined) {
+function accept(next: OfficeImSnapshot | null | undefined, announce = true) {
   // Web builds and older mocks answer without a native snapshot.
   if (!next || typeof next.revision !== "number" || !OFFICE_SOURCES.every((source) => next[source])) return;
   if (current.revision >= 0 && next.revision <= current.revision) return;
@@ -22,7 +23,7 @@ function accept(next: OfficeImSnapshot | null | undefined) {
   current = next;
   listeners.forEach((listener) => listener());
   // The first snapshot only records what was already pending: a restart replays nothing.
-  if (previous.revision < 0) return;
+  if (!announce || previous.revision < 0) return;
   for (const source of OFFICE_SOURCES) {
     if (next[source].pending && next[source].lastAttentionAt !== previous[source].lastAttentionAt) {
       attentionListeners.forEach((listener) => listener(source));
@@ -34,11 +35,16 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   if (listeners.size === 1 && isTauri()) {
     let disposed = false;
-    stop = () => { disposed = true; };
-    void listenOfficeImChanged(({ payload }) => accept(payload)).then((unlisten) => {
-      if (disposed) unlisten(); else stop = unlisten;
+    let unlisten: (() => void) | undefined;
+    const refresh = () => {
+      void getOfficeImState().then((next) => { if (!disposed) accept(next, false); }).catch(() => undefined);
+    };
+    const stopVisibilityRefresh = refreshWhenVisible(refresh);
+    stop = () => { disposed = true; unlisten?.(); stopVisibilityRefresh(); };
+    void listenOfficeImChanged(({ payload }) => accept(payload)).then((next) => {
+      if (disposed) next(); else unlisten = next;
     }).catch(() => undefined);
-    void getOfficeImState().then(accept).catch(() => undefined);
+    refresh();
   }
   return () => {
     listeners.delete(listener);

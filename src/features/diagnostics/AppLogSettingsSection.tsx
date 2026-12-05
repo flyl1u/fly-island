@@ -4,6 +4,7 @@ import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
+import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
 import { loadSettings } from "../appearance/storage";
 import { clearAppLog, exportDiagnosticBundle, getAppLogState, listenAppLogChanged, openAppLogFolder, setAppLogEnabled, type AppLogState } from "./api";
 import { diagnosticIslandSettings } from "./islandSettings";
@@ -25,7 +26,11 @@ export function AppLogSettingsSection() {
     const refresh = () => void getAppLogState().then(setState).catch(() => {});
     refresh();
     const unlisten = listenAppLogChanged(refresh);
-    return () => void unlisten.then((stop) => stop());
+    const stopVisibilityRefresh = refreshWhenVisible(refresh);
+    return () => {
+      stopVisibilityRefresh();
+      void unlisten.then((stop) => stop());
+    };
   }, []);
 
   const run = (action: () => Promise<AppLogState | void>) => {

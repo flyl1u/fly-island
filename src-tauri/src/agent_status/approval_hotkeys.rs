@@ -110,6 +110,7 @@ fn pressed(id: usize) {
         return;
     };
     if let Some(app) = &state.app {
+        island::wake_island_webview(app);
         let _ = app.emit_to(island::WINDOW_LABEL, HOTKEY_EVENT, json!({ "action": action }));
     }
 }

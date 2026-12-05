@@ -474,6 +474,7 @@ impl ClipboardHistoryService {
 
     pub(super) fn emit_shortcut(&self) {
         // Only the main frontend routes this event, using its saved presentation setting.
+        crate::island::wake_island_webview(&self.app);
         let _ = self.app.emit(HOTKEY_EVENT, ());
     }
 }
