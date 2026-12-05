@@ -3,11 +3,13 @@ import { useTranslation } from "../../i18n";
 import { clamp } from "../../utils/number";
 import { setMediaVolume } from "./api";
 import { useVolumeWheel } from "./useVolumeWheel";
+import { useMusicSpectrum } from "./useMusicSpectrum";
 import { createTrailingThrottle, publishVolumeSync } from "./volumeThrottle";
 import "./MusicWaveButton.css";
 
 const VOLUME_FEEDBACK_MS = 1000;
 const VOLUME_SYNC_LOCK_MS = 600;
+const REST_SCALES = [0.23, 0.40, 0.53, 0.39, 0.23];
 
 export function MusicWaveButton({
   isAvailable,
@@ -20,7 +22,7 @@ export function MusicWaveButton({
 }: {
   isAvailable: boolean;
   isPlaying: boolean;
-  /** False while the collapsed bar is hidden (expanded or tucked), pausing the 10 Hz wave timer. */
+  /** False while the collapsed bar is hidden, releasing the audio capture. */
   active?: boolean;
   audioPeak: number;
   volume?: number;
@@ -29,7 +31,6 @@ export function MusicWaveButton({
 }) {
   const t = useTranslation();
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const [phase, setPhase] = useState(0);
   const [optimisticVolume, setOptimisticVolume] = useState<number | null>(null);
   const [showingVolume, setShowingVolume] = useState(false);
   const wheelLockUntilRef = useRef(0);
@@ -111,48 +112,9 @@ export function MusicWaveButton({
   ]
     .filter(Boolean)
     .join(" ");
-  const prefersReducedMotion =
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // Only playing music on a visible collapsed bar moves the bars. A paused player or hidden bar
-  // used to keep them breathing, repainting the island several times a second for nothing.
-  const shouldAnimate = isPlaying && active && !prefersReducedMotion;
-
-  useEffect(() => {
-    if (!shouldAnimate) {
-      setPhase(0);
-      return;
-    }
-
-    let interval: number | undefined;
-    const sync = () => {
-      window.clearInterval(interval);
-      interval = undefined;
-      if (document.hidden) return;
-      // 10 frames a second; the bars' 100ms CSS transition fills in between.
-      interval = window.setInterval(() => setPhase(performance.now() / 260), 100);
-    };
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, [shouldAnimate]);
-
-  const liftedPeak = isPlaying
-    ? clamp(Math.log1p(clamp(audioPeak, 0, 1) * 150) / Math.log1p(150), 0, 1)
-    : 0;
-  const barScales = [0.34, 0.72, 0.48, 0.86, 0.42].map((bar, index) => {
-    const floor = isAvailable ? 0.22 : 0.12;
-    const breath = shouldAnimate ? 0.07 + Math.sin(phase + index * 0.82) * 0.045 : 0;
-    const movement =
-      liftedPeak *
-      (0.26 + bar * 1.02) *
-      (0.82 + Math.sin(phase * (1.15 + index * 0.08) + index * 1.7) * 0.24);
-
-    return clamp(floor + breath + movement, 0.12, 1.22);
-  });
+  const animating = isPlaying && active;
+  useMusicSpectrum(buttonRef, animating);
+  const liftedPeak = Math.log1p(clamp(audioPeak, 0, 1) * 150) / Math.log1p(150);
 
   const volumePercent = volumeAvailable ? Math.round(effectiveVolume * 100) : null;
   const buttonLabel = volumePercent !== null
@@ -170,14 +132,14 @@ export function MusicWaveButton({
         onClick();
       }}
     >
-      {barScales.map((scale, index) => (
+      {REST_SCALES.map((scale, index) => (
         <span
           key={index}
           className="music-wave-button__bar"
           style={
             {
-              "--wave-scale": scale.toFixed(3),
-              "--wave-opacity": (0.42 + scale * 0.52).toFixed(3),
+              "--wave-rest": scale,
+              "--wave-fallback": (animating ? 0.18 + liftedPeak * scale * 1.40 : scale).toFixed(3),
             } as CSSProperties
           }
         />

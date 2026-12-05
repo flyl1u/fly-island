@@ -10,7 +10,7 @@ use windows::{
         Media::Audio::{
             eMultimedia, eRender, ERole,
             Endpoints::{IAudioEndpointVolume, IAudioMeterInformation},
-            IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator,
+            IAudioClient, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator,
         },
         System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL},
     },
@@ -50,6 +50,11 @@ impl AudioDevices {
 pub(crate) struct AudioOutput(IMMDevice);
 
 impl AudioOutput {
+    pub(crate) fn audio_client(&self) -> Result<IAudioClient> {
+        // SAFETY: self.0 is a live endpoint, and Activate returns an owned interface.
+        unsafe { self.0.Activate(CLSCTX_ALL, None) }
+    }
+
     /// The opaque device ID identifies an endpoint even between enumeration calls.
     pub(crate) fn id(&self) -> Result<String> {
         // SAFETY: GetId returns an owned, NUL-terminated string from the COM task allocator.

@@ -168,7 +168,7 @@ export function IslandCollapsedBar({
   const updatePending = useUpdatePending();
   const { didDragRef, prepareWindowDrag, handleWindowDragMove, cancelWindowDrag } =
     useWindowDragGesture(isTucked || positionLocked, onWindowDragStart);
-  const isMusicPlaying = mediaState.playbackStatus === "playing";
+  const isMusicPlaying = mediaState.available && mediaState.playbackStatus === "playing";
   const pulseClassName = [
     "island__pulse",
     `island__pulse--agent-${agentVisualState}`,
@@ -325,9 +325,9 @@ export function IslandCollapsedBar({
       ),
     music: showMusic && (
       <MusicWaveButton
-        isAvailable={mediaState.available || mediaState.audioActive}
+        isAvailable={mediaState.available}
         isPlaying={isMusicPlaying}
-        active={!isExpanded && !isTucked}
+        active={!isExpanded && !isTucked && !reader}
         audioPeak={mediaState.audioPeak}
         volume={mediaState.volume}
         label={t.island.openMusic}
@@ -382,7 +382,7 @@ export function IslandCollapsedBar({
     >
       {centerClock && clock}
       {collapsedOrder.map((slot) => slot === "text" ? <Fragment key={slot}>{slots.text}</Fragment>
-        : <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth}>
+        : <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth && slot !== "music"}>
           {collapsedLayout.includes(slot) && slots[slot]}
         </CollapsedPresence>)}
     </div>

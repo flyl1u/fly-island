@@ -314,7 +314,7 @@ export function IslandApp() {
         lyricsPreview={lyricsPreview}
         collapsedOrder={settings.collapsedLayout}
         collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden.filter((slot) => !todoIconPreview || slot !== "todoIcon"),
-          ...(media.showWaveform ? [] : ["music" as const]),
+          ...(media.showWaveform || (previewAllowed && navigation.previewMode === "musicWave") ? [] : ["music" as const]),
           ...(statusFit.clock ? [] : ["clock" as const]), ...(statusFit.weather ? [] : ["weather" as const])])}
         battery={battery.collapsedSnapshot}
         batteryEstimate={battery.estimate}

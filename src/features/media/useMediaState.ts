@@ -54,7 +54,8 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean) {
   const volumeIntent = useRef<VolumeIntent | null>(null);
   const { musicSourcePriority, archivedMusicSources, reorderMusicSource, removeMusicSource } =
     useMusicSourcePriority(mediaState.sessions);
-  const showWaveform = true;
+  const showWaveform = enabled && mediaState.available
+    && !archivedMusicSources.some((source) => source.id === mediaState.activeSessionId);
   const showsLevel = waveformOnScreen;
   const showsLevelRef = useRef(showsLevel);
   useEffect(() => {
@@ -243,7 +244,6 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean) {
         const now = Date.now();
         setMediaState((currentState) => ({
           ...currentState,
-          available: intendedStatus === "playing" || currentState.available,
           audioActive: intendedStatus === "playing" && currentState.audioActive,
           audioPeak: intendedStatus === "paused" ? 0 : currentState.audioPeak,
           playbackStatus: intendedStatus,
@@ -304,7 +304,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean) {
   useAudioLevel(
     setMediaState,
     mediaPlaybackIntent,
-    enabled && showsLevel && mediaState.available && mediaState.playbackStatus === "playing",
+    showsLevel && showWaveform && mediaState.playbackStatus === "playing",
   );
 
   useEffect(() => {

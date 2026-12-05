@@ -1,19 +1,22 @@
 import { emit } from "@tauri-apps/api/event";
 import { act } from "react";
-import { MEDIA_SESSION_CHANGED_EVENT } from "../../src/features/media/api";
+import { MEDIA_AUDIO_SPECTRUM_EVENT, MEDIA_SESSION_CHANGED_EVENT } from "../../src/features/media/api";
 import type { TourMedia } from "./islandTourMocks";
 
-export async function checkMusicWaveform({ mount, click, settle, check, setMedia }: {
+export async function checkMusicWaveform({ mount, click, settle, check, setMedia, spectrumActive }: {
   mount: () => void;
   click: (selector: string) => Promise<void>;
   settle: (ms: number) => Promise<void>;
   check: (condition: unknown, message: string) => void;
   setMedia: (value: TourMedia) => void;
+  spectrumActive: () => boolean;
 }) {
   const switchByTitle = (title: string) => [...document.querySelectorAll<HTMLLabelElement>(".settings-row label")]
     .find((label) => label.textContent === title)?.control as HTMLInputElement | undefined;
   const switchForWaveform = () => switchByTitle("仅播放时显示波形");
-  const waveform = () => document.querySelector(".music-wave-button");
+  const waveform = () => document.querySelector<HTMLElement>(".music-wave-button");
+  const kickBar = () => waveform()?.querySelectorAll<HTMLElement>(".music-wave-button__bar")[2];
+  const kickScale = () => Number(kickBar()?.style.getPropertyValue("--wave-scale"));
   const setPlayback = async (value: TourMedia) => {
     await act(async () => {
       setMedia(value);
@@ -24,16 +27,27 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
 
   setMedia("none");
   await act(async () => mount());
-  check(waveform(), "无播放时始终显示音乐波形");
+  check(!waveform() && !spectrumActive(), "没有媒体会话时隐藏波形并停止频谱采集");
+  await setPlayback("audioOnly");
+  check(!waveform(), "只有系统提示音时仍不显示音乐波形");
   await click(".island__open-button");
   await click(".island-settings-button");
   await click(".settings-sidebar__item[data-category='music']");
   check(!switchForWaveform(), "设置中已移除「仅播放时显示波形」开关");
   await click(".island__collapse-target");
-  await setPlayback("paused");
-  check(waveform(), "暂停播放时波形仍保持显示");
   await setPlayback("playing");
-  check(waveform(), "播放时波形正常显示");
+  check(waveform()?.classList.contains("music-wave-button--playing") && spectrumActive(), "播放时显示波形并开始采集真实频段");
+  await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0.12, 0.2, 1, 0.15, 0.08]));
+  const hit = kickScale();
+  await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0.12, 0.2, 0.14, 0.15, 0.08]));
+  check(hit > 1 && hit < 1.24 && kickScale() < 0.5, "鼓点用实际低频数据抬高中心音柱并随信号回落");
+  await setPlayback("paused");
+  await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0.3, 0.4, 1, 0.5, 0.3]));
+  check(waveform()?.classList.contains("music-wave-button--paused") && !spectrumActive() && kickScale() === 0,
+    "暂停后保留静止波形并忽略迟到的频谱帧");
+  await setPlayback("none");
+  check(!waveform() && !spectrumActive(), "关闭播放器后移除波形和占位");
+  await setPlayback("playing");
 
   const translation = () => document.querySelector(".island__text-slot .collapsed-lyric--additional");
   const light = () => document.querySelector(".island__agent-light")!;

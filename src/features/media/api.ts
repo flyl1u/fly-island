@@ -75,6 +75,18 @@ export function getAudioLevel() {
   return invoke<AudioLevel>("get_audio_level");
 }
 
+// Corresponds to the five output bands in media_control/spectrum.rs. Null signals a lost device.
+type AudioSpectrum = [number, number, number, number, number] | null;
+export const MEDIA_AUDIO_SPECTRUM_EVENT = "media-audio-spectrum";
+
+export function setAudioSpectrumActive(active: boolean) {
+  return invoke<void>("set_audio_spectrum_active", { active });
+}
+
+export function listenAudioSpectrum(handler: (spectrum: AudioSpectrum) => void) {
+  return listen<AudioSpectrum>(MEDIA_AUDIO_SPECTRUM_EVENT, (event) => handler(event.payload));
+}
+
 /** Moves playback to `positionMs` from the track's start; fails when the player does not allow it (`canSeek`). */
 export function seekMedia(positionMs: number, target: string | undefined) {
   return invoke<MediaState>("media_seek", { positionMs: Math.max(0, Math.round(positionMs)), target });

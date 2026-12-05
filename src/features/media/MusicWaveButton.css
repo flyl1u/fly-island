@@ -21,17 +21,26 @@
 }
 
 .music-wave-button__bar {
+  --wave-height: var(--wave-scale, var(--wave-fallback));
   width: 3px;
   height: 13px;
   flex: 0 0 auto;
   border-radius: var(--radius-pill);
   background: currentColor;
-  opacity: var(--wave-opacity, 0.72);
-  transform: scaleY(var(--wave-scale, 0.35));
+  opacity: calc(0.42 + var(--wave-height) * 0.47);
+  transform: scaleY(var(--wave-height));
   transform-origin: 50% 50%;
   transition:
-    opacity 100ms linear,
-    transform 100ms linear;
+    opacity 70ms linear,
+    transform 50ms ease-out;
+}
+
+.music-wave-button--paused .music-wave-button__bar {
+  --wave-height: var(--wave-rest);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-wave-button__bar { --wave-height: var(--wave-rest); }
 }
 
 .music-wave-button--volume .music-wave-button__bar {

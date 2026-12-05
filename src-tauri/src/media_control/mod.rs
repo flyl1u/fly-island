@@ -7,6 +7,7 @@ pub(crate) mod hotkeys;
 mod service;
 mod session;
 mod session_log;
+mod spectrum;
 mod timeline;
 mod watcher;
 mod worker;
@@ -34,6 +35,11 @@ pub async fn get_audio_level() -> Result<service::AudioLevel, String> {
     tauri::async_runtime::spawn_blocking(service::get_audio_level)
         .await
         .map_err(|error| format!("Failed to join the audio level task: {error}"))?
+}
+
+#[tauri::command]
+pub fn set_audio_spectrum_active(app: tauri::AppHandle, active: bool) -> Result<(), String> {
+    spectrum::set_active(app, active)
 }
 
 #[tauri::command]
@@ -107,6 +113,7 @@ macro_rules! tauri_commands {
             crate::media_control::hotkeys::set_media_shortcuts,
             crate::media_control::hotkeys::get_media_shortcut_errors,
             crate::media_control::get_audio_level,
+            crate::media_control::set_audio_spectrum_active,
             crate::media_control::media_play_pause,
             crate::media_control::media_next,
             crate::media_control::media_previous,

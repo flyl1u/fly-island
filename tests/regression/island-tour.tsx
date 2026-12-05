@@ -25,7 +25,6 @@ const empty = query.has("empty");
 let media = (query.get("media") ?? "playing") as TourMedia;
 const customNotch = query.has("notch");
 const fontPercent = Number(query.get("font")) || 100;
-// ?theme=dark|light|system picks the colour scheme; ?bg=FFFFFF sets the background and ?material=classic|liquidGlass|frostedGlass the material.
 const tuckStyle = query.get("tuck") ?? "edge";
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: automated });
 
@@ -77,7 +76,7 @@ if (query.has("detached")) localStorage.setItem("fly-island-position", JSON.stri
 
 let revision = 0;
 const windowDrags: Record<string, unknown>[] = [];
-let interaction: Record<string, unknown> = {};
+let interaction: Record<string, unknown> = {}, spectrumActive = false;
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
   switch (command) {
@@ -104,6 +103,7 @@ mockIPC((command, payload) => {
     case "media_next":
     case "media_previous": return tourMediaState(empty ? "none" : media, query.has("musicWaveform"));
     case "get_audio_level": return { active: media !== "paused" && media !== "none" && !empty, peak: 0.4 + Math.random() * 0.4, updatedAt: Date.now() };
+    case "set_audio_spectrum_active": spectrumActive = args.active === true; return null;
     case "get_lyrics": return (args.query as { title?: string } | undefined)?.title === "晴天" ? { source: "lrclib", lrc: TOUR_LRC, translation: query.has("musicWaveform") ? TOUR_TRANSLATION : null } : null;
     case "get_foreground_fullscreen": return { active: false, onIslandMonitor: false };
     case "set_island_interaction": interaction = args; return "disabled";
@@ -191,7 +191,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
 } else if (query.has("battery")) { await runBatteryTour(query, mount, click, results, restore);
 } else if (query.has("autoWidth") || query.has("musicWaveform")) {
   try {
-    if (query.has("musicWaveform")) await checkMusicWaveform({ mount, click, settle, check, setMedia: (value) => { media = value; } });
+    if (query.has("musicWaveform")) await checkMusicWaveform({ mount, click, settle, check, setMedia: (value) => { media = value; }, spectrumActive: () => spectrumActive });
     else await checkIslandAutoWidth({ mount, unmount: () => root.render(null), settle, check });
     results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`; results.dataset.result = "passed";
   }

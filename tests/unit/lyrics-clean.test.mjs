@@ -92,5 +92,5 @@ test("lyrics and waveform color settings normalize valid hex values and trigger 
   assert.equal(featurePreviewMode(base, { ...base, lyricTextColor: "#F8FAFC" }), "lyrics");
   assert.equal(featurePreviewMode(base, { ...base, lyricFilledColor: "#3AE489" }), "lyrics");
   assert.equal(featurePreviewMode(base, { ...base, lyricUnfilledColor: "#94A3B8" }), "lyrics");
-  assert.equal(featurePreviewMode(base, { ...base, musicWaveColor: "#60A5FA" }), "collapsed");
+  assert.equal(featurePreviewMode(base, { ...base, musicWaveColor: "#60A5FA" }), "musicWave");
 });

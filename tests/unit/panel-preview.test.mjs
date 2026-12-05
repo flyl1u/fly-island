@@ -65,7 +65,7 @@ test("feature appearance requests target their own content without duplicating l
     ["todoScrollSpeed", DEFAULT_SETTINGS.todoScrollSpeed + 1, "todoIcon"],
     ["agentVisibleRows", DEFAULT_SETTINGS.agentVisibleRows + 1, "agentsPanel"],
     ["musicPageStyle", "vinyl", "musicPanel"],
-    ["musicWaveColor", "#60A5FA", "collapsed"],
+    ["musicWaveColor", "#60A5FA", "musicWave"],
     ["lyricMarquee", !DEFAULT_SETTINGS.lyricMarquee, "lyrics"],
     ["messageExpandMaxWidth", DEFAULT_SETTINGS.messageExpandMaxWidth + 20, "message"],
     ["collapsedLyricsWidth", 340, undefined],
