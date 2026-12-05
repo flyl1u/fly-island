@@ -16,8 +16,51 @@ fn titles_lose_the_app_suffix_in_both_languages() {
     assert_eq!(conversation_title("什么都没开"), None);
 }
 
+fn frame(visible: bool, width: i32, height: i32) -> Frame {
+    Frame { visible, width, height }
+}
+
+/// 一张正常显示着的主窗口。
+fn shown_frame() -> Frame {
+    frame(true, 1600, 900)
+}
+
 fn seen(hwnd: isize, title: &str, exe: &str) -> Seen {
-    Seen { hwnd, title: title.into(), exe: exe.into() }
+    Seen { hwnd, title: title.into(), exe: exe.into(), frame: shown_frame() }
+}
+
+fn seen_in(hwnd: isize, frame: Frame) -> Seen {
+    Seen { hwnd, title: "会话".into(), exe: String::new(), frame }
+}
+
+#[test]
+fn only_a_window_that_is_really_shown_counts_as_the_launched_one() {
+    // 刚启动时的 52×52 辅助窗口、以及还没显示出来的主窗口，都不该被当成"窗口出来了"。
+    let helper = seen_in(1, frame(true, 52, 52));
+    let still_hidden = seen_in(2, frame(false, 1600, 900));
+    assert!(shown_window(&[helper.clone(), still_hidden.clone()], 1).is_none());
+
+    let main = seen_in(3, frame(true, 1600, 900));
+    assert_eq!(shown_window(&[helper, still_hidden, main], 0).map(|window| window.hwnd), Some(3));
+}
+
+#[test]
+fn a_window_hidden_in_the_tray_is_woken_instead_of_shown_by_force() {
+    // 屏幕上有的窗口直接聚焦；被藏进托盘的窗口交给豆包自己显示，绝不代它 ShowWindow；
+    // 一个窗口都没有才重新启动。
+    assert_eq!(reach(Some(true)), Reach::Focus);
+    assert_eq!(reach(Some(false)), Reach::Wake);
+    assert_eq!(reach(None), Reach::Launch);
+}
+
+#[test]
+fn the_shown_window_still_follows_the_foreground_then_the_smallest_handle() {
+    let left = seen_in(5, shown_frame());
+    let right = seen_in(9, shown_frame());
+    // 前台优先。
+    assert_eq!(shown_window(&[right.clone(), left.clone()], 9).map(|window| window.hwnd), Some(9));
+    // 都不是前台时取句柄最小的，保证每次算出来的结果一致。
+    assert_eq!(shown_window(&[right, left], 0).map(|window| window.hwnd), Some(5));
 }
 
 #[test]
@@ -107,6 +150,29 @@ fn the_window_choice_is_deterministic() {
     let mut third = Vec::new();
     sync(&mut third, &backward, 90, 1_000);
     assert_eq!(third[0].hwnd, Some(90));
+}
+
+#[test]
+fn the_launcher_is_used_instead_of_the_inner_app() {
+    // 窗口进程是 app 子目录里的那个，启动要回到上一层的启动器。
+    assert_eq!(
+        launch_path("C:\\Doubao\\Application\\app\\Doubao.exe"),
+        PathBuf::from("C:\\Doubao\\Application\\Doubao.exe")
+    );
+    // 大小写不敏感，换盘符也无所谓。
+    assert_eq!(
+        launch_path("D:\\x\\Application\\APP\\Doubao.exe"),
+        PathBuf::from("D:\\x\\Application\\Doubao.exe")
+    );
+    // 布局不是 app 子目录时，原路径就是启动入口，不能往上乱猜。
+    assert_eq!(
+        launch_path("C:\\Doubao\\Application\\Doubao.exe"),
+        PathBuf::from("C:\\Doubao\\Application\\Doubao.exe")
+    );
+    assert_eq!(launch_path("C:\\Doubao\\Doubao.exe"), PathBuf::from("C:\\Doubao\\Doubao.exe"));
+    // 太短或空路径不能崩，也不该凭空造出一个启动器路径。
+    assert_eq!(launch_path(""), PathBuf::from(""));
+    assert_eq!(launch_path("Doubao.exe"), PathBuf::from("Doubao.exe"));
 }
 
 #[test]

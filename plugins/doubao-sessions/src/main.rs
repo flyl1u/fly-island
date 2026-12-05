@@ -21,14 +21,24 @@
 //! - 重新拉起豆包前不只查"文件在不在、是不是叫 Doubao.exe"：那挡不住有人把同名程序放到这个路径。
 //!   插件会验一次 Authenticode 签名（`WinVerifyTrust`，只查本机缓存的证书链、不查吊销、不联网），
 //!   再核对签名证书的指纹（或主体全名精确匹配），都过了才启动，否则报错让人手动打开。
+//! - 拉起时走 `Application\Doubao.exe` 这个启动器，而不是窗口进程所在的 `Application\app\Doubao.exe`：
+//!   后者必须由启动器带上 `--start_time` 并以 Application 为工作目录才正常，直接开会得到一张空标题的
+//!   窗口，页面加载不出来。
+//! - 拉起之后不抢窗口：先等可见且够大的主窗口自己出现，再等它画完第一帧，才做一次温和聚焦
+//!   （已经是前台就什么都不做）。对还在初始化的 Chromium 窗口强行改可见性/置顶，会让它停在
+//!   第一帧上不再重绘，表现就是"窗口在、键盘能打、界面不动"。
+//! - 窗口被关到托盘（进程还在、窗口被 `SW_HIDE` 藏起来）时不替它 `ShowWindow`：豆包内部仍然认为
+//!   自己没显示，那样显示出来的窗口会停在上一帧。这时改为再调一次启动器，让豆包自己把窗口 show
+//!   出来——和双击桌面图标同一套动作。
 
 use fly_island_plugin_sdk::{json, run, session, Value};
+use window::{best_window, focus_window, reveal_window, shown_window, window_frame, Frame};
 use std::{
     collections::HashMap,
     ffi::c_void,
     mem::size_of,
     os::windows::ffi::OsStrExt,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
     time::Duration,
 };
@@ -58,14 +68,13 @@ use windows::{
                 CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
                 TH32CS_SNAPPROCESS,
             },
-            Threading::{
-                AttachThreadInput, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
-                PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION,
-            },
+            Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION},
         },
         UI::WindowsAndMessaging::*,
     },
 };
+
+mod window;
 
 const PROCESS: &str = "Doubao.exe";
 const SUFFIX_ZH: &str = " - 豆包";
@@ -76,6 +85,14 @@ const KEEP_MAX_MINUTES: i64 = 24 * 60;
 /// 关掉豆包后点卡片会重新拉起，最多等这么久让窗口出现。
 const LAUNCH_WAIT: Duration = Duration::from_secs(8);
 const LAUNCH_POLL: Duration = Duration::from_millis(250);
+/// 拉起后看到窗口先不动它，等这么久让它把第一帧画完再谈聚焦。宿主给动作的上限是 15 秒，
+/// 这里加起来最多 9.5 秒，留得下余量。
+const SETTLE_LAUNCH: Duration = Duration::from_millis(1500);
+/// 唤醒托盘里的豆包时它早就初始化好了，只需很短的一段，免得点一下要干等。
+const SETTLE_WAKE: Duration = Duration::from_millis(400);
+/// 算"已经正常显示出来"的最小窗口边长。豆包启动初期会先冒出几十像素的辅助窗口
+/// （实测有个 52×52 的置顶窗），那个不能当成主窗口去动。
+const MIN_WINDOW: i32 = 200;
 const TITLE_LIMIT: usize = 200;
 
 /// 卡片身份。豆包是单窗口应用，一个应用就只有一张卡：标题跟着当前对话变，重启换个句柄，
@@ -212,10 +229,12 @@ fn doubao_owner(pid: u32, images: &HashMap<u32, String>) -> Option<String> {
     owner_verdict(unsafe { process_exe(pid) }, images.get(&pid).cloned())
 }
 
+#[derive(Clone)]
 struct Seen {
     hwnd: isize,
     title: String,
     exe: String,
+    frame: Frame,
 }
 
 struct Search {
@@ -236,7 +255,12 @@ fn scan() -> Vec<Seen> {
             let mut pid = 0u32;
             unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
             if let Some(exe) = doubao_owner(pid, &search.images) {
-                search.found.push(Seen { hwnd: hwnd.0 as isize, title: conversation, exe });
+                search.found.push(Seen {
+                    hwnd: hwnd.0 as isize,
+                    title: conversation,
+                    exe,
+                    frame: unsafe { window_frame(hwnd) },
+                });
             }
         }
         true.into()
@@ -245,15 +269,6 @@ fn scan() -> Vec<Seen> {
     // SAFETY: visit 只在本调用期间被枚举器调用，Search 活到 EnumWindows 返回。
     let _ = unsafe { EnumWindows(Some(visit), LPARAM((&mut search as *mut Search) as isize)) };
     search.found
-}
-
-/// 选哪个窗口代表豆包。正常只有一个；真有多个时优先前台那个，其次句柄最小的那个，
-/// 这样同一组窗口每次算出来的结果完全一样，卡片不会在两行之间来回跳。
-fn best_window(windows: &[Seen], foreground: isize) -> Option<&Seen> {
-    windows
-        .iter()
-        .find(|window| window.hwnd == foreground)
-        .or_else(|| windows.iter().min_by_key(|window| window.hwnd))
 }
 
 /// 设置里的 `enabled` 是插件自己的总开关（宿主对本地插件不给开关）；缺省按开启处理。
@@ -361,52 +376,24 @@ fn poll(settings: &Value) -> Result<Value, String> {
     Ok(json!({"quota": [], "sessions": sessions, "notifications": []}))
 }
 
-/// Windows 只让前台窗口把前台交出去，借前台线程的输入队列再还回去。返回最后是否真的拿到了前台，
-/// 拿不到通常是系统的前台锁定（用户正在别的窗口输入），不是权限问题。
-unsafe fn focus_window(hwnd: HWND) -> bool {
-    if unsafe { IsIconic(hwnd).as_bool() } {
-        let _ = unsafe { ShowWindowAsync(hwnd, SW_RESTORE) };
-    } else if !unsafe { IsWindowVisible(hwnd).as_bool() } {
-        let _ = unsafe { ShowWindowAsync(hwnd, SW_SHOW) };
+/// 该用哪个程序把豆包拉起来。
+///
+/// 窗口所属的进程是 `...\Application\app\Doubao.exe`，但那个程序不能直接开：官方入口是上一层的
+/// `...\Application\Doubao.exe`（启动器），它会把工作目录设好、带上 `--start_time=...` 再起真正的
+/// 应用。直接起 app 目录里那个，窗口能出来但标题空着、页面加载不出来，看上去就是卡死。
+///
+/// 所以记录的是应用路径，启动时换回启动器；布局不是 `app` 子目录时按原路径启动。
+fn launch_path(exe: &str) -> PathBuf {
+    let app = Path::new(exe);
+    let inside_app_dir = app
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case("app"));
+    match (inside_app_dir, app.parent().and_then(Path::parent)) {
+        (true, Some(root)) => root.join(PROCESS),
+        _ => app.to_path_buf(),
     }
-    let foreground = unsafe { GetForegroundWindow() };
-    let current = unsafe { GetCurrentThreadId() };
-    let other = if foreground.0.is_null() {
-        0
-    } else {
-        unsafe { GetWindowThreadProcessId(foreground, None) }
-    };
-    let attached =
-        other != 0 && other != current && unsafe { AttachThreadInput(other, current, true).as_bool() };
-    let _ = unsafe { BringWindowToTop(hwnd) };
-    let _ = unsafe {
-        SetWindowPos(
-            hwnd,
-            Some(HWND_TOPMOST),
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-        )
-    };
-    let _ = unsafe {
-        SetWindowPos(
-            hwnd,
-            Some(HWND_NOTOPMOST),
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-        )
-    };
-    let _ = unsafe { SetForegroundWindow(hwnd) };
-    let focused = unsafe { GetForegroundWindow() }.0 == hwnd.0;
-    if attached {
-        let _ = unsafe { AttachThreadInput(other, current, false) };
-    }
-    focused
 }
 
 /// 第一道筛：路径存在、是普通文件、文件名确实是 `Doubao.exe`。这一步只挡明显的错路径，
@@ -641,25 +628,69 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
     // 所以这里不存在认错对话的问题。
     let windows = scan();
     let matched = recorded.filter(|hwnd| windows.iter().any(|window| window.hwnd == *hwnd));
-    let fallback = best_window(&windows, 0).map(|window| window.hwnd);
-    if let Some(hwnd) = matched.or(fallback) {
-        let focused = unsafe { focus_window(HWND(hwnd as *mut _)) };
-        // 不打日志里的会话标题：标题就是用户在豆包里聊的东西，不该落到磁盘上。
-        eprintln!(
-            "doubao-sessions: focused{}",
-            if matched.is_some() { "" } else { " reopened window" }
-        );
-        if !focused {
-            eprintln!("doubao-sessions: focus requested but another window kept the foreground");
-        }
-        return Ok(json!(true));
-    }
+    let target = matched.or_else(|| best_window(&windows, 0).map(|window| window.hwnd));
+    // 句柄这次没扫到（刚好在换窗口）时按"在屏幕上"处理：聚焦那套动作对可见窗口是安全的。
+    let state = target.map(|hwnd| {
+        windows
+            .iter()
+            .find(|window| window.hwnd == hwnd)
+            .is_none_or(|window| window.frame.visible)
+    });
 
-    // 豆包已经被关掉：按记录的路径重新启动，等窗口出现再带到前台。
+    match reach(state) {
+        // 窗口就在屏幕上（最小化也算）：直接带到前台，这条路一直是好的。
+        Reach::Focus => {
+            let focused = unsafe { focus_window(HWND(target.unwrap_or_default() as *mut _)) };
+            // 不打日志里的会话标题：标题就是用户在豆包里聊的东西，不该落到磁盘上。
+            eprintln!(
+                "doubao-sessions: focused{}",
+                if matched.is_some() { "" } else { " reopened window" }
+            );
+            if !focused {
+                eprintln!("doubao-sessions: focus requested but another window kept the foreground");
+            }
+            Ok(json!(true))
+        }
+        // 窗口还在，只是被收进了托盘：不替它 ShowWindow，交给豆包自己。
+        Reach::Wake => {
+            eprintln!("doubao-sessions: window sits in the tray, asking Doubao to show it");
+            launch_and_reveal(&exe, SETTLE_WAKE)
+        }
+        // 一个窗口都没有：豆包真的退出了，重新启动。
+        Reach::Launch => launch_and_reveal(&exe, SETTLE_LAUNCH),
+    }
+}
+
+/// 点卡片时的三种处境：窗口在屏幕上、窗口在托盘里、豆包根本没开。
+#[derive(Debug, PartialEq, Eq)]
+enum Reach {
+    Focus,
+    Wake,
+    Launch,
+}
+
+fn reach(visible: Option<bool>) -> Reach {
+    match visible {
+        Some(true) => Reach::Focus,
+        Some(false) => Reach::Wake,
+        None => Reach::Launch,
+    }
+}
+
+/// 请豆包自己把窗口显示出来：调官方启动器再起一个实例。
+///
+/// 豆包是单实例的，第二个实例发现第一个已经在跑，就把"显示窗口"的请求转过去，然后自己退出；
+/// 这跟双击桌面图标是完全同一套动作，所以结果也一致。
+///
+/// 之所以不直接对那个藏起来的窗口调 `ShowWindowAsync(SW_SHOW)`：窗口确实会出现在屏幕上，
+/// 但豆包内部仍认为自己没显示，页面就停在上一次的画面不再重绘——用户看到的就是"界面卡死，
+/// 只能从桌面重新进入"。
+fn launch_and_reveal(exe: &str, settle: Duration) -> Result<Value, String> {
     if exe.is_empty() {
         return Err("读不到豆包的可执行文件路径，无法自动启动".into());
     }
-    if !trusted_launcher(&exe) {
+    let launcher = launch_path(exe);
+    if !trusted_launcher(&launcher.to_string_lossy()) {
         // 可能的原因有三个：文件被换掉了、签名主体/指纹不认识、或者本机缺中间证书导致离线验不过。
         // 都说清楚，用户才知道该手动打开还是该报问题。
         return Err(
@@ -667,19 +698,42 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
                 .into(),
         );
     }
-    std::process::Command::new(&exe)
+    // 启动器按自己的目录找 app 子目录和配置，工作目录必须是它所在的 Application 目录。
+    std::process::Command::new(&launcher)
+        .current_dir(launcher.parent().unwrap_or(Path::new(".")))
         .spawn()
         .map_err(|error| format!("启动豆包失败：{error}"))?;
+
+    // 等主窗口自己显示出来。这段时间一次都不碰它：几十像素的辅助窗口、以及还没画出第一帧的
+    // 页面，都不该被改成可见或抢前台——那会让窗口停在第一帧上不再重绘。
     let deadline = std::time::Instant::now() + LAUNCH_WAIT;
+    let mut shown = None;
     while std::time::Instant::now() < deadline {
         std::thread::sleep(LAUNCH_POLL);
-        if let Some(hwnd) = best_window(&scan(), 0).map(|window| window.hwnd) {
-            let _ = unsafe { focus_window(HWND(hwnd as *mut _)) };
-            eprintln!("doubao-sessions: launched and focused");
-            return Ok(json!(true));
+        if let Some(window) = shown_window(&scan(), 0) {
+            shown = Some(window.hwnd);
+            break;
         }
     }
-    eprintln!("doubao-sessions: launched but no window appeared");
+    let Some(hwnd) = shown else {
+        // 等到头也没看到正常显示的窗口：这时候没有更好的办法，只能按老方式把窗口放出来，
+        // 至少别让这次点击什么都没发生。
+        if let Some(window) = best_window(&scan(), 0) {
+            let _ = unsafe { focus_window(HWND(window.hwnd as *mut _)) };
+            eprintln!("doubao-sessions: window never showed on its own, restored it");
+            return Ok(json!(true));
+        }
+        eprintln!("doubao-sessions: neither launched nor woken, no window appeared");
+        return Ok(json!(true));
+    };
+
+    // 窗口出来了，再等它把第一帧画完，然后只做一次温和聚焦。
+    std::thread::sleep(settle);
+    let focused = unsafe { reveal_window(HWND(hwnd as *mut _)) };
+    eprintln!(
+        "doubao-sessions: window is up and {}",
+        if focused { "focused" } else { "left the foreground alone" }
+    );
     Ok(json!(true))
 }
 
