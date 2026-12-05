@@ -1,0 +1,62 @@
+{
+  "id": "doubao-sessions",
+  "name": {
+    "zh-CN": "豆包会话",
+    "en": "Doubao Sessions"
+  },
+  "description": {
+    "zh-CN": "读取豆包桌面端正在使用的会话。点击会话可打开豆包窗口。",
+    "en": "Reads the conversation open in the Doubao desktop app. Click a conversation to open Doubao."
+  },
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "runtime": {
+    "command": "doubao-sessions.exe"
+  },
+  "permissions": [
+    "sessions",
+    "desktop-windows"
+  ],
+  "contributes": [
+    "sessions"
+  ],
+  "settings": [
+    {
+      "key": "interval",
+      "label": {
+        "zh-CN": "刷新间隔",
+        "en": "Refresh interval"
+      },
+      "description": {
+        "zh-CN": "切换会话或新开对话后，卡片出现的延迟。",
+        "en": "How soon the card appears after you switch or start a conversation."
+      },
+      "type": "select",
+      "default": "5",
+      "options": [
+        {
+          "value": "3",
+          "label": {
+            "zh-CN": "3 秒",
+            "en": "3 seconds"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "zh-CN": "5 秒",
+            "en": "5 seconds"
+          }
+        },
+        {
+          "value": "10",
+          "label": {
+            "zh-CN": "10 秒",
+            "en": "10 seconds"
+          }
+        }
+      ]
+    }
+  ],
+  "actions": []
+}
