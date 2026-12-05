@@ -20,6 +20,9 @@ const t = recordingText("zh-CN");
 const starts: RecordingOptions[] = [];
 const controls: string[] = [];
 let clips = 0, resizes = 0;
+let selectedPath: string | null = null;
+let saveFails = true;
+const saves: Record<string, unknown>[] = [];
 mockIPC((command, payload) => {
   const data = payload as Record<string, unknown>;
   switch (command) {
@@ -30,7 +33,12 @@ mockIPC((command, payload) => {
     case "screenshot_recording_panel_size": resizes++; return null;
     case "screenshot_recording_start": starts.push(data.options as RecordingOptions); return null;
     case "screenshot_recording_control": controls.push(String(data.action)); return null;
-    case "screenshot_recording_preview": return "C:/Videos/Fly Island/test.mp4";
+    case "screenshot_recording_preview": return { path: "C:/cache/test.mp4", suggestedName: "FlyIsland_test" };
+    case "plugin:dialog|save": return selectedPath;
+    case "screenshot_recording_export":
+      saves.push(data);
+      if (saveFails) throw new Error("Disk error");
+      return data.target;
     default: return null;
   }
 }, { shouldMockEvents: true });
@@ -63,9 +71,10 @@ check(!!panel() && document.querySelector(".screenshot-selection") && clips === 
 check(document.querySelector<HTMLSelectElement>(".recording-panel select")?.value === "silent", "recording starts from silent audio by default");
 await select(t.sound, "both");
 await select(t.codec, "h265");
+await select(t.quality, "original");
 await click(t.start);
 await wait();
-check(starts[0]?.audio === "both" && starts[0]?.codec === "h265" && starts[0]?.rect[0] === -1920,
+check(starts[0]?.audio === "both" && starts[0]?.codec === "h265" && starts[0]?.rect[0] === -1920 && starts[0]?.quality === "original",
   "selected audio, encoder, and monitor origin reach the native recorder");
 await send(normal.id, "recording");
 check(!!panel()?.hasAttribute("data-compact") && !document.querySelector(".screenshot-selection") && clips === 1 && resizes > 0,
@@ -75,11 +84,20 @@ await send(normal.id, "paused");
 await click(t.resume);
 await send(normal.id, "recording");
 await click(t.stop);
-await send(normal.id, "done", { path: "C:/Videos/Fly Island/test.mp4", reason: "disk" });
+await send(normal.id, "done", { draft: true, reason: "disk" });
 check(controls.join(",") === "pause,resume,stop" && panel()?.textContent?.includes(t.lowDisk), "pause, resume and stop preserve controls and report a low-disk save");
-await click(t.edit);
 await wait();
-check(!!panel()?.querySelector("video") && !!button(t.exportGif), "the saved result offers playback, trim and GIF");
+check(!!panel()?.querySelector("video") && !!button(t.exportGif) && saves.length === 0, "a finished draft previews without saving anything");
+await click(t.saveAs);
+check(saves.length === 0 && !!panel()?.querySelector("video"), "cancelling Save As leaves the preview available");
+selectedPath = "C:/Videos/recording.mp4";
+await click(t.saveAs);
+check(saves.length === 1 && !!panel()?.querySelector("video") && panel()?.textContent?.includes("Disk error"),
+  "a failed save retains the draft and offers retry");
+saveFails = false;
+await click(t.saveAs);
+check(saves[1]?.target === selectedPath && saves[1]?.fromMs === 0 && saves[1]?.toMs === 2000
+  && !panel()?.querySelector("video") && !!button(t.reveal), "a successful Save As commits the full recording");
 await click(t.close);
 check(!panel(), "closing the saved result dismisses the capture session");
 const direct = await act(async () => armScreenshot({ recording: true, width: innerWidth, height: innerHeight }));
@@ -89,5 +107,10 @@ await fullScreen();
 await wait();
 check(!!panel() && !document.querySelector(".screenshot-toolbar") && direct.id !== normal.id,
   "direct recording opens the control panel for the next independent capture session");
+await click(t.start);
+await send(direct.id, "done", { draft: true });
+await wait();
+await click(t.discard);
+check(!panel() && saves.length === 2, "discard closes the unsaved recording without exporting");
 document.getElementById("results")!.textContent = messages.join("\n");
 document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

@@ -21,7 +21,7 @@ fn record_desktop_and_export_subclip() {
     for codec in [Codec::H264, Codec::H265] {
         if codec == Codec::H265 && !hevc_available().unwrap() { continue; }
         let old = target.join(format!("{codec:?}.mp4"));
-        let encoder = Encoder::start(&old, desktop.device(), geometry, 30, 1_000_000, codec, true).unwrap();
+        let encoder = Encoder::start(&old, desktop.device(), geometry, super::encoder::Encoding { fps: 30, bitrate: 1_000_000, codec, audio: true, quality: crate::screenshot::recording::options::Quality::Standard }).unwrap();
         let start = Instant::now();
         for index in 0..60 {
             let time = index * 10_000_000 / 30;

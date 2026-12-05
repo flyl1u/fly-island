@@ -1,13 +1,13 @@
 //! Recording has its own lifetime and stores only fixed-size capture buffers in memory.
 pub(crate) mod options;
 mod worker;
+pub(super) mod cache;
 pub(crate) mod export;
 pub(crate) mod panel;
 pub(crate) use options::{Codec, Geometry};
 
 use std::{
-    fs,
-    path::{Path, PathBuf},
+    path::Path,
     sync::{mpsc, Mutex},
 };
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
@@ -56,7 +56,7 @@ struct Snapshot {
     frames: u64,
     dropped: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
-    path: Option<String>,
+    draft: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reason: Option<String>,
 }
@@ -66,14 +66,6 @@ struct Status { id: u64, #[serde(flatten)] snapshot: Snapshot }
 
 #[derive(serde::Serialize)]
 pub(crate) struct Devices { hevc: bool, microphones: Vec<audio::Microphone>, folder: String }
-
-fn destination(folder: Option<PathBuf>) -> Result<PathBuf, String> {
-    let folder = folder.or_else(crate::win32::known_folder::videos).ok_or("Windows Videos folder is unavailable.")?;
-    if !folder.is_absolute() || folder.components().any(|part| matches!(part, std::path::Component::ParentDir)) {
-        return Err("Choose an absolute recording folder.".into());
-    }
-    Ok(folder)
-}
 
 fn qualify(overlay: &WebviewWindow, capture_id: u64) -> Result<(), String> {
     if overlay.label() != super::window::WINDOW_LABEL || super::window::active_capture() != Some(capture_id) {
@@ -88,7 +80,7 @@ pub(crate) async fn screenshot_recording_devices() -> Result<Devices, String> {
     tauri::async_runtime::spawn_blocking(|| Ok(Devices {
         hevc: encoder::hevc_available().unwrap_or(false),
         microphones: audio::microphones().unwrap_or_default(),
-        folder: destination(None)?.to_string_lossy().into_owned(),
+        folder: crate::win32::known_folder::videos().map(|path| path.to_string_lossy().into_owned()).unwrap_or_default(),
     })).await.map_err(|error| error.to_string())?
 }
 
@@ -130,11 +122,4 @@ pub(crate) fn screenshot_recording_control(window: WebviewWindow, id: u64, actio
 fn check_space(folder: &Path) -> Result<bool, String> {
     native::available_space(folder).map(|bytes| bytes >= MINIMUM_FREE)
         .map_err(|error| format!("Cannot check free recording space: {error}"))
-}
-
-fn paths(folder: &Path) -> Result<(PathBuf, PathBuf), String> {
-    fs::create_dir_all(folder).map_err(|error| format!("Cannot open the recording folder: {error}"))?;
-    if !check_space(folder)? { return Err("Recording needs at least 512 MB of free space.".into()); }
-    let name = format!("FlyIsland_{}", chrono::Local::now().format("%Y-%m-%d_%H-%M-%S-%3f"));
-    Ok((folder.join(format!("{name}.partial.mp4")), folder.join(format!("{name}.mp4"))))
 }

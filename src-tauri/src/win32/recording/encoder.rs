@@ -1,17 +1,28 @@
 //! Media Foundation: stream H.264/HEVC and optional AAC to disk.
 use std::{path::Path, ptr};
 use windows::{
-    core::{Interface, Result, PCWSTR},
+    core::{Interface, Result, PCWSTR, GUID},
     Win32::{
         Foundation::E_FAIL,
         Graphics::Direct3D11::{ID3D11Device, ID3D11Texture2D},
         Media::MediaFoundation::*,
-        System::Com::CoTaskMemFree,
+        System::{Com::CoTaskMemFree, Variant::{VARIANT, VT_UI4}},
     },
 };
 
 use super::{audio::{CHANNELS, SAMPLE_RATE}, wide};
-use crate::screenshot::recording::{Codec, Geometry};
+use crate::screenshot::recording::{options::Quality, Codec, Geometry};
+
+pub(crate) const AUDIO_BITRATE: u32 = 192_000;
+
+#[derive(Clone, Copy)]
+pub(crate) struct Encoding {
+    pub(crate) codec: Codec,
+    pub(crate) fps: u32,
+    pub(crate) bitrate: u32,
+    pub(crate) quality: Quality,
+    pub(crate) audio: bool,
+}
 
 pub(crate) struct MediaFoundation;
 
@@ -56,10 +67,25 @@ pub(crate) struct Encoder {
     sink: Option<IMFMediaSink>,
     video_index: u32,
     audio_index: u32,
+    pub(crate) profile: u32,
+    pub(crate) quality_mode: bool,
 }
 
 impl Encoder {
-    pub(crate) fn start(path: &Path, device: &ID3D11Device, g: Geometry, fps: u32, rate: u32, codec: Codec, audio: bool) -> Result<Self> {
+    pub(crate) fn start(path: &Path, device: &ID3D11Device, g: Geometry, settings: Encoding) -> Result<Self> {
+        let preferred = settings.codec == Codec::H264 && settings.quality.preferred_high_profile();
+        match Self::start_with_profile(path, device, g, settings, preferred) {
+            Err(_) if preferred => {
+                // The session owns this newly created temporary path, including a failed partial.
+                let _ = std::fs::remove_file(path);
+                Self::start_with_profile(path, device, g, settings, false)
+            }
+            result => result,
+        }
+    }
+
+    fn start_with_profile(path: &Path, device: &ID3D11Device, g: Geometry, settings: Encoding, high: bool) -> Result<Self> {
+        let Encoding { codec, fps, bitrate, quality, audio } = settings;
         let file = wide(path);
         let input_video = video_type(&MFVideoFormat_NV12, g, fps)?;
         let format = if codec == Codec::H265 { MFVideoFormat_HEVC } else { MFVideoFormat_H264 };
@@ -67,7 +93,7 @@ impl Encoder {
         let output_audio = audio.then(|| audio_type(true)).transpose()?;
         // SAFETY: all MF and D3D objects were initialized on the worker and remain alive.
         unsafe {
-            output_video.SetUINT32(&MF_MT_AVG_BITRATE, rate)?;
+            output_video.SetUINT32(&MF_MT_AVG_BITRATE, bitrate)?;
 
             let mut attributes = None;
             MFCreateAttributes(&mut attributes, 3)?;
@@ -79,8 +105,12 @@ impl Encoder {
             let manager = manager.ok_or_else(error)?;
             manager.ResetDevice(device, token)?;
             attributes.SetUnknown(&MF_SINK_WRITER_D3D_MANAGER, &manager)?;
-            let profile = if codec == Codec::H265 { eAVEncH265VProfile_Main_420_8.0 } else { eAVEncH264VProfile_Main.0 };
-            output_video.SetUINT32(&MF_MT_MPEG2_PROFILE, profile as u32)?;
+            let profile = match (codec, high) {
+                (Codec::H265, _) => eAVEncH265VProfile_Main_420_8.0,
+                (Codec::H264, true) => eAVEncH264VProfile_High.0,
+                (Codec::H264, false) => eAVEncH264VProfile_Main.0,
+            } as u32;
+            output_video.SetUINT32(&MF_MT_MPEG2_PROFILE, profile)?;
             let file = MFCreateFile(MF_ACCESSMODE_READWRITE, MF_OPENMODE_FAIL_IF_EXIST, MF_FILEFLAGS_NONE, PCWSTR(file.as_ptr()))?;
             let fragmented = MFCreateFMPEG4MediaSink(&file, &output_video, output_audio.as_ref());
             let (writer, sink, video_index, audio_index) = match fragmented {
@@ -102,8 +132,9 @@ impl Encoder {
             };
             writer.SetInputMediaType(video_index, &input_video, None)?;
             if audio { writer.SetInputMediaType(audio_index, &audio_type(false)?, None)?; }
+            let quality_mode = prefer_quality(&writer, video_index, quality.quality_level());
             writer.BeginWriting()?;
-            Ok(Self { writer, sink, video_index, audio_index })
+            Ok(Self { writer, sink, video_index, audio_index, profile, quality_mode })
         }
     }
 
@@ -154,6 +185,27 @@ impl Drop for Encoder {
     }
 }
 
+fn prefer_quality(writer: &IMFSinkWriter, stream: u32, quality: u32) -> bool {
+    let mut raw = ptr::null_mut();
+    // SAFETY: the writer supplies an owned ICodecAPI pointer for this stream on success.
+    unsafe {
+        if writer.GetServiceForStream(stream, &GUID::zeroed(), &ICodecAPI::IID, &mut raw).is_err() || raw.is_null() {
+            return false;
+        }
+        let api = ICodecAPI::from_raw(raw);
+        let val = |number| {
+            let mut value = VARIANT::default();
+            let inner = &mut *value.Anonymous.Anonymous;
+            inner.vt = VT_UI4;
+            inner.Anonymous.ulVal = number;
+            value
+        };
+        api.SetValue(&CODECAPI_AVEncCommonQuality, &val(quality)).is_ok()
+            && api.SetValue(&CODECAPI_AVEncCommonRateControlMode,
+                &val(eAVEncCommonRateControlMode_Quality.0 as u32)).is_ok()
+    }
+}
+
 fn video_type(format: &windows::core::GUID, g: Geometry, fps: u32) -> Result<IMFMediaType> {
     // SAFETY: attribute names and values match the documented media-type property types.
     unsafe {
@@ -182,7 +234,7 @@ fn audio_type(compressed: bool) -> Result<IMFMediaType> {
         kind.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, SAMPLE_RATE)?;
         kind.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)?;
         if compressed {
-            kind.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 16_000)?;
+            kind.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, AUDIO_BITRATE / 8)?;
             kind.SetUINT32(&MF_MT_AAC_PAYLOAD_TYPE, 0)?;
         } else {
             kind.SetUINT32(&MF_MT_AUDIO_BLOCK_ALIGNMENT, CHANNELS * 2)?;

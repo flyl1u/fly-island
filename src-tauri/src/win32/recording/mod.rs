@@ -24,10 +24,25 @@ pub(crate) fn place_panel(hwnd: windows::Win32::Foundation::HWND, [left, top, ri
 }
 
 pub(crate) fn resize_panel(hwnd: windows::Win32::Foundation::HWND, width: i32, height: i32) -> Result<(), String> {
-    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER};
-    // SAFETY: hwnd is the live recording window and size has already been validated.
-    unsafe { SetWindowPos(hwnd, None, 0, 0, width, height, SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER) }
-        .map_err(|error| error.to_string())
+    use windows::Win32::{
+        Foundation::RECT,
+        Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST},
+        UI::WindowsAndMessaging::{GetWindowRect, SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER},
+    };
+    let mut window = RECT::default();
+    let mut monitor = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+    // SAFETY: this is the owned recording window, and Windows receives valid output structures.
+    unsafe {
+        GetWindowRect(hwnd, &mut window).map_err(|error| error.to_string())?;
+        let handle = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let (mut x, mut y) = (window.left, window.top);
+        if GetMonitorInfoW(handle, &mut monitor).as_bool() {
+            let bounds = monitor.rcMonitor;
+            x = x.clamp(bounds.left, (bounds.right - width).max(bounds.left));
+            y = y.clamp(bounds.top, (bounds.bottom - height).max(bounds.top));
+        }
+        SetWindowPos(hwnd, None, x, y, width, height, SWP_NOACTIVATE | SWP_NOZORDER)
+    }.map_err(|error| error.to_string())
 }
 
 pub(crate) fn wide(path: &Path) -> Vec<u16> {

@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -26,7 +25,15 @@ impl Audio {
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Quality { Small, Standard, High }
+pub(crate) enum Quality { Original, High, #[serde(alias = "small")] Standard }
+
+impl Quality {
+    pub(crate) fn preferred_high_profile(self) -> bool { !matches!(self, Self::Standard) }
+
+    pub(crate) fn quality_level(self) -> u32 {
+        match self { Self::Original => 97, Self::High => 86, Self::Standard => 73 }
+    }
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,10 +45,8 @@ pub(crate) struct Options {
     pub(super) microphone_id: Option<String>,
     pub(super) cursor: bool,
     pub(super) highlight: bool,
-    pub(super) max_height: Option<u32>,
     pub(super) max_minutes: Option<u32>,
-    pub(super) folder: Option<PathBuf>,
-    quality: Quality,
+    pub(super) quality: Quality,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,26 +70,47 @@ impl Options {
         if !matches!(self.fps, 15 | 30 | 60) {
             return Err("Unsupported recording frame rate.".into());
         }
-        let width = (right - left) as u32;
-        let height = (bottom - top) as u32;
-        let limit = self.max_height.unwrap_or(height).clamp(16, height);
-        let output_width = ((u64::from(width) * u64::from(limit)) / u64::from(height)) as u32;
+        // The 4:2:0 encoder requires even dimensions. Discard at most the edge pixel
+        // instead of shrinking the entire image to fit a differently sized texture.
+        let width = (right - left) as u32 & !1;
+        let height = (bottom - top) as u32 & !1;
+        let (output_width, output_height) = self.quality.dimensions(width, height);
         Ok(Geometry {
             left: (left - x) as u32,
             top: (top - y) as u32,
             width,
             height,
-            // 4:2:0 video encoders require even dimensions.
-            output_width: output_width.max(16) & !1,
-            output_height: limit & !1,
+            output_width,
+            output_height,
         })
     }
 
     pub(super) fn bitrate(&self, geometry: Geometry) -> u32 {
-        let factor = match self.quality { Quality::Small => 5, Quality::Standard => 10, Quality::High => 18 };
-        let scale = if self.codec == Codec::H265 { 70 } else { 100 };
-        (u64::from(geometry.output_width) * u64::from(geometry.output_height) * u64::from(self.fps) * factor * scale / 10_000)
-            .clamp(300_000, 80_000_000) as u32
+        let (base, reference) = match self.quality {
+            Quality::Original => (24_000_000, 1920 * 1080),
+            Quality::High => (12_000_000, 1920 * 1080),
+            Quality::Standard => (5_000_000, 1280 * 720),
+        };
+        let scale = if self.codec == Codec::H265 { 75 } else { 100 };
+        (u64::from(geometry.output_width) * u64::from(geometry.output_height) * u64::from(self.fps)
+            * base * scale / (100 * 30 * reference)).clamp(400_000, 150_000_000) as u32
+    }
+}
+
+impl Quality {
+    fn dimensions(self, width: u32, height: u32) -> (u32, u32) {
+        let (mut max_w, mut max_h) = match self {
+            Self::Original => return (width, height),
+            Self::High => (1920, 1080),
+            Self::Standard => (1280, 720),
+        };
+        if height > width { std::mem::swap(&mut max_w, &mut max_h); }
+        if width <= max_w && height <= max_h { return (width, height); }
+        if width * max_h >= height * max_w {
+            (max_w, (height * max_w / width).max(16) & !1)
+        } else {
+            ((width * max_h / height).max(16) & !1, max_h)
+        }
     }
 }
 
@@ -100,10 +126,30 @@ mod tests {
     }
 
     #[test]
+    fn presets_use_physical_pixels_and_have_distinct_budgets() {
+        let mut opts = options();
+        opts.codec = Codec::H264;
+        opts.rect = [-1920, 0, 0, 1080];
+        let display = [-1920, 0, 1920, 1080];
+        for (quality, size, rate) in [
+            (Quality::Original, (1920, 1080), 24_000_000),
+            (Quality::High, (1920, 1080), 12_000_000),
+            (Quality::Standard, (1280, 720), 5_000_000),
+        ] {
+            opts.quality = quality;
+            let g = opts.geometry(display).unwrap();
+            assert_eq!((g.output_width, g.output_height), size);
+            assert_eq!(opts.bitrate(g), rate);
+        }
+        assert_eq!(Quality::High.dimensions(1440, 2560), (1080, 1920));
+        assert_eq!(Quality::Original.dimensions(1562, 892), (1562, 892));
+    }
+
+    #[test]
     fn fits_negative_origin_and_scales_to_even_dimensions() {
         let geometry = options().geometry([-1920, 0, 1920, 1080]).unwrap();
         assert_eq!((geometry.left, geometry.top), (1, 1));
-        assert_eq!((geometry.width, geometry.height), (1917, 1079));
+        assert_eq!((geometry.width, geometry.height), (1916, 1078));
         assert_eq!((geometry.output_width, geometry.output_height), (1278, 720));
         assert!(options().geometry([0, 0, 1920, 1080]).is_err());
     }

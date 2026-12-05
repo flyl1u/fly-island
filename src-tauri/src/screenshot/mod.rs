@@ -40,6 +40,7 @@ use image::GenericImageView;
 pub(crate) fn init(app: &tauri::AppHandle) {
     use tauri::{Emitter as _, Manager};
     pin::cleanup_stale(app);
+    recording::cache::cleanup_stale(app);
     // 贴图窗口 label → 本地图片路径。窗口 URL 只带 window=pinned-image 一个参数
     // （见 window.rs：查询串带额外参数会被资产解析丢掉），路径由前端用命令取。
     app.manage(std::sync::Mutex::new(std::collections::HashMap::<String, String>::new()));

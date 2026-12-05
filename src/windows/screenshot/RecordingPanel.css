@@ -48,8 +48,6 @@
 .recording-panel button.recording-panel__primary { background: #a02a3b; border-color: #d65d6e; }
 .recording-panel button.recording-panel__primary:hover:not(:disabled) { background: #ba3447; }
 .recording-panel__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
-.recording-panel__folder { display: flex; align-items: center; gap: 7px; }
-.recording-panel__folder span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recording-panel__timer { display: flex; align-items: center; gap: 7px; }
 .recording-panel__timer span { width: 8px; height: 8px; border-radius: 50%; background: #777d89; }
 .recording-panel__timer[data-live] span { background: #ff596d; }
