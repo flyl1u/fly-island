@@ -95,7 +95,7 @@ fn a_vanished_window_marks_the_card_completed_instead_of_keeping_a_dead_handle()
     sync(&mut tracked, &[], 0, 2_000);
     assert_eq!(tracked[0].hwnd, None);
     assert_eq!(tracked[0].last_seen, 1_000);
-    assert_eq!(tracked[0].last_active, 1_000);
+    assert_eq!(tracked[0].changed, 1_000);
 }
 
 #[test]
@@ -282,7 +282,7 @@ fn a_disabled_plugin_stops_publishing_but_keeps_its_tracking() {
             title: "关掉开关前的对话".into(),
             exe: "Doubao.exe".into(),
             last_seen: now,
-            last_active: now,
+            changed: now,
         });
     }
     let snapshot = poll(&json!({"enabled": false})).unwrap();
@@ -298,9 +298,44 @@ fn a_disabled_plugin_stops_publishing_but_keeps_its_tracking() {
 }
 
 #[test]
-fn a_running_card_keeps_its_timestamp_fresh() {
-    assert_eq!(updated_at(true, 1_000, 200), 1_000);
-    assert_eq!(updated_at(false, 1_000, 200), 200);
+fn an_archived_card_stays_archived_while_the_same_conversation_stays_open() {
+    // 宿主归档卡片时把这个时间戳当成"归档点"，之后只要它变大就把卡片放回列表。所以同一个对话
+    // 每轮刷新都必须是同一个值——否则用户一归档，下一轮（5 秒）卡片就滑回来。
+    let mut tracked = Vec::new();
+    sync(&mut tracked, &[seen(11, "插件开发", "C:\\Doubao\\Doubao.exe")], 11, 1_000);
+    let archived_at = tracked[0].changed;
+
+    for tick in 1..=6 {
+        // 中间夹着切前台、最小化恢复：窗口还是那个窗口，对话还是那个对话。
+        sync(&mut tracked, &[seen(11, "插件开发", "C:\\Doubao\\Doubao.exe")], 11, 1_000 + tick * 5_000);
+        assert_eq!(tracked[0].changed, archived_at, "普通刷新不能推进时间戳");
+    }
+}
+
+#[test]
+fn a_new_conversation_is_a_new_turn_and_comes_back() {
+    // 换了对话，就是另一轮了：这时把时间戳推上去，归档过的卡片回来是对的。
+    let mut tracked = Vec::new();
+    sync(&mut tracked, &[seen(11, "下载GitHub仓库", "C:\\Doubao\\Doubao.exe")], 11, 1_000);
+    sync(&mut tracked, &[seen(11, "下载GitHub仓库", "C:\\Doubao\\Doubao.exe")], 11, 6_000);
+    assert_eq!(tracked[0].changed, 1_000);
+
+    sync(&mut tracked, &[seen(11, "插件开发", "C:\\Doubao\\Doubao.exe")], 11, 7_000);
+    assert_eq!(tracked[0].changed, 7_000);
+
+    // 豆包重启、句柄换了，同样算重新开始。
+    sync(&mut tracked, &[seen(77, "插件开发", "C:\\Doubao\\Doubao.exe")], 77, 8_000);
+    assert_eq!(tracked[0].changed, 8_000);
+}
+
+#[test]
+fn closing_doubao_does_not_push_the_stamp_forward() {
+    // 关掉豆包时如果把时间戳推上去，已经被归档的卡片会以"已结束"的形态被放回来。
+    let mut tracked = Vec::new();
+    sync(&mut tracked, &[seen(11, "插件开发", "C:\\Doubao\\Doubao.exe")], 11, 1_000);
+    sync(&mut tracked, &[], 0, 9_000);
+    assert_eq!(tracked[0].hwnd, None);
+    assert_eq!(tracked[0].changed, 1_000);
 }
 
 #[test]
@@ -342,7 +377,7 @@ fn a_closed_window_keeps_its_card_for_a_while() {
             title: title.into(),
             exe: "Doubao.exe".into(),
             last_seen,
-            last_active: last_seen,
+            changed: last_seen,
         });
     }
     tracked.retain(|entry| now - entry.last_seen < keep_ms);

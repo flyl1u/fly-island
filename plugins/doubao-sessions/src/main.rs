@@ -30,6 +30,9 @@
 //! - 窗口被关到托盘（进程还在、窗口被 `SW_HIDE` 藏起来）时不替它 `ShowWindow`：豆包内部仍然认为
 //!   自己没显示，那样显示出来的窗口会停在上一帧。这时改为再调一次启动器，让豆包自己把窗口 show
 //!   出来——和双击桌面图标同一套动作。
+//! - 卡片上的时间戳报的是"这个对话上一次真的变化"（换了对话、豆包重新起来），不是"上一次轮询"。
+//!   宿主把归档点记成这个值，之后只要它变大就当这个会话又开了一轮、把卡片放回列表；每轮刷新都
+//!   报当前时间的话，用户归档的卡片会在 5 秒后自己滑回来。
 
 use fly_island_plugin_sdk::{json, run, session, Value};
 use window::{best_window, focus_window, reveal_window, shown_window, window_frame, Frame};
@@ -109,8 +112,14 @@ struct Tracked {
     title: String,
     /// 进程完整路径，豆包被关掉后用它重新拉起；读不到时为空串。
     exe: String,
+    /// 最近一次看到这个窗口还开着的时刻，只用来算 `keep` 倒计时。
     last_seen: i64,
-    last_active: i64,
+    /// 这个会话最近一次真的变了（换了对话、窗口重新出现、刚被认出来）的时刻。
+    ///
+    /// 它有两个读者：卡片的"多久之前"，以及宿主判断这张卡是不是"又开始了新一轮"。后者是
+    /// 归档能不能站得住的关键——宿主把归档点记成这个值，之后只要它变大，就把卡片放回列表。
+    /// 所以每轮刷新都不能让它往前走，否则归档完 5 秒卡片又滑回来。
+    changed: i64,
 }
 
 static TRACKED: Mutex<Vec<Tracked>> = Mutex::new(Vec::new());
@@ -285,15 +294,6 @@ fn keep_minutes(settings: &Value) -> i64 {
         .clamp(0, KEEP_MAX_MINUTES)
 }
 
-/// 卡片右下角那个时间：开着的时候每次刷新都算"刚刚"，关掉之后才冻结在关闭时刻。
-fn updated_at(alive: bool, now: i64, last_active: i64) -> i64 {
-    if alive {
-        now
-    } else {
-        last_active
-    }
-}
-
 /// 一条记录该不该留在列表里：窗口还开着就留，关掉了才按 `keep` 倒计时。
 fn should_keep(alive: bool, age_ms: i64, keep_ms: i64) -> bool {
     alive || age_ms < keep_ms
@@ -303,10 +303,16 @@ fn should_keep(alive: bool, age_ms: i64, keep_ms: i64) -> bool {
 /// 窗口没了就把句柄置空（卡片转成已结束），窗口回来还是同一张卡。
 ///
 /// 跟踪表就是"卡片数据"本身（一张卡一条），关掉插件开关时只停发布、不动它，重新打开还能接上。
+///
+/// 时间戳只在这个会话真的变了的时候才动（见 [`Tracked::changed`]）：最小化、恢复、切前台
+/// 都是"还是这个对话"，不动它，否则宿主刚归档的卡片会被下一轮刷新顶回来。
 fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i64) {
     let Some(window) = best_window(windows, foreground) else {
         // 一个豆包窗口都没有了（进程真的退出）：别让卡片继续指着已经销毁的句柄，转成"已结束"。
         // 注意能走到这里只代表"窗口不存在"，最小化 / 收进托盘不算。
+        //
+        // 这里刻意不推进 `changed`：关掉豆包不该把已经被归档的卡片顶回来，卡片什么时候消失
+        // 由 `keep` 倒计时（读 `last_seen`）决定，和归档互不干扰。
         for entry in tracked.iter_mut() {
             entry.hwnd = None;
         }
@@ -316,6 +322,8 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
     match tracked.iter_mut().find(|entry| entry.id == SESSION_ID) {
         // 换对话改标题、重启换句柄：同一个应用还是同一张卡，只更新展示数据和句柄。
         Some(entry) => {
+            let retitled = entry.title != window.title;
+            let reappeared = entry.hwnd != Some(window.hwnd);
             entry.hwnd = Some(window.hwnd);
             entry.title = window.title.clone();
             // 这次读不到路径（受保护进程之类）时别把上次记下的路径冲掉，否则窗口关掉后就
@@ -323,10 +331,10 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             if !window.exe.is_empty() {
                 entry.exe = window.exe.clone();
             }
-            entry.last_seen = now;
-            if window.hwnd == foreground {
-                entry.last_active = now;
+            if retitled || reappeared {
+                entry.changed = now;
             }
+            entry.last_seen = now;
         }
         None => tracked.push(Tracked {
             id: SESSION_ID.to_string(),
@@ -334,7 +342,7 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             title: window.title.clone(),
             exe: window.exe.clone(),
             last_seen: now,
-            last_active: now,
+            changed: now,
         }),
     }
 }
@@ -362,12 +370,14 @@ fn poll(settings: &Value) -> Result<Value, String> {
         // 豆包是单窗口应用，窗口还在就等于这个会话还开着；只有窗口没了才算结束。
         let alive = entry.hwnd.is_some();
         let status = if alive { "running" } else { "completed" };
+        // 报 `changed` 而不是 `now`：宿主的归档只记这一个时间点，报 `now` 等于每轮都声明
+        // "这个对话又动了一次"，用户归档的卡片 5 秒后就会被放回列表。
         sessions.push(session(
             &entry.id,
             &entry.title,
             None,
             status,
-            updated_at(alive, now, entry.last_active),
+            entry.changed,
             Some(&format!("focus:{}", entry.id)),
         ));
     }
