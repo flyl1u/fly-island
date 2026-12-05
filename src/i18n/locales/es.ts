@@ -1479,9 +1479,6 @@ const es: Translations = {
       trayVisibleHint: "Restáurelo aquí o inicie Fly Island nuevamente para abrir la configuración",
       traySaveFailed: "No se pudo guardar esta preferencia; el icono puede reaparecer la próxima vez",
       trayUpdateFailed: (reason) => `No se pudo cambiar el ícono de la bandeja: ${reason}`,
-      settingsWindowTitle: "Ventana de configuración",
-      legacyIcons: "Iconos de configuración clásicos",
-      legacyIconsHint: "Activado: usa iconos de línea monocromáticos en la barra lateral; desactivado: usa iconos de categoría en color",
     },
     keepVisible: {
       title: "Manténgase visible mientras",

@@ -1,17 +1,14 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowUpRight, UserRound } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { PROJECT_AUTHOR_URL } from "../../features/updater/projectLinks";
 import { useCommunityInvite } from "../../features/updater/useCommunityInvite";
 import { standalonePages } from "../../features/plugins/placement.ts";
-import { pluginLineIcon } from "../../features/plugins/pluginLineIcons";
 import { usePlacedPlugins } from "../../features/plugins/usePlacedPlugins";
 import { useTranslation } from "../../i18n";
 import { settingsGroups, type SettingsCategory } from "./categories";
 import { hasSettingsIcon, SettingsCategoryIcon } from "./SettingsCategoryIcon";
-import { legacySidebarIcon } from "./legacySidebarIcons";
-import { useLegacySettingsUi } from "./legacyUi";
 import { useCategoryTitle } from "./useCategoryTitle";
 import "./SettingsSidebar.css";
 
@@ -33,7 +30,6 @@ export function SettingsSidebar({
   const t = useTranslation();
   const text = t.settings.categories;
   const categoryTitle = useCategoryTitle();
-  const legacy = useLegacySettingsUi();
   // Plugins with a page of their own follow at the end of Features, as their catalog entry declares.
   const pluginPages = standalonePages(usePlacedPlugins());
   const groups = settingsGroups(pluginPages.map((plugin) => plugin.category as SettingsCategory));
@@ -47,7 +43,6 @@ export function SettingsSidebar({
 
   const item = (entry: SettingsCategory) => {
     const plugin = pluginPages.find((item) => item.category === entry);
-    const LegacyIcon = plugin ? pluginLineIcon(plugin.id, plugin.external?.manifest.panel?.icon) : legacySidebarIcon(entry);
     const label = categoryTitle(entry);
     const isActive = entry === category;
     return (
@@ -63,10 +58,9 @@ export function SettingsSidebar({
             onCategoryChange(entry);
           }}
         >
-          {legacy ? <LegacyIcon size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-            : (plugin || !hasSettingsIcon(entry)
+          {plugin || !hasSettingsIcon(entry)
             ? <SettingsCategoryIcon plugin={{ id: plugin?.id ?? entry, panelIcon: plugin?.external?.manifest.panel?.icon }} />
-            : <SettingsCategoryIcon name={entry} />)}
+            : <SettingsCategoryIcon name={entry} />}
           <span>{label}</span>
           {entry === "about" && community.pending && <span className="settings-sidebar__dot" role="img" aria-label={t.settings.project.communityNew} />}
         </button>
@@ -75,7 +69,7 @@ export function SettingsSidebar({
   };
 
   return (
-    <nav className={`settings-sidebar${legacy ? " settings-sidebar--legacy" : ""}`} aria-label={text.label}>
+    <nav className="settings-sidebar" aria-label={text.label}>
       {searchField}
       <div className="settings-sidebar__list" ref={listRef}>
         {groups.map((group) => (
@@ -95,9 +89,7 @@ export function SettingsSidebar({
                       event.preventDefault();
                       void openUrl(PROJECT_AUTHOR_URL).catch((error) => console.error("Failed to open the author's site", error));
                     }}>
-                    {legacy
-                      ? <UserRound size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-                      : <SettingsCategoryIcon name="author" />}
+                    <SettingsCategoryIcon name="author" />
                     <span>{t.settings.project.author}</span>
                     <ArrowUpRight className="settings-sidebar__external" size={13} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
                   </a>

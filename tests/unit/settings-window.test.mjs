@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isTransferableKey } from "../../src/features/config-transfer/format.ts";
-import { LEGACY_SETTINGS_UI_KEY, loadLegacySettingsUi, saveLegacySettingsUi } from "../../src/windows/settings/legacyUi.ts";
 import { DETACHED_SETTINGS_STORAGE_KEY, isFreshPositionReset, loadDetachedSettings, parsePanelPreview } from "../../src/windows/settings/storage.ts";
 
 test("settings default to a separate window and keep an explicit embedded preference", () => {
@@ -46,36 +44,4 @@ test("position reset requests count only while fresh and well formed", () => {
   assert.equal(isFreshPositionReset(JSON.stringify({}), now), false);
   assert.equal(isFreshPositionReset("{broken", now), false);
   assert.equal(isFreshPositionReset(null, now), false);
-});
-
-test("classic settings icons default off, persist string booleans and transfer with backups", () => {
-  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
-  const values = new Map();
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: {
-      localStorage: {
-        getItem: key => values.get(key) ?? null,
-        setItem: (key, value) => values.set(key, String(value)),
-      },
-    },
-  });
-  try {
-    assert.equal(loadLegacySettingsUi(), false);
-    assert.equal(saveLegacySettingsUi(true), true);
-    assert.equal(values.get(LEGACY_SETTINGS_UI_KEY), "true");
-    assert.equal(loadLegacySettingsUi(), true);
-    assert.equal(saveLegacySettingsUi(false), true);
-    assert.equal(values.get(LEGACY_SETTINGS_UI_KEY), "false");
-    assert.equal(loadLegacySettingsUi(), false);
-    values.set(LEGACY_SETTINGS_UI_KEY, "broken");
-    assert.equal(loadLegacySettingsUi(), false);
-    assert.equal(isTransferableKey(LEGACY_SETTINGS_UI_KEY), true);
-    Object.defineProperty(globalThis, "window", { configurable: true, get: () => { throw new Error("Storage unavailable"); } });
-    assert.equal(loadLegacySettingsUi(), false);
-    assert.equal(saveLegacySettingsUi(true), false);
-  } finally {
-    if (descriptor) Object.defineProperty(globalThis, "window", descriptor);
-    else delete globalThis.window;
-  }
 });

@@ -2,36 +2,27 @@
 // groups set apart by space (named for screen readers) and About at the bottom. ?page=<category> starts there.
 import { act, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Puzzle } from "lucide-react";
 import "../../src/styles/tokens.css";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { NATIVE_PLUGINS_KEY } from "../../src/features/plugins/native";
 import { SettingsSidebar } from "../../src/windows/settings/SettingsSidebar";
 import { SettingsSearchField } from "../../src/windows/settings/SettingsSearchField";
-import { SETTINGS_CATEGORIES, settingsCategoryFor, type SettingsCategory } from "../../src/windows/settings/categories";
-import { LEGACY_SIDEBAR_ICONS } from "../../src/windows/settings/legacySidebarIcons";
-import { LEGACY_SETTINGS_UI_KEY, saveLegacySettingsUi } from "../../src/windows/settings/legacyUi";
+import { settingsCategoryFor, type SettingsCategory } from "../../src/windows/settings/categories";
 import type { SettingsSearchController } from "../../src/windows/settings/useSettingsSearch";
 
 const query = new URLSearchParams(location.search);
 const manual = query.has("page");
 const savedLocale = localStorage.getItem(LOCALE_STORAGE_KEY);
 const savedPlugins = localStorage.getItem(NATIVE_PLUGINS_KEY);
-const savedLegacyUi = localStorage.getItem(LEGACY_SETTINGS_UI_KEY);
 localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
 // The regression runner reuses each browser's storage; this fixture expects the base sidebar.
-if (!manual) {
-  localStorage.setItem(NATIVE_PLUGINS_KEY, "[]");
-  localStorage.removeItem(LEGACY_SETTINGS_UI_KEY);
-}
+if (!manual) localStorage.setItem(NATIVE_PLUGINS_KEY, "[]");
 window.addEventListener("beforeunload", () => {
   if (savedLocale === null) localStorage.removeItem(LOCALE_STORAGE_KEY);
   else localStorage.setItem(LOCALE_STORAGE_KEY, savedLocale);
   if (manual) return;
   if (savedPlugins === null) localStorage.removeItem(NATIVE_PLUGINS_KEY);
   else localStorage.setItem(NATIVE_PLUGINS_KEY, savedPlugins);
-  if (savedLegacyUi === null) localStorage.removeItem(LEGACY_SETTINGS_UI_KEY);
-  else localStorage.setItem(LEGACY_SETTINGS_UI_KEY, savedLegacyUi);
 });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -107,52 +98,6 @@ try {
   await act(async () => { element<HTMLButtonElement>("[data-category='clipboard']").click(); });
   check(opened[opened.length - 1] === "clipboard" && element(".settings-sidebar__item--active").dataset.category === "clipboard"
     && element("[data-category='clipboard']").getAttribute("aria-current") === "page", "Clicking a page opens and marks it");
-
-  // Classic line icons: every fixed category has an explicit icon (no Puzzle fallback),
-  // and toggling switches between SVG line icons and colored category icons with storage sync.
-  check(SETTINGS_CATEGORIES.every((cat) => cat === "plugins"
-    ? LEGACY_SIDEBAR_ICONS[cat] === Puzzle
-    : Boolean(LEGACY_SIDEBAR_ICONS[cat]) && LEGACY_SIDEBAR_ICONS[cat] !== Puzzle),
-    "Every fixed settings category has a dedicated legacy line icon without falling back to Puzzle");
-
-  // Render every fixed category's legacy icon directly as well as plugin-backed sidebar pages.
-  const probe = document.createElement("div");
-  const probeRoot = createRoot(probe);
-  await act(async () => {
-    probeRoot.render(
-      <>{SETTINGS_CATEGORIES.map((cat) => {
-        const Icon = LEGACY_SIDEBAR_ICONS[cat];
-        return <span key={cat} data-static-category={cat}><Icon size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" /></span>;
-      })}</>,
-    );
-  });
-  check(SETTINGS_CATEGORIES.every((cat) => {
-    const slot = probe.querySelector(`[data-static-category='${cat}']`);
-    const svg = slot?.querySelector("svg");
-    return Boolean(svg) && (cat === "plugins" || !svg!.classList.contains("lucide-puzzle"));
-  }), "Every fixed settings category renders a non-Puzzle SVG line icon");
-  await act(async () => { probeRoot.unmount(); });
-
-  await act(async () => {
-    localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify(["clockWeather", "centeredClock", "screenshot", "battery"]));
-    window.dispatchEvent(new StorageEvent("storage", { key: NATIVE_PLUGINS_KEY }));
-  });
-  const items = () => [...host.querySelectorAll<HTMLElement>(".settings-sidebar__item[data-category]")];
-  check(items().every((item) => Boolean(item.querySelector(".settings-category-icon")) && !item.querySelector(":scope > svg")),
-    "Colored category icons are shown by default");
-
-  await act(async () => { saveLegacySettingsUi(true); });
-  check(localStorage.getItem(LEGACY_SETTINGS_UI_KEY) === "true" && Boolean(host.querySelector(".settings-sidebar--legacy"))
-    && items().length === 15
-    && items().every((item) => Boolean(item.querySelector(":scope > svg")) && !item.querySelector(".settings-category-icon"))
-    && items().every((item) => item.dataset.category === "plugins" || !item.querySelector(":scope > svg.lucide-puzzle"))
-    && Boolean(host.querySelector(".settings-sidebar__item--link > svg:not(.settings-sidebar__external)")),
-    "Enabling classic icons writes storage and renders dedicated SVG line icons across base, plugin and author entries");
-
-  await act(async () => { saveLegacySettingsUi(false); });
-  check(localStorage.getItem(LEGACY_SETTINGS_UI_KEY) === "false" && !host.querySelector(".settings-sidebar--legacy")
-    && items().every((item) => Boolean(item.querySelector(".settings-category-icon")) && !item.querySelector(":scope > svg")),
-    "Disabling classic icons writes false and restores colored category icons");
 
   document.documentElement.dataset.testResult = "passed";
 } catch (error) {

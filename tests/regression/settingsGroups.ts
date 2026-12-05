@@ -4,7 +4,7 @@ import { act } from "react";
 import { MAIL_OTP_ENABLED } from "../../src/features/releaseFlags.ts";
 
 const GROUPS: Record<string, string[]> = {
-  general: ["启动与语言", "展开与收起", "快捷键", "位置", "贴边隐藏", "游戏模式", "备份与迁移", "设置窗口"],
+  general: ["启动与语言", "展开与收起", "快捷键", "位置", "贴边隐藏", "游戏模式", "备份与迁移"],
   appearance: ["主题", "颜色", "文字", "大小", "圆角", "岛上的排列", "岛屿展示优先级", "贴边隐藏", "外观预设"],
   todos: ["任务", "番茄钟", "折叠岛屿", "任务显示", "保存路径"],
   clipboard: ["记录内容", "显示与窗口", "存储位置", "文件中转"],
@@ -121,7 +121,6 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
     await act(async () => ctrlDrag.click());
     check(JSON.parse(localStorage.getItem("fly-island-settings")!).expandedCtrlDrag === false, "General: turning expanded Ctrl drag off is saved");
     await act(async () => ctrlDrag.click());
-    check(titles(rowsOf(panel, "设置窗口")).join() === "旧版设置图标", "General: the classic settings icons toggle lives in its own group at the end");
   } else if (category === "todos") {
     const taskRows = rowsOf(panel, "任务");
     check(titles(taskRows).join() === "计划待办提醒,自动将未完成任务写入下一天,拖动调整顺序,一次显示几条", "Todos: the list options and scheduled reminders share a group");
