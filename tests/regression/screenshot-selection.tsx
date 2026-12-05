@@ -96,7 +96,7 @@ check(handle.getBoundingClientRect().width === 16 && getComputedStyle(handle, ":
 check(bar().getBoundingClientRect().top === 306 && bar().getBoundingClientRect().left === 0 && visible(bar().getBoundingClientRect()),
   "narrow drag places the toolbar 6px below and clamps it to the left screen edge");
 const toolButtons = [...bar().querySelectorAll<HTMLButtonElement>("button")];
-const toolLabels = [t.shapeRect, t.shapeEllipse, t.toolArrow, t.toolPen, t.toolNumber, t.toolMosaic, t.toolText,
+const toolLabels = [t.shapeRect, t.shapeEllipse, t.toolArrow, t.toolPen, t.toolNumber, t.toolBlur, t.toolText,
   t.translate, t.extractText, t.scroll.arm, t.undo, t.save, t.pinToDesktop, t.cancel, t.complete];
 check(toolButtons.map((item) => item.getAttribute("aria-label")).join("|") === toolLabels.join("|")
   && bar().querySelectorAll(".screenshot-tool-separator").length === 3, "single row has the specified tool order and three separators");

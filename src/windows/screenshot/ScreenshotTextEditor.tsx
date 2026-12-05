@@ -1,5 +1,5 @@
 // 文字标注的浮层：八向控制点改字号、顶部手柄旋转，以及正在编辑的那块输入框。
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import type { ScreenRect } from "../../features/screenshot/api";
 import { useTranslation } from "../../i18n";
 import type { EditorState } from "./useScreenshotEditor";
@@ -42,12 +42,11 @@ export function ScreenshotTextEditor({ editor, rect, point }: TextEditorProps) {
     editor.setDragging(false);
   };
 
-  const isEditing = editing !== null;
   const editingIndex = editing?.index;
-  useEffect(() => {
-    if (!isEditing) return;
-    textInputRef.current?.focus();
-  }, [isEditing, editingIndex, textInputRef]);
+  const editingAt = editing?.at;
+  useLayoutEffect(() => {
+    if (editingAt) textInputRef.current?.focus({ preventScroll: true });
+  }, [editingAt, editingIndex, textInputRef]);
 
   if (!textBox) return null;
 
@@ -169,6 +168,7 @@ export function ScreenshotTextEditor({ editor, rect, point }: TextEditorProps) {
           }}
           onChange={(event) => editor.setEditing({ ...editing, value: event.target.value })}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
             if (event.key === "Escape") {
               event.preventDefault();
               editor.setEditing(null);

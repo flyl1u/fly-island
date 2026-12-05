@@ -70,13 +70,13 @@ check(Number(sizeInputs[0].value) === Math.round(originalWidth / 2) && Number(si
 await act(async () => sizeInputs[0].dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true })));
 check(Number(sizeInputs[0].value) > Math.round(originalWidth / 2), "wheel over numeric size controls adjusts both dimensions proportionally");
 await act(async () => document.querySelector(".screenshot-save-name input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "m", bubbles: true })));
-check(!document.querySelector(`[aria-label="${t.toolMosaic}"].screenshot-tool-active`), "typing a filename does not change annotation tools");
+check(!document.querySelector(`[aria-label="${t.toolBlur}"].screenshot-tool-active`), "typing a filename does not change annotation tools");
 await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
 check(!document.querySelector(".screenshot-save-dialog") && dismissed === 0, "Escape closes only the save dialog");
 await act(async () => button(t.pinToDesktop).dispatchEvent(new PointerEvent("pointerover", { bubbles: true })));
 const pinTooltip = document.querySelector('[role="tooltip"]')?.textContent;
 check(pinTooltip?.includes(t.pinToDesktop) && pinTooltip.includes(t.pinHint.split("\n").slice(1).join("\n")), "hovering the pin icon shows its name and usage");
-await act(async () => button(t.toolMosaic).click());
+await act(async () => button(t.toolBlur).click());
 check(!document.querySelector(".screenshot-colors") && document.querySelector(`[aria-label="${t.grainLabel}"]`), "mosaic offers grain size without an irrelevant color palette");
 await act(async () => { await new Promise((resolve) => setTimeout(resolve, 3000)); });
 check(!document.querySelector(".screenshot-failure"), "failure toast disappears after three seconds");

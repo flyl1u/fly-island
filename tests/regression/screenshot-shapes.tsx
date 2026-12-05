@@ -35,7 +35,15 @@ const button = (label: string) => [...document.querySelectorAll<HTMLButtonElemen
 const click = async (label: string) => { await act(async () => button(label).click()); };
 const root = createRoot(document.getElementById("root")!);
 await act(async () => root.render(<I18nProvider><ScreenshotWindow /></I18nProvider>));
-await act(async () => { await armScreenshot({ width: innerWidth, height: innerHeight }); await new Promise((resolve) => setTimeout(resolve, 50)); });
+await act(async () => {
+  await armScreenshot({ width: innerWidth, height: innerHeight, paint: (rgba, width) => {
+    for (let i = 0; i < rgba.length; i += 4) {
+      rgba[i] = rgba[i + 1] = rgba[i + 2] = Math.floor((i / 4 % width) / 32) % 2 ? 224 : 32;
+      rgba[i + 3] = 255;
+    }
+  } });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+});
 await drag(document.querySelector(".screenshot-overlay")!, 40, 40, 940, 560);
 await click(t.shapeRect);
 const canvas = document.querySelector<HTMLCanvasElement>(".screenshot-canvas")!;
@@ -75,11 +83,39 @@ await drag(canvas, 430, 220, 430, 220);
 check(document.querySelectorAll(".screenshot-node").length === 8 && pixel(470, 180)[3] === 0, "existing ellipse can be reselected without switching tools");
 await act(async () => fill().click());
 check(pixel(470, 180)[3] === 255, "existing ellipse becomes a solid color block");
+
+await click(t.toolBlur);
+const effect = async (label: string) => {
+  const choice = [...document.querySelectorAll<HTMLButtonElement>(".screenshot-chip-label")].find((node) => node.textContent === label)!;
+  await act(async () => choice.click());
+};
+await effect(t.gaussianBlur);
+await click(`${t.blurStrength} 4`);
+await drag(canvas, 80, 320, 240, 410);
+const edge = () => pixel(98, 325);
+const mild = edge()[0];
+await drag(canvas, 138, 365, 138, 365);
+await click(`${t.blurStrength} 24`);
+check(mild < edge()[0] && edge()[0] > 90 && edge()[0] < 160 && edge()[3] === 255,
+  "Gaussian strength changes the existing boxed blur and blends detail smoothly");
+check(pixel(98, 275)[3] === 0, "boxed blur remains clipped to the selected area");
+await click(t.blurBrush);
+await drag(canvas, 265, 325, 395, 385);
+check(pixel(290, 317)[3] === 255 && pixel(290, 347)[3] === 0, "Gaussian brush follows a continuous narrow path");
+await effect(t.toolMosaic);
+await click(`${t.brushSize} 56`);
+await drag(canvas, 440, 400, 575, 450);
+check(pixel(455, 380)[3] === 255 && pixel(454, 380).join() === pixel(455, 380).join() && pixel(455, 415)[3] === 0,
+  "mosaic brush leaves readable flat cells only inside the brush stroke");
+await click(t.undo);
+check(pixel(455, 380)[3] === 0 && pixel(290, 317)[3] === 255, "one undo removes the last whole blur stroke");
+
 await click(t.complete);
 const image = new Image(); image.src = `data:image/png;base64,${exported}`;
 await image.decode();
 const copyCanvas = document.createElement("canvas"); copyCanvas.width = image.width; copyCanvas.height = image.height;
 const context = copyCanvas.getContext("2d")!; context.drawImage(image, 0, 0);
 check([...context.getImageData(470, 180, 1, 1).data].join(",") === pixel(470, 180).join(","), "export contains filled annotation, not selection handles");
+check([...context.getImageData(290, 317, 1, 1).data].join() === pixel(290, 317).join(), "copy includes the Gaussian brush as shown");
 document.getElementById("results")!.textContent = messages.join("\n");
 document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

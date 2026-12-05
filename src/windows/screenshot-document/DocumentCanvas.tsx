@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { hitAnnotation } from "../../features/screenshot/annotationEditing";
 import { hitText, nodePoints } from "../../features/screenshot/annotations";
+import { blurPadding, MAX_BLUR_SIZE } from "../../features/screenshot/blurGeometry";
 import { arrowEndpointCursor } from "../../features/screenshot/arrowGeometry";
 import { cropHit, cropNodes } from "../../features/screenshot/scroll/cropGeometry";
-import { paintDocument, paintDocumentMarks, type Region } from "../../features/screenshot/scroll/renderDocument";
+import { padDocumentRegion, paintDocument, paintDocumentMarks, type Region } from "../../features/screenshot/scroll/renderDocument";
 import type { DocumentInfo } from "../../features/screenshot/scroll/api";
 import type { EditorState } from "../screenshot/useScreenshotEditor";
 import { useScreenshotGestures } from "../screenshot/useScreenshotGestures";
@@ -12,7 +13,7 @@ import type { useDocumentCrop } from "./useDocumentCrop";
 type Props={info:DocumentInfo;editor:EditorState;crop:ReturnType<typeof useDocumentCrop>;zoom:number;onZoom:(zoom:number)=>void;pinned:boolean;onCopy:()=>void};
 export function DocumentCanvas({info,editor,crop,zoom,onZoom,pinned,onCopy}:Props){
   const canvas=useRef<HTMLCanvasElement>(null),host=useRef<HTMLDivElement>(null);
-  const backdrop=useRef<HTMLCanvasElement|null>(null),redraw=useRef(()=>{});
+  const backdrop=useRef<{canvas:HTMLCanvasElement;regionKey:string;sourceRegion:Region}|null>(null),redraw=useRef(()=>{});
   const [viewport,setViewport]=useState({width:800,height:600}),[error,setError]=useState("");
   const [scroll,setScroll]=useState({key:"",x:0,y:0});const [cropCursor,setCropCursor]=useState("crosshair");
   const pan=useRef<{x:number;y:number;left:number;top:number}|null>(null);
@@ -28,18 +29,25 @@ export function DocumentCanvas({info,editor,crop,zoom,onZoom,pinned,onCopy}:Prop
     y:Math.max(bounds.y,Math.min(bounds.y+bounds.height,origin.y+(event.clientY-box.top)/zoom))};};
   const gestures=useScreenshotGestures(editor,at);
   const region:Region={x:origin.x,y:origin.y,width:Math.min(bounds.width-x,viewport.width/zoom),height:Math.min(bounds.height-y,viewport.height/zoom)};
-  redraw.current=()=>{const target=canvas.current,base=backdrop.current;if(!target||!base)return;
-    if(target.width!==base.width)target.width=base.width;if(target.height!==base.height)target.height=base.height;
-    const context=target.getContext("2d");if(!context)return;context.clearRect(0,0,target.width,target.height);context.drawImage(base,0,0);
-    if(!pinned)paintDocumentMarks(target,region,zoom*devicePixelRatio,[...editor.items.filter((_,index)=>index!==editor.editing?.index),...(editor.draft?[editor.draft]:[])],base);
+  const scale=zoom*devicePixelRatio;
+  const padding=pinned?0:Math.max(MAX_BLUR_SIZE*3,blurPadding(editor.items));
+  const regionKey=`${region.x}:${region.y}:${region.width}:${region.height}:${scale}:${padding}`;
+  redraw.current=()=>{const target=canvas.current,base=backdrop.current;if(!target||!base||base.regionKey!==regionKey)return;
+    const width=Math.max(1,Math.ceil(region.width*scale)),height=Math.max(1,Math.ceil(region.height*scale));
+    if(target.width!==width)target.width=width;if(target.height!==height)target.height=height;
+    const context=target.getContext("2d");if(!context)return;
+    context.clearRect(0,0,width,height);
+    context.drawImage(base.canvas,(base.sourceRegion.x-region.x)*scale,(base.sourceRegion.y-region.y)*scale);
+    if(!pinned)paintDocumentMarks(target,region,scale,[...editor.items.filter((_,index)=>index!==editor.editing?.index),...(editor.draft?[editor.draft]:[])],base.canvas,scale,base.sourceRegion);
   };
   useEffect(()=>{if(!host.current)return;const resize=new ResizeObserver(([entry])=>setViewport({width:Math.max(1,entry.contentRect.width),height:Math.max(1,entry.contentRect.height)}));resize.observe(host.current);return()=>resize.disconnect();},[]);
   useEffect(()=>{let valid=true;const target=canvas.current;if(!target)return;const offscreen=document.createElement("canvas");
     const region:Region={x:origin.x,y:origin.y,width:Math.min(bounds.width-x,viewport.width/zoom),height:Math.min(bounds.height-y,viewport.height/zoom)};
-    void paintDocument(offscreen,info,region,zoom*devicePixelRatio).then(()=>{
-      if(!valid)return;backdrop.current=offscreen;redraw.current();setError("");
+    const sourceRegion=padDocumentRegion(info,region,padding);
+    void paintDocument(offscreen,info,sourceRegion,scale).then(()=>{
+      if(!valid)return;backdrop.current={canvas:offscreen,regionKey,sourceRegion};redraw.current();setError("");
     }).catch(e=>{if(valid)setError(String(e));});return()=>{valid=false;};
-  },[info,origin.x,origin.y,bounds.width,bounds.height,x,y,zoom,viewport,pinned]);
+  },[info,origin.x,origin.y,bounds.width,bounds.height,x,y,zoom,viewport,padding,scale,regionKey]);
   useLayoutEffect(()=>{redraw.current();},[editor.items,editor.draft,editor.editing?.index,pinned]);
   const draft=crop.draft;
   return <div className="document-canvas-wrap"><div ref={host} className="document-canvas-viewport" style={{cursor:pinned?"default":crop.active?cropCursor:gestures.canvasCursor}}

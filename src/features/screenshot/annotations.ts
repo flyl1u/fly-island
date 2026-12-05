@@ -1,10 +1,12 @@
 import { arrowGeometry, type ArrowHeads } from "./arrowGeometry.ts";
+import { isBlur, type BlurAnnotation } from "./blurGeometry.ts";
+import { drawBlur } from "./drawBlur.ts";
 // 标注的数据结构、绘制与编辑操作。纯逻辑，不含 React，便于单测。
 // 所有坐标都是「选区内的 CSS 像素」，绘制时统一乘 scale（物理像素 / CSS 像素）。
 
 export type Point = { x: number; y: number };
 
-export type Tool = "move" | "shape" | "arrow" | "pen" | "text" | "number" | "mosaic";
+export type Tool = "move" | "shape" | "arrow" | "pen" | "text" | "number" | "blur";
 export type Shape = "rect" | "ellipse";
 export type Dash = "solid" | "dashed" | "dotted";
 export type NumberStyle = "arabic" | "alpha" | "roman";
@@ -52,7 +54,7 @@ export type Annotation =
   | { kind: "pen"; color: string; width: number; dash?: Dash; points: Point[] }
   | { kind: "text"; color: string; size: number; font: string; at: Point; text: string; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; w?: number; h?: number; angle?: number }
   | { kind: "number"; color: string; size: number; at: Point; value: number; style: NumberStyle }
-  | { kind: "mosaic"; size: number; from: Point; to: Point };
+  | BlurAnnotation;
 
 /** 多巴胺配色：高饱和、明亮，标注在亮背景上也够显眼。 */
 export const COLORS = [
@@ -70,7 +72,7 @@ export const COLORS = [
 
 /** 每个工具默认的线宽/字号（CSS 像素）。 */
 export function defaultWidth(tool: Tool): number {
-  return tool === "text" || tool === "number" ? 18 : tool === "mosaic" ? 12 : 3;
+  return tool === "text" || tool === "number" ? 18 : tool === "blur" ? 12 : 3;
 }
 
 function bound(a: Point, b: Point) {
@@ -84,8 +86,7 @@ function bound(a: Point, b: Point) {
 
 /** 把一条标注画到 2D 上下文里。
  *
- * `source` / `sourceOffset` 只给马赛克用：它必须从**已经画了图的那块画布**取像素，
- * 否则取到的是透明的标注层，看起来就像"没打上"。
+ * 模糊效果从底图采样，`sourceOffset` 是标注原点在底图中的位置。
  */
 export function drawAnnotation(
   context: CanvasRenderingContext2D,
@@ -95,14 +96,16 @@ export function drawAnnotation(
   sourceOffset?: Point,
   sourceScaleY = scale,
 ) {
+  if (isBlur(item)) {
+    drawBlur(context, item, source ?? context.canvas, sourceOffset ?? { x: 0, y: 0 }, scale, sourceScaleY);
+    return;
+  }
   const s = scale;
   context.save();
   context.lineJoin = "round";
   context.lineCap = "round";
-  if (item.kind !== "mosaic") {
-    context.strokeStyle = item.color;
-    context.fillStyle = item.color;
-  }
+  context.strokeStyle = item.color;
+  context.fillStyle = item.color;
   switch (item.kind) {
     case "rect": {
       const box = bound(item.from, item.to);
@@ -214,29 +217,6 @@ export function drawAnnotation(
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.fillText(formatNumber(item.value, item.style), center.x, center.y);
-      break;
-    }
-    case "mosaic": {
-      // 真马赛克：从底图取这块区域，缩小再放大，像素块化。
-      const box = bound(item.from, item.to);
-      const block = Math.max(2, Math.round(item.size * s));
-      const blockY = Math.max(2, Math.round(item.size * sourceScaleY));
-      const origin = sourceOffset ?? { x: 0, y: 0 };
-      const sourceCanvas = source ?? context.canvas;
-      const sourceX = Math.round((origin.x + box.x) * s);
-      const sourceY = Math.round((origin.y + box.y) * sourceScaleY);
-      const sourceWidth = Math.max(1, Math.round(box.width * s));
-      const sourceHeight = Math.max(1, Math.round(box.height * sourceScaleY));
-      const small = document.createElement("canvas");
-      small.width = Math.max(1, Math.round(sourceWidth / block));
-      small.height = Math.max(1, Math.round(sourceHeight / blockY));
-      const smallContext = small.getContext("2d");
-      if (smallContext) {
-        smallContext.drawImage(sourceCanvas, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, small.width, small.height);
-        context.imageSmoothingEnabled = false;
-        context.drawImage(small, 0, 0, small.width, small.height, Math.round(box.x * s), Math.round(box.y * s), sourceWidth, Math.max(1, Math.round(box.height * s)));
-        context.imageSmoothingEnabled = true;
-      }
       break;
     }
   }
@@ -361,7 +341,7 @@ export function nodePoints(item: Annotation): { key: string; point: Point }[] {
       { key: "to", point: item.to },
     ];
   }
-  if (item.kind === "rect" || item.kind === "ellipse" || item.kind === "mosaic") {
+  if (item.kind === "rect" || item.kind === "ellipse" || (isBlur(item) && "from" in item)) {
     const left = Math.min(item.from.x, item.to.x);
     const right = Math.max(item.from.x, item.to.x);
     const top = Math.min(item.from.y, item.to.y);

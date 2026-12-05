@@ -4,9 +4,10 @@ import { useState } from "react";
 import { fitScreenSelection } from "../../features/screenshot/geometry";
 import { ensureMinimum, moveSelection, rectFromPoints, resizeSelection } from "../../features/screenshot/selection";
 import type { Point } from "../../features/screenshot/annotations";
+import { isBlur, MAX_BLUR_SIZE } from "../../features/screenshot/blurGeometry";
 import { hitAnnotation, moveAnnotation, resizeAnnotation, wheelAnnotation } from "../../features/screenshot/annotationEditing";
 import type { ScreenRect } from "../../features/screenshot/api";
-import { MIN_SELECTION, type EditorState, type Handle } from "./useScreenshotEditor";
+import { applyTextEdit, MIN_SELECTION, type EditorState, type Handle } from "./useScreenshotEditor";
 
 /** 指针相对元素左上角的坐标（标注坐标就是选区内 CSS 像素）。 */
 function local(event: React.PointerEvent): Point {
@@ -27,6 +28,7 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
   const screenPoint = point ?? ((event) => ({ x: event.clientX, y: event.clientY }));
   const [canvasCursor, setCanvasCursor] = useState("crosshair");
   const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
+  const usingBlurBrush = editor.tool === "blur" && editor.blur.mode === "brush";
 
   const onOverlayDown = (event: React.PointerEvent<HTMLElement>, windowRects: ScreenRect[]) => {
     const target = event.target as HTMLElement;
@@ -94,19 +96,33 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
     if (event.button !== 0) return;
     const at = canvasPoint(event);
     event.stopPropagation();
-    if (editor.editing) { editor.commitText(editor.editing); return; }
-    const hit = hitAnnotation(editor.items, at);
+    const textTool = editor.tool === "text";
+    let items = editor.items;
+    if (editor.editing) {
+      if (textTool) items = applyTextEdit(items, editor.editing);
+      editor.commitText(editor.editing);
+      if (!textTool) return;
+    }
+    const hit = usingBlurBrush ? null : hitAnnotation(items, at);
+    const target = hit === null ? null : items[hit];
+    if (textTool && (!target || target.kind === "text")) {
+      // The browser's pointer focus would otherwise take focus back from the editor we just opened.
+      event.preventDefault();
+      editor.setSelected(null);
+      if (hit !== null && target?.kind === "text") editor.editExistingText(hit, target);
+      else editor.startNewText(at);
+      return;
+    }
     if (hit !== null) {
       setCanvasCursor("grabbing");
       editor.setSelected(hit);
-      editor.drag.current = { mode: "annotation", index: hit, from: at, origin: editor.items[hit] };
+      editor.drag.current = { mode: "annotation", index: hit, from: at, origin: items[hit] };
       editor.setDragging(true);
       event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
     setCanvasCursor(editor.tool === "move" ? "move" : "crosshair");
     editor.setSelected(null);
-    if (editor.tool === "text") { editor.startNewText(at); return; }
     if (editor.tool === "move") {
       if (point) return;
       if (!editor.rect) return;
@@ -127,7 +143,11 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
       ]);
       editor.drag.current = null;
       editor.setDragging(false);
-    } else if (editor.tool === "mosaic") editor.setDraft({ kind: "mosaic", size: editor.mosaicSize, from: at, to: at });
+    } else if (editor.tool === "blur") {
+      const { effect, sizes, mode, brushWidth } = editor.blur;
+      const style = { kind: effect, size: sizes[effect] };
+      editor.setDraft(mode === "brush" ? { ...style, points: [at], brushWidth } : { ...style, from: at, to: at });
+    }
     else if (editor.tool === "arrow") editor.setDraft({ kind: "arrow", ...style, heads: editor.arrowHeads, from: at, to: at });
     else editor.setDraft({ kind: editor.shape, ...style, filled: editor.filled, from: at, to: at });
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -136,7 +156,8 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
   const onCanvasMove = (event: React.PointerEvent<HTMLElement>) => {
     const current = editor.drag.current;
     if (!current) {
-      setCanvasCursor(hitAnnotation(editor.items, canvasPoint(event)) !== null || editor.tool === "move" ? "move" : "crosshair");
+      setCanvasCursor(editor.tool === "move" || (!usingBlurBrush && hitAnnotation(editor.items, canvasPoint(event)) !== null)
+        ? "move" : editor.tool === "text" ? "text" : "crosshair");
       return;
     }
     if (current.mode === "annotation") {
@@ -160,7 +181,7 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
     const at = canvasPoint(event);
     editor.setDraft((value) => {
       if (!value) return value;
-      if (value.kind === "pen") {
+      if ("points" in value) {
         // 按住 Shift：不管之前怎么画，直接拉成起点到当前点的直线。
         if (event.shiftKey && value.points.length > 0) return { ...value, points: [value.points[0], at] };
         return { ...value, points: [...value.points, at] };
@@ -182,7 +203,10 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
     }
     if (current.mode !== "draw") return;
     const committed = editor.draft;
-    if (committed) editor.setItems((list) => [...list, committed]);
+    if (committed && (!isBlur(committed) || "points" in committed ||
+      (committed.from.x !== committed.to.x && committed.from.y !== committed.to.y))) {
+      editor.setItems((list) => [...list, committed]);
+    }
     editor.setDraft(null);
   };
 
@@ -225,8 +249,12 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
     }
     if (editor.tool === "shape" || editor.tool === "arrow" || editor.tool === "pen") {
       editor.setStrokeWidth((value) => Math.max(1, Math.min(24, value + step)));
-    } else if (editor.tool === "mosaic") {
-      editor.setMosaicSize((value) => Math.max(4, Math.min(40, value + step * 2)));
+    } else if (editor.tool === "blur") {
+      editor.setBlur((value) => {
+        const min = value.effect === "mosaic" ? 4 : 2;
+        const size = Math.max(min, Math.min(MAX_BLUR_SIZE, value.sizes[value.effect] + step * 2));
+        return { ...value, sizes: { ...value.sizes, [value.effect]: size } };
+      });
     } else if (editor.tool === "text") {
       editor.setTextSize((value) => Math.max(8, Math.min(160, value + step * 2)));
     } else if (editor.tool === "number") {

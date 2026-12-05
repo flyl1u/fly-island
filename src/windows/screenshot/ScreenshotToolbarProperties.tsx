@@ -1,6 +1,8 @@
 import type { ArrowHeads } from "../../features/screenshot/arrowGeometry";
 import { COLORS, type Dash, type NumberStyle, type Tool } from "../../features/screenshot/annotations";
+import { isBlur, type BlurEffect, type BlurMode } from "../../features/screenshot/blurGeometry";
 import { useTranslation } from "../../i18n";
+import { ToolbarIcon } from "./toolbarIcons";
 import type { EditorState } from "./useScreenshotEditor";
 
 const DASHES: { id: Dash; label: "dashSolid" | "dashDashed" | "dashDotted" }[] = [
@@ -21,11 +23,12 @@ function propertyClass(active: boolean) {
   return `screenshot-chip${active ? " screenshot-chip-active" : ""}`;
 }
 
-function SizeSteps({ label, title, current, steps, onChange }: {
-  label: string; title?: string; current: number; steps: number[]; onChange: (value: number) => void;
+function SizeSteps({ label, title, current, steps, onChange, showLabel = false }: {
+  label: string; title?: string; current: number; steps: number[]; onChange: (value: number) => void; showLabel?: boolean;
 }) {
   const closest = steps.reduce((best, step) => Math.abs(step - current) < Math.abs(best - current) ? step : best);
   return <div className="screenshot-property-group" role="group" aria-label={label} title={title}>
+    {showLabel && <span className="screenshot-size-label" aria-hidden="true">{label}</span>}
     {steps.map((step, index) => (
       <button key={step} type="button" className={propertyClass(step === closest)}
         aria-pressed={step === closest} aria-label={`${label} ${step}`} onClick={() => onChange(step)}>
@@ -47,11 +50,26 @@ export function ScreenshotToolbarProperties({ editor, fonts, tool }: {
   const color = editor.editing?.color ?? (selected && "color" in selected ? selected.color : editor.color);
   const numberSize = selected?.kind === "number" ? selected.size : editor.numberSize;
   const numberStyle = selected?.kind === "number" ? selected.style : editor.numberStyle;
-  const mosaicSize = selected?.kind === "mosaic" ? selected.size : editor.mosaicSize;
+  const selectedBlur = selected && isBlur(selected) ? selected : null;
+  const blurEffect = selectedBlur?.kind ?? editor.blur.effect;
+  const blurMode = selectedBlur ? ("points" in selectedBlur ? "brush" : "rectangle") : editor.blur.mode;
+  const blurSize = selectedBlur?.size ?? editor.blur.sizes[blurEffect];
+  const brushWidth = selectedBlur && "brushWidth" in selectedBlur ? selectedBlur.brushWidth : editor.blur.brushWidth;
   const arrowHeads = selected?.kind === "arrow" ? selected.heads ?? "single" : editor.arrowHeads;
   const strokeable = tool === "shape" || tool === "arrow" || tool === "pen";
   const font = textStyle?.font ?? editor.textFont;
 
+  const chooseBlurEffect = (effect: BlurEffect) => {
+    editor.setBlur((value) => ({ ...value, effect }));
+    if (selectedBlur && selectedBlur.kind !== effect) editor.patchSelected({ blurEffect: effect, size: editor.blur.sizes[effect] });
+  };
+  const chooseBlurMode = (mode: BlurMode) => {
+    editor.setBlur((value) => ({ ...value, mode, effect: blurEffect }));
+    if (selectedBlur && mode !== blurMode) {
+      editor.setSelected(null);
+      editor.setTool("blur");
+    }
+  };
   const patchFormat = (key: keyof EditorState["textFormat"]) => {
     if (editor.editing) editor.setEditing({ ...editor.editing, [key]: !editor.editing[key] });
     else if (editor.selectedText) editor.patchText({ [key]: !editor.selectedText[key] });
@@ -108,12 +126,36 @@ export function ScreenshotToolbarProperties({ editor, fonts, tool }: {
         </div>
       </> : null}
 
-      {tool === "mosaic" ? <SizeSteps current={mosaicSize} steps={[4, 12, 24]} label={t.grainLabel}
-        onChange={(value) => { editor.setMosaicSize(value); editor.patchSelected({ size: value }); }} /> : null}
+      {tool === "blur" ? <>
+        <div className="screenshot-property-group">
+          {(["mosaic", "gaussian"] as const).map((effect) => (
+            <button key={effect} type="button" className={`${propertyClass(effect === blurEffect)} screenshot-chip-label`}
+              aria-pressed={effect === blurEffect} onClick={() => chooseBlurEffect(effect)}>
+              {effect === "mosaic" ? t.toolMosaic : t.gaussianBlur}
+            </button>
+          ))}
+        </div>
+        <div className="screenshot-property-group">
+          {(["rectangle", "brush"] as const).map((mode) => (
+            <button key={mode} type="button" className={propertyClass(mode === blurMode)} aria-pressed={mode === blurMode}
+              aria-label={mode === "rectangle" ? t.blurRectangle : t.blurBrush}
+              title={mode === "rectangle" ? t.blurRectangle : t.blurBrush} onClick={() => chooseBlurMode(mode)}>
+              <ToolbarIcon name={mode === "rectangle" ? "rect" : "pen"} />
+            </button>
+          ))}
+        </div>
+        <SizeSteps current={blurSize} steps={[4, 12, 24]} label={blurEffect === "mosaic" ? t.grainLabel : t.blurStrength}
+          showLabel onChange={(size) => {
+            editor.setBlur((value) => ({ ...value, sizes: { ...value.sizes, [blurEffect]: size } }));
+            editor.patchSelected({ size });
+          }} />
+        {blurMode === "brush" ? <SizeSteps current={brushWidth} steps={[16, 32, 56]} label={t.brushSize} showLabel
+          onChange={(brushWidth) => { editor.setBlur((value) => ({ ...value, brushWidth })); editor.patchSelected({ brushWidth }); }} /> : null}
+      </> : null}
 
       {tool === "text" ? <>
         <div className="screenshot-property-group screenshot-font-controls">
-          <select className="screenshot-select" aria-label={t.fontFamilyLabel} value={font} onChange={(event) => {
+          <select className="screenshot-select screenshot-select-font" aria-label={t.fontFamilyLabel} title={font} value={font} onChange={(event) => {
             const value = event.target.value;
             if (editor.editing) editor.setEditing({ ...editor.editing, font: value });
             else if (editor.selectedText) editor.patchText({ font: value });
@@ -144,7 +186,7 @@ export function ScreenshotToolbarProperties({ editor, fonts, tool }: {
         </div>
       </> : null}
 
-      {tool !== "mosaic" ? <div className="screenshot-property-group screenshot-colors">
+      {tool !== "blur" ? <div className="screenshot-property-group screenshot-colors">
         {COLORS.map((value) => <button key={value} type="button" aria-label={value} aria-pressed={color === value}
           className={`screenshot-color${color === value ? " screenshot-color-active" : ""}`}
           style={{ background: value }} onClick={() => pickColor(value)} />)}

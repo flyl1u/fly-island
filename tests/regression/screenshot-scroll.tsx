@@ -137,7 +137,7 @@ check(Array.from({length:220},(_,y)=>seamPixels[y*4+2]===50&&seamPixels[y*4+3]==
 await act(async()=>root.render(<I18nProvider><ScreenshotDocumentWindow/></I18nProvider>));await act(wait);
 check(!!document.querySelector(".screenshot-save-dialog"), "save mode directly opens the existing save panel");
 await act(async()=>{window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));await wait();});
-check(!!button(s.crop)&&!!button(t.toolMosaic)&&!!button(t.pin)&&!!button(t.recognize),"editor exposes crop, redaction, pin and recognition controls");
+check(!!button(s.crop)&&!!button(t.toolBlur)&&!!button(t.pin)&&!!button(t.recognize),"editor exposes crop, redaction, pin and recognition controls");
 const docTools=[...document.querySelectorAll<HTMLButtonElement>(".document-annotation-toolbar .screenshot-tool")];
 const lum=(rgb:string)=>{const [r,g,b]=rgb.match(/\d+/g)?.map(Number)??[0,0,0];return 0.2126*r+0.7152*g+0.0722*b;};
 check(docTools.length>0&&docTools.every(btn=>{
@@ -168,7 +168,7 @@ await pointer(host,"pointerdown",image.x+100,rect.y+50);await pointer(host,"poin
 check(document.querySelectorAll(".document-node").length===8,"long image annotations remain selected and resizable after drawing");
 await act(async()=>host.dispatchEvent(new KeyboardEvent("keydown",{key:"Delete",bubbles:true})));
 check(document.querySelectorAll(".document-node").length===0,"Del deletes a selected long image annotation");
-for(const label of [t.shapeRect,t.shapeEllipse,t.toolArrow,t.toolPen,t.toolNumber,t.toolText,t.toolMosaic])check(!!button(label),`shared screenshot tool is available: ${label}`);
+for(const label of [t.shapeRect,t.shapeEllipse,t.toolArrow,t.toolPen,t.toolNumber,t.toolText,t.toolBlur])check(!!button(label),`shared screenshot tool is available: ${label}`);
 await click(t.toolArrow);await drag(host,image.x+100,rect.y+100,image.x+400,rect.y+200);
 await pointer(host,"pointerdown",image.x+250,rect.y+150);await pointer(host,"pointerup",image.x+250,rect.y+150);
 const heads=document.querySelector<HTMLSelectElement>(`select[aria-label="${t.arrowStyle}"]`)!;
@@ -213,6 +213,12 @@ const whole=document.createElement("canvas"),strip=document.createElement("canva
 await paintDocument(whole,info,{x:0,y:980,width:80,height:100},1,marks);await paintDocument(strip,info,{x:0,y:1008,width:80,height:64},1,marks);
 const a=whole.getContext("2d")!.getImageData(10,44,1,1).data,b=strip.getContext("2d")!.getImageData(10,16,1,1).data;
 check([...a].join() === [...b].join(),"mosaic cells keep the same pixels across export strip boundaries");
+const blurMarks=[{kind:"gaussian" as const,points:[{x:18,y:1004},{x:60,y:1044}],brushWidth:18,size:12}];
+await paintDocument(whole,info,{x:0,y:980,width:80,height:100},1,blurMarks);
+await paintDocument(strip,info,{x:30,y:1024,width:30,height:48},1,blurMarks);
+const wholePixel=whole.getContext("2d")!.getImageData(42,47,1,1).data;
+const stripPixel=strip.getContext("2d")!.getImageData(12,3,1,1).data;
+check(wholePixel.every((value,index)=>Math.abs(value-stripPixel[index])<=1),"Gaussian brush is consistent across both cropped edges and export strips");
 await click(t.recognize);check(recognized&&document.querySelector("aside")?.textContent?.includes("第二行"),"OCR is available from the image editor and presents readable natural text lines");
 const editResult=async(value:string)=>{await act(async()=>{
   const field=document.querySelector<HTMLTextAreaElement>(".document-results textarea")!;
