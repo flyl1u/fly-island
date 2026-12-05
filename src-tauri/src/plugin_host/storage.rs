@@ -69,6 +69,7 @@ pub fn runtime_settings(plugin: &Installed) -> Result<Value, String> {
         } else { plugin.settings.get(&s.key).filter(|v| s.accepts(v)).unwrap_or(&s.default).clone() };
         map.insert(s.key.clone(), value);
     }
+    if plugin.manifest.id == "wireless-battery" { map.insert("_host-wireless-battery-receipts".into(), Value::Bool(true)); }
     Ok(Value::Object(map))
 }
 

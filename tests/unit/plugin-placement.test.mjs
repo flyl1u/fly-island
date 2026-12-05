@@ -41,6 +41,15 @@ test("a plugin that is off or absent has no page", () => {
   assert.deepEqual(placedPlugins(none, {}), []);
 });
 
+test("wireless battery remains a standalone device feature when it also sends alerts", () => {
+  const installed = { "wireless-battery": plugin("wireless-battery", ["panel", "notifications"]) };
+  const placed = placedPlugins(none, installed);
+  assert.equal(externalPlacement("wireless-battery", installed["wireless-battery"].manifest).placement, "standalone");
+  assert.equal(page(placed, "wireless-battery").category, "plugin:wireless-battery");
+  assert.deepEqual(pluginsOnPage(placed, "messages"), []);
+  assert.deepEqual(placedPlugins(none, { "wireless-battery": plugin("wireless-battery", ["panel", "notifications"], false) }), []);
+});
+
 test("a plugin outside the catalog goes by what it contributes", () => {
   assert.equal(fallbackPlacement({ contributes: ["quota", "notifications"] }).placement, "agentSessions");
   assert.equal(fallbackPlacement({ contributes: ["sessions"] }).placement, "agentSessions");

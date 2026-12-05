@@ -45,6 +45,8 @@ const upload = !args.includes("--no-upload");
 if (baseFlag >= 0 && (!baseUrl || !URL.canParse(baseUrl) || new URL(baseUrl).protocol !== "https:")) {
   fail("--base-url requires a valid HTTPS URL.");
 }
+// Preparation can update tracked plugin versions; stop for validation/commit before signing or uploading.
+run(process.execPath, ["scripts/release/prepare-wireless-battery.mjs", "--release"]);
 try {
   Object.assign(process.env, loadSigningEnvironment());
 } catch (error) {
@@ -60,7 +62,7 @@ function run(command, commandArgs, options = {}) {
   const result = spawnSync(command, commandArgs, {
     stdio: options.capture ? "pipe" : "inherit",
     encoding: "utf8",
-    shell: process.platform === "win32",
+    shell: false,
     windowsHide: true,
   });
   if (result.error) fail(`${command} failed: ${result.error.message}`);
@@ -132,7 +134,7 @@ if (wixVersion) {
   configs.push("--config", MSI_OVERLAY);
   console.log(`MSI version for ${version}: ${wixVersion}`);
 }
-run("pnpm", ["tauri", "build", "--ci", ...configs, "--bundles", "nsis,msi"]);
+run(process.execPath, ["node_modules/@tauri-apps/cli/tauri.js", "build", "--ci", ...configs, "--bundles", "nsis,msi"]);
 assertCleanArtifactNames(RELEASE_DIR);
 
 const latestArgs = ["scripts/release/make-latest-json.mjs", "--notes-file", notesFile];
@@ -148,6 +150,10 @@ const checksumPath = `${BUNDLE_DIR}/SHA256SUMS.txt`;
 writeFileSync(checksumPath, installers.map((path) =>
   `${createHash("sha256").update(readFileSync(path)).digest("hex")}  ${path.split("/").pop()}`,
 ).join("\n") + "\n");
+
+// Publish the approved plugin packages before offering a host that lists them.
+// A local release validates both sets of artifacts without uploading either.
+run("node", ["scripts/release/release-plugins.mjs", "--prepared", ...(!upload ? ["--no-upload"] : [])]);
 
 if (!upload) {
   console.log(`\n✓ Built v${version}. NSIS: ${BUNDLE_DIR}; MSI: ${MSI_DIR} (--no-upload).`);
@@ -182,8 +188,6 @@ console.log(`\n✓ Published ${tag}${prerelease ? " as a pre-release (beta chann
 updateBetaChannel(revision);
 
 function updateBetaChannel(target) {
-  // `run` goes through the Windows shell, which splits arguments at spaces, so
-  // nothing passed here may contain one.
   const dir = BETA_CHANNEL_DIR;
   mkdirSync(dir, { recursive: true });
   const exists = run("gh", ["release", "view", BETA_CHANNEL_TAG, "--repo", REPO], { capture: true, allowFailure: true });

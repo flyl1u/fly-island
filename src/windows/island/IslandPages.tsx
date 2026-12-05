@@ -35,6 +35,7 @@ import type { useIslandNavigation } from "./useIslandNavigation";
 import type { useMessageView } from "./useMessageView";
 
 const DeviceDashboard = lazy(() => import("../../features/device-battery/DeviceDashboard").then(({ DeviceDashboard }) => ({ default: DeviceDashboard })));
+const WirelessBatteryDashboard = lazy(() => import("../../features/device-battery/WirelessBatteryDashboard").then(({ WirelessBatteryDashboard }) => ({ default: WirelessBatteryDashboard })));
 const EyeCareIslandPanel = lazy(() => import("../../features/eye-care/EyeCareIslandPanel").then(({ EyeCareIslandPanel }) => ({ default: EyeCareIslandPanel })));
 const OffWorkCountdownPanel = lazy(() => import("../../features/off-work-countdown/OffWorkCountdownPanel").then(({ OffWorkCountdownPanel }) => ({ default: OffWorkCountdownPanel })));
 const PluginPanel = lazy(() => import("../../features/plugins/PluginPanel").then(({ PluginPanel }) => ({ default: PluginPanel })));
@@ -145,7 +146,7 @@ export function IslandPages({
       )}
       {page === "qq" && (
         <div className="message-panel">
-          <MessagesPanel qqMail={qqMail} qqNotifications={qqNotifications} wechatReminders={wechatReminders} telegram={telegram} source={messageSource} enabledSources={features} onSourceChange={openMessages} onOpenMailSettings={() => openSettingsWindow("mail")} />
+          <MessagesPanel isOpen={mode === "expanded"} qqMail={qqMail} qqNotifications={qqNotifications} wechatReminders={wechatReminders} telegram={telegram} source={messageSource} enabledSources={features} onSourceChange={openMessages} onOpenMailSettings={() => openSettingsWindow("mail")} />
         </div>
       )}
       {page === "music" && (
@@ -187,6 +188,8 @@ export function IslandPages({
       {page === "shelf" && <FileShelfPanel shelf={fileShelf} isDropTarget={isShelfDropping} revealOnDoubleClick={settings.shelfDoubleClick === "reveal"} />}
       {page === "plugin:device-battery"
         ? mode === "expanded" && isPageEnabled(page, features) && <DeviceDashboard onOpenSettings={() => openSettingsWindow("devices")} />
+        : page === "plugin:wireless-battery"
+          ? mode === "expanded" && isPageEnabled(page, features) && <WirelessBatteryDashboard onOpenSettings={() => openSettingsWindow("plugin:wireless-battery")} />
         : page === "plugin:eye-care"
           ? isPageEnabled(page, features) && <EyeCareIslandPanel isOpen={mode === "expanded"} />
           : isPluginPage(page) && <PluginPanel key={page} pluginId={pluginIdOfPage(page)} />}

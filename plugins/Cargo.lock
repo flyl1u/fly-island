@@ -2163,6 +2163,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "wireless-battery"
+version = "0.2.8"
+dependencies = [
+ "fly-island-plugin-sdk",
+ "serde",
+ "serde_json",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
 name = "writeable"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

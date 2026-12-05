@@ -19,7 +19,7 @@ import { CenteredClockSettingsPage } from "./CenteredClockSettingsPage";
 import { ScreenshotPluginSettings } from "./ScreenshotPluginSettings";
 import { OffWorkCountdownSettingsPage } from "./OffWorkCountdownSettingsPage";
 import { BatterySettings } from "../../features/battery/BatterySettings";
-import { SETTINGS_FOCUS_STORAGE_KEY, takeFocusRequest } from "./storage";
+import { isPluginSettingsFocus, SETTINGS_FOCUS_STORAGE_KEY, takeFocusRequest } from "./storage";
 import { useSettingsPanelPreview } from "./useSettingsPanelPreview";
 import { appearancePreviewMode, featurePreviewMode } from "./appearancePreview";
 import type { RequestPanelPreview } from "./panelPreview";
@@ -181,6 +181,7 @@ export function SettingsPanel({
     if (section === "mail") changeCategory("messages");
     if (section === "updates") changeCategory("about");
     if (section === "plugins") changeCategory("plugins");
+    if (isPluginSettingsFocus(section)) changeCategory(section);
   }, [changeCategory, focusSavePath]);
 
   useEffect(() => {

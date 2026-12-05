@@ -193,7 +193,7 @@ try {
   }
   if (!PLUGINS_ENABLED) {
     if (PLUGIN_MARKET_ENABLED) {
-      check(MARKET_PACKAGES.length === PACKAGED_MARKET_PLUGINS.length, "三个正式包都已开放安装");
+      check(["minimax", "device-battery", "eye-care"].every((id) => MARKET_PACKAGES.some((entry) => entry.id === id)), "已批准的三个正式包都已开放安装");
       for (const { id } of PACKAGED_MARKET_PLUGINS) {
         if (MARKET_PACKAGES.some((entry) => entry.id === id)) continue;
         const name = t.market.items[id].name;

@@ -5,6 +5,14 @@ use super::{download, manifest::Manifest, packages::{self, IndexEntry}, process:
 
 fn manifest() -> Manifest { Manifest::parse(include_bytes!("../../../plugins/example-hello/fly-island-plugin.json")).unwrap() }
 #[test]
+fn wireless_battery_receipt_capability_is_transient_and_plugin_scoped() {
+    let mut plugin = super::storage::Installed { manifest: manifest(), enabled: true, directory: Default::default(), development: true, settings: Default::default() };
+    assert!(super::storage::runtime_settings(&plugin).unwrap().get("_host-wireless-battery-receipts").is_none());
+    plugin.manifest.id = "wireless-battery".into();
+    assert_eq!(super::storage::runtime_settings(&plugin).unwrap()["_host-wireless-battery-receipts"], true);
+    assert!(!plugin.settings.contains_key("_host-wireless-battery-receipts"));
+}
+#[test]
 fn validates_manifest_and_protocol() {
     for (field, value) in [("id", json!("../escape")), ("id", json!("con")), ("apiVersion", json!(2)), ("permissions", json!(["webview"]))] {
         let mut v = serde_json::to_value(manifest()).unwrap(); v[field] = value;
@@ -432,13 +440,22 @@ fn built_artifacts_index_installs_and_runs() {
                     host.uninstall(id).unwrap();
                     assert!(host.device_battery().is_err());
                 }
-                "minimax" => {
+                "minimax" | "wireless-battery" => {
                     host.enable(id, true).unwrap();
                     let until = Instant::now() + Duration::from_secs(8);
                     while !host.snapshot().live.get(id).is_some_and(|entry| entry.status == "running") && Instant::now() < until {
                         std::thread::sleep(Duration::from_millis(20));
                     }
                     assert_eq!(host.snapshot().live[id].status, "running");
+                    if id == "wireless-battery" {
+                        let audio = host.action(id, "audio-outputs").unwrap();
+                        assert!(audio["devices"].is_array(), "audio action uses an ordinary v1 result");
+                        assert!(audio["currentId"].is_null() || audio["currentId"].is_string());
+                        let snapshot = host.snapshot();
+                        let panel = snapshot.live[id].data.panel.as_ref().unwrap();
+                        assert!(panel.rows.len() <= 16 && panel.actions.len() <= 4);
+                        assert!(panel.rows.iter().any(|row| row.id == "audio-output"));
+                    }
                     host.uninstall(id).unwrap();
                 }
                 _ => panic!("Unexpected package in the selected market: {id}"),

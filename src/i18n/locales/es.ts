@@ -887,6 +887,11 @@ const es: Translations = {
     lowThreshold: "Umbral de aviso",
     lowThresholdHint: "Avisar con este porcentaje o menos.",
     reset: "Restablecer",
+    audioUnavailable: "La salida de audio no está disponible. Actualiza la lista.",
+    switchFailed: "No se pudo cambiar; se restauró la salida anterior. Inténtalo de nuevo.",
+    restoreFailed: "No se pudo restaurar la salida. Revisa la configuración de sonido de Windows.",
+    chooseOutputs: "Elige dispositivos distintos para altavoces y auriculares.",
+    outputDisconnected: "La salida seleccionada está desconectada. Elige otra.",
     lowAlert: (device, percent) => `${device} al ${percent}%: tiempo de carga`,
   },
   offWorkCountdown: {
@@ -1405,6 +1410,10 @@ const es: Translations = {
           "eye-care": {
             name: "Cuidado de los ojos",
             description: "Realice un seguimiento del tiempo de pantalla en la isla y reciba recordatorios de descanso en cada pantalla.",
+          },
+          "wireless-battery": {
+            name: "Batería inalámbrica",
+            description: "Consulta la batería de dispositivos inalámbricos compatibles y configura el umbral de aviso de batería baja.",
           },
           "device-battery": {
             name: "Batería y audio del dispositivo",

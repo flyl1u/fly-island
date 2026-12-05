@@ -1,6 +1,6 @@
 import "./SettingsChoice.css";
 
-export type SettingsChoiceOption<T extends string> = { value: T; label: string };
+export type SettingsChoiceOption<T extends string> = { value: T; label: string; disabled?: boolean };
 
 /** Two or three side-by-side options, one of them chosen. More options belong in a SettingsSelect. */
 export function SettingsChoice<T extends string>({
@@ -26,7 +26,7 @@ export function SettingsChoice<T extends string>({
             className={active ? "settings-choice__option settings-choice__option--active" : "settings-choice__option"}
             type="button"
             aria-pressed={active}
-            disabled={disabled}
+            disabled={disabled || option.disabled}
             onClick={() => onChange(option.value)}
           >
             {option.label}

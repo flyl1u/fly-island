@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { usePlugins, type PluginNotification } from "../plugins";
 import type { MessagePreview } from "./messagePreview";
+import { isBatteryReceiptNotice } from "./pluginNoticeReceipt";
 
 export type OwnedNotification = PluginNotification & { pluginId: string };
 export function usePluginNotifications(): OwnedNotification[] {
@@ -8,7 +9,7 @@ export function usePluginNotifications(): OwnedNotification[] {
   return Object.entries(snapshot.live).flatMap(([id, live]) => snapshot.registry.installed[id]?.enabled && live.status === "running" ? live.notifications.map((n) => ({ ...n, pluginId: id })) : []).sort((a, b) => b.receivedAt - a.receivedAt);
 }
 export function usePluginPreview(enabled: boolean, seconds = 8): MessagePreview | null {
-  const newest = usePluginNotifications()[0];
+  const newest = usePluginNotifications().find((n) => !isBatteryReceiptNotice(n));
   const timestamp = newest?.receivedAt ?? 0;
   const [expired, setExpired] = useState(0);
   useEffect(() => {

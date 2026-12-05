@@ -15,6 +15,7 @@ const CONTRIBUTED: Readonly<Record<string, string>> = {
   minimax: "YTC0408",
   "device-battery": "Anobod1119",
   "eye-care": "zloghs",
+  "wireless-battery": "zloghs",
 };
 
 /**

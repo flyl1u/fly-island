@@ -2,7 +2,32 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { isTransferableKey } from "../../src/features/config-transfer/format.ts";
 import { LEGACY_SETTINGS_UI_KEY, loadLegacySettingsUi, saveLegacySettingsUi } from "../../src/windows/settings/legacyUi.ts";
-import { DETACHED_SETTINGS_STORAGE_KEY, isFreshPositionReset, loadDetachedSettings, parsePanelPreview } from "../../src/windows/settings/storage.ts";
+import { DETACHED_SETTINGS_STORAGE_KEY, isFreshPositionReset, loadDetachedSettings, parsePanelPreview, requestSettingsFocus, SETTINGS_FOCUS_STORAGE_KEY, takeFocusRequest } from "../../src/windows/settings/storage.ts";
+
+test("plugin focus requests use the existing one-shot storage contract and expire", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const values = new Map();
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { localStorage: {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
+  } } });
+  try {
+    requestSettingsFocus("plugin:wireless-battery");
+    assert.equal(takeFocusRequest(), "plugin:wireless-battery");
+    assert.equal(takeFocusRequest(), null);
+    requestSettingsFocus("devices");
+    assert.equal(takeFocusRequest(), "devices");
+    for (const [section, requestedAt] of [["plugin:wireless-battery", Date.now() - 20_000], ["plugin:", Date.now()], ["plugin:bad/id", Date.now()], [42, Date.now()]]) {
+      values.set(SETTINGS_FOCUS_STORAGE_KEY, JSON.stringify({ section, requestedAt }));
+      assert.equal(takeFocusRequest(), null);
+      assert.equal(values.has(SETTINGS_FOCUS_STORAGE_KEY), false);
+    }
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "window", descriptor);
+    else delete globalThis.window;
+  }
+});
 
 test("settings default to a separate window and keep an explicit embedded preference", () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "window");

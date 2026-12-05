@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "sdk",
+    "wireless-battery",
     "example-hello",
     "kimi",
     "grok-bot",

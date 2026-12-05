@@ -16,6 +16,7 @@ import { pluginMock } from "./settingsMocks";
 import eyeCare from "../../plugins/eye-care/fly-island-plugin.json";
 import minimax from "../../plugins/minimax/fly-island-plugin.json";
 import deviceBattery from "../../plugins/device-battery/fly-island-plugin.json";
+import wirelessBattery from "../../plugins/wireless-battery/fly-island-plugin.json";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 const query = new URLSearchParams(location.search);
@@ -33,7 +34,7 @@ for (const key of [NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY, "fly-island-
 
 const t = TRANSLATIONS[locale].settings;
 const market = t.plugins.market;
-const manifests = [eyeCare, minimax, deviceBattery].map((raw) => ({
+const manifests = [eyeCare, minimax, deviceBattery, wirelessBattery].map((raw) => ({
   actions: [], ...raw,
   settings: ("settings" in raw ? raw.settings as Record<string, unknown>[] : []).map((setting) => ({ options: [], ...setting })),
 })) as unknown as PluginManifest[];
@@ -208,6 +209,26 @@ if (!query.has("test")) {
   check(!group("minimax"), "Uninstalling removes the connection group");
   await open("messages");
   check(!group("dingtalk") && !group("telegram"), "Uninstalling removes the message groups");
+
+  // Unlisted packages may be loaded locally without being offered in the market.
+  pluginMock.handle("install_plugin", { id: "wireless-battery", enable: true });
+  await act(async () => { await emit(PLUGINS_EVENT); });
+  await wait();
+  check(features().join() === `${fixed},plugin:wireless-battery` && !group("wireless-battery"),
+    "Wireless battery adds a device feature page instead of a Messages settings group");
+  await open("plugins");
+  check(appIcon(cardIcon("wireless-battery"), "wireless-battery"), "Wireless battery has its colour icon on the installed card");
+  await open("plugin:wireless-battery");
+  check(title() === wirelessBattery.name[locale] && field(label(manifests[3], "alert-percent"))
+    && appIcon(one(".settings-sidebar__item[data-category='plugin:wireless-battery'] .settings-category-icon"), "wireless-battery")
+    && group("wireless-battery"),
+    "Wireless battery has its sidebar colour icon and its own settings with the threshold");
+  installed["wireless-battery"].enabled = false;
+  await act(async () => { await emit(PLUGINS_EVENT); });
+  await wait();
+  check(title() === t.categories.plugins && features().join() === fixed,
+    "Disabling wireless battery removes its page and returns to Plugins");
+  delete installed["wireless-battery"];
 
   await act(async () => root.unmount());
   document.getElementById("results")!.textContent = [...messages, "ALL PASS"].join("\n");
