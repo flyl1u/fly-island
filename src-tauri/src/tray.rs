@@ -137,7 +137,10 @@ pub(crate) fn build_tray(app: &App) -> tauri::Result<()> {
                     eprintln!("failed to open settings: {error}");
                 }
             }
-            "updates" => { let _ = app.emit_to(island::WINDOW_LABEL, CHECK_UPDATES_EVENT, ()); }
+            "updates" => {
+                island::wake_island_webview(app);
+                let _ = app.emit_to(island::WINDOW_LABEL, CHECK_UPDATES_EVENT, ());
+            }
             "hide-icon" => {
                 if let Err(error) = update_visibility(app, Some(false)) { eprintln!("failed to hide tray icon: {error}"); }
             }

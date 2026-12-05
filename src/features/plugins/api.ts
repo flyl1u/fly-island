@@ -34,6 +34,10 @@ export const uninstallPlugin = (id: string) => invoke<void>("uninstall_plugin", 
 export const setPluginEnabled = (id: string, enabled: boolean) => invoke<void>("set_plugin_enabled", { id, enabled });
 export const setPluginSetting = (id: string, key: string, value: boolean | string) => invoke<void>("set_plugin_setting", { id, key, value });
 export const runPluginAction = (id: string, action: string) => invoke<unknown>("run_plugin_action", { id, action });
+/** Loads a panel-only plugin when its page opens; background plugins are already running. */
+export const ensurePluginRunning = (id: string) => invoke<void>("ensure_plugin_running", { id });
+/** Releases a panel-only plugin when its page closes; background plugins keep running. */
+export const releasePluginRunning = (id: string) => invoke<void>("release_plugin_running", { id });
 export const configurePlugins = (developerMode: boolean, indexUrl: string) => invoke<void>("configure_plugins", { developerMode, indexUrl });
 export const loadDevelopmentPlugin = (directory: string) => invoke<void>("load_development_plugin", { directory });
 export const onPluginsChanged = (refresh: () => void) => listen(PLUGINS_EVENT, refresh);

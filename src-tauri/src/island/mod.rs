@@ -20,7 +20,7 @@ mod tests;
 
 use serde::Deserialize;
 use std::{
-    sync::{atomic::Ordering, PoisonError},
+    sync::{atomic::{AtomicBool, AtomicU64, Ordering}, PoisonError},
     thread,
     time::Duration,
 };
@@ -42,6 +42,13 @@ pub(crate) use gpu_adapter::start_gpu_adapter_watch;
 pub(crate) use follow::start_monitor_follow_loop;
 pub(crate) use passthrough::start_cursor_passthrough_loop;
 pub(crate) use state::{record_dragged_position, IslandPosition, IslandWindowState};
+
+/// Invalidates a pending WebView2 suspend when the island comes back into view.
+static SUSPEND_GENERATION: AtomicU64 = AtomicU64::new(0);
+/// Set once a hidden island's renderer was asked to suspend, so showing resumes just once.
+static SUSPEND_REQUESTED: AtomicBool = AtomicBool::new(false);
+/// How long the island stays hidden before its renderer is suspended.
+const SUSPEND_AFTER_HIDDEN: Duration = Duration::from_secs(180);
 
 pub(crate) const WINDOW_LABEL: &str = "main";
 
@@ -312,6 +319,11 @@ pub(crate) fn show_island(app: &AppHandle) -> Result<(), String> {
 
 fn show_island_window(app: &AppHandle, focus: bool) -> Result<(), String> {
     let window = main_window(app)?;
+    // A hidden island may have had its renderer suspended; wake it before anything is drawn.
+    SUSPEND_GENERATION.fetch_add(1, Ordering::SeqCst);
+    if SUSPEND_REQUESTED.swap(false, Ordering::SeqCst) {
+        let _ = win32::webview_suspend::set_suspended(&window, false);
+    }
     apply_stage_geometry(&window, read_window_state(), false)?;
     window.show().map_err(|error| error.to_string())?;
     if focus {
@@ -327,7 +339,32 @@ pub(crate) fn hide_island(app: &AppHandle) {
     POSITION_ANIMATION_GENERATION.fetch_add(1, Ordering::SeqCst);
     if let Ok(window) = main_window(app) {
         let _ = window.hide();
+        schedule_suspend(window);
     }
+}
+
+/// Wakes a suspended hidden island before something needs its page (a tray update check, a
+/// settings action sent to the main window). Cheap when nothing was suspended.
+pub(crate) fn wake_island_webview(app: &AppHandle) {
+    if !SUSPEND_REQUESTED.swap(false, Ordering::SeqCst) { return; }
+    if let Ok(window) = main_window(app) {
+        let _ = win32::webview_suspend::set_suspended(&window, false);
+    }
+}
+
+/// Suspends the hidden island's renderer after a while; showing it again resumes at once.
+fn schedule_suspend(window: WebviewWindow) {
+    let generation = SUSPEND_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(SUSPEND_AFTER_HIDDEN).await;
+        if SUSPEND_GENERATION.load(Ordering::SeqCst) != generation { return; }
+        if window.is_visible().unwrap_or(true) { return; }
+        SUSPEND_REQUESTED.store(true, Ordering::SeqCst);
+        if let Err(error) = win32::webview_suspend::set_suspended(&window, true) {
+            SUSPEND_REQUESTED.store(false, Ordering::SeqCst);
+            eprintln!("failed to suspend the hidden island: {error}");
+        }
+    });
 }
 
 /// Game mode's quiet changed (see `state::set_game_quiet`).

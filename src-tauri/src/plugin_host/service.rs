@@ -163,6 +163,23 @@ impl Host {
         self.notify();
     }
 
+    /// Whether the plugin's process (or, for the device battery, its registered package) is live.
+    pub fn is_running(&self, id: &str) -> bool {
+        if id == "device-battery" {
+            return self.device_battery.lock().map(|package| package.is_some()).unwrap_or(false);
+        }
+        self.workers.lock().map(|workers| workers.contains_key(id)).unwrap_or(false)
+    }
+
+    /// Whether the plugin has to keep running even when its page is closed.
+    pub fn background_required(&self, id: &str) -> bool {
+        self.registry
+            .lock()
+            .ok()
+            .and_then(|registry| registry.installed.get(id).map(|plugin| super::needs_background(&plugin.manifest)))
+            .unwrap_or(true)
+    }
+
     pub fn shutdown(&self) {
         self.stop("device-battery");
         let workers = std::mem::take(&mut *self.workers.lock().unwrap_or_else(PoisonError::into_inner));
