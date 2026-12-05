@@ -8,6 +8,7 @@ type FrameSpec = {
   width: number;
   height: number;
   scale?: number;
+  recording?: boolean;
   cursor?: [number, number];
   windows?: ArmPayload["windows"];
   /** 填充 RGBA 像素；默认整屏 220 灰。 */
@@ -28,7 +29,7 @@ export function prepareFrame(spec: FrameSpec): ArmPayload {
   if (spec.paint) spec.paint(rgba, spec.width, spec.height); else rgba.fill(220);
   pending = { id, buffer };
   const x = spec.x ?? 0, y = spec.y ?? 0;
-  return { id, x, y, width: spec.width, height: spec.height, scale: spec.scale ?? window.devicePixelRatio,
+  return { id, recording: spec.recording, x, y, width: spec.width, height: spec.height, scale: spec.scale ?? window.devicePixelRatio,
     cursor: spec.cursor ?? [x + 1, y + 1], windows: spec.windows ?? [] };
 }
 

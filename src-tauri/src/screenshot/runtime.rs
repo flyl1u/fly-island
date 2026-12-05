@@ -19,20 +19,24 @@ pub(crate) fn require_enabled() -> Result<(), String> {
 fn require_available(mode: CaptureMode) -> Result<(), String> {
     match mode {
         CaptureMode::Screenshot | CaptureMode::Scroll => Ok(()),
-        CaptureMode::Recording => Err("录屏开发中。".into()),
+        CaptureMode::Recording if super::recording::enabled() => Ok(()),
+        CaptureMode::Recording => Err("请先在截图插件设置中启用录屏。".into()),
     }
 }
 
 #[tauri::command]
 pub(crate) fn screenshot_capabilities() -> CaptureCapabilities {
-    CaptureCapabilities { version: 1, screenshot: true, scroll: true, recording: false }
+    CaptureCapabilities { version: 1, screenshot: true, scroll: true, recording: true }
 }
 
 #[tauri::command]
 pub(crate) async fn screenshot_start_task(app: AppHandle, mode: CaptureMode) -> Result<(), String> {
     require_available(mode)?;
     require_enabled()?;
-    tauri::async_runtime::spawn_blocking(move || super::window::show_overlay(&app))
+    tauri::async_runtime::spawn_blocking(move || {
+        if matches!(mode, CaptureMode::Recording) { super::window::show_recording(&app) }
+        else { super::window::show_overlay(&app) }
+    })
         .await
         .map_err(|error| error.to_string())?
 }
@@ -48,10 +52,23 @@ pub(crate) async fn configure_screenshot_plugin(app: AppHandle, enabled: bool, s
     if enabled {
         super::window::prewarm(&app);
     } else {
+        super::recording::set_enabled(false);
+        let _ = tauri::async_runtime::spawn_blocking(|| super::hotkey::set_recording_shortcut(String::new())).await;
         super::window::shutdown(&app).await?;
         super::ocr_engine::release();
     }
     Ok(registered)
+}
+
+#[tauri::command]
+pub(crate) async fn configure_screenshot_recording(enabled: bool, shortcut: String) -> Result<String, String> {
+    let _configuration = CONFIGURATION.lock().await;
+    let enabled = enabled && super::runtime::enabled();
+    let binding = if enabled { shortcut } else { String::new() };
+    let result = tauri::async_runtime::spawn_blocking(move || super::hotkey::set_recording_shortcut(binding))
+        .await.map_err(|error| error.to_string())??;
+    super::recording::set_enabled(enabled);
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -60,10 +77,10 @@ mod tests {
     #[test]
     fn screenshots_and_scroll_capture_are_available() {
         let caps = screenshot_capabilities();
-        assert!(caps.screenshot && caps.scroll && !caps.recording);
+        assert!(caps.screenshot && caps.scroll && caps.recording);
         assert_eq!(caps.version, 1);
         assert!(require_available(CaptureMode::Screenshot).is_ok());
         assert!(require_available(CaptureMode::Scroll).is_ok());
-        assert!(require_available(CaptureMode::Recording).unwrap_err().contains("开发中"));
+        assert!(require_available(CaptureMode::Recording).unwrap_err().contains("启用录屏"));
     }
 }

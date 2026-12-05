@@ -72,9 +72,11 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 截图插件的 `features/screenshot/` 提供标注算法、类型化 IPC、坐标换算、统一 OCR 拼接规则、原位翻译配色与排版、普通截图和长截图共用的有界批量翻译队列及 OCR 自然行模型；`windows/screenshot/` 组合覆盖层（含选区内原位译文层）并提供自适应文字行，`windows/pinned-image/` 组合桌面贴图，`windows/screenshot-ocr/` 提供对标微信的浅色提取文字结果窗口（左侧原图按比例完整显示与行悬停高亮，右侧 280px 可编辑纯文本与单项复制）。Rust 的 `screenshot/` 持有抓屏、OCR、快捷键与窗口生命周期，Windows API 仍位于 `win32/`。翻译通过 `features/translation/index.ts` 复用现有设置；Rust `translation/batch.rs` 校验批量应答的编号或标记，并使用和单条翻译共用的客户端。见 [截图插件](../plugins/screenshot.md)。
 
-截图以 `native/screenshot` 安装状态独立门控，插件卡片打开 `ScreenshotPluginSettings`；`useIslandScreenshot` 将安装开关和快捷键偏好同步到 Rust `screenshot/runtime.rs`，关闭和卸载保留偏好。截图相关窗口前端通过动态导入按需加载；启用后预建并常驻隐藏的截图覆盖层（首次创建使用就绪握手），快捷键线程先用 GDI 冻结屏幕（`screenshot/frame.rs`）再显示覆盖层。OCR 模型空闲后释放，未安装不预建窗口。`screenshot_capabilities` 与 `screenshot_start_task` 为长截图/录屏预留能力版本和统一入口，未实现时明确不可用。见 [资源与扩展规划](../plugins/screenshot-roadmap.md)。
+截图以 `native/screenshot` 安装状态独立门控，插件卡片打开 `ScreenshotPluginSettings`；`useIslandScreenshot` 将安装开关和快捷键偏好同步到 Rust `screenshot/runtime.rs`，关闭和卸载保留偏好。截图相关窗口前端通过动态导入按需加载；启用后预建并常驻隐藏的截图覆盖层（首次创建使用就绪握手），快捷键线程先用 GDI 冻结屏幕（`screenshot/frame.rs`）再显示覆盖层。OCR 模型空闲后释放，未安装不预建窗口。`screenshot_capabilities` 与 `screenshot_start_task` 提供长截图与录屏的能力版本、统一入口和各自的开关。见 [资源与扩展规划](../plugins/screenshot-roadmap.md)。
 
 长截图由原截图覆盖层直接开始。`win32/screenshot_region.rs` 从窗口区域减去物理选区，结束后还原；覆盖层保持全屏和置顶，不为滚动切换焦点或移动鼠标。`win32/scroll_input.rs` 观察选区滚轮（不转发或注入）并处理洞内右键取消。`windows/screenshot/ScreenshotScrollOverlay.tsx` 在洞外绘制指引、预览和四按钮。`screenshot/scroll_capture.rs` 采样选区像素并通过 `scroll_match` 双向配准；`document_*` 管理分块、导出和条带 OCR。完成直接复制到剪贴板，编辑或保存才打开 `screenshot-document`，复用按视口绘制的长图编辑器。`features/screenshot/scroll/` 收口长图 IPC、分块绘制和条带导出；翻译沿用既有配置、凭据和队列。
+
+录屏沿用截图选区。录制时，同一覆盖层只保留控件区域并从系统捕获中排除。`screenshot/recording/` 管理会话、暂停、磁盘空间和输出，`win32/recording/` 负责 Windows Graphics Capture、D3D11 裁切缩放、Media Foundation 编码及 WASAPI 声音采集。页面只接收录制状态。
 
 - [data-storage.md](data-storage.md)：每项数据存在哪里、由哪个模块负责
 - [contracts.md](contracts.md)：对外契约清单（localStorage key、事件、命令与文件格式）

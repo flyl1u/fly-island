@@ -1,0 +1,90 @@
+import "../../src/styles/tokens.css";
+import "../../src/styles/base.css";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { mockConvertFileSrc, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import { emit } from "@tauri-apps/api/event";
+import { I18nProvider } from "../../src/i18n";
+import { recordingText } from "../../src/i18n/sections/settings/recording";
+import { ScreenshotWindow } from "../../src/windows/screenshot/ScreenshotWindow";
+import type { RecordingOptions, RecordingStatus } from "../../src/features/screenshot/recording/api";
+import { armScreenshot, takeFrame } from "./screenshotArm";
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+Object.defineProperty(window, "devicePixelRatio", { value: 1, configurable: true });
+localStorage.setItem("fly-island-locale", "zh-CN");
+localStorage.removeItem("fly-island-screenshot-settings");
+mockWindows("screenshot");
+mockConvertFileSrc("windows");
+const t = recordingText("zh-CN");
+const starts: RecordingOptions[] = [];
+const controls: string[] = [];
+let clips = 0;
+mockIPC((command, payload) => {
+  const data = payload as Record<string, unknown>;
+  switch (command) {
+    case "screenshot_frame": return takeFrame(payload);
+    case "screenshot_fonts": return ["Segoe UI"];
+    case "screenshot_recording_devices": return { hevc: true, microphones: [], folder: "C:/Videos/Fly Island" };
+    case "screenshot_recording_clip": clips++; return null;
+    case "screenshot_recording_start": starts.push(data.options as RecordingOptions); return null;
+    case "screenshot_recording_control": controls.push(String(data.action)); return null;
+    case "screenshot_recording_preview": return "C:/Videos/Fly Island/test.mp4";
+    default: return null;
+  }
+}, { shouldMockEvents: true });
+
+HTMLElement.prototype.setPointerCapture = () => {};
+const messages: string[] = [];
+const check = (ok: unknown, label: string) => messages.push((ok ? "PASS " : "FAIL ") + label);
+const root = createRoot(document.getElementById("root")!);
+const wait = async () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 40)); });
+const panel = () => document.querySelector(".recording-panel");
+const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")]
+  .find((node) => node.getAttribute("aria-label") === label || node.textContent === label)!;
+const click = async (label: string) => act(async () => button(label).click());
+const select = async (label: string, value: string) => {
+  const element = [...document.querySelectorAll<HTMLSelectElement>("select")].find((node) => node.parentElement?.firstChild?.textContent === label)!;
+  await act(async () => { element.value = value; element.dispatchEvent(new Event("change", { bubbles: true })); });
+};
+const send = async (id: number, phase: RecordingStatus["phase"], extra = {}) => act(async () => {
+  await emit<RecordingStatus>("screenshot-recording-status", { id, phase, elapsedMs: 2000, frames: 60, dropped: 0,
+    systemPeak: 100, microphonePeak: 200, ...extra });
+});
+const fullScreen = async () => act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true })));
+await act(async () => root.render(<I18nProvider><ScreenshotWindow /></I18nProvider>));
+const normal = await act(async () => armScreenshot({ x: -1920, width: innerWidth, height: innerHeight }));
+await wait();
+await fullScreen();
+await click(t.name);
+await wait();
+check(!!panel() && document.querySelector(".screenshot-selection") && clips === 0, "the panel opens next to an editable selection before capturing");
+check(document.querySelector<HTMLSelectElement>(".recording-panel select")?.value === "silent", "recording starts from silent audio by default");
+await select(t.sound, "both");
+await select(t.codec, "h265");
+await click(t.start);
+await wait();
+check(starts[0]?.audio === "both" && starts[0]?.codec === "h265" && starts[0]?.rect[0] === -1920,
+  "selected audio, encoder, and monitor origin reach the native recorder");
+await send(normal.id, "recording");
+check(!!panel() && !document.querySelector(".screenshot-selection") && clips > 0, "the same panel remains after the selection is released");
+await click(t.pause);
+await send(normal.id, "paused");
+await click(t.resume);
+await send(normal.id, "recording");
+await click(t.stop);
+await send(normal.id, "done", { path: "C:/Videos/Fly Island/test.mp4", reason: "disk" });
+check(controls.join(",") === "pause,resume,stop" && panel()?.textContent?.includes(t.lowDisk), "pause, resume and stop preserve controls and report a low-disk save");
+await click(t.edit);
+await wait();
+check(!!panel()?.querySelector("video") && !!button(t.exportGif), "the saved result offers playback, trim and GIF");
+await click(t.close);
+const direct = await act(async () => armScreenshot({ recording: true, width: innerWidth, height: innerHeight }));
+await wait();
+check(document.querySelector(".screenshot-hint")?.textContent === t.selectRegion, "direct shortcut leads to region selection");
+await fullScreen();
+await wait();
+check(!!panel() && !document.querySelector(".screenshot-toolbar") && direct.id !== normal.id,
+  "direct recording opens the control panel for the next independent capture session");
+document.getElementById("results")!.textContent = messages.join("\n");
+document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

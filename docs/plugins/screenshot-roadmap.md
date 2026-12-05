@@ -1,6 +1,6 @@
 # 截图插件：安装、配置与后续能力
 
-截图在插件市场独立安装、独立启停，安装后提供设置入口。默认 Alt+A，支持改键。长截图已接入截图工具栏，录屏仍在规划中。
+截图在插件市场独立安装、独立启停，安装后提供设置入口。默认 Alt+A，支持改键。长截图和录屏已接入截图工具栏。
 
 ## 安装与入口
 
@@ -28,7 +28,7 @@
 | 音效、动画、EXIF、水印 | 本阶段不加入 | 当前操作直接、轻量，图片不额外写入个人元数据。 |
 | 配置导入导出、云同步 | 复用主项目本地备份 | 新偏好使用既有 `fly-island-` 备份范围；不增加云账号、后台同步或第二套配置文件。 |
 | 长截图 | 默认开启，可在截图设置中关闭 | 双向滚动、可暂停的自动下滚、分块拼接及长图编辑。 |
-| 录屏 | “开发中”入口 | 能力查询返回不可用。 |
+| 录屏 | 默认开启，可在截图设置中关闭 | 框选或整屏、可选独立热键、音频来源、鼠标点击高亮和录后导出。 |
 
 ## 生命周期与资源预算
 
@@ -45,8 +45,8 @@
 
 原生命令与前端类型化封装一一对应：
 
-- `screenshot_capabilities()` → `{ version: 1, screenshot: true, scroll: true, recording: false }`。
-- `screenshot_start_task(mode)` 中的 `screenshot` 和 `scroll` 打开截图覆盖层，用户先确定选区，再从工具栏进入长截图。 `recording` 返回“开发中”。
+- `screenshot_capabilities()` → `{ version: 1, screenshot: true, scroll: true, recording: true }`。
+- `screenshot_start_task(mode)` 中的 `screenshot` 和 `scroll` 打开截图覆盖层，用户先确定选区，再从工具栏进入长截图。 `recording` 打开直接录屏的选区模式。
 - `configure_screenshot_plugin(enabled, shortcut)` 管理功能生命周期和实际热键；空字符串仅停用全局热键，仍可点立即截图。功能关闭时释放插件窗口和缓存。
 - `screenshot_ready()` 只允许截图窗口调用，完成首次加载握手。已有 `screenshot_open`、窗口 label、事件和其他命令继续兼容。
 
@@ -56,8 +56,8 @@
 
 采集工作线程按滚动结果匹配帧，保留一份固定页头和页脚，并按观察到的移动区域处理静止侧栏。缓存按会话保存原图分块及缩略图，编辑、保存预览和 OCR 都按视口或条带读取。点击识别后才运行 OCR。PNG 的总长度受图像格式、磁盘及设备资源限制。
 
-## 录屏的下一阶段
+## 录屏
 
-建议采用 Windows.Graphics.Capture 获取屏幕或窗口帧，原生编码管线优先系统硬件编码器；设备不支持时再说明并降级。默认建议 MP4/H.264、30fps、最高 1080p，允许用户选择更高画质。视频持续写文件，队列限制为少量帧，处理跟不上时丢弃过期帧并保持时间戳，不能在内存里积累整段录像。界面只接收状态与进度，不传每帧像素。麦克风和系统声音独立选择，默认关闭；停止、取消和异常退出均关闭设备并处理临时文件。
+框选后从截图工具栏进入录屏。面板在正式开始前允许调整选区，开始后可以拖动、暂停或停止。默认原尺寸、30 FPS、静音、H.264，设备支持时可选 H.265。电脑声音和麦克风可单独选择，也可合并录入。点击高亮仅在录制期间采集左右键。
 
-这些是后续设计建议，尚未实现；平台能力参考 [微软屏幕捕获说明](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/screen-capture)、[捕获画面编码为视频](https://learn.microsoft.com/en-us/windows/uwp/audio-video-camera/screen-capture-video) 和 [Media Foundation 硬件转换](https://learn.microsoft.com/en-us/windows/win32/medfound/hardware-mfts)。
+录像直接写盘，缓冲区只保留少量画面和音频。默认持续录到手动停止，达到可选时长或磁盘保留线时自动保存。录完可预览、剪切另存或导出 15 秒以内的 GIF。
