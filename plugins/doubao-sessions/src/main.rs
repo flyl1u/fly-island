@@ -164,6 +164,11 @@ fn scan() -> Vec<Seen> {
     search.found
 }
 
+/// 设置里的 `enabled` 是插件自己的总开关（宿主对本地插件不给开关）；缺省按开启处理。
+fn enabled(settings: &Value) -> bool {
+    settings["enabled"].as_bool().unwrap_or(true)
+}
+
 /// 设置里的 `keep` 是分钟数；缺省或非法值退回 5 分钟，超范围夹到 0~24 小时。
 fn keep_minutes(settings: &Value) -> i64 {
     settings["keep"]
@@ -174,6 +179,12 @@ fn keep_minutes(settings: &Value) -> i64 {
 }
 
 fn poll(settings: &Value) -> Result<Value, String> {
+    // 总开关关掉就当插件不存在：清空已跟踪的窗口，连空快照一起发出去，让岛上的卡片立刻消失。
+    if !enabled(settings) {
+        TRACKED.lock().unwrap_or_else(PoisonError::into_inner).clear();
+        return Ok(json!({"quota": [], "sessions": [], "notifications": []}));
+    }
+
     let windows = scan();
     let now = fly_island_plugin_sdk::now();
     let foreground = unsafe { GetForegroundWindow() }.0 as isize;
@@ -273,7 +284,10 @@ unsafe fn focus_window(hwnd: HWND) {
 }
 
 /// 点卡片：窗口还在就带到前台，被关掉了就把它重新拉起来再带到前台。
-fn action(action_id: &str, _settings: &Value) -> Result<Value, String> {
+fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
+    if !enabled(settings) {
+        return Err("插件已在设置里关闭".into());
+    }
     let wanted = action_session_id(action_id);
     let target = {
         let tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
@@ -352,6 +366,41 @@ mod tests {
     }
 
     #[test]
+    fn the_master_switch_defaults_to_on() {
+        assert!(enabled(&Value::Null));
+        assert!(enabled(&json!({"enabled": true})));
+        assert!(!enabled(&json!({"enabled": false})));
+        assert!(enabled(&json!({"enabled": "yes"})));
+    }
+
+    #[test]
+    fn a_disabled_plugin_publishes_nothing_and_drops_its_cards() {
+        let now = fly_island_plugin_sdk::now();
+        {
+            let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
+            tracked.clear();
+            tracked.push(Tracked {
+                id: "ds-kept".into(),
+                hwnd: 1,
+                title: "关掉开关前的对话".into(),
+                exe: "Doubao.exe".into(),
+                last_seen: now,
+                last_active: now,
+            });
+        }
+        let snapshot = poll(&json!({"enabled": false})).unwrap();
+        assert_eq!(snapshot["sessions"].as_array().map(Vec::len), Some(0));
+        // 测试并行跑，别的用例也会往 TRACKED 里塞条目，这里只认自己那条有没有被清掉。
+        let kept = TRACKED
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .any(|entry| entry.id == "ds-kept");
+        assert!(!kept);
+        assert!(action("focus:ds-kept", &json!({"enabled": false})).is_err());
+    }
+
+    #[test]
     fn keep_follows_the_plugin_setting() {
         assert_eq!(keep_minutes(&Value::Null), KEEP_DEFAULT_MINUTES);
         assert_eq!(keep_minutes(&json!({"keep": "2"})), 2);
@@ -386,7 +435,9 @@ mod tests {
             last_active: now - keep_ms - 1_000,
         });
         tracked.retain(|entry| now - entry.last_seen < keep_ms);
-        let ids: Vec<String> = tracked.iter().map(|entry| entry.id.clone()).collect();
-        assert_eq!(ids, vec!["ds-recent".to_owned()]);
+        let stale_gone = tracked.iter().all(|entry| entry.id != "ds-stale");
+        let recent_kept = tracked.iter().any(|entry| entry.id == "ds-recent");
+        assert!(stale_gone, "超时的条目应该被清掉");
+        assert!(recent_kept, "刚关掉的条目应该留着");
     }
 }

@@ -22,6 +22,19 @@
   ],
   "settings": [
     {
+      "key": "enabled",
+      "label": {
+        "zh-CN": "启用豆包会话采集",
+        "en": "Enable Doubao session tracking"
+      },
+      "description": {
+        "zh-CN": "关掉后不再显示豆包会话卡片，插件本身保持运行，随时可以再打开。",
+        "en": "Turn off to hide Doubao session cards. The plugin keeps running and can be switched back on any time."
+      },
+      "type": "toggle",
+      "default": true
+    },
+    {
       "key": "interval",
       "label": {
         "zh-CN": "刷新间隔",
