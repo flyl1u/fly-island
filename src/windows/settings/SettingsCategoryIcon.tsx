@@ -10,6 +10,7 @@ import musicIcon from "../../assets/settings/music.svg";
 import pluginsIcon from "../../assets/settings/plugins.svg";
 import todosIcon from "../../assets/settings/todos.svg";
 import translationIcon from "../../assets/settings/translation.svg";
+import syncIcon from "../../assets/settings/sync.svg";
 import { PluginIcon } from "../../features/plugins/PluginIcon";
 import type { PluginPanelIcon } from "../../features/plugins/panelTypes";
 
@@ -22,6 +23,7 @@ const ICONS = {
   todos: todosIcon,
   music: musicIcon,
   translation: translationIcon,
+  sync: syncIcon,
   clipboard: clipboardIcon,
   messages: messagesIcon,
   agents: agentsIcon,

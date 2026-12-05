@@ -52,6 +52,7 @@ import { useSettingsPageHeight } from "./useSettingsPageHeight";
 import { useIslandMemoryPressure } from "./useIslandMemoryPressure";
 import { useIslandPickerOpen } from "../../lib/islandPicker";
 import { usePluginAlerts } from "./usePluginAlerts";
+import { useGithubSyncAuto } from "../../features/github-sync/useGithubSyncAuto";
 import { TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT } from "./layout";
 // Must stay the last import: IslandApp.css overrides the feature styles above.
 import "./IslandApp.css";
@@ -66,6 +67,7 @@ const NO_TODOS: TodoItem[] = [];
  */
 export function IslandApp() {
   useIslandScreenshot();
+  useGithubSyncAuto();
   const t = useTranslation();
   const navigation = useIslandNavigation();
   const { mode, isTucked, page: currentPage, setPage, collapseIsland, tuckIsland, revealIsland, minimizeToEdge, openIslandPage, toggleClipboardHistory } = navigation;

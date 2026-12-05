@@ -7,6 +7,7 @@ export type SettingsCategoriesText = {
   };
   general: string;
   appearance: string;
+  sync: string;
   shortcuts: string;
   /** QQ, WeChat and Mail on one page. */
   messages: string;
@@ -34,6 +35,7 @@ export const zhCN: SettingsCategoriesText = {
   },
   general: "通用",
   appearance: "外观",
+  sync: "同步与备份",
   shortcuts: "快捷键",
   messages: "消息",
   mail: "邮箱",
@@ -57,6 +59,7 @@ export const en: SettingsCategoriesText = {
   },
   general: "General",
   appearance: "Appearance",
+  sync: "Sync & backup",
   shortcuts: "Shortcuts",
   messages: "Messages",
   mail: "Mail",

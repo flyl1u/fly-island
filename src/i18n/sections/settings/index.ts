@@ -25,6 +25,7 @@ import type { SettingsSaveText } from "./save";
 import type { SettingsSoundsText } from "./sounds";
 import type { SettingsDiagnosticsText } from "./diagnostics";
 import type { SettingsConfigTransferText } from "./configTransfer";
+import type { SettingsGithubSyncText } from "./githubSync";
 import type { SettingsSearchText } from "./search";
 import * as fileShelf from "./fileShelf.ts";
 import * as modules from "./modules.ts";
@@ -53,10 +54,12 @@ import * as save from "./save.ts";
 import * as sounds from "./sounds.ts";
 import * as diagnostics from "./diagnostics.ts";
 import * as configTransfer from "./configTransfer.ts";
+import * as githubSync from "./githubSync.ts";
 import * as search from "./search.ts";
 
 export type SettingsText = {
   configTransfer: SettingsConfigTransferText;
+  githubSync: SettingsGithubSyncText;
   fileShelf: SettingsFileShelfText;
   messageSources: SettingsMessageSourcesText;
 
@@ -111,6 +114,7 @@ export const zhCN: SettingsText = {
   configTransfer: configTransfer.zhCN,
   fileShelf: fileShelf.zhCN,
   messageSources: messageSources.zhCN,
+  githubSync: githubSync.zhCN,
 
   modules: modules.zhCN,
   title: "设置",
@@ -162,6 +166,7 @@ export const en: SettingsText = {
   configTransfer: configTransfer.en,
   fileShelf: fileShelf.en,
   messageSources: messageSources.en,
+  githubSync: githubSync.en,
 
   modules: modules.en,
   title: "Settings",

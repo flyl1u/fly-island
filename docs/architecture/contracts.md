@@ -12,6 +12,20 @@
 
 English: v1 backups use the envelope above and raw app-owned storage strings. Device coordinates and transient requests are excluded; missing app keys are removed on restore. Clipboard preferences always transfer, history/images require explicit opt-in. Secrets, login profiles, executables, caches and runtime state never transfer. Native files are restored before services start, storage before React mounts; all windows wait for completion. Missing plugin packages require reinstalling the recorded version. New versions must preserve this contract or provide explicit migration.
 
+## GitHub 同步 / GitHub sync（2026-12-05）
+
+应用数据目录的 `github-sync.json` 保存 `{ repo, branch, folder, auto, intervalMinutes, includeClipboardHistory, deviceName, lastSyncAt, lastAttemptAt, lastLocalHash, lastRemoteSha, lastRemoteHash, remoteUpdateAvailable, lastError }`；GitHub Token 与加密口令只存 Windows 凭据管理器（service `fly-island-github-sync`，account `token` / `passphrase`），不写进配置或备份。只接受私有仓库（`owner/repo`），远程路径为 `<folder>/fly-island/fly-island.backup.json`，冲突副本为 `<folder>/fly-island/conflicts/<device>-<UTC 时间>.json`。
+
+上传文件是 JSON 信封：明文为 `{ format: "fly-island-github-sync", version: 1, sealed: false, device, createdAt, backupHash, backup }`；加密为 `{ ..., sealed: true, kdf: "pbkdf2-hmac-sha256", salt, nonce, ciphertext }`（PBKDF2-SHA256 210,000 次，AES-256-GCM）。`backupHash` 是 `config_transfer` 备份去掉 `exportedAt` / `appVersion` 后的 SHA-256，用于不解密也能判断是否变化。`backup` 复用上面的配置备份 v1 格式。提交身份固定为 `github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>`，避免污染贡献图。
+
+创建细粒度 Token 时只需 Repository permissions → Contents: Read and write；Metadata 保持默认 Read-only，Account permissions 不勾选，Actions / Administration / Secrets 等都不需要。
+
+`github_sync_save` 在持久化前会校验仓库格式、必填 Token，并访问 GitHub 验证仓库存在且 Token 可访问；指定分支时也验证分支存在。校验失败只在右下角错误浮窗显示，不保存输入。
+
+命令（前端封装 `features/github-sync/api.ts`）：`github_sync_get` 返回不含密钥的配置视图；`github_sync_save({ input })` 校验并保存；`github_sync_now({ localStorage, forceUpload })` 上传或返回 `remoteUpdateAvailable`；`github_sync_auto_tick({ localStorage })` 按间隔自动上传，永不自动覆盖本机；`github_sync_restore({ localStorage, force })` 解密、校验、暂存配置并重启。云端较新时不会自动下载；恢复需要用户确认。`forceUpload` 会先把云端文件保存为冲突副本。
+
+English: the remote file is a versioned JSON envelope around the existing configuration backup; secrets live only in Windows Credential Manager. Only private repositories are accepted. Automatic sync uploads local changes on an interval and never restores by itself. Restoring stages the existing configuration-import transaction and restarts. Conflict uploads keep the previous remote file under `fly-island/conflicts/`.
+
 文件夹选择（2026-11-18）：新增命令 `pick_folder({ initialDirectory?, title? })`，两个参数都可缺省。以调用窗口为父窗口打开 Windows 原生文件夹选择框，返回所选目录字符串，取消返回 `null`，失败返回错误。命令本身不写任何设置；待办保存路径在选中后沿用原 `fly-island-save-directory` 键与格式保存。
 
 Codex 会话摘要（2026-11-15）：`list_agent_sessions` 可选返回 `lastCompletedAt`（最近显式 `task_complete` 的 Unix 毫秒时间；未知时省略）。前端兼容字段缺失，原有字段、命令名、参数、事件及持久化格式不变。用于识别两次轮询之间完成的一轮，首次看到的完成仅在 15 秒内提醒；不以文件修改时间代替完成时间。

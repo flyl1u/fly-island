@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use super::data::TransferFiles;
 use crate::legacy_migration;
 
@@ -48,5 +49,15 @@ impl Backup {
             return Err("configTransfer:invalidStructure".into());
         }
         self.files.validate().map_err(|e| format!("configTransfer:invalidStructure: {e}"))
+    }
+
+    /// A hash of what the backup holds, not of when it was written: two exports of the same
+    /// settings hash alike, so a sync can skip a commit that would change nothing.
+    pub(super) fn content_hash(&self) -> Result<String, String> {
+        let mut backup = self.clone();
+        backup.exported_at.clear();
+        backup.app_version.clear();
+        let bytes = serde_json::to_vec(&backup).map_err(|e| e.to_string())?;
+        Ok(Sha256::digest(&bytes).iter().map(|byte| format!("{byte:02x}")).collect())
     }
 }

@@ -10,6 +10,7 @@ use serde::Serialize;
 use tauri::Manager;
 use format::{Backup, MAX_BACKUP_BYTES};
 use crate::win32::file_dialog::{self, FileType};
+pub(crate) use format::Backup as ConfigBackup;
 pub(crate) use transaction::write as write_export;
 
 const PENDING: &str = "config-transfer-pending.json";
@@ -74,15 +75,43 @@ pub async fn export_config(window: tauri::WebviewWindow, app: tauri::AppHandle,
     let date = exported_at.get(..10).filter(|date| date.bytes().all(|b| b.is_ascii_digit() || b == b'-')).ok_or("Invalid export date")?;
     let name = format!("fly-island-config-{date}.json");
     let Some(path) = dialog(&window, Some(name), title, FileType::Json).await? else { return Ok(false); };
-    let backup = Backup { app: "fly-island".into(), format_version: 1, exported_at,
-        app_version: app.package_info().version.to_string(),
-        local_storage: local_storage.into_iter().filter(|(key, _)| format::storage_key(key)).collect(),
-        files: data::collect(&app, include_clipboard_history).await? };
-    backup.validate()?;
-    let bytes = serde_json::to_vec_pretty(&backup).map_err(|e| e.to_string())?;
+    let backup = build_backup(&app, local_storage, include_clipboard_history, exported_at).await?;
+    let bytes = serialize_backup(&backup)?;
     if bytes.len() > MAX_BACKUP_BYTES { return Err("configTransfer:tooLarge".into()); }
     tauri::async_runtime::spawn_blocking(move || transaction::write(std::path::Path::new(&path), Some(&bytes))).await.map_err(|e| e.to_string())??;
     Ok(true)
+}
+
+/// Collects the same transferable configuration an export writes, without a file dialog.
+pub(crate) async fn build_backup(app: &tauri::AppHandle, local_storage: BTreeMap<String, String>,
+    include_clipboard_history: bool, exported_at: String,
+) -> Result<Backup, String> {
+    let backup = Backup { app: "fly-island".into(), format_version: 1, exported_at,
+        app_version: app.package_info().version.to_string(),
+        local_storage: local_storage.into_iter().filter(|(key, _)| format::storage_key(key)).collect(),
+        files: data::collect(app, include_clipboard_history).await? };
+    backup.validate()?;
+    Ok(backup)
+}
+
+pub(crate) fn serialize_backup(backup: &Backup) -> Result<Vec<u8>, String> {
+    let bytes = serde_json::to_vec_pretty(backup).map_err(|e| e.to_string())?;
+    if bytes.len() > MAX_BACKUP_BYTES { return Err("configTransfer:tooLarge".into()); }
+    Ok(bytes)
+}
+
+pub(crate) fn parse_backup(bytes: &[u8]) -> Result<Backup, String> { Backup::parse(bytes) }
+
+pub(crate) fn backup_hash(backup: &Backup) -> Result<String, String> { backup.content_hash() }
+
+pub(crate) fn stage_backup(app: &tauri::AppHandle, backup: Backup) -> Result<bool, String> {
+    let backup = backup.normalize_legacy()?;
+    backup.validate()?;
+    let includes_clipboard_history = backup.files.includes_history();
+    let bytes = serde_json::to_vec(&backup).map_err(|e| e.to_string())?;
+    if bytes.len() > MAX_BACKUP_BYTES { return Err("configTransfer:tooLarge".into()); }
+    transaction::write(&root(app)?.join(PENDING), Some(&bytes))?;
+    Ok(includes_clipboard_history)
 }
 
 #[tauri::command]
@@ -97,13 +126,7 @@ pub struct ImportPreview { includes_clipboard_history: bool }
 
 #[tauri::command]
 pub async fn stage_config_import(app: tauri::AppHandle, backup: Backup) -> Result<ImportPreview, String> {
-    let backup = backup.normalize_legacy()?;
-    backup.validate()?;
-    let includes_clipboard_history = backup.files.includes_history();
-    let bytes = serde_json::to_vec(&backup).map_err(|e| e.to_string())?;
-    if bytes.len() > MAX_BACKUP_BYTES { return Err("configTransfer:tooLarge".into()); }
-    transaction::write(&root(&app)?.join(PENDING), Some(&bytes))?;
-    Ok(ImportPreview { includes_clipboard_history })
+    Ok(ImportPreview { includes_clipboard_history: stage_backup(&app, backup)? })
 }
 
 #[tauri::command]

@@ -1,0 +1,142 @@
+.github-sync {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.github-sync__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-lg) 14px;
+  border-bottom: 1px solid var(--color-white-a06);
+}
+
+.github-sync__status-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--color-text-subtle);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.github-sync__status-text strong {
+  color: var(--color-text);
+  font-size: 13px;
+}
+
+.github-sync__status-text code {
+  color: var(--color-text-subtle);
+  font-size: 11px;
+}
+
+.github-sync__required {
+  margin-left: 3px;
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.github-sync__permissions {
+  margin: calc(var(--space-md) * -1) 14px var(--space-lg);
+  padding: 8px 10px;
+  border-left: 2px solid var(--color-accent);
+  border-radius: 4px;
+  background: var(--color-white-a06);
+  color: var(--color-text);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.github-sync__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-lg);
+}
+
+.github-sync__actions .settings-link-button,
+.github-sync__status .settings-link-button,
+.github-sync__prompt .settings-link-button,
+.github-sync__save .settings-link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+}
+
+.github-sync__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--color-white-a06);
+  color: var(--color-text);
+  font-size: 11px;
+}
+
+.github-sync__message,
+.github-sync__prompt p {
+  margin: 0;
+  padding: 0 14px var(--space-lg);
+  color: var(--color-text-subtle);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.github-sync__error-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(420px, calc(100vw - 40px));
+  padding: 12px 14px;
+  border: 1px solid var(--color-danger);
+  border-radius: 8px;
+  background: var(--color-window);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  color: var(--color-text);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.github-sync__error-toast svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--color-danger);
+}
+
+.github-sync__prompt {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-lg) 14px;
+  border-top: 1px solid var(--color-white-a06);
+}
+
+.github-sync__prompt p {
+  padding: 0;
+}
+
+.github-sync__save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-lg);
+  padding: var(--space-lg) 14px;
+  border-top: 1px solid var(--color-white-a06);
+  color: var(--color-text-subtle);
+  font-size: 12px;
+}

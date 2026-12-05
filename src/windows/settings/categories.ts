@@ -2,6 +2,7 @@
 const ALL_SETTINGS_CATEGORIES = [
   "general",
   "appearance",
+  "sync",
   "todos",
   "music",
   "devices",
@@ -31,7 +32,7 @@ export type SettingsGroup = "basics" | "features" | "agents";
  * null label sets Plugins and About apart as the last group of the list, below Connection.
  */
 export const SETTINGS_GROUPS: readonly { label: SettingsGroup | null; categories: readonly SettingsCategory[] }[] = [
-  { label: "basics", categories: ["general", "appearance"] },
+  { label: "basics", categories: ["general", "appearance", "sync"] },
   // Installed plugins with a page of their own follow at the end of Features (features/plugins/placement.ts).
   { label: "features", categories: ["todos", "music", "translation", "clipboard", "messages"] },
   { label: "agents", categories: ["agents", "agentConnect"] },

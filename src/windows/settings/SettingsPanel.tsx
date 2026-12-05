@@ -26,6 +26,7 @@ import type { RequestPanelPreview } from "./panelPreview";
 import { TodosSettingsPage } from "./TodosSettingsPage";
 import { TranslationSettingsPage } from "./TranslationSettingsPage";
 import { AboutSettingsPage } from "./AboutSettingsPage";
+import { GithubSyncSettings } from "../../features/github-sync/GithubSyncSettings";
 import { DEFAULT_SETTINGS, withAppearanceFrom } from "../../features/appearance/settings";
 import { ResetAppearanceButton } from "../../features/appearance/ResetAppearanceButton";
 import { withColorBackup } from "../../features/appearance/storage";
@@ -121,6 +122,7 @@ export function SettingsPanel({
         {entry === "appearance" && (
           <AppearanceSettingsPage settings={settings} onSettingsChange={setSettings} standalone={standalone} onPreview={onPreview} />
         )}
+        {entry === "sync" && <GithubSyncSettings />}
         {entry === "todos" && (
           <TodosSettingsPage
             settings={settings}
