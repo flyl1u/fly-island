@@ -1,7 +1,5 @@
-import type { BatteryDevice } from "./model";
+import { LOW_BATTERY_THRESHOLD, type BatteryDevice } from "./model.ts";
 
-/** The default: a reading at or below this, not charging, raises one alert per discharge. */
-export const LOW_BATTERY_PERCENT = 20;
 /** Charging, or back at or above the threshold plus this, arms the next alert. */
 export const LOW_BATTERY_RESET_MARGIN = 10;
 /** How long the collapsed island shows the line. */
@@ -17,15 +15,17 @@ export function createLowBatteryState(): LowBatteryState {
 }
 
 /**
- * The alert this reading raises, if any. A device alerts once while it stays at or
- * below 20%, so the 60-second poll does not nag; charging it or seeing it climb
- * past 30% arms the next alert.
+ * A device at or below the configured threshold alerts once per discharge.
+ * Charging or reaching the threshold plus LOW_BATTERY_RESET_MARGIN (10), capped
+ * at 100%, arms the next alert. Rechecking an existing reading after a settings
+ * change keeps the previous alert state so moving the threshold cannot rearm it.
  */
 export function takeLowBatteryAlert(
   state: LowBatteryState,
   devices: BatteryDevice[],
   complete = true,
-  threshold = LOW_BATTERY_PERCENT,
+  threshold: number = LOW_BATTERY_THRESHOLD.defaultValue,
+  { recheck = false }: { recheck?: boolean } = {},
 ): BatteryAlert | null {
   const reset = Math.min(100, threshold + LOW_BATTERY_RESET_MARGIN);
   const seen = new Set<string>();
@@ -39,7 +39,7 @@ export function takeLowBatteryAlert(
     state.set(device.id, entry);
 
     if (device.charging === true || device.percent >= reset) {
-      entry.alerted = false;
+      if (!recheck) entry.alerted = false;
       continue;
     }
     if (device.percent > threshold || entry.alerted) continue;
@@ -50,7 +50,7 @@ export function takeLowBatteryAlert(
     }
   }
 
-  if (complete) {
+  if (complete && !recheck) {
     for (const id of state.keys()) {
       if (!seen.has(id)) state.delete(id);
     }

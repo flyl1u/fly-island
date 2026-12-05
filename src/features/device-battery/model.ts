@@ -4,27 +4,32 @@ export type DeviceBatterySettings = {
   /** Low-battery warning: on or off, and the percentage that triggers it. */
   lowBattery: { enabled: boolean; percent: number };
 };
+export const LOW_BATTERY_THRESHOLD = { min: 5, max: 50, step: 5, defaultValue: 20 } as const;
+
 export const DEFAULT_DEVICE_BATTERY: DeviceBatterySettings = {
   speakerId: "",
   headsetId: "",
-  lowBattery: { enabled: true, percent: 20 },
+  lowBattery: { enabled: true, percent: LOW_BATTERY_THRESHOLD.defaultValue },
 };
 function object(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 function text(value: unknown) { return typeof value === "string" ? value.slice(0, 4096) : ""; }
+function normalizeLowBatteryPercent(value: unknown): number {
+  const { min, max, step, defaultValue } = LOW_BATTERY_THRESHOLD;
+  if (typeof value !== "number" || !Number.isFinite(value)) return defaultValue;
+  const bounded = Math.min(max, Math.max(min, value));
+  return min + Math.round((bounded - min) / step) * step;
+}
 export function normalizeDeviceBatterySettings(value: unknown): DeviceBatterySettings {
   const v = object(value);
   const low = object(v.lowBattery);
-  const percent = typeof low.percent === "number" && Number.isFinite(low.percent)
-    ? Math.min(50, Math.max(5, Math.round(low.percent)))
-    : DEFAULT_DEVICE_BATTERY.lowBattery.percent;
   return {
     speakerId: text(v.speakerId),
     headsetId: text(v.headsetId),
     lowBattery: {
       enabled: typeof low.enabled === "boolean" ? low.enabled : DEFAULT_DEVICE_BATTERY.lowBattery.enabled,
-      percent,
+      percent: normalizeLowBatteryPercent(low.percent),
     },
   };
 }

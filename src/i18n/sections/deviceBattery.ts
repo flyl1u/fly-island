@@ -5,7 +5,7 @@ export type DeviceBatteryText = {
   current: string; switchOutput: string; batteries: string; empty: string; unknown: string; cached: string; charging: string; checked: string; unconfirmed: string; trust: string;
   /** Low-battery warning: the switch, the threshold slider and its reset. */
   lowEnabled: string; lowEnabledHint: string; lowThreshold: string; lowThresholdHint: string; reset: string;
-  /** Collapsed-island line when a device drops to 20% or below. */
+  /** Collapsed-island line when a device drops to the configured threshold or below. */
   lowAlert: (device: string, percent: number) => string;
 };
 export const zhCN: DeviceBatteryText = {
@@ -18,7 +18,7 @@ export const zhCN: DeviceBatteryText = {
   batteries: "设备电量", unknown: "未知", cached: "历史读数", charging: "充电中", checked: "上次确认", unconfirmed: "待确认",
   trust: "切换仅更改系统与媒体输出，保留通讯输出和麦克风。",
   lowEnabled: "低电量提醒",
-  lowEnabledHint: "设备电量降到阈值或更低时，在收起的小岛上提示一次；充电或电量回升后重新计数。",
+  lowEnabledHint: "电量低时在收起的小岛上提醒一次。充电或电量回升后，下次电量低时会再提醒。",
   lowThreshold: "提醒阈值",
   lowThresholdHint: "电量降到这个百分比或更低时提醒。",
   reset: "恢复默认",
@@ -34,7 +34,7 @@ export const en: DeviceBatteryText = {
   batteries: "Device batteries", unknown: "Unknown", cached: "Previous reading", charging: "Charging", checked: "Last confirmed", unconfirmed: "Unconfirmed",
   trust: "Switching changes system and media output while preserving communications output and microphones.",
   lowEnabled: "Low battery warning",
-  lowEnabledHint: "One line on the collapsed island when a device drops to the threshold or lower; charging or climbing back re-arms it.",
+  lowEnabledHint: "The collapsed island warns once when the battery is low. It can warn again after charging or if the battery level recovers.",
   lowThreshold: "Warning threshold",
   lowThresholdHint: "Warn at or below this percentage.",
   reset: "Reset",

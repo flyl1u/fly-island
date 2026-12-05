@@ -883,10 +883,10 @@ const ko: Translations = {
     unconfirmed: "확인되지 않음",
     trust: "전환하면 통신 출력과 마이크를 유지하면서 시스템과 미디어 출력이 변경됩니다.",
     lowEnabled: "배터리 부족 알림",
-    lowEnabledHint: "기기 배터리가 임계값 이하로 떨어지면 접힌 섬에 한 번 표시합니다. 충전하거나 배터리가 회복되면 다시 알립니다.",
+    lowEnabledHint: "배터리가 부족하면 접힌 섬에 한 번 표시합니다. 충전하거나 잔량이 회복된 뒤에는 다시 부족할 때 알립니다.",
     lowThreshold: "알림 임계값",
     lowThresholdHint: "이 퍼센트 이하일 때 알립니다.",
-    reset: "기본값",
+    reset: "재설정",
     lowAlert: (device, percent) => `${percent}%의 ${device} — 충전 시간`,
   },
   offWorkCountdown: {

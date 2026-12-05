@@ -883,7 +883,7 @@ const es: Translations = {
     unconfirmed: "Sin confirmar",
     trust: "La conmutación cambia el sistema y la salida de medios mientras preserva la salida de comunicaciones y los micrófonos.",
     lowEnabled: "Aviso de batería baja",
-    lowEnabledHint: "Una línea en la isla recogida cuando un dispositivo baja del umbral o menos; cargarlo o recuperar nivel lo reactiva.",
+    lowEnabledHint: "La isla recogida avisa una vez si queda poca batería. Puede volver a avisar después de cargarla o si se recupera el nivel.",
     lowThreshold: "Umbral de aviso",
     lowThresholdHint: "Avisar con este porcentaje o menos.",
     reset: "Restablecer",
