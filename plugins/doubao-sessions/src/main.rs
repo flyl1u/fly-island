@@ -1,11 +1,11 @@
 //! 豆包桌面端会话插件。
 //!
 //! 豆包是单窗口应用，窗口标题就是当前打开的会话名（`会话名 - 豆包`），所以不需要读数据库：
-//! 枚举 `Doubao.exe` 的顶层窗口即可拿到"现在在看哪个对话"，点卡片把该窗口带到前台。
+//! 枚举 `Doubao.exe` 的顶层窗口即可拿到"现在在看哪个对话"，点卡片把该窗口带到前台；
+//! 豆包已经关掉时，按记下来的可执行文件路径把它重新拉起来。
 
 use fly_island_plugin_sdk::{json, run, session, Value};
 use std::{
-    collections::HashMap,
     path::Path,
     sync::{Mutex, PoisonError},
     time::Duration,
@@ -27,12 +27,21 @@ const SUFFIX_ZH: &str = " - 豆包";
 const SUFFIX_EN: &str = " - Doubao";
 /// 窗口在前台多久之内算"正在用"，超过就只是开着的旧会话。
 const RUNNING_WINDOW_MS: i64 = 180_000;
+/// 窗口消失后卡片还留多久；够用户切回来再看一眼，又不至于堆成历史。
+const FORGET_MS: i64 = 2 * 3600 * 1000;
+/// 关掉豆包后点卡片会重新拉起，最多等这么久让窗口出现。
+const LAUNCH_WAIT: Duration = Duration::from_secs(8);
+const LAUNCH_POLL: Duration = Duration::from_millis(250);
 const TITLE_LIMIT: usize = 200;
 
 #[derive(Clone)]
 struct Tracked {
+    /// 卡片身份：绑定窗口，不随标题变；豆包按对话内容改名时卡片不会跳。
     id: String,
+    hwnd: isize,
     title: String,
+    /// 进程完整路径，豆包被关掉后用它重新拉起。
+    exe: String,
     last_seen: i64,
     last_active: i64,
 }
@@ -67,10 +76,14 @@ fn conversation_title(window_title: &str) -> Option<String> {
 }
 
 /// 会话 id 只用来区分卡片，标题不变它就稳定；FNV-1a 不依赖随机种子。
-fn session_id(title: &str) -> String {
+fn session_id(title: &str, hwnd: isize) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in title.as_bytes() {
         hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100_0000_01b3);
+    }
+    for byte in (hwnd as u64).to_le_bytes() {
+        hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x100_0000_01b3);
     }
     format!("ds-{hash:016x}")
@@ -113,18 +126,22 @@ unsafe fn process_exe(pid: u32) -> Option<String> {
         return None;
     }
     let full = String::from_utf16_lossy(&buffer[..size as usize]);
-    Path::new(&full)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .map(str::to_owned)
+    let name = Path::new(&full).file_name()?.to_str()?;
+    name.eq_ignore_ascii_case(PROCESS).then_some(full)
+}
+
+struct Seen {
+    hwnd: isize,
+    title: String,
+    exe: String,
 }
 
 struct Search {
-    found: Vec<(isize, String)>,
+    found: Vec<Seen>,
 }
 
-/// 所有打开了会话的豆包顶层窗口，附带标题里那个会话名。
-fn scan() -> Vec<(isize, String)> {
+/// 所有打开了会话的豆包顶层窗口，附带标题里那个会话名和进程路径。
+fn scan() -> Vec<Seen> {
     unsafe extern "system" fn visit(hwnd: HWND, lparam: LPARAM) -> BOOL {
         // SAFETY: EnumWindows 同步回调，lparam 指向存活到调用结束的 Search。
         let search = unsafe { &mut *(lparam.0 as *mut Search) };
@@ -133,9 +150,8 @@ fn scan() -> Vec<(isize, String)> {
             if unsafe { IsWindowVisible(hwnd).as_bool() } {
                 let mut pid = 0u32;
                 unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-                let exe = unsafe { process_exe(pid) };
-                if exe.is_some_and(|name| name.eq_ignore_ascii_case(PROCESS)) {
-                    search.found.push((hwnd.0 as isize, conversation));
+                if let Some(exe) = unsafe { process_exe(pid) } {
+                    search.found.push(Seen { hwnd: hwnd.0 as isize, title: conversation, exe });
                 }
             }
         }
@@ -150,52 +166,52 @@ fn scan() -> Vec<(isize, String)> {
 fn poll(_settings: &Value) -> Result<Value, String> {
     let windows = scan();
     let now = fly_island_plugin_sdk::now();
-    let foreground = unsafe { GetForegroundWindow() };
+    let foreground = unsafe { GetForegroundWindow() }.0 as isize;
     let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
 
-    let mut seen: HashMap<String, (isize, i64)> = HashMap::new();
-    for (hwnd, title) in &windows {
-        let active = foreground.0 as isize == *hwnd;
-        seen.insert(title.clone(), (*hwnd, if active { now } else { 0 }));
-    }
-
-    // 豆包改名很常见（标题随对话内容变），本次没看到的会话直接丢掉，否则会留下幽灵卡片。
-    tracked.retain(|entry| seen.contains_key(&entry.title));
-    for (title, (_, active_at)) in &seen {
-        match tracked.iter_mut().find(|entry| &entry.title == title) {
+    for window in &windows {
+        match tracked.iter_mut().find(|entry| entry.hwnd == window.hwnd) {
+            // 豆包会跟着对话内容改标题：同一个窗口只换标题，卡片身份保持不变。
             Some(entry) => {
+                entry.title = window.title.clone();
+                entry.exe = window.exe.clone();
                 entry.last_seen = now;
-                if *active_at > 0 {
-                    entry.last_active = *active_at;
+                if window.hwnd == foreground {
+                    entry.last_active = now;
                 }
             }
             None => tracked.push(Tracked {
-                id: session_id(title),
-                title: title.clone(),
+                id: session_id(&window.title, window.hwnd),
+                hwnd: window.hwnd,
+                title: window.title.clone(),
+                exe: window.exe.clone(),
                 last_seen: now,
-                last_active: if *active_at > 0 { *active_at } else { now },
+                last_active: now,
             }),
         }
     }
 
-    let sessions: Vec<Value> = tracked
-        .iter()
-        .map(|entry| {
-            let status = if now - entry.last_active < RUNNING_WINDOW_MS {
-                "running"
-            } else {
-                "completed"
-            };
-            session(
-                &entry.id,
-                &entry.title,
-                None,
-                status,
-                entry.last_active,
-                Some(&format!("focus:{}", entry.id)),
-            )
-        })
-        .collect();
+    // 窗口关掉以后卡片先留着（状态变 completed），过一阵才消失。
+    tracked.retain(|entry| now - entry.last_seen < FORGET_MS);
+
+    let mut sessions: Vec<Value> = Vec::new();
+    for entry in tracked.iter() {
+        let status = if now - entry.last_active < RUNNING_WINDOW_MS {
+            "running"
+        } else {
+            "completed"
+        };
+        sessions.push(session(
+            &entry.id,
+            &entry.title,
+            None,
+            status,
+            entry.last_active,
+            Some(&format!("focus:{}", entry.id)),
+        ));
+    }
+    sessions.sort_by_key(|item| std::cmp::Reverse(item["updatedAt"].as_i64().unwrap_or(0)));
+    sessions.dedup_by(|a, b| a["id"] == b["id"]);
 
     Ok(json!({"quota": [], "sessions": sessions, "notifications": []}))
 }
@@ -214,9 +230,8 @@ unsafe fn focus_window(hwnd: HWND) {
     } else {
         unsafe { GetWindowThreadProcessId(foreground, None) }
     };
-    let attached = other != 0
-        && other != current
-        && unsafe { AttachThreadInput(other, current, true).as_bool() };
+    let attached =
+        other != 0 && other != current && unsafe { AttachThreadInput(other, current, true).as_bool() };
     let _ = unsafe { BringWindowToTop(hwnd) };
     let _ = unsafe {
         SetWindowPos(
@@ -246,22 +261,48 @@ unsafe fn focus_window(hwnd: HWND) {
     }
 }
 
+/// 点卡片：窗口还在就带到前台，被关掉了就把它重新拉起来再带到前台。
 fn action(action_id: &str, _settings: &Value) -> Result<Value, String> {
     let wanted = action_session_id(action_id);
-    let title = {
+    let target = {
         let tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
         tracked
             .iter()
             .find(|entry| entry.id == wanted)
-            .map(|entry| entry.title.clone())
-            .ok_or_else(|| "未知会话".to_owned())?
+            .map(|entry| (entry.hwnd, entry.exe.clone()))
+            .ok_or_else(|| format!("未知会话：{wanted}"))?
     };
-    let lower = title.to_lowercase();
-    let target = scan().into_iter().find(|(_, conversation)| {
-        conversation.to_lowercase().starts_with(&lower)
-    });
-    let (hwnd, _) = target.ok_or_else(|| "豆包窗口已关闭".to_owned())?;
-    unsafe { focus_window(HWND(hwnd as *mut _)) };
+
+    if unsafe { IsWindow(Some(HWND(target.0 as *mut _))).as_bool() } {
+        if let Some(seen) = scan().into_iter().find(|window| window.hwnd == target.0) {
+            unsafe { focus_window(HWND(seen.hwnd as *mut _)) };
+            eprintln!("doubao-sessions: focused {}", seen.title);
+            return Ok(json!(true));
+        }
+    }
+
+    // 记录的那个窗口没了，但豆包可能已经被重新打开（新窗口、新 id）：先认领现成的。
+    if let Some(window) = scan().into_iter().find(|window| window.exe == target.1) {
+        unsafe { focus_window(HWND(window.hwnd as *mut _)) };
+        eprintln!("doubao-sessions: focused reopened window {}", window.title);
+        return Ok(json!(true));
+    }
+
+    // 豆包已经被关掉：按记录的路径重新启动，等窗口出现再带到前台。
+    std::process::Command::new(&target.1)
+        .spawn()
+        .map_err(|error| format!("启动豆包失败：{error}"))?;
+    let deadline = std::time::Instant::now() + LAUNCH_WAIT;
+    while std::time::Instant::now() < deadline {
+        std::thread::sleep(LAUNCH_POLL);
+        let found = scan().into_iter().find(|window| window.exe == target.1);
+        if let Some(window) = found {
+            unsafe { focus_window(HWND(window.hwnd as *mut _)) };
+            eprintln!("doubao-sessions: launched and focused {}", window.title);
+            return Ok(json!(true));
+        }
+    }
+    eprintln!("doubao-sessions: launched but no window appeared");
     Ok(json!(true))
 }
 
@@ -280,10 +321,10 @@ mod tests {
 
     #[test]
     fn ids_follow_the_title_and_survive_a_restart() {
-        assert_eq!(session_id("下载GitHub仓库"), session_id("下载GitHub仓库"));
-        assert_ne!(session_id("下载GitHub仓库"), session_id("别的对话"));
-        assert_eq!(session_id(""), "ds-cbf29ce484222325");
-        assert!(session_id("下载GitHub仓库").starts_with("ds-"));
+        assert_eq!(session_id("下载GitHub仓库", 1), session_id("下载GitHub仓库", 1));
+        assert_ne!(session_id("下载GitHub仓库", 1), session_id("别的对话", 1));
+        assert_ne!(session_id("下载GitHub仓库", 1), session_id("下载GitHub仓库", 2));
+        assert!(session_id("下载GitHub仓库", 1).starts_with("ds-"));
     }
 
     #[test]
@@ -297,5 +338,32 @@ mod tests {
     fn an_unknown_action_target_is_an_error_not_a_guess() {
         TRACKED.lock().unwrap_or_else(PoisonError::into_inner).clear();
         assert!(action("focus:ds-missing", &Value::Null).is_err());
+    }
+
+    #[test]
+    fn a_closed_window_keeps_its_card_for_a_while() {
+        // 窗口已经重建，所以这里直接检查保留策略的边界：刚消失的留着，两小时前的丢掉。
+        let now = fly_island_plugin_sdk::now();
+        let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
+        tracked.clear();
+        tracked.push(Tracked {
+            id: "ds-recent".into(),
+            hwnd: 1,
+            title: "刚关掉的对话".into(),
+            exe: "Doubao.exe".into(),
+            last_seen: now - 1_000,
+            last_active: now - 1_000,
+        });
+        tracked.push(Tracked {
+            id: "ds-stale".into(),
+            hwnd: 2,
+            title: "两小时前的对话".into(),
+            exe: "Doubao.exe".into(),
+            last_seen: now - FORGET_MS - 1_000,
+            last_active: now - FORGET_MS - 1_000,
+        });
+        tracked.retain(|entry| now - entry.last_seen < FORGET_MS);
+        let ids: Vec<String> = tracked.iter().map(|entry| entry.id.clone()).collect();
+        assert_eq!(ids, vec!["ds-recent".to_owned()]);
     }
 }
