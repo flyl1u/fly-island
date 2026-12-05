@@ -12,7 +12,7 @@ export function useLowBatteryAlert(enabled: boolean, canShow: boolean): BatteryA
   const canAlert = canScan && alertsOn;
   const [alert, setAlert] = useState<BatteryAlert | null>(null);
   const state = useRef(createLowBatteryState());
-  const latestScan = useRef<{ snapshot: BatterySnapshot; evaluated: boolean } | null>(null);
+  const latestScan = useRef<{ snapshot: BatterySnapshot; evaluated: boolean; at: number } | null>(null);
   const lastScan = useRef(-Infinity);
   const scanning = useRef(false);
   const mounted = useRef(false);
@@ -24,7 +24,9 @@ export function useLowBatteryAlert(enabled: boolean, canShow: boolean): BatteryA
 
   const evaluate = useEffectEvent(() => {
     const reading = latestScan.current;
-    if (!canAlert || !reading) return;
+    // Turned off, nothing scans: a reading from before that may no longer be true. The scan that
+    // turning it back on starts brings a fresh one.
+    if (!canAlert || !reading || performance.now() - reading.at > SCAN_INTERVAL_MS) return;
     const { devices, errors } = reading.snapshot;
     // A partial or failed scan can temporarily omit a device. Do not rearm it.
     if (errors.length > 0 && devices.length === 0) return;
@@ -42,7 +44,7 @@ export function useLowBatteryAlert(enabled: boolean, canShow: boolean): BatteryA
     try {
       const snapshot = await readDeviceBatteries();
       if (!mounted.current) return;
-      latestScan.current = { snapshot, evaluated: false };
+      latestScan.current = { snapshot, evaluated: false, at: now };
       evaluate();
     } catch {
       // A failed scan cannot confirm the previous reading is still current.
@@ -60,8 +62,9 @@ export function useLowBatteryAlert(enabled: boolean, canShow: boolean): BatteryA
   }, [canScan]);
 
   useEffect(() => {
-    if (canAlert) evaluate();
-    else setAlert(null);
+    if (!canAlert) { setAlert(null); return; }
+    evaluate();
+    void scan();
   }, [canAlert, threshold]);
 
   useEffect(() => {
