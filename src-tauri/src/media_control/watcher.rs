@@ -29,17 +29,15 @@ use crate::win32;
 /// No payload: the island reads the state again.
 const MEDIA_CHANGED_EVENT: &str = "media-session-changed";
 /// Events this close together are told once (a track change raises several).
-const COALESCE: Duration = Duration::from_millis(80);
+const COALESCE: Duration = Duration::from_millis(30);
 /// Timeline-only changes (a player pushes its position every second or so) are told at most this
-/// often. Each one makes the island read the whole state, and the island runs the clock between
-/// readings itself, so they are only worth it for a seek in the player.
-const TIMELINE_INTERVAL: Duration = Duration::from_secs(2);
+/// often so a seek in the player updates the island promptly without flooding it.
+const TIMELINE_INTERVAL: Duration = Duration::from_millis(450);
 /// Other changes are told at once, then at most this often while they keep coming, with one more
-/// at the end so the last of them is not lost. A player that re-publishes its playback state or
-/// metadata many times a second kept the island reading back to back (issue #93).
-const CHANGED_INTERVAL: Duration = Duration::from_millis(800);
-/// The watcher stops once no state has been read for this long.
-const IDLE_STOP_MS: i64 = 10_000;
+/// at the end so the last of them is not lost (still protecting against rapid spam, issue #93).
+const CHANGED_INTERVAL: Duration = Duration::from_millis(250);
+/// The watcher stops once no state has been read for this long (well past the paused poll).
+const IDLE_STOP_MS: i64 = 20_000;
 const IDLE_CHECK: Duration = Duration::from_secs(2);
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
@@ -54,6 +52,11 @@ enum Signal {
     Changed,
     /// Sessions came or went: listen to the new set.
     Sessions,
+}
+
+/// Tells the island immediately that playback state changed (e.g. from a global shortcut).
+pub(super) fn notify_changed(app: &AppHandle) {
+    let _ = app.emit(MEDIA_CHANGED_EVENT, ());
 }
 
 /// Notes a state read and starts the watcher if it is not running.
@@ -246,13 +249,13 @@ mod tests {
         throttle.note(Signal::Changed);
         assert!(throttle.take_due(start), "the first change is told at once");
         let mut told = 0;
-        for step in 1..=40 {
+        for step in 1..=41 {
             let now = start + Duration::from_millis(step * 50);
             throttle.note(Signal::Changed);
             if throttle.take_due(now) { told += 1; }
         }
-        assert!(told <= 3, "two seconds of changes every 50 ms are told only a few times, not {told}");
-        let end = start + Duration::from_millis(2_000) + CHANGED_INTERVAL;
+        assert!(told <= 9, "two seconds of changes every 50 ms are throttled, not {told}");
+        let end = start + Duration::from_millis(2_050) + CHANGED_INTERVAL;
         assert!(throttle.take_due(end), "the last change is told once the interval is over");
         assert!(!throttle.take_due(end + CHANGED_INTERVAL), "and nothing after it");
     }

@@ -215,17 +215,19 @@ fn prune_cache(dir: &Path, keep: usize) {
     }
 }
 
-/// Lyrics as shown: a track named in simplified Chinese gets simplified lyrics and translation,
-/// since many Chinese lyrics on LRCLIB were uploaded in traditional characters.
+/// Lyrics as shown: clean credit lines and trailing artist/title metadata across every source,
+/// and convert traditional Chinese lyrics to simplified when the track is named in simplified.
 fn for_display(source: &'static str, found: FoundLyrics, title: &str, artist: &str) -> Lyrics {
-    let simplify = |text: String| {
-        if named_in_simplified(title, artist) && traditional_chars(&text) > 2 {
+    let normalize = |text: String| {
+        let simplified = if named_in_simplified(title, artist) && traditional_chars(&text) > 2 {
             to_simplified(&text).unwrap_or(text)
         } else {
             text
-        }
+        };
+        found::clean_lrc(&simplified, title, artist)
     };
-    Lyrics { source, lrc: simplify(found.lrc), translation: found.translation.map(simplify), duration_ms: found.duration_ms }
+    let translation = found.translation.map(normalize).filter(|text| !text.trim().is_empty());
+    Lyrics { source, lrc: normalize(found.lrc), translation, duration_ms: found.duration_ms }
 }
 
 /// Synced lyrics for the playing track, or null when none were found. Errors only when no

@@ -15,7 +15,7 @@
   .island__active-task,
   .island__agent-session,
   .island__todo-count,
-  .collapsed-lyric,
+  .collapsed-lyric:not(.collapsed-lyric--additional),
   .collapsed-clock,
   .collapsed-weather,
   .collapsed-centered-clock__time,

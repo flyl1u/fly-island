@@ -75,6 +75,17 @@ export function getAudioLevel() {
   return invoke<AudioLevel>("get_audio_level");
 }
 
+// Corresponds to MEDIA_AUDIO_SPECTRUM_EVENT and set_audio_spectrum_active in media_control/spectrum.rs.
+export const MEDIA_AUDIO_SPECTRUM_EVENT = "media-audio-spectrum";
+
+export function setAudioSpectrumActive(active: boolean) {
+  return invoke<void>("set_audio_spectrum_active", { active });
+}
+
+export function listenAudioSpectrum(handler: (bands: number[]) => void) {
+  return listen<number[]>(MEDIA_AUDIO_SPECTRUM_EVENT, (event) => handler(event.payload));
+}
+
 /** Moves playback to `positionMs` from the track's start; fails when the player does not allow it (`canSeek`). */
 export function seekMedia(positionMs: number, target: string | undefined) {
   return invoke<MediaState>("media_seek", { positionMs: Math.max(0, Math.round(positionMs)), target });

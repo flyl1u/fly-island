@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getMediaState, listenMediaSessionChanged, seekMedia, sendMediaCommand, type MediaCommand, type MediaPlaybackStatus, type MediaState } from "./api";
 import { isIslandMoving } from "../../lib/islandMotion";
 import { AUDIO_ACTIVE_THRESHOLD, DEFAULT_MEDIA_STATE, hasPlayingMediaSession, isSameMediaState } from "./mediaState";
-import { isSameTrack, keptAnchor, steadyAnchor } from "./positionAnchor";
+import { isSameTrack, isSeekConfirmed, keptAnchor, steadyAnchor, withSessionPlayingIntent } from "./positionAnchor";
 import { playbackPosition } from "./lyrics/lrc";
 import { advanceClock, clockPosition, hasTimeline, setClockPosition, NO_CLOCK, type TrackClock } from "./trackClock";
 import { useAudioLevel } from "./useAudioLevel";
@@ -42,6 +42,13 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
     status: MediaPlaybackStatus;
     expiresAt: number;
   } | null>(null);
+  // Holds an island-initiated seek until the player confirms the new position (or 1.5s elapses).
+  const seekIntent = useRef<{
+    positionMs: number;
+    startedAt: number;
+    expiresAt: number;
+  } | null>(null);
+  const followUpTimers = useRef<number[]>([]);
   const mediaStateRef = useRef(mediaState);
   mediaStateRef.current = mediaState;
   const volumeIntent = useRef<VolumeIntent | null>(null);
@@ -56,6 +63,13 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
   // Archived players (Settings → Music) are not followed, even when Windows offers nothing else.
   const archivedIdsRef = useRef<ReadonlySet<string>>(new Set());
   const archivedKey = JSON.stringify(archivedMusicSources.map((source) => source.id));
+
+  const clearFollowUps = useCallback(() => {
+    for (const timer of followUpTimers.current) window.clearTimeout(timer);
+    followUpTimers.current = [];
+  }, []);
+
+  useEffect(() => clearFollowUps, [clearFollowUps]);
 
   const refreshMediaState = useCallback(async () => {
     if (!enabledRef.current) return;
@@ -80,14 +94,28 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
 
       const now = Date.now();
       const intent = mediaPlaybackIntent.current;
-      const intentActive = Boolean(intent && now < intent.expiresAt);
-      const playbackStatus =
-        intent && intentActive
-          ? intent.status
-          : nextMediaState.playbackStatus;
-
-      if (intent && now >= intent.expiresAt) {
+      // Release the intent early as soon as the player reports the expected status.
+      if (intent && (now >= intent.expiresAt || nextMediaState.playbackStatus === intent.status)) {
         mediaPlaybackIntent.current = null;
+      }
+      const intentActive = Boolean(mediaPlaybackIntent.current);
+      const playbackStatus =
+        mediaPlaybackIntent.current
+          ? mediaPlaybackIntent.current.status
+          : nextMediaState.playbackStatus;
+      const sessions = mediaPlaybackIntent.current
+        ? withSessionPlayingIntent(nextMediaState.sessions, nextMediaState.activeSessionId, playbackStatus === "playing")
+        : nextMediaState.sessions;
+
+      const pendingSeek = seekIntent.current;
+      let holdSeek = false;
+      if (pendingSeek) {
+        if (isSeekConfirmed(nextMediaState.positionMs, pendingSeek.positionMs, pendingSeek.startedAt, now, playbackStatus === "playing")
+          || now >= pendingSeek.expiresAt) {
+          seekIntent.current = null;
+        } else {
+          holdSeek = true;
+        }
       }
 
       // A player that reports no position (NetEase Cloud Music) is timed by the island.
@@ -113,6 +141,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
 
         const reading: MediaState = {
           ...nextMediaState,
+          sessions,
           ...timeline,
           hasTimeline: hasTimeline(nextMediaState),
           audioActive,
@@ -121,7 +150,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
           volume,
         };
         // Until the player catches up with a seek or a play / pause from here, its readings are behind.
-        const behind = intentActive || isSeeking.current || generation !== seekGeneration.current;
+        const behind = intentActive || holdSeek || isSeeking.current || generation !== seekGeneration.current;
         const anchor = behind && isSameTrack(currentState, reading)
           ? keptAnchor(currentState)
           : steadyAnchor(currentState, reading);
@@ -145,28 +174,45 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
     }
   }, []);
 
+  const scheduleFollowUps = useCallback(() => {
+    clearFollowUps();
+    followUpTimers.current = [
+      window.setTimeout(() => void refreshMediaState(), 160),
+      window.setTimeout(() => void refreshMediaState(), 480),
+    ];
+  }, [clearFollowUps, refreshMediaState]);
+
   /** Moves playback to `positionMs`, shown at once; the player's reading follows. */
   const seekTo = useCallback(async (positionMs: number) => {
+    const startedAt = Date.now();
     isSeeking.current = true;
     seekGeneration.current += 1;
-    setMediaState((currentState) => ({ ...currentState, positionMs, updatedAt: Date.now() }));
+    seekIntent.current = { positionMs, startedAt, expiresAt: startedAt + 1500 };
+    setMediaState((currentState) => ({ ...currentState, positionMs, updatedAt: startedAt }));
     setMediaCommandError(null);
     try {
       const nextMediaState = await seekMedia(positionMs, mediaTargetRef.current ?? undefined);
+      const caughtUp = isSeekConfirmed(
+        nextMediaState.positionMs, positionMs, startedAt, Date.now(), mediaStateRef.current.playbackStatus === "playing",
+      );
+      if (caughtUp) seekIntent.current = null;
+      else scheduleFollowUps();
       setMediaState((currentState) => ({
         ...nextMediaState,
+        ...(caughtUp ? {} : keptAnchor(currentState)),
         audioActive: currentState.audioActive,
         audioPeak: currentState.audioPeak,
         playbackStatus: currentState.playbackStatus,
       }));
     } catch (error) {
       console.error("Failed to seek", error);
+      seekIntent.current = null;
       setMediaCommandError(String(error));
     } finally {
       isSeeking.current = false;
       seekGeneration.current += 1;
     }
-  }, []);
+  }, [scheduleFollowUps]);
 
   const calibrate = useCallback((positionMs: number) => {
     const now = Date.now();
@@ -178,106 +224,79 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
   }, []);
 
   const { setVolume, setPlayMode, stateWithCapabilities } = useMediaControls(
-    mediaState,
-    mediaStateRef,
-    volumeIntent,
-    setMediaState,
-    setMediaCommandError,
-    refreshMediaState,
+    mediaState, mediaStateRef, volumeIntent, setMediaState, setMediaCommandError, refreshMediaState,
   );
 
-  const runMediaCommand = useCallback(
-    async (command: MediaCommand) => {
-      if (isRunningMediaCommand.current) {
+  const runMediaCommand = useCallback(async (command: MediaCommand) => {
+    if (isRunningMediaCommand.current) return;
+    const target = mediaTargetRef.current ?? undefined;
+    const isPlayPause = command === "media_play_pause";
+    const isTrackChange = command === "media_next" || command === "media_previous";
+    const isTransport = isPlayPause || isTrackChange;
+    const intendedStatus: MediaPlaybackStatus = isPlayPause
+      ? (mediaState.playbackStatus === "playing" ? "paused" : "playing")
+      : mediaState.playbackStatus;
+
+    if (isTransport) {
+      mediaPlaybackIntent.current = { status: intendedStatus, expiresAt: Date.now() + (isPlayPause ? 1200 : 1800) };
+      if (isPlayPause) {
+        const now = Date.now();
+        setMediaState((currentState) => ({
+          ...currentState,
+          available: intendedStatus === "playing" || currentState.available,
+          audioActive: intendedStatus === "playing" && currentState.audioActive,
+          audioPeak: intendedStatus === "paused" ? 0 : currentState.audioPeak,
+          playbackStatus: intendedStatus,
+          sessions: withSessionPlayingIntent(currentState.sessions, currentState.activeSessionId, intendedStatus === "playing"),
+          positionMs: playbackPosition(currentState, now),
+          updatedAt: now,
+        }));
+      }
+    }
+
+    isRunningMediaCommand.current = true;
+    setIsMediaTrackChanging(isTrackChange);
+    setMediaCommandError(null);
+    try {
+      const nextMediaState = await sendMediaCommand(command, target);
+      if (!isTransport) {
+        setMediaState((currentState) => (isSameMediaState(currentState, nextMediaState) ? currentState : nextMediaState));
         return;
       }
 
-      const target = mediaTargetRef.current ?? undefined;
-      const isPlayPause = command === "media_play_pause";
-      const isTrackChange =
-        command === "media_next" || command === "media_previous";
-      const isTransport = isPlayPause || isTrackChange;
+      const confirmed = nextMediaState.playbackStatus === intendedStatus;
+      if (isPlayPause && confirmed) mediaPlaybackIntent.current = null;
+      else if (isPlayPause) scheduleFollowUps();
 
-      const intendedStatus: MediaPlaybackStatus = isPlayPause
-        ? mediaState.playbackStatus === "playing"
-          ? "paused"
-          : "playing"
-        : mediaState.playbackStatus;
-
-      if (isTransport) {
-        mediaPlaybackIntent.current = {
-          status: intendedStatus,
-          expiresAt: Date.now() + (isPlayPause ? 1200 : 1800),
+      setMediaState((currentState) => {
+        const anchor = isPlayPause && !confirmed && isSameTrack(currentState, nextMediaState)
+          ? keptAnchor(currentState)
+          : isPlayPause && isSameTrack(currentState, nextMediaState)
+            ? steadyAnchor(currentState, { ...nextMediaState, playbackStatus: intendedStatus })
+            : {};
+        const sessions = isPlayPause && !confirmed
+          ? withSessionPlayingIntent(nextMediaState.sessions, nextMediaState.activeSessionId, intendedStatus === "playing")
+          : nextMediaState.sessions;
+        const paused = intendedStatus === "paused";
+        return {
+          ...nextMediaState,
+          ...anchor,
+          sessions,
+          audioActive: paused ? false : nextMediaState.audioActive || currentState.audioActive,
+          audioPeak: paused ? 0 : Math.max(nextMediaState.audioPeak, currentState.audioPeak * 0.82),
+          playbackStatus: intendedStatus,
         };
-
-        if (isPlayPause) {
-          setMediaState((currentState) => ({
-            ...currentState,
-            available: intendedStatus === "playing" || currentState.available,
-            audioActive:
-              intendedStatus === "playing" && currentState.audioActive,
-            audioPeak:
-              intendedStatus === "paused" ? 0 : currentState.audioPeak,
-            playbackStatus: intendedStatus,
-            // Paused where playback is now, not where the last reading had it.
-            positionMs: playbackPosition(currentState, Date.now()),
-            updatedAt: Date.now(),
-          }));
-        }
-      }
-
-      isRunningMediaCommand.current = true;
-      setIsMediaTrackChanging(isTrackChange);
-      setMediaCommandError(null);
-      try {
-        const nextMediaState = await sendMediaCommand(command, target);
-
-        if (!isTransport) {
-          setMediaState((currentState) =>
-            isSameMediaState(currentState, nextMediaState)
-              ? currentState
-              : nextMediaState,
-          );
-          return;
-        }
-
-        setMediaState((currentState) => {
-          // A play / pause keeps the position it was shown at until the player's readings catch up.
-          const anchor = isPlayPause && isSameTrack(currentState, nextMediaState) ? keptAnchor(currentState) : {};
-          if (intendedStatus === "paused") {
-            return {
-              ...nextMediaState,
-              ...anchor,
-              audioActive: false,
-              audioPeak: 0,
-              playbackStatus: intendedStatus,
-            };
-          }
-
-          return {
-            ...nextMediaState,
-            ...anchor,
-            audioActive:
-              nextMediaState.audioActive || currentState.audioActive,
-            audioPeak: Math.max(
-              nextMediaState.audioPeak,
-              currentState.audioPeak * 0.82,
-            ),
-            playbackStatus: intendedStatus,
-          };
-        });
-      } catch (error) {
-        console.error(`Failed to run media command: ${command}`, error);
-        setMediaCommandError(String(error));
-        mediaPlaybackIntent.current = null;
-        await refreshMediaState();
-      } finally {
-        isRunningMediaCommand.current = false;
-        setIsMediaTrackChanging(false);
-      }
-    },
-    [mediaState.playbackStatus, refreshMediaState],
-  );
+      });
+    } catch (error) {
+      console.error(`Failed to run media command: ${command}`, error);
+      setMediaCommandError(String(error));
+      mediaPlaybackIntent.current = null;
+      await refreshMediaState();
+    } finally {
+      isRunningMediaCommand.current = false;
+      setIsMediaTrackChanging(false);
+    }
+  }, [mediaState.playbackStatus, refreshMediaState, scheduleFollowUps]);
 
   // The fast meter only runs while a media session reports playing. Without a session the 1.5s
   // state poll below reads the peak itself; letting the system's noise floor (any app making a
@@ -299,7 +318,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
     let ticks = 0;
     const interval = window.setInterval(() => {
       ticks += 1;
-      if (!isMusicPlayingRef.current && ticks % 4 !== 0) return;
+      if (!isMusicPlayingRef.current && ticks % 2 !== 0) return;
       if (!isIslandMoving()) void refreshMediaState();
     }, 1500);
 

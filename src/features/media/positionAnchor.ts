@@ -46,3 +46,35 @@ export function positionAtPointer(clientX: number, left: number, width: number, 
   const ratio = Math.min(1, Math.max(0, (clientX - left) / width));
   return Math.round(ratio * durationMs);
 }
+
+/** Distance within which a player's reported position confirms an island-initiated seek. */
+export const SEEK_CONFIRM_TOLERANCE_MS = 2500;
+
+/** Updates the active session's playing flag optimistically so UI indicators react immediately. */
+export function withSessionPlayingIntent(
+  sessions: MediaState["sessions"],
+  activeSessionId: string | null,
+  playing: boolean,
+): MediaState["sessions"] {
+  if (!activeSessionId) return sessions;
+  let changed = false;
+  const next = sessions.map((session) => {
+    if (session.id !== activeSessionId || session.playing === playing) return session;
+    changed = true;
+    return { ...session, playing };
+  });
+  return changed ? next : sessions;
+}
+
+/** Whether a player reading has caught up with a pending seek started at `startedAt`. */
+export function isSeekConfirmed(
+  reportedPositionMs: number,
+  targetMs: number,
+  startedAt: number,
+  now: number,
+  playing: boolean,
+): boolean {
+  const expected = targetMs + (playing ? Math.max(0, now - startedAt) : 0);
+  return Math.abs(reportedPositionMs - expected) <= SEEK_CONFIRM_TOLERANCE_MS
+    || Math.abs(reportedPositionMs - targetMs) <= SEEK_CONFIRM_TOLERANCE_MS;
+}

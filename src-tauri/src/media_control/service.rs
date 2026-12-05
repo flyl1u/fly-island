@@ -94,8 +94,9 @@ pub(crate) fn run_command(
             let manager = request_manager()?;
             let session = session_by_id(&manager, id)?
                 .ok_or_else(|| "The selected media source is no longer available.".to_string())?;
+            let was_playing = is_playing(&session);
             if run_session_command(&session, command)? {
-                thread::sleep(Duration::from_millis(40));
+                wait_after_command(&session, command, was_playing);
                 return read_media_state_from_manager(&manager, Some(id));
             }
             return Err("The selected media source did not accept the command.".to_string());
@@ -105,8 +106,9 @@ pub(crate) fn run_command(
         // global media keys.
         if let Ok(manager) = request_manager() {
             if let Ok(Some(session)) = target_session(&manager) {
+                let was_playing = is_playing(&session);
                 if run_session_command(&session, command).unwrap_or(false) {
-                    thread::sleep(Duration::from_millis(40));
+                    wait_after_command(&session, command, was_playing);
                     return read_media_state_from_manager(&manager, None);
                 }
             }
@@ -116,6 +118,29 @@ pub(crate) fn run_command(
         thread::sleep(Duration::from_millis(80));
         read_media_state(None)
     })
+}
+
+/// Waits briefly for a player to flip its SMTC status after play/pause (up to ~120ms, stopping
+/// early as soon as it flips) and re-anchors the timeline tracker immediately.
+fn wait_after_command(
+    session: &windows::Media::Control::GlobalSystemMediaTransportControlsSession,
+    command: MediaCommand,
+    was_playing: bool,
+) {
+    if !matches!(command, MediaCommand::PlayPause) {
+        thread::sleep(Duration::from_millis(40));
+        return;
+    }
+    let expected = !was_playing;
+    if let Some(id) = session_id(session) {
+        timeline::play_state_changed(&id, expected, current_unix_millis());
+    }
+    for _ in 0..4 {
+        thread::sleep(Duration::from_millis(30));
+        if is_playing(session) == expected {
+            break;
+        }
+    }
 }
 
 /// A global shortcut only addresses an existing media session. In particular it must not

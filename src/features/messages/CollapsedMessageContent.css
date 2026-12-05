@@ -7,7 +7,7 @@
   display: block;
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: clamp(24px, calc(var(--collapsed-island-height, 38px) - 4px), 56px);
   overflow: hidden;
   pointer-events: none;
 }

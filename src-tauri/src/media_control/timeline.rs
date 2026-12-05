@@ -13,6 +13,10 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 const FUTURE_TOLERANCE_MS: i64 = 1_000;
 /// A sample older than the track by this much is not believed to be the time it was taken.
 const STALE_SLACK_MS: i64 = 60_000;
+/// How long an island-initiated seek holds off stale pre-seek timeline ticks from the player.
+const SEEK_HOLD_MS: i64 = 1_500;
+/// A player sample within this distance of the requested seek confirms the seek took effect.
+const SEEK_MATCH_TOLERANCE_MS: i64 = 3_000;
 
 /// One reading of a session's timeline, in milliseconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -59,12 +63,20 @@ impl Anchor {
     }
 }
 
+/// An in-flight seek requested from the island, guarding against late pre-seek ticks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PendingSeek {
+    target_ms: i64,
+    requested_at: i64,
+}
+
 /// The last sample seen for one session and the estimate built from it.
 #[derive(Default)]
 pub(super) struct TimelineTracker {
     session: Option<String>,
     sample: Option<TimelineSample>,
     anchor: Option<Anchor>,
+    pending_seek: Option<PendingSeek>,
 }
 
 impl TimelineTracker {
@@ -84,9 +96,32 @@ impl TimelineTracker {
             .filter(|_| self.session.as_deref() == Some(session))
             .filter(|last| last.start_ms == sample.start_ms && last.end_ms == sample.end_ms);
 
+        // If the session or track changed, any pending seek belongs to the previous track.
+        if previous.is_none() {
+            self.pending_seek = None;
+        }
+
+        let hold_seek = if let Some(pending) = self.pending_seek {
+            let expected = clamp_to(
+                pending.target_ms + if playing { (now_ms - pending.requested_at).max(0) } else { 0 },
+                duration,
+            );
+            let caught_up = (sample.elapsed() - expected).abs() <= SEEK_MATCH_TOLERANCE_MS
+                || (sample.elapsed() - pending.target_ms).abs() <= SEEK_MATCH_TOLERANCE_MS;
+            if caught_up || now_ms - pending.requested_at >= SEEK_HOLD_MS {
+                self.pending_seek = None;
+                false
+            } else {
+                true
+            }
+        } else {
+            false
+        };
+
         let anchor = match (previous, self.anchor) {
-            // The player has not pushed since: keep the estimate, re-anchored when play state changes.
-            (Some(last), Some(anchor)) if last == sample => {
+            // The player has not pushed since (or pushed a late pre-seek tick): keep our anchor,
+            // re-anchoring cleanly when play state or rate changes.
+            (Some(last), Some(anchor)) if last == sample || hold_seek => {
                 if anchor.playing == playing && anchor.rate == rate {
                     anchor
                 } else {
@@ -111,14 +146,32 @@ impl TimelineTracker {
         (anchor.position_at(now_ms, duration), duration)
     }
 
-    /// The island asked the player to move to `elapsed_ms`; hold that until the player says otherwise.
+    /// The island asked the player to move to `elapsed_ms`; hold that until the player confirms
+    /// the new position or `SEEK_HOLD_MS` elapses.
     pub(super) fn seeked(&mut self, session: &str, elapsed_ms: i64, now_ms: i64) {
         if self.session.as_deref() != Some(session) {
             return;
         }
         if let (Some(anchor), Some(sample)) = (self.anchor.as_mut(), self.sample) {
-            anchor.position_ms = clamp_to(elapsed_ms, sample.duration());
+            let target_ms = clamp_to(elapsed_ms, sample.duration());
+            anchor.position_ms = target_ms;
             anchor.at_ms = now_ms;
+            self.pending_seek = Some(PendingSeek { target_ms, requested_at: now_ms });
+        }
+    }
+
+    /// The island toggled play/pause; re-anchor the estimate right away so resume does not wait
+    /// for a sluggish SMTC status flip.
+    pub(super) fn play_state_changed(&mut self, session: &str, playing: bool, now_ms: i64) {
+        if self.session.as_deref() != Some(session) {
+            return;
+        }
+        if let (Some(anchor), Some(sample)) = (self.anchor.as_mut(), self.sample) {
+            if anchor.playing != playing {
+                anchor.position_ms = anchor.position_at(now_ms, sample.duration());
+                anchor.at_ms = now_ms;
+                anchor.playing = playing;
+            }
         }
     }
 }
@@ -153,6 +206,11 @@ pub(super) fn observe(session: &str, sample: TimelineSample, playing: bool, rate
 /// [`TimelineTracker::seeked`] on the island's one tracker.
 pub(super) fn seeked(session: &str, elapsed_ms: i64, now_ms: i64) {
     with_tracker(|tracker| tracker.seeked(session, elapsed_ms, now_ms));
+}
+
+/// [`TimelineTracker::play_state_changed`] on the island's one tracker.
+pub(super) fn play_state_changed(session: &str, playing: bool, now_ms: i64) {
+    with_tracker(|tracker| tracker.play_state_changed(session, playing, now_ms));
 }
 
 #[cfg(test)]
@@ -231,5 +289,16 @@ mod tests {
         tracker.seeked("chrome.exe", 5_000, NOW + 12_000);
         let other = TimelineSample { start_ms: 0, end_ms: 100_000, position_ms: 0, updated_ms: Some(NOW + 12_000) };
         assert_eq!(tracker.observe(SONG, other, true, 1.0, NOW + 13_000), (1_000, 100_000));
+    }
+
+    #[test]
+    fn a_late_pre_seek_tick_does_not_snap_back_before_the_player_catches_up() {
+        let mut tracker = TimelineTracker::default();
+        tracker.observe(SONG, sample(30_000, Some(NOW)), true, 1.0, NOW + 1_000);
+        tracker.seeked(SONG, 120_000, NOW + 1_000);
+        // Player pushes a stale 31.2s tick 100ms later before applying the seek.
+        assert_eq!(tracker.observe(SONG, sample(31_200, Some(NOW + 1_050)), true, 1.0, NOW + 1_100).0, 120_100);
+        // Once the player pushes the real post-seek sample, it adopts it immediately.
+        assert_eq!(tracker.observe(SONG, sample(120_400, Some(NOW + 1_200)), true, 1.0, NOW + 1_300).0, 120_500);
     }
 }
