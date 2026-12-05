@@ -14,7 +14,8 @@
 //! - 豆包以管理员权限或受保护进程形态运行时，普通权限的插件用
 //!   `PROCESS_QUERY_LIMITED_INFORMATION` 读路径通常仍然可以；万一失败，就用 Toolhelp
 //!   快照按 pid 查映像名（不需要打开进程）确认"这是不是豆包"，确认是就照常算开着，
-//!   只是没有完整路径、暂时不能自动拉起。两条都查不到才当成别的程序，不当成"已关闭"。
+//!   只是没有完整路径、暂时不能自动拉起。两条都确认不了就跳过这个窗口：宁可少一张卡，
+//!   也不能把别的应用（标题同样以 ` - 豆包` 结尾的浏览器标签页之类）的标题当会话发布。
 //! - 把窗口带到前台不涉及跨进程发消息，不需要额外权限，但仍受系统的前台锁定规则约束：用户正在
 //!   别的窗口里输入时，这次聚焦可能被系统拒绝，卡片只是不会跳过去。
 
@@ -168,19 +169,24 @@ fn process_image_name(pid: u32) -> Option<String> {
     found.filter(|name| !name.is_empty())
 }
 
-/// 这个窗口背后是不是豆包。路径查得到就认路径（顺带拿到拉起用的完整路径）；查不到就退一步
-/// 认进程映像名。返回 `Some("")` 表示"是豆包，但路径未知"，`None` 表示确认是别的程序——
-/// 后者的典型是标题里带 ` - 豆包` 的浏览器标签页，不能算进来。
-fn doubao_owner(pid: u32) -> Option<String> {
-    if let Some(path) = unsafe { process_exe(pid) } {
+/// 判定窗口背后是不是豆包：完整路径优先，其次进程映像名。两条都拿不到就放弃这个窗口 ——
+/// 宁可少一张卡，也不能把别的应用的标题当成豆包会话发出去（浏览器标签页同样可能以
+/// ` - 豆包` 结尾）。
+fn owner_verdict(path: Option<String>, image: Option<String>) -> Option<String> {
+    if let Some(path) = path {
         return Some(path);
     }
-    match process_image_name(pid) {
+    match image {
+        // 名字对得上：窗口确实还在，只是拿不到完整路径，暂时不能自动拉起。
         Some(name) if name.eq_ignore_ascii_case(PROCESS) => Some(String::new()),
-        Some(_) => None,
-        // 两条路都查不到（快照也失败）：窗口明明还在，宁可当成豆包，也不要把开着的卡片判成已关闭。
-        None => Some(String::new()),
+        _ => None,
     }
+}
+
+/// 这个窗口背后是不是豆包。返回 `Some(路径)` / `Some("")`（是豆包、路径未知），
+/// 确认不了或者确认是别的程序都返回 `None`。
+fn doubao_owner(pid: u32) -> Option<String> {
+    owner_verdict(unsafe { process_exe(pid) }, process_image_name(pid))
 }
 
 struct Seen {
@@ -502,12 +508,27 @@ mod tests {
 
     #[test]
     fn a_window_without_a_readable_path_still_gets_a_card() {
-        // 管理员权限的豆包、或进程正在退出时可能读不到路径：卡片照常出现，只是拉起会报错。
+        // 管理员权限的豆包、或进程正在退出时可能读不到路径：只要还能确认是豆包，
+        // 卡片照常出现，只是拉起会报错。
         let mut tracked = Vec::new();
         sync(&mut tracked, &[seen(11, "插件开发", "")], 11, 1_000);
         assert_eq!(tracked.len(), 1);
         assert_eq!(tracked[0].exe, "");
         assert_eq!(tracked[0].hwnd, Some(11));
+    }
+
+    #[test]
+    fn an_unidentifiable_window_is_not_treated_as_doubao() {
+        let path = Some("C:\\D\\Doubao.exe".to_string());
+        // 路径优先：拿到完整路径就直接用。
+        assert_eq!(owner_verdict(path.clone(), None), path);
+        assert_eq!(owner_verdict(path.clone(), Some("chrome.exe".into())), path);
+        // 路径拿不到，但映像名确认是豆包：认，只是没有路径。
+        assert_eq!(owner_verdict(None, Some("Doubao.exe".into())), Some(String::new()));
+        assert_eq!(owner_verdict(None, Some("DOUBAO.EXE".into())), Some(String::new()));
+        // 映像名是别的程序，或者两条都查不到：跳过，不能把它的标题当豆包会话。
+        assert_eq!(owner_verdict(None, Some("chrome.exe".into())), None);
+        assert_eq!(owner_verdict(None, None), None);
     }
 
     #[test]
