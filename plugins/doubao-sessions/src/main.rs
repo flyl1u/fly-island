@@ -25,8 +25,6 @@ use windows::{
 const PROCESS: &str = "Doubao.exe";
 const SUFFIX_ZH: &str = " - 豆包";
 const SUFFIX_EN: &str = " - Doubao";
-/// 窗口在前台多久之内算"正在用"，超过就只是开着的旧会话。
-const RUNNING_WINDOW_MS: i64 = 180_000;
 /// 窗口消失后卡片默认留 5 分钟；用户可以在插件设置里改（`keep`，单位分钟，0 表示立刻消失）。
 const KEEP_DEFAULT_MINUTES: i64 = 5;
 const KEEP_MAX_MINUTES: i64 = 24 * 60;
@@ -178,6 +176,11 @@ fn keep_minutes(settings: &Value) -> i64 {
         .clamp(0, KEEP_MAX_MINUTES)
 }
 
+/// 一条记录该不该留在列表里：窗口还开着就留，关掉了才按 `keep` 倒计时。
+fn should_keep(alive: bool, age_ms: i64, keep_ms: i64) -> bool {
+    alive || age_ms < keep_ms
+}
+
 fn poll(settings: &Value) -> Result<Value, String> {
     // 总开关关掉就当插件不存在：清空已跟踪的窗口，连空快照一起发出去，让岛上的卡片立刻消失。
     if !enabled(settings) {
@@ -188,6 +191,7 @@ fn poll(settings: &Value) -> Result<Value, String> {
     let windows = scan();
     let now = fly_island_plugin_sdk::now();
     let foreground = unsafe { GetForegroundWindow() }.0 as isize;
+    let live: Vec<isize> = windows.iter().map(|window| window.hwnd).collect();
     let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
 
     for window in &windows {
@@ -201,28 +205,39 @@ fn poll(settings: &Value) -> Result<Value, String> {
                     entry.last_active = now;
                 }
             }
-            None => tracked.push(Tracked {
-                id: session_id(&window.title, window.hwnd),
-                hwnd: window.hwnd,
-                title: window.title.clone(),
-                exe: window.exe.clone(),
-                last_seen: now,
-                last_active: now,
-            }),
+            // 豆包被关掉又重开：窗口句柄变了、标题还是那个会话。认领旧条目而不是新建一条，
+            // 否则同一个对话会在列表里留一张"已结束"的幽灵卡片。
+            None => match tracked.iter_mut().find(|entry| {
+                !live.contains(&entry.hwnd)
+                    && entry.title == window.title
+                    && entry.exe.eq_ignore_ascii_case(&window.exe)
+            }) {
+                Some(entry) => {
+                    entry.hwnd = window.hwnd;
+                    entry.last_seen = now;
+                    entry.last_active = now;
+                }
+                None => tracked.push(Tracked {
+                    id: session_id(&window.title, window.hwnd),
+                    hwnd: window.hwnd,
+                    title: window.title.clone(),
+                    exe: window.exe.clone(),
+                    last_seen: now,
+                    last_active: now,
+                }),
+            },
         }
     }
 
-    // 窗口关掉以后卡片先留着（状态变 completed），过了设置的时间才消失。
+    // 窗口还开着的条目永远留着；已经关掉的按设置的时间过期。keep 设成 0 只是"关掉就消失"，
+    // 不能把正在用的卡片也一起清掉。
     let keep_ms = keep_minutes(settings) * 60_000;
-    tracked.retain(|entry| now - entry.last_seen < keep_ms);
+    tracked.retain(|entry| should_keep(live.contains(&entry.hwnd), now - entry.last_seen, keep_ms));
 
     let mut sessions: Vec<Value> = Vec::new();
     for entry in tracked.iter() {
-        let status = if now - entry.last_active < RUNNING_WINDOW_MS {
-            "running"
-        } else {
-            "completed"
-        };
+        // 豆包是单窗口应用，窗口还在就等于这个会话还开着；只有窗口没了才算结束。
+        let status = if live.contains(&entry.hwnd) { "running" } else { "completed" };
         sessions.push(session(
             &entry.id,
             &entry.title,
@@ -398,6 +413,16 @@ mod tests {
             .any(|entry| entry.id == "ds-kept");
         assert!(!kept);
         assert!(action("focus:ds-kept", &json!({"enabled": false})).is_err());
+    }
+
+    #[test]
+    fn keep_zero_still_keeps_the_open_window() {
+        // 设成"立即消失"只针对已经关掉的窗口，正在用的卡片不能被顺手清掉。
+        assert!(should_keep(true, 0, 0));
+        assert!(should_keep(true, 999_999, 0));
+        assert!(!should_keep(false, 0, 0));
+        assert!(should_keep(false, 1_000, 5 * 60_000));
+        assert!(!should_keep(false, 5 * 60_000, 5 * 60_000));
     }
 
     #[test]
