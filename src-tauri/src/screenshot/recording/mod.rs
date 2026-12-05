@@ -2,13 +2,13 @@
 pub(crate) mod options;
 mod worker;
 pub(crate) mod export;
+pub(crate) mod panel;
 pub(crate) use options::{Codec, Geometry};
 
 use std::{
     fs,
     path::{Path, PathBuf},
     sync::{mpsc, Mutex},
-    time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use windows::Win32::Foundation::RECT;
@@ -93,42 +93,11 @@ pub(crate) async fn screenshot_recording_devices() -> Result<Devices, String> {
 }
 
 #[tauri::command]
-pub(crate) async fn screenshot_recording_clip(window: WebviewWindow, id: u64, panel: Option<[i32; 4]>) -> Result<(), String> {
-    qualify(&window, id)?;
-    let (send, receive) = mpsc::sync_channel(1);
-    let overlay = window.clone();
-    window.run_on_main_thread(move || {
-        let result = qualify(&overlay, id).and_then(|()| {
-            let hwnd = overlay.hwnd().map_err(|error| error.to_string())?;
-            match panel {
-                Some(panel) => {
-                    let [x, y, w, h] = super::window::screen_bounds(&overlay)?;
-                    let [a, b, c, d] = panel.map(i64::from);
-                    if a < x || b < y || c > x + w || d > y + h || c <= a || d <= b {
-                        return Err("The recording panel is outside the display.".into());
-                    }
-                    crate::win32::recording::exclude_window(hwnd)?;
-                    crate::win32::screenshot_region::keep(hwnd, panel)
-                }
-                None => {
-                    crate::win32::screenshot_region::restore(hwnd)?;
-                    super::hotkey::set_escape(true);
-                    Ok(())
-                }
-            }
-        });
-        let _ = send.send(result);
-    }).map_err(|error| error.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || receive.recv_timeout(Duration::from_secs(3)))
-        .await.map_err(|error| error.to_string())?.map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
 pub(crate) async fn screenshot_recording_start(window: WebviewWindow, id: u64, options: options::Options) -> Result<(), String> {
     super::runtime::require_enabled()?;
     if !enabled() { return Err("Enable screen recording in the screenshot plugin settings.".into()); }
     qualify(&window, id)?;
-    let bounds = super::window::screen_bounds(&window)?;
+    let bounds = panel::display(id)?;
     let geometry = options.geometry(bounds)?;
     let [x, y, w, h] = bounds;
     let monitor = RECT { left: x as i32, top: y as i32, right: (x + w) as i32, bottom: (y + h) as i32 };
@@ -140,13 +109,13 @@ pub(crate) async fn screenshot_recording_start(window: WebviewWindow, id: u64, o
     }
     let app = window.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
+        crate::win32::desktop_duplication::wait_for_compositor();
         let result = worker::run(&app, id, monitor, geometry, options, receive);
         if let Ok(mut active) = ACTIVE.lock() { *active = None; }
         let snapshot = result.unwrap_or_else(|reason| Snapshot { phase: "error", reason: Some(reason), ..Default::default() });
         publish(&app, id, snapshot);
     });
     super::hotkey::set_escape(false);
-    super::window::return_recording_focus(&window);
     Ok(())
 }
 

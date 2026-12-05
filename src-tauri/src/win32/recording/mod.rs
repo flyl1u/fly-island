@@ -16,6 +16,20 @@ pub(crate) fn exclude_window(hwnd: windows::Win32::Foundation::HWND) -> Result<(
         .map_err(|error| format!("Cannot keep the recording controls out of the video: {error}"))
 }
 
+pub(crate) fn place_panel(hwnd: windows::Win32::Foundation::HWND, [left, top, right, bottom]: [i32; 4]) -> Result<(), String> {
+    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_SHOWWINDOW};
+    // SAFETY: hwnd is the owned recording window and the rectangle was validated in physical pixels.
+    unsafe { SetWindowPos(hwnd, Some(HWND_TOPMOST), left, top, right - left, bottom - top,
+        SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW) }.map_err(|error| error.to_string())
+}
+
+pub(crate) fn resize_panel(hwnd: windows::Win32::Foundation::HWND, width: i32, height: i32) -> Result<(), String> {
+    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER};
+    // SAFETY: hwnd is the live recording window and size has already been validated.
+    unsafe { SetWindowPos(hwnd, None, 0, 0, width, height, SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER) }
+        .map_err(|error| error.to_string())
+}
+
 pub(crate) fn wide(path: &Path) -> Vec<u16> {
     path.as_os_str().encode_wide().chain(Some(0)).collect()
 }
