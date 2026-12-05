@@ -19,8 +19,8 @@
 //! - 把窗口带到前台不涉及跨进程发消息，不需要额外权限，但仍受系统的前台锁定规则约束：用户正在
 //!   别的窗口里输入时，这次聚焦可能被系统拒绝，卡片只是不会跳过去。
 //! - 重新拉起豆包前不只查"文件在不在、是不是叫 Doubao.exe"：那挡不住有人把同名程序放到这个路径。
-//!   插件会验一次 Authenticode 签名（`WinVerifyTrust`，不联网、不查吊销），再看签名主体是不是
-//!   已知的豆包发布方，两条都过才启动，否则报错让人手动打开。
+//!   插件会验一次 Authenticode 签名（`WinVerifyTrust`，不联网、不查吊销），再核对签名证书的指纹
+//!   （或主体全名精确匹配），都过了才启动，否则报错让人手动打开。
 
 use fly_island_plugin_sdk::{json, run, session, Value};
 use std::{
@@ -38,11 +38,12 @@ use windows::{
         Security::{
             Cryptography::{
                 CertCloseStore, CertFindCertificateInStore, CertFreeCertificateContext,
-                CertGetNameStringW, CryptMsgClose, CryptMsgGetParam, CryptQueryObject,
-                CERT_FIND_SUBJECT_CERT, CERT_INFO, CERT_NAME_SIMPLE_DISPLAY_TYPE,
-                CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED, CERT_QUERY_FORMAT_FLAG_BINARY,
-                CERT_QUERY_OBJECT_FILE, CMSG_SIGNER_INFO, CMSG_SIGNER_INFO_PARAM, HCERTSTORE,
-                PKCS_7_ASN_ENCODING, X509_ASN_ENCODING,
+                CertGetCertificateContextProperty, CertGetNameStringW, CryptMsgClose,
+                CryptMsgGetParam, CryptQueryObject, CERT_CONTEXT, CERT_FIND_SUBJECT_CERT, CERT_INFO,
+                CERT_NAME_SIMPLE_DISPLAY_TYPE, CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED,
+                CERT_QUERY_FORMAT_FLAG_BINARY, CERT_QUERY_OBJECT_FILE, CERT_SHA1_HASH_PROP_ID,
+                CMSG_SIGNER_INFO, CMSG_SIGNER_INFO_PARAM, HCERTSTORE, PKCS_7_ASN_ENCODING,
+                X509_ASN_ENCODING,
             },
             WinTrust::{
                 WinVerifyTrust, WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_DATA,
@@ -410,26 +411,37 @@ fn looks_like_doubao(exe: &str) -> bool {
     named_right && std::fs::metadata(path).map(|meta| meta.is_file()).unwrap_or(false)
 }
 
-/// 豆包可执行文件的签名主体白名单。实测官方安装包签名主体是「北京春田知韵科技有限公司」，
-/// 英文 / 旧版本也可能出现字节跳动字样，所以几者都认。豆包换签名主体时这里要一起更新，
-/// 否则插件会拒绝自动拉起（会提示手动打开，不会启动来路不明的程序）。
-const KNOWN_PUBLISHERS: [&str; 3] = ["北京春田知韵科技有限公司", "bytedance", "字节跳动"];
+/// 已知的豆包签名证书指纹（SHA-1，大写十六进制）。这条来自实测的官方安装包：签名主体
+/// 「北京春田知韵科技有限公司」，DigiCert 代码签名 CA 签发。指纹是精确比较，不做字符串包含，
+/// 所以"名字里带某个词"的其它证书进不来。
+const KNOWN_THUMBPRINTS: [&str; 1] = ["5D37C15025DAF2656F152207714B7FA36753540A"];
 
-/// 签名主体是不是已知的豆包发布方。
-fn publisher_is_known(publisher: &str) -> bool {
-    let lower = publisher.to_ascii_lowercase();
-    KNOWN_PUBLISHERS.iter().any(|known| lower.contains(&known.to_ascii_lowercase()))
+/// 已知的签名主体全名，同样精确比较：豆包换证书但主体没变时仍可启动。
+/// 豆包换代工主体或换证书时，上面两个名单要一起更新，否则插件会拒绝自动拉起。
+const KNOWN_PUBLISHERS: [&str; 1] = ["北京春田知韵科技有限公司"];
+
+/// 签名身份是否可信：证书指纹命中，或者主体全名精确命中。两者都不做子串匹配。
+fn signer_is_known(publisher: &str, thumbprint: &str) -> bool {
+    let thumbprint = thumbprint.trim().to_ascii_uppercase();
+    KNOWN_THUMBPRINTS.contains(&thumbprint.as_str())
+        || KNOWN_PUBLISHERS.iter().any(|known| publisher.trim() == *known)
 }
 
-/// 验一次 Authenticode 签名并取出签名主体。签名无效、文件被改过或读取失败都返回 None。
+/// 签名证书的身份：主体显示名 + 证书指纹。
+struct Signer {
+    publisher: String,
+    thumbprint: String,
+}
+
+/// 验一次 Authenticode 签名并取出签名身份。签名无效、文件被改过或读取失败都返回 None。
 ///
 /// 只验结构不验身份是不够的：把另一个同名程序放到这个路径，文件检查照样通过。所以这里既要
-/// 签名有效（文件是发布者签下的那一份、没被替换内容），也要签名主体对得上。
-fn signed_publisher(path: &Path) -> Option<String> {
+/// 签名有效（文件是发布者签下的那一份、没被替换内容），也要证书身份对得上。
+fn signer_identity(path: &Path) -> Option<Signer> {
     if !signature_valid(path) {
         return None;
     }
-    unsafe { signer_name(path) }
+    unsafe { signer_from_signature(path) }
 }
 
 /// `WinVerifyTrust` 只做本地校验：不联网、不查吊销（`WTD_REVOKE_NONE`），所以插件仍然不联网。
@@ -467,8 +479,8 @@ fn signature_valid(path: &Path) -> bool {
     verdict == 0
 }
 
-/// 从嵌入的签名里取签名者证书的显示名。
-unsafe fn signer_name(path: &Path) -> Option<String> {
+/// 打开嵌入的签名、找到签名者证书，取主体名与指纹。
+unsafe fn signer_from_signature(path: &Path) -> Option<Signer> {
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
     let mut store = HCERTSTORE::default();
     let mut message: *mut c_void = std::ptr::null_mut();
@@ -489,16 +501,16 @@ unsafe fn signer_name(path: &Path) -> Option<String> {
         )
         .ok()?;
     }
-    let name = unsafe { signer_name_from(message, store) };
+    let identity = unsafe { signer_from_message(message, store) };
     if !message.is_null() {
         let _ = unsafe { CryptMsgClose(Some(message as *const c_void)) };
     }
     let _ = unsafe { CertCloseStore(Some(store), 0) };
-    name
+    identity
 }
 
-/// 取签名者证书主体名；证书只在本次调用内有效，取完就释放。
-unsafe fn signer_name_from(message: *mut c_void, store: HCERTSTORE) -> Option<String> {
+/// 从签名消息里定位签名者证书；证书只在本次调用内有效，取完就释放。
+unsafe fn signer_from_message(message: *mut c_void, store: HCERTSTORE) -> Option<Signer> {
     let mut size = 0u32;
     // SAFETY: 先问长度再取内容，两步都用同一个消息句柄。
     unsafe { CryptMsgGetParam(message as *const c_void, CMSG_SIGNER_INFO_PARAM, 0, None, &mut size) }
@@ -536,20 +548,51 @@ unsafe fn signer_name_from(message: *mut c_void, store: HCERTSTORE) -> Option<St
     if cert.is_null() {
         return None;
     }
+    let identity = unsafe { identity_of_cert(cert) };
+    let _ = unsafe { CertFreeCertificateContext(Some(cert)) };
+    identity
+}
+
+/// 取一张证书的主体显示名和 SHA-1 指纹。
+unsafe fn identity_of_cert(cert: *const CERT_CONTEXT) -> Option<Signer> {
     let length = unsafe { CertGetNameStringW(cert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, None, None) };
-    let mut buffer = vec![0u16; length.max(1) as usize];
+    if length <= 1 {
+        return None;
+    }
+    let mut buffer = vec![0u16; length as usize];
     let written = unsafe {
         CertGetNameStringW(cert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, None, Some(&mut buffer))
     };
-    let name = (written > 1).then(|| String::from_utf16_lossy(&buffer[..written as usize - 1]));
-    let _ = unsafe { CertFreeCertificateContext(Some(cert)) };
-    name
+    if written <= 1 {
+        return None;
+    }
+    let publisher = String::from_utf16_lossy(&buffer[..written as usize - 1]);
+
+    let mut size = 0u32;
+    // SAFETY: 同样是先问长度再取内容；CERT_SHA1_HASH_PROP_ID 返回 20 字节摘要。
+    unsafe { CertGetCertificateContextProperty(cert, CERT_SHA1_HASH_PROP_ID, None, &mut size) }.ok()?;
+    if size == 0 {
+        return None;
+    }
+    let mut digest = vec![0u8; size as usize];
+    unsafe {
+        CertGetCertificateContextProperty(
+            cert,
+            CERT_SHA1_HASH_PROP_ID,
+            Some(digest.as_mut_ptr().cast()),
+            &mut size,
+        )
+    }
+    .ok()?;
+    let thumbprint: String = digest.iter().map(|byte| format!("{byte:02X}")).collect();
+    Some(Signer { publisher, thumbprint })
 }
 
-/// 拉起前的完整校验：结构对，并且签名有效、签名主体在已知发布方名单里。
+/// 拉起前的完整校验：结构对，并且签名有效、证书身份在已知名单里。
 fn trusted_launcher(exe: &str) -> bool {
     looks_like_doubao(exe)
-        && signed_publisher(Path::new(exe)).is_some_and(|publisher| publisher_is_known(&publisher))
+        && signer_identity(Path::new(exe))
+            .is_some_and(|signer| signer_is_known(&signer.publisher, &signer.thumbprint))
 }
 
 /// 点卡片：窗口还在就带到前台，被关掉了就把它重新拉起来再带到前台。
@@ -735,14 +778,23 @@ mod tests {
     }
 
     #[test]
-    fn only_known_publishers_are_trusted() {
+    fn only_a_known_signer_is_trusted() {
+        const DOUBAO: &str = "5D37C15025DAF2656F152207714B7FA36753540A";
         // 本机实测：官方豆包的签名主体是这家公司，不是 ByteDance 字样。
-        assert!(publisher_is_known("北京春田知韵科技有限公司"));
-        assert!(publisher_is_known("Beijing ByteDance Technology Co., Ltd."));
-        assert!(publisher_is_known("BYTEDANCE PTE. LTD."));
-        assert!(publisher_is_known("北京字节跳动科技有限公司"));
-        assert!(!publisher_is_known("Contoso Ltd."));
-        assert!(!publisher_is_known(""));
+        assert!(signer_is_known("北京春田知韵科技有限公司", ""));
+        // 指纹命中就够，主体名怎么变都行（换证书、改显示名不影响）。
+        assert!(signer_is_known("Some Other Name", DOUBAO));
+        assert!(signer_is_known("", "5d37c15025daf2656f152207714b7fa36753540a"));
+        // 只是名字里带这几个词，不能放行——这正是子串匹配的老问题。
+        assert!(!signer_is_known("Beijing ByteDance Technology Co., Ltd.", ""));
+        assert!(!signer_is_known("BYTEDANCE PTE. LTD.", ""));
+        assert!(!signer_is_known("北京字节跳动科技有限公司", ""));
+        assert!(!signer_is_known("北京春田知韵科技有限公司（伪造）", ""));
+        assert!(!signer_is_known("Contoso Ltd.", ""));
+        assert!(!signer_is_known("", ""));
+        // 指纹必须整串相同，前缀或截断都不算。
+        assert!(!signer_is_known("", "5D37C15025DAF2656F152207714B7FA3675354"));
+        assert!(!signer_is_known("", "5D37C150"));
         // 签名验不过的普通 exe 不该被当成豆包启动器。
         let own = std::env::current_exe().unwrap();
         assert!(!trusted_launcher(own.to_string_lossy().as_ref()));
@@ -750,13 +802,19 @@ mod tests {
 
     #[test]
     #[ignore = "needs a locally installed Doubao desktop app"]
-    fn the_installed_doubao_is_signed_by_a_known_publisher() {
+    fn the_installed_doubao_is_signed_by_a_known_signer() {
         let base = std::env::var("LOCALAPPDATA").unwrap();
         let exe = format!("{base}\\Doubao\\Application\\app\\Doubao.exe");
         assert!(looks_like_doubao(&exe), "本机没找到豆包：{exe}");
-        let publisher = signed_publisher(Path::new(&exe)).expect("豆包的可执行文件应该带有效签名");
-        eprintln!("doubao publisher = {publisher}");
-        assert!(publisher_is_known(&publisher), "签名主体是 {publisher}");
+        let signer = signer_identity(Path::new(&exe)).expect("豆包的可执行文件应该带有效签名");
+        eprintln!("doubao publisher = {}", signer.publisher);
+        eprintln!("doubao thumbprint = {}", signer.thumbprint);
+        assert!(
+            signer_is_known(&signer.publisher, &signer.thumbprint),
+            "签名主体 {} / 指纹 {} 都不在名单里",
+            signer.publisher,
+            signer.thumbprint
+        );
         assert!(trusted_launcher(&exe));
     }
 
