@@ -21,15 +21,6 @@ pub(crate) use service::EVENT;
 
 pub(crate) type PluginHost = Arc<Host>;
 
-/// Plugins that must run from startup: those that publish live data (quota, sessions,
-/// notifications), the break host, and the device battery package. A panel-only plugin starts
-/// when its page opens and is released when it closes.
-pub(crate) fn needs_background(manifest: &PluginManifest) -> bool {
-    manifest.id == "eye-care"
-        || manifest.id == "device-battery"
-        || manifest.contributes.iter().any(|item| item.as_str() != "panel")
-}
-
 pub fn init(app: &tauri::AppHandle) -> Result<(), String> {
     crate::eye_care::init(app);
     let root = app.path().app_data_dir().map_err(|error| error.to_string())?;
@@ -41,7 +32,6 @@ pub fn init(app: &tauri::AppHandle) -> Result<(), String> {
     let registry = host.public_snapshot().registry;
     for (id, p) in registry.installed {
         if p.enabled && (!p.development || registry.developer_mode) {
-            if !needs_background(&p.manifest) { continue; }
             if let Err(error) = host.start(&id) { eprintln!("Plugin {id} could not start: {error}"); }
         }
     }
@@ -85,27 +75,7 @@ pub async fn set_plugin_setting(id: String, key: String, value: Value, host: tau
 #[tauri::command]
 pub async fn run_plugin_action(id: String, action: String, host: tauri::State<'_, PluginHost>) -> Result<Value, String> {
     let host = host.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        if !host.is_running(&id) { host.start(&id)?; }
-        host.action(&id, &action)
-    }).await.map_err(|e| e.to_string())?
-}
-/// Starts a panel-only plugin when its page opens; cheap no-op for background plugins.
-#[tauri::command]
-pub async fn ensure_plugin_running(id: String, host: tauri::State<'_, PluginHost>) -> Result<(), String> {
-    let host = host.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || if host.is_running(&id) { Ok(()) } else { host.start(&id) })
-        .await.map_err(|e| e.to_string())?
-}
-/// Releases a panel-only plugin when its page closes; background plugins keep running.
-#[tauri::command]
-pub async fn release_plugin_running(id: String, host: tauri::State<'_, PluginHost>) -> Result<(), String> {
-    let host = host.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        if host.background_required(&id) { return Ok(()); }
-        host.stop(&id);
-        Ok(())
-    }).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || host.action(&id, &action)).await.map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub async fn configure_plugins(developer_mode: bool, index_url: String, host: tauri::State<'_, PluginHost>) -> Result<(), String> {
@@ -144,7 +114,6 @@ macro_rules! tauri_commands {
             crate::plugin_host::install_plugin, crate::plugin_host::set_plugin_enabled,
             crate::plugin_host::uninstall_plugin, crate::plugin_host::set_plugin_setting,
             crate::plugin_host::run_plugin_action, crate::plugin_host::configure_plugins,
-            crate::plugin_host::ensure_plugin_running, crate::plugin_host::release_plugin_running,
             crate::plugin_host::load_development_plugin,
             crate::plugin_host::get_plugin_installs,
             crate::plugin_host::cancel_plugin_install,

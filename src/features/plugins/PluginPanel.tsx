@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Countdown } from "../../components/countdown/Countdown";
 import { useLocale, useTranslation } from "../../i18n";
-import { ensurePluginRunning, releasePluginRunning, runPluginAction } from "./api";
+import { runPluginAction } from "./api";
 import { refreshPlugins, usePlugins } from "./usePlugins";
 import { islandPanelActions } from "./panelActions";
 import "./PluginPanel.css";
@@ -22,11 +22,6 @@ export function PluginPanel({ pluginId }: { pluginId: string }) {
   const note = panel?.note ?? installed?.manifest.description[pluginLocale];
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
-  // Panel-only plugins run only while their page is open; closing it releases the process.
-  useEffect(() => {
-    void ensurePluginRunning(pluginId).catch((error) => console.error("Failed to start the plugin page", error));
-    return () => { void releasePluginRunning(pluginId).catch(() => {}); };
-  }, [pluginId]);
   if (!installed) return null;
   const actions = islandPanelActions(panel)
     .map((id) => installed.manifest.actions.find((action) => action.id === id))
