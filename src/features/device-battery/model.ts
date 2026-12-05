@@ -1,12 +1,32 @@
-export type DeviceBatterySettings = { speakerId: string; headsetId: string };
-export const DEFAULT_DEVICE_BATTERY: DeviceBatterySettings = { speakerId: "", headsetId: "" };
+export type DeviceBatterySettings = {
+  speakerId: string;
+  headsetId: string;
+  /** Low-battery warning: on or off, and the percentage that triggers it. */
+  lowBattery: { enabled: boolean; percent: number };
+};
+export const DEFAULT_DEVICE_BATTERY: DeviceBatterySettings = {
+  speakerId: "",
+  headsetId: "",
+  lowBattery: { enabled: true, percent: 20 },
+};
 function object(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 function text(value: unknown) { return typeof value === "string" ? value.slice(0, 4096) : ""; }
 export function normalizeDeviceBatterySettings(value: unknown): DeviceBatterySettings {
   const v = object(value);
-  return { speakerId: text(v.speakerId), headsetId: text(v.headsetId) };
+  const low = object(v.lowBattery);
+  const percent = typeof low.percent === "number" && Number.isFinite(low.percent)
+    ? Math.min(50, Math.max(5, Math.round(low.percent)))
+    : DEFAULT_DEVICE_BATTERY.lowBattery.percent;
+  return {
+    speakerId: text(v.speakerId),
+    headsetId: text(v.headsetId),
+    lowBattery: {
+      enabled: typeof low.enabled === "boolean" ? low.enabled : DEFAULT_DEVICE_BATTERY.lowBattery.enabled,
+      percent,
+    },
+  };
 }
 // Projections of the headless helper's AudioReading and engine schema-2 devices.
 export type AudioSnapshot = { currentId: string; succeeded: boolean; error: string; devices: { id: string; name: string }[] };

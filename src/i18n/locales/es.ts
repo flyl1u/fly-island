@@ -882,6 +882,11 @@ const es: Translations = {
     checked: "Último confirmado",
     unconfirmed: "Sin confirmar",
     trust: "La conmutación cambia el sistema y la salida de medios mientras preserva la salida de comunicaciones y los micrófonos.",
+    lowEnabled: "Aviso de batería baja",
+    lowEnabledHint: "Una línea en la isla recogida cuando un dispositivo baja del umbral o menos; cargarlo o recuperar nivel lo reactiva.",
+    lowThreshold: "Umbral de aviso",
+    lowThresholdHint: "Avisar con este porcentaje o menos.",
+    reset: "Restablecer",
     lowAlert: (device, percent) => `${device} al ${percent}%: tiempo de carga`,
   },
   offWorkCountdown: {
@@ -1701,6 +1706,11 @@ const es: Translations = {
       textSizeTitle: "Texto",
       sizeTitle: "Tamaño",
       cornersTitle: "Esquinas",
+    legacyUi: {
+      title: "Aspecto de los ajustes",
+      label: "Interfaz de ajustes clásica",
+      hint: "Activada: los iconos de línea de 3.5 y anteriores. Desactivada: los iconos de color de 3.6.2.",
+    },
       collapsedScale: "Tamaño colapsado",
       expandedScale: "Tamaño ampliado",
       pageButtons: "Botones de página",

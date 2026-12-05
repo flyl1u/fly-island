@@ -57,7 +57,7 @@ const output = (index: number) => fixture.querySelectorAll<HTMLButtonElement>(".
 const click = (button: HTMLButtonElement) => act(async () => { button.click(); });
 
 try {
-  saveDeviceBatterySettings({ speakerId: "speakers", headsetId: "headphones" });
+  saveDeviceBatterySettings({ speakerId: "speakers", headsetId: "headphones", lowBattery: { enabled: true, percent: 20 } });
   await render("none");
   check(calls.length === 0, "An inactive Devices page sends no hardware requests");
   await render("devices");
