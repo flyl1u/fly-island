@@ -1,5 +1,6 @@
 import { useTranslation, type LocaleCode } from "../../i18n";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
+import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { BehaviorSettingsSection } from "../../features/appearance/BehaviorSettingsSection";
 import { ExpandRows, GameModeRow, PositionRows, TuckRows } from "../../features/appearance/IslandBehaviorRows";
 import { BrowserTuckRows } from "../../features/appearance/BrowserTuckRows";
@@ -14,13 +15,14 @@ import { useClipboardSettings } from "../../features/clipboard/useClipboardSetti
 import { useTranslationSettings } from "../../features/translation/useTranslationSettings";
 import { useMusicShortcuts } from "../../features/media/useMusicShortcuts";
 import { findShortcutOwner } from "./shortcutConflicts";
+import { saveLegacySettingsUi, useLegacySettingsUi } from "./legacyUi";
 import { useSettingsShortcutOwners } from "./useSettingsShortcutOwners";
 
 /**
  * Settings → General: how the island behaves, most used first (docs/design/settings.md): startup
  * and language; opening and closing; global shortcuts; the position; tucking to the edge, with
- * when not to under auto-tuck; game mode; backup and transfer. How it looks, tucked included, is
- * on appearance.
+ * when not to under auto-tuck; game mode; backup and transfer; settings window icons. How the
+ * island looks, tucked included, is on appearance.
  */
 export function GeneralSettingsPage({
   locale,
@@ -38,6 +40,7 @@ export function GeneralSettingsPage({
   onDetachedSettingsChange: (detached: boolean) => void;
 }) {
   const t = useTranslation();
+  const legacyIcons = useLegacySettingsUi();
   const [launchAtStartup, updateLaunchAtStartup, launchAtStartupDisabled] = useLaunchAtStartup();
   const rows = { settings, onSettingsChange };
   const [clipboardSettings, updateClipboardSettings] = useClipboardSettings();
@@ -88,6 +91,14 @@ export function GeneralSettingsPage({
         <GameModeRow {...rows} />
       </SettingsGroup>
       <ConfigTransferSection />
+      <SettingsGroup title={t.settings.behavior.settingsWindowTitle}>
+        <SettingsToggleRow
+          title={t.settings.behavior.legacyIcons}
+          description={t.settings.behavior.legacyIconsHint}
+          checked={legacyIcons}
+          onChange={saveLegacySettingsUi}
+        />
+      </SettingsGroup>
     </>
   );
 }

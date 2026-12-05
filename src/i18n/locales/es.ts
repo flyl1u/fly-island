@@ -1479,6 +1479,9 @@ const es: Translations = {
       trayVisibleHint: "Restáurelo aquí o inicie Fly Island nuevamente para abrir la configuración",
       traySaveFailed: "No se pudo guardar esta preferencia; el icono puede reaparecer la próxima vez",
       trayUpdateFailed: (reason) => `No se pudo cambiar el ícono de la bandeja: ${reason}`,
+      settingsWindowTitle: "Ventana de configuración",
+      legacyIcons: "Iconos de configuración clásicos",
+      legacyIconsHint: "Activado: usa iconos de línea monocromáticos en la barra lateral; desactivado: usa iconos de categoría en color",
     },
     keepVisible: {
       title: "Manténgase visible mientras",
@@ -1706,11 +1709,6 @@ const es: Translations = {
       textSizeTitle: "Texto",
       sizeTitle: "Tamaño",
       cornersTitle: "Esquinas",
-    legacyUi: {
-      title: "Aspecto de los ajustes",
-      label: "Interfaz de ajustes clásica",
-      hint: "Activada: los iconos de línea de 3.5 y anteriores. Desactivada: los iconos de color de 3.6.2.",
-    },
       collapsedScale: "Tamaño colapsado",
       expandedScale: "Tamaño ampliado",
       pageButtons: "Botones de página",

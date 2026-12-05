@@ -1479,6 +1479,9 @@ const ko: Translations = {
       trayVisibleHint: "여기에서 복원하거나 Fly Island를 다시 실행하여 설정을 엽니다.",
       traySaveFailed: "이 환경설정을 저장할 수 없습니다. 다음에 아이콘이 다시 나타날 수 있습니다.",
       trayUpdateFailed: (reason) => `트레이 아이콘을 변경할 수 없습니다: ${reason}`,
+      settingsWindowTitle: "설정 창",
+      legacyIcons: "클래식 설정 아이콘",
+      legacyIconsHint: "켜면 사이드바에 단색 선 아이콘을 사용하고, 끄면 컬러 카테고리 아이콘을 사용합니다",
     },
     keepVisible: {
       title: "동안에도 눈에 띄게 유지",
@@ -1706,11 +1709,6 @@ const ko: Translations = {
       textSizeTitle: "텍스트",
       sizeTitle: "크기",
       cornersTitle: "코너",
-    legacyUi: {
-      title: "설정 모양",
-      label: "이전 설정 인터페이스",
-      hint: "켜짐: 3.5 이하의 라인 아이콘. 꺼짐: 3.6.2의 컬러 아이콘.",
-    },
       collapsedScale: "축소된 크기",
       expandedScale: "확장된 크기",
       pageButtons: "페이지 버튼",

@@ -83,6 +83,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `fly-island-media-diagnostics-dismissed`（字符串数组，每项为小写 sourceAppId + `\u001f` + 非 ok 的 status；损坏或旧格式回退空数组） | `features/media/storage.ts` |
 | `fly-island-settings-focus`（主窗口 → 设置窗口的跳转请求） | `windows/settings/storage.ts` |
 | `fly-island-detached-settings`（`"true"` / `"false"`：设置在独立窗口打开；2026-11-10 起没有或无效时默认独立窗口，已保存的 `"false"` 仍为岛上内嵌，不进外观预设） | `windows/settings/storage.ts` |
+| `fly-island-settings-legacy-ui`（`"true"` / `"false"`：设置侧栏改用旧版单色线条图标；只有 `"true"` 开启，缺失或其他值默认关闭、使用彩色分类图标，不进外观预设，随 `fly-island-` 前缀参与配置备份迁移） | `windows/settings/legacyUi.ts` |
 | `fly-island-position-reset`（设置窗口 → 主窗口：让岛回到主屏顶部居中，`{ requestedAt }`，超过 5 秒的请求忽略） | `windows/settings/storage.ts` |
 | `fly-island-panel-preview`（设置 → 主窗口：`{ mode, requestedAt, width? }`，旧格式仍有效。模式：`expanded` / `collapsed` / `tucked`、`lyrics` / `todoIcon` / `centeredClock` / `message`、`collapsedMin` / `collapsedMax`、`todoPanel` / `agentsPanel` / `batteryPanel` / `offWorkCountdownPanel` / `musicPanel`。仅宽度边界预览可带 `width`（160–720 的整数，缩放前逻辑像素），省略则读已保存的相应边界。达到 2 秒的请求忽略；最后一次有效请求后约 2.5 秒结束预览。） | `windows/settings/storage.ts` |
 | `fly-island-qq-mail-settings` | `features/messages/mail/storage.ts`（`{ accounts: [{ email, host, enabled }] }`，兼容读取旧的单账户 `{ email, enabled }`，解析在 `mailAccounts.ts`） |

@@ -1,8 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import {
-  ArrowUpRight, ClipboardList, Info, Languages, ListTodo, MessageCircle, MessagesSquare, Music,
-  Palette, Plug, Puzzle, SlidersHorizontal, UserRound, type LucideIcon,
-} from "lucide-react";
+import { ArrowUpRight, UserRound } from "lucide-react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { PROJECT_AUTHOR_URL } from "../../features/updater/projectLinks";
@@ -11,29 +8,12 @@ import { standalonePages } from "../../features/plugins/placement.ts";
 import { pluginLineIcon } from "../../features/plugins/pluginLineIcons";
 import { usePlacedPlugins } from "../../features/plugins/usePlacedPlugins";
 import { useTranslation } from "../../i18n";
-import { settingsGroups, type SettingsCategory, type StaticSettingsCategory } from "./categories";
+import { settingsGroups, type SettingsCategory } from "./categories";
 import { hasSettingsIcon, SettingsCategoryIcon } from "./SettingsCategoryIcon";
+import { legacySidebarIcon } from "./legacySidebarIcons";
 import { useLegacySettingsUi } from "./legacyUi";
 import { useCategoryTitle } from "./useCategoryTitle";
 import "./SettingsSidebar.css";
-
-/** 旧版侧栏的线性图标（3.4.4 及更早）：固定页面一套，插件页用自己的线性图标。 */
-const LEGACY_ICONS: Record<
-  Exclude<StaticSettingsCategory, "devices" | "clockWeather" | "battery" | "centeredClock" | "screenshot">,
-  LucideIcon
-> & Partial<Record<SettingsCategory, LucideIcon>> = {
-  general: SlidersHorizontal,
-  appearance: Palette,
-  messages: MessageCircle,
-  todos: ListTodo,
-  music: Music,
-  clipboard: ClipboardList,
-  translation: Languages,
-  agents: MessagesSquare,
-  agentConnect: Plug,
-  plugins: Puzzle,
-  about: Info,
-};
 
 /**
  * The settings page list: icon and name per page, the groups set apart by a gap rather than
@@ -67,7 +47,7 @@ export function SettingsSidebar({
 
   const item = (entry: SettingsCategory) => {
     const plugin = pluginPages.find((item) => item.category === entry);
-    const LegacyIcon = plugin ? pluginLineIcon(plugin.id, plugin.external?.manifest.panel?.icon) : LEGACY_ICONS[entry] ?? Puzzle;
+    const LegacyIcon = plugin ? pluginLineIcon(plugin.id, plugin.external?.manifest.panel?.icon) : legacySidebarIcon(entry);
     const label = categoryTitle(entry);
     const isActive = entry === category;
     return (

@@ -23,4 +23,24 @@ export async function checkGeneralControls(
   await type(first, "30");
   await act(async () => { first.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
   check(!panel.querySelector("[role='group'][aria-label='贴边样式']"), "general: the tucked look is on the appearance page, not here");
+
+  const legacyRow = [...panel.querySelectorAll<HTMLElement>(".settings-row")]
+    .find((row) => row.querySelector(".settings-row__title")?.textContent === "旧版设置图标");
+  const legacySwitch = legacyRow?.querySelector<HTMLInputElement>("input[role='switch']");
+  const sidebar = document.querySelector<HTMLElement>(".settings-sidebar");
+  const sidebarItems = () => [...document.querySelectorAll<HTMLElement>(".settings-sidebar__item[data-category]")];
+  check(legacySwitch && !legacySwitch.checked && sidebar && !sidebar.classList.contains("settings-sidebar--legacy")
+    && sidebarItems().every((item) => Boolean(item.querySelector(".settings-category-icon")) && !item.querySelector(":scope > svg")),
+    "general: classic settings icons default off and sidebar shows colored category icons");
+  await act(async () => legacySwitch!.click());
+  check(legacySwitch!.checked && localStorage.getItem("fly-island-settings-legacy-ui") === "true"
+    && sidebar?.classList.contains("settings-sidebar--legacy")
+    && sidebarItems().every((item) => Boolean(item.querySelector(":scope > svg")) && !item.querySelector(".settings-category-icon"))
+    && sidebarItems().every((item) => item.dataset.category === "plugins" || !item.querySelector(":scope > svg.lucide-puzzle")),
+    "general: turning classic settings icons on persists the key and switches every sidebar item to a dedicated SVG line icon");
+  await act(async () => legacySwitch!.click());
+  check(!legacySwitch!.checked && localStorage.getItem("fly-island-settings-legacy-ui") === "false"
+    && !sidebar?.classList.contains("settings-sidebar--legacy")
+    && sidebarItems().every((item) => Boolean(item.querySelector(".settings-category-icon")) && !item.querySelector(":scope > svg")),
+    "general: turning classic settings icons off persists false and restores colored category icons");
 }
