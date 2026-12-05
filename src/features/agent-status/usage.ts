@@ -64,6 +64,8 @@ export function withoutPastWindows(usage: AgentUsage | null, now: number): Agent
 /** Claude's and Codex's usage as last read, and when (for staleness and countdowns). */
 export type AgentUsages = {
   plugins?: PluginQuota[];
+  /** Quota sources enabled in settings that should keep a placeholder ring even when unreadable. */
+  enabledSources?: readonly AgentQuotaSource[];
   claude: AgentUsage | null;
   codex: AgentUsage | null;
   dsh?: DshUsage | null;
@@ -84,6 +86,7 @@ export const EMPTY_ANTIGRAVITY_USAGE: AgentUsage = { updatedAt: null, fiveHour: 
 
 export function filterQuotaUsages(usages: AgentUsages, sources: readonly AgentQuotaSource[]): AgentUsages {
   return {
+    enabledSources: sources,
     claude: sources.includes("claudeCode") ? usages.claude : null,
     codex: sources.includes("codex") ? usages.codex : null,
     dsh: sources.includes("dsh") ? usages.dsh : null,
@@ -108,9 +111,10 @@ export function hasUsageNumbers(usage: AgentUsage | null): boolean {
  * with neither but one long window (Codex Free's 30 days, listed by its length as "30d") shows
  * that one below. Antigravity uses explicitly named 5-hour/weekly windows;
  * Z Code's trial quota stands in for the lower arc.
+ * With `keepEmpty`, enabled sources keep an unknown ring pair even when no window is readable.
  * Null: no rings.
  */
-export function quotaRings(usage: AgentUsage | null): { outer: UsageWindow | null; inner: UsageWindow | null } | null {
+export function quotaRings(usage: AgentUsage | null, keepEmpty = false): { outer: UsageWindow | null; inner: UsageWindow | null } | null {
   if (!usage) return null;
   // Old model-only snapshots cannot stand in for time windows. Keep the installed source
   // present even before its first successful dual-window read.
@@ -119,12 +123,12 @@ export function quotaRings(usage: AgentUsage | null): { outer: UsageWindow | nul
   const named = usage.source === "zcode";
   const fallback = named ? usage.models[0] : undefined;
   const inner = usage.sevenDay ?? (outer ? null : usage.models.find((window) => /^\d+d$/.test(window.name)) ?? fallback ?? null);
-  return outer || inner ? { outer, inner } : null;
+  return outer || inner || keepEmpty ? { outer, inner } : null;
 }
 
-/** The Agent page reserves one row when at least one selected source has data. */
+/** The Agent page reserves one row when at least one selected source is enabled or has data. */
 export function usageLineCount(usages: AgentUsages): number {
-  return quotaRings(usages.claude) || quotaRings(usages.codex) || quotaRings(usages.kimi ?? null) || quotaRings(usages.zcode ?? null) || quotaRings(usages.antigravity ?? null) || usages.dsh?.wallets.length || usages.dshProblem || usages.workbuddy || usages.relay?.accounts.length || usages.plugins?.length ? 1 : 0;
+  return (usages.enabledSources?.length ?? 0) > 0 || quotaRings(usages.claude) || quotaRings(usages.codex) || quotaRings(usages.kimi ?? null) || quotaRings(usages.zcode ?? null) || quotaRings(usages.antigravity ?? null) || usages.dsh?.wallets.length || usages.dshProblem || usages.workbuddy || usages.relay?.accounts.length || usages.plugins?.length ? 1 : 0;
 }
 
 type UsageText = Translations["agent"]["usage"];

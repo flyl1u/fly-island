@@ -4,7 +4,7 @@ import { getLyrics, listenAppleMusicTokenChanged } from "./api";
 import { useNativePlugins } from "../../plugins";
 import { parseLrc, trackKey, withTranslations, type LyricLine } from "./lrc";
 
-export type LyricsSettings = { lyricsFolder: string; lyricsOnline: boolean; lyricsChinese?: boolean; lyricWordFill?: boolean; lyricMarquee?: boolean; collapsedAdditionalLyrics?: boolean; lyricsAppleMusic?: boolean; lyricsLxEnabled?: boolean; lyricsLxPort?: number };
+export type LyricsSettings = { lyricsFolder: string; lyricsOnline: boolean; lyricsChinese?: boolean; lyricWordFill?: boolean; lyricTextColor?: string; lyricFilledColor?: string; lyricUnfilledColor?: string; lyricMarquee?: boolean; collapsedAdditionalLyrics?: boolean; lyricsAppleMusic?: boolean; lyricsLxEnabled?: boolean; lyricsLxPort?: number };
 
 /** LX Music serves its own lyrics over a local open-api, so its player needs no online toggle. */
 export function isLxMusicPlayer(sourceAppId: string | null | undefined): boolean {

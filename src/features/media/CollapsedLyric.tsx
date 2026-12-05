@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import type { MediaState } from "./api";
 import { songOffsetKey, wordFill, type LyricLine, type LyricWord } from "./lyrics/lrc";
+import { advanceSmtcLyricTracker, formatFallbackLyric, INITIAL_SMTC_LYRIC_TRACKER, stripTrailingTrackInfo } from "./lyrics/lyricClean";
 import { lyricClockAt } from "./lyrics/lyricClock";
 import { lyricLineDurationMs } from "./lyrics/lyricMarquee";
 import { useLyricClock } from "./lyrics/useLyricClock";
@@ -78,18 +79,31 @@ export function CollapsedLyric({
 }) {
   const containerRef = useRef<HTMLSpanElement>(null);
   const trackRef = useRef<HTMLSpanElement>(null);
-  const loaded = useLyrics(mediaState, lyricsSettings, suppliedLines === undefined);
+  const smtcTrackerRef = useRef(INITIAL_SMTC_LYRIC_TRACKER);
+  smtcTrackerRef.current = advanceSmtcLyricTracker(smtcTrackerRef.current, {
+    sourceApp: mediaState.sourceApp,
+    title: mediaState.title,
+    artist: mediaState.artist,
+    durationMs: mediaState.durationMs,
+    positionMs: mediaState.positionMs,
+    now: mediaState.updatedAt || Date.now(),
+  });
+  const smtcLyricStreaming = smtcTrackerRef.current.streaming;
+  const loaded = useLyrics(mediaState, lyricsSettings, suppliedLines === undefined && !smtcLyricStreaming);
   const lines = suppliedLines === undefined ? loaded.lines : suppliedLines;
   const [songOffsetMs] = useSongOffset(lines ? songOffsetKey(mediaState) : null);
   const offsetMs = lyricsSettings.lyricsOffsetMs + songOffsetMs;
   const { index, playing } = useLyricClock(lines, mediaState, offsetMs, active);
-  const song = previewText ?? [mediaState.title, mediaState.artist].filter(Boolean).join(" · ");
+  const song = previewText ?? formatFallbackLyric(mediaState.title, mediaState.artist, smtcLyricStreaming);
   const line = lines && index >= 0 ? lines[index] : null;
-  const additional = lyricsSettings.collapsedAdditionalLyrics && line?.text ? line.translation?.trim() : "";
-  const words = lyricsSettings.lyricWordFill === true && line?.text ? line.words : undefined;
+  const lineText = line?.text ? stripTrailingTrackInfo(line.text, mediaState.title, mediaState.artist) : "";
+  const additional = lyricsSettings.collapsedAdditionalLyrics && lineText
+    ? stripTrailingTrackInfo(line?.translation?.trim() ?? "", mediaState.title, mediaState.artist)
+    : "";
+  const words = lyricsSettings.lyricWordFill === true && lineText ? line?.words : undefined;
   const marqueeEnabled = lyricsSettings.lyricMarquee === true;
-  const lineKey = `${line?.text ? `line:${index}:${line.timeMs}:${line.text}` : `song:${song}`}:${marqueeEnabled}`;
-  const lineDurationMs = line?.text ? lyricLineDurationMs(lines, index, mediaState.durationMs) : null;
+  const lineKey = `${lineText ? `line:${index}:${line?.timeMs ?? 0}:${lineText}` : `song:${song}`}:${marqueeEnabled}`;
+  const lineDurationMs = lineText ? lyricLineDurationMs(lines, index, mediaState.durationMs) : null;
   const fontTrigger = `${lyricsSettings.fontFamily ?? ""}:${lyricsSettings.localFontFamily ?? ""}:${lyricsSettings.islandFontPercent ?? ""}`;
   const marquee = useLyricMarquee({ containerRef, trackRef, enabled: marqueeEnabled, lineKey, lineDurationMs, fontTrigger });
   const running = playing && active;
@@ -111,6 +125,12 @@ export function CollapsedLyric({
     animationPlayState: running ? "running" : "paused",
   } as CSSProperties) : undefined;
 
+  const showPreviewSplit = Boolean(
+    previewText && !words && !lineText
+    && (lyricsSettings.lyricWordFill || lyricsSettings.lyricFilledColor || lyricsSettings.lyricUnfilledColor),
+  );
+  const splitAt = showPreviewSplit ? Math.ceil(song.length / 2) : 0;
+
   return (
     <span className={`collapsed-lyrics${additional ? " collapsed-lyrics--additional" : ""}`}>
       <span ref={containerRef} className={containerClass}>
@@ -118,7 +138,12 @@ export function CollapsedLyric({
           {words ? <CollapsedSungWords
             key={`${index}:${mediaState.updatedAt}:${offsetMs}:${active}:${playing}`}
             words={words} mediaState={mediaState} offsetMs={offsetMs} playing={running}
-          /> : line?.text || song}
+          /> : showPreviewSplit ? (
+            <>
+              <span className="collapsed-lyric__preview-filled">{song.slice(0, splitAt)}</span>
+              <span className="collapsed-lyric__preview-unfilled">{song.slice(splitAt)}</span>
+            </>
+          ) : lineText || song}
         </span>
       </span>
       {additional && <CollapsedTranslation text={additional} lineKey={`${lineKey}:${additional}`}

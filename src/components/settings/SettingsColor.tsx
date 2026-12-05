@@ -1,8 +1,18 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Check, Copy, Pipette } from "lucide-react";
+import { useTranslation } from "../../i18n";
 import { hexToHsv, hsvToHex, type Hsv } from "./colorSpace";
 import "./SettingsColor.css";
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+type EyeDropperConstructor = new () => { open: () => Promise<{ sRGBHex: string }> };
+
+function getEyeDropper(): EyeDropperConstructor | null {
+  if (typeof window === "undefined") return null;
+  const candidate = (window as unknown as { EyeDropper?: EyeDropperConstructor }).EyeDropper;
+  return typeof candidate === "function" ? candidate : null;
+}
 
 /**
  * A colour as a settings row shows it: its hex value, then a swatch that opens the picker.
@@ -21,12 +31,16 @@ export function SettingsColor({
   onChange: (value: string) => void;
   valueControl?: ReactNode;
 }) {
+  const t = useTranslation();
   const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [picking, setPicking] = useState(false);
   // Kept while open so a grey (no hue) does not snap the hue strip back to red.
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(value));
   const rootRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef(0);
   const pendingRef = useRef<string | null>(null);
+  const copyTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (!open && hsvToHex(hsv) !== value.toUpperCase()) setHsv(hexToHsv(value));
@@ -41,7 +55,10 @@ export function SettingsColor({
     return () => window.removeEventListener("pointerdown", close);
   }, [open]);
 
-  useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
+  useEffect(() => () => {
+    cancelAnimationFrame(frameRef.current);
+    window.clearTimeout(copyTimerRef.current);
+  }, []);
 
   const report = (next: Hsv) => {
     setHsv(next);
@@ -84,6 +101,31 @@ export function SettingsColor({
   };
 
   const hex = open ? hsvToHex(hsv) : value.toUpperCase();
+  const eyeDropper = getEyeDropper();
+
+  const handleCopy = () => {
+    void navigator.clipboard?.writeText(hex).then(() => {
+      setCopied(true);
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1200);
+    }).catch(() => {});
+  };
+
+  const handleEyedropper = () => {
+    if (!eyeDropper || picking) return;
+    setPicking(true);
+    void new eyeDropper().open()
+      .then((result) => {
+        const picked = result?.sRGBHex?.trim().toUpperCase();
+        if (picked && /^#[0-9A-F]{6}$/.test(picked)) {
+          setHsv(hexToHsv(picked));
+          onChange(picked);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setPicking(false));
+  };
+
   return (
     <div className="settings-color" ref={rootRef}>
       {valueControl ?? <span className="settings-color__value">{hex}</span>}
@@ -107,6 +149,32 @@ export function SettingsColor({
           <div className="settings-color__hue" tabIndex={0} role="slider" aria-valuemin={0} aria-valuemax={360}
             aria-valuenow={Math.round(hsv.h)} onPointerDown={drag((x) => ({ ...hsv, h: x * 359.9 }))} onKeyDown={(event) => step(event, "h")}>
             <span className="settings-color__thumb" style={{ left: `${(hsv.h / 360) * 100}%`, top: "50%", background: "var(--picker-hue)" }} />
+          </div>
+          <div className="settings-color__tools">
+            <span className="settings-color__picker-hex">{hex}</span>
+            <div className="settings-color__actions">
+              <button
+                className="settings-color__tool"
+                type="button"
+                aria-label={copied ? t.settings.colors.copiedHex : t.settings.colors.copyHex}
+                title={copied ? t.settings.colors.copiedHex : t.settings.colors.copyHex}
+                onClick={handleCopy}
+              >
+                {copied ? <Check size={13} strokeWidth={2} /> : <Copy size={13} strokeWidth={2} />}
+              </button>
+              {eyeDropper && (
+                <button
+                  className="settings-color__tool"
+                  type="button"
+                  disabled={picking}
+                  aria-label={t.settings.colors.eyedropper}
+                  title={t.settings.colors.eyedropper}
+                  onClick={handleEyedropper}
+                >
+                  <Pipette size={13} strokeWidth={2} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

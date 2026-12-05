@@ -178,9 +178,18 @@
   display: none;
 }
 
-/* With a backdrop the pane keeps its own tint underneath it: the opaque canvas hides it, but
-   wherever the frame does not reach yet (the window just grew) the pane still reads as glass
-   instead of a bare rim round the desktop (2026-11-19, owner). */
+/*
+ * When the live blurred backdrop is active, move the fallback fill onto .island__surface so only
+ * one rounded clip boundary composites over the transparent window (preventing double-alpha
+ * jagged edges and opaque corner fringe on collapsed glass).
+ */
+:root[data-glass-backdrop] .island:is(.island--material-liquidGlass, .island--material-frostedGlass):not(.island--shoulders):not(.island--tuck-line) {
+  background: transparent;
+}
+
+:root[data-glass-backdrop] .island:is(.island--material-liquidGlass, .island--material-frostedGlass):not(.island--shoulders):not(.island--tuck-line) > .island__surface {
+  background: var(--island-material-fill);
+}
 
 :is(.island--material-liquidGlass, .island--material-frostedGlass).island--collapsed:has(:focus-visible) {
   box-shadow:
@@ -222,10 +231,8 @@
   pointer-events: none;
 }
 
-.island__glass::before,
 .island__glass::after,
-.island__glass-refraction,
-.island__glass-highlight {
+.island__glass-refraction {
   content: "";
   position: absolute;
   pointer-events: none;
@@ -237,17 +244,6 @@
   background-image: var(--glass-grain);
   background-size: 128px;
   opacity: var(--glass-grain-opacity);
-}
-
-/* Light where the pointer is, as if the pane caught it: a gradient, not a blurred circle. */
-.island--material-liquidGlass .island__glass::before {
-  inset: 0;
-  background: radial-gradient(
-    circle at var(--glass-pointer-x) var(--glass-pointer-y),
-    rgba(255, 255, 255, var(--glass-glow-alpha)),
-    rgba(var(--glass-page-accent), var(--glass-accent-alpha)) 24%,
-    transparent 52%
-  );
 }
 
 /*
@@ -272,60 +268,12 @@
   inset: 0;
   background:
     radial-gradient(farthest-corner at 50% 40%, transparent 66%, rgba(255, 255, 255, var(--glass-inner-glow-alpha)) 100%),
-    linear-gradient(180deg, rgba(255, 255, 255, calc(var(--glass-inner-glow-alpha) * 1.4)), transparent 18%);
+    linear-gradient(180deg, rgba(255, 255, 255, calc(var(--glass-inner-glow-alpha) * 0.75)), transparent 46%);
 }
 
 .island__material--glass::before {
   content: var(--glass-shouldered-lens, none);
   z-index: 1;
-}
-
-/* A short specular streak along the top edge, following the pointer. */
-.island__glass-highlight {
-  top: 1px;
-  left: var(--glass-pointer-x);
-  width: 46%;
-  height: 1.5px;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.92), transparent);
-  opacity: var(--glass-highlight-opacity);
-  transform: translateX(-50%);
-}
-
-/*
- * The rim, its lens glow and the pointer light wait while the island opens or closes
- * (data-moving, useMotionLayer.ts) and fade in once the shape has settled. Drawn from the start, a
- * bright outline ran round the empty pane while it grew (2026-11-18, owner); drawn during the
- * spring at all, its inset lines round the smooth corners were painted again on every frame, the
- * largest cost left in the glass's motion (2026-11-19, owner: 展开收起卡卡的; dropped frames while
- * opening 5.8 → 1.9 per run with --gpu). Hidden is not painted; the fade is opacity only.
- */
-.island--material-liquidGlass .island__glass-refraction,
-.island--material-liquidGlass .island__glass-highlight,
-.island--material-liquidGlass .island__glass::before,
-.island--material-liquidGlass .island__material--glass::before {
-  animation: glassRimIn 200ms ease-out backwards;
-}
-
-.island[data-moving] .island__glass-refraction,
-.island[data-moving] .island__glass-highlight,
-.island[data-moving] .island__glass::before,
-.island[data-moving] .island__material--glass::before {
-  visibility: hidden;
-  animation: none;
-}
-
-@keyframes glassRimIn {
-  from {
-    opacity: 0;
-  }
-}
-
-/* Attached, the screen edge is the top rim and there is no top edge to catch the light. The streak
-   used to move to the bottom edge, where it was the brightest thing on the pane (2026-11-30). */
-:root[data-island-top-edge="attached"] .island__glass-highlight,
-:root:not([data-island-top-edge]) .island--docked .island__glass-highlight {
-  display: none;
 }
 
 /*
@@ -373,13 +321,4 @@
 .island.island--material-frostedGlass {
   --inner-panel-fill:
     linear-gradient(160deg, rgba(255, 255, 255, calc(0.07 + var(--is-light) * 0.16)), rgba(255, 255, 255, calc(0.03 + var(--is-light) * 0.1)));
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .island__glass-refraction,
-  .island__glass-highlight,
-  .island__glass::before,
-  .island__material--glass::before {
-    animation: none !important;
-  }
 }

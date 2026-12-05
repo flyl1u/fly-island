@@ -1527,6 +1527,9 @@ const es: Translations = {
     },
     lyrics: {
       wordFill: "Relleno de letra palabra por palabra",
+      textColor: "Color de la letra",
+      filledColor: "Color rellenado",
+      unfilledColor: "Color sin rellenar",
       marquee: "Desplazar letras largas",
       width: "Ancho de la isla para las letras",
       widthHint: "Arrastra en la ventana independiente de ajustes para cambiar al instante el ancho de la isla en la parte superior de la pantalla, dentro del rango definido en Apariencia.",
@@ -1561,6 +1564,7 @@ const es: Translations = {
     musicSources: {
       title: "Orden de los jugadores",
       waveformPlayingOnly: "Mostrar la onda solo durante la reproducción",
+      waveColor: "Color de la onda",
       pageStyle: "Estilo de página de música",
       pageStyles: {
         classic: "Clásico",
@@ -2094,6 +2098,10 @@ const es: Translations = {
       islandBackground: "Fondo de la isla",
       pageText: "Texto de página abierta",
       pageTextAuto: "Seguir antecedentes",
+      copyHex: "Copiar color hex",
+      copiedHex: "Color copiado",
+      eyedropper: "Tomar color de la pantalla",
+      resetDefault: "Predeterminado",
       restore: "Restaurar colores anteriores",
       presets: "Preajustes",
       savePreset: "Guardar los colores actuales como un ajuste preestablecido",

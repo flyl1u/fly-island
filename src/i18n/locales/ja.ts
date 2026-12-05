@@ -1527,6 +1527,9 @@ const ja: Translations = {
     },
     lyrics: {
       wordFill: "単語ごとに歌詞を埋めていく",
+      textColor: "歌詞の色",
+      filledColor: "塗りつぶし色",
+      unfilledColor: "未塗りつぶし色",
       marquee: "長い歌詞をスクロール表示",
       width: "歌詞表示時のアイランド幅",
       widthHint: "独立した設定ウィンドウでドラッグすると、画面上部のアイランドの幅が外観で設定した自動調整の範囲内で変わります。",
@@ -1561,6 +1564,7 @@ const ja: Translations = {
     musicSources: {
       title: "選手の順番",
       waveformPlayingOnly: "再生中のみ波形を表示",
+      waveColor: "波形の色",
       pageStyle: "音楽ページのスタイル",
       pageStyles: {
         classic: "クラシック",
@@ -2094,6 +2098,10 @@ const ja: Translations = {
       islandBackground: "島の背景",
       pageText: "ページテキストを開く",
       pageTextAuto: "背景をフォローする",
+      copyHex: "カラーコードをコピー",
+      copiedHex: "コピーしました",
+      eyedropper: "画面から色を取得",
+      resetDefault: "デフォルト",
       restore: "以前の色を復元する",
       presets: "プリセット",
       savePreset: "現在の色をプリセットとして保存する",

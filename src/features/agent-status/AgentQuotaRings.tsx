@@ -12,30 +12,57 @@ import { PluginQuotaRings } from "./PluginQuotaRings";
 
 export { QUOTA_COLORS } from "./quotaColors";
 
+const EMPTY_SOURCE_USAGE: Record<"claudeCode" | "codex" | "kimiCode" | "zcode" | "antigravity", AgentUsage> = {
+  claudeCode: { updatedAt: null, fiveHour: null, sevenDay: null, models: [], plan: null, source: "hud" },
+  codex: { updatedAt: null, fiveHour: null, sevenDay: null, models: [], plan: null, source: "codex" },
+  kimiCode: { updatedAt: null, fiveHour: null, sevenDay: null, models: [], plan: null, source: "kimi" },
+  zcode: { updatedAt: null, fiveHour: null, sevenDay: null, models: [], plan: null, source: "zcode" },
+  antigravity: { updatedAt: null, fiveHour: null, sevenDay: null, models: [], plan: null, source: "antigravity" },
+};
+
 /**
  * The quota row: each app has a short-window arc above its logo and a weekly arc below.
  * Balances reuse the shape without inventing a percentage denominator.
+ * Any source ticked in settings stays visible with dim unknown arcs even when unreadable/expired.
  */
 export function AgentQuotaRings({ usages: given }: { usages?: AgentUsages }) {
+  const text = useTranslation().agent.usage;
   const own = useAgentUsages(given === undefined);
   const usages = given ?? own;
-  const agents: [AgentProvider, AgentUsage | null][] = [["claudeCode", usages.claude], ["codex", usages.codex], ["kimiCode", usages.kimi ?? null], ["zcode", usages.zcode ?? null], ["antigravity", usages.antigravity ?? null]];
-  const shown = agents.filter((entry): entry is [AgentProvider, AgentUsage] => quotaRings(entry[1]) !== null);
+  const enabled = new Set(usages.enabledSources ?? []);
+  const agents: ["claudeCode" | "codex" | "kimiCode" | "zcode" | "antigravity", AgentUsage | null][] = [
+    ["claudeCode", usages.claude],
+    ["codex", usages.codex],
+    ["kimiCode", usages.kimi ?? null],
+    ["zcode", usages.zcode ?? null],
+    ["antigravity", usages.antigravity ?? null],
+  ];
+  const shown = agents.flatMap<[AgentProvider, AgentUsage, boolean]>(([provider, usage]) => {
+    const keepEmpty = enabled.has(provider);
+    const resolved = usage ?? (keepEmpty ? EMPTY_SOURCE_USAGE[provider] : null);
+    return resolved && quotaRings(resolved, keepEmpty) !== null ? [[provider, resolved, keepEmpty]] : [];
+  });
   if (usageLineCount(usages) === 0) return null;
+  const showDsh = Boolean(usages.dsh?.wallets.length);
+  const showRelay = Boolean(usages.relay?.accounts.length);
   return (
     <div className="agent-quota">
-      {shown.map(([provider, usage]) => <AgentQuota key={provider} provider={provider} usage={usage} now={usages.readAt} />)}
-      {usages.dsh ? <DshQuotaRing usage={usages.dsh} now={usages.readAt} /> : usages.dshProblem && <DshProblemNote problem={usages.dshProblem} />}
-      {usages.workbuddy && <WorkbuddyQuotaRing usage={usages.workbuddy} now={Math.max(usages.readAt, usages.workbuddy.updatedAt)} />}
-      {usages.relay && <RelayQuotaRings usage={usages.relay} now={usages.readAt} />}
+      {shown.map(([provider, usage, keepEmpty]) => <AgentQuota key={provider} provider={provider} usage={usage} now={usages.readAt} keepEmpty={keepEmpty} />)}
+      {showDsh && usages.dsh ? <DshQuotaRing usage={usages.dsh} now={usages.readAt} />
+        : usages.dshProblem ? <DshProblemNote problem={usages.dshProblem} />
+          : enabled.has("dsh") && <QuotaRingPair provider="dsh" outer={null} inner={null} label={text.rings(text.dshLabel, [])} hints={[text.ringUnknown(text.dshLabel), text.ringUnknown(text.dshLabel)]} />}
+      {usages.workbuddy ? <WorkbuddyQuotaRing usage={usages.workbuddy} now={Math.max(usages.readAt, usages.workbuddy.updatedAt)} />
+        : enabled.has("workbuddy") && <QuotaRingPair provider="workbuddy" outer={null} inner={null} label={text.rings(text.workbuddy.label, [])} hints={[text.ringUnknown(text.workbuddy.label), text.ringUnknown(text.workbuddy.label)]} />}
+      {showRelay && usages.relay ? <RelayQuotaRings usage={usages.relay} now={usages.readAt} />
+        : enabled.has("relay") && <QuotaRingPair provider="relay" outer={null} inner={null} label={text.rings(text.relay.source, [])} hints={[text.ringUnknown(text.relay.source), text.ringUnknown(text.relay.source)]} />}
       <PluginQuotaRings items={usages.plugins ?? []} />
     </div>
   );
 }
 
-function AgentQuota({ provider, usage, now }: { provider: AgentProvider; usage: AgentUsage; now: number }) {
+function AgentQuota({ provider, usage, now, keepEmpty }: { provider: AgentProvider; usage: AgentUsage; now: number; keepEmpty: boolean }) {
   const text = useTranslation().agent.usage;
-  const rings = quotaRings(usage);
+  const rings = quotaRings(usage, keepEmpty);
   if (!rings) return null;
   const label = provider === "claudeCode" ? text.label : provider === "codex" ? text.codexLabel : AGENT_PROVIDER_LABELS[provider];
   const stale = isStale(usage, now);

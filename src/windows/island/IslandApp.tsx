@@ -271,7 +271,13 @@ export function IslandApp() {
   );
 
   return (
-    <main className={`stage stage--font-${settings.fontFamily}`} data-tone={colors.tone} data-live-width={liveWidth || undefined} style={stageStyle}>
+    <main
+      className={`stage stage--font-${settings.fontFamily}`}
+      data-tone={colors.tone}
+      data-live-width={liveWidth || undefined}
+      data-lyric-fill-colors={settings.lyricFilledColor || settings.lyricUnfilledColor ? "" : undefined}
+      style={stageStyle}
+    >
       <IslandShell
         qqMail={qqMail}
         qqNotifications={qqNotifications}

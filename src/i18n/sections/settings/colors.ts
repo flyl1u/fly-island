@@ -6,6 +6,10 @@ export type SettingsColorsText = {
   /** The text on the expanded pages, and its reset to following the background. */
   pageText: string;
   pageTextAuto: string;
+  copyHex: string;
+  copiedHex: string;
+  eyedropper: string;
+  resetDefault: string;
   restore: string;
   presets: string;
   savePreset: string;
@@ -22,6 +26,10 @@ export const zhCN: SettingsColorsText = {
   islandBackground: "岛屿背景",
   pageText: "展开后的文字",
   pageTextAuto: "跟随背景",
+  copyHex: "复制色值",
+  copiedHex: "已复制色值",
+  eyedropper: "吸取屏幕颜色",
+  resetDefault: "默认",
   restore: "恢复上一版颜色",
   presets: "预设",
   savePreset: "保存当前颜色为预设",
@@ -38,6 +46,10 @@ export const en: SettingsColorsText = {
   islandBackground: "Island background",
   pageText: "Open page text",
   pageTextAuto: "Follow background",
+  copyHex: "Copy hex color",
+  copiedHex: "Hex color copied",
+  eyedropper: "Pick color from screen",
+  resetDefault: "Default",
   restore: "Restore previous colors",
   presets: "Presets",
   savePreset: "Save current colors as a preset",

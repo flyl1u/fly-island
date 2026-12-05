@@ -234,6 +234,8 @@ export type IslandSettings = BatteryPreferences & {
   todoEnabled: boolean;
   musicEnabled: boolean;
   musicWaveformPlayingOnly: boolean;
+  /** Optional custom hex color for the music waveform bars; "" follows the theme ink. */
+  musicWaveColor: string;
   musicPageStyle: MusicPageStyle;
   agentStatusEnabled: boolean;
   shelfEnabled: boolean;
@@ -261,6 +263,12 @@ export type IslandSettings = BatteryPreferences & {
   lyricsChinese: boolean;
   /** Fill word-timed lyrics as they are sung, in both island states. */
   lyricWordFill: boolean;
+  /** Optional custom hex color for lyrics text; "" follows the island text color. */
+  lyricTextColor: string;
+  /** Optional custom hex color for the filled/sung part of word-timed lyrics. */
+  lyricFilledColor: string;
+  /** Optional custom hex color for the unfilled/unsung part of word-timed lyrics. */
+  lyricUnfilledColor: string;
   /** Scroll collapsed lyric lines that overflow the lyric slot. */
   lyricMarquee: boolean;
   /** Show a translated second lyric line on the collapsed island when available. */

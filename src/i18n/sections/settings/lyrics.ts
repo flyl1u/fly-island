@@ -6,6 +6,9 @@ export type SettingsLyricsText = {
   chinese: string;
   chineseHint: string;
   wordFill: string;
+  textColor: string;
+  filledColor: string;
+  unfilledColor: string;
   marquee: string;
   width: string;
   widthHint: string;
@@ -34,6 +37,9 @@ export type SettingsLyricsText = {
 
 export const zhCN: SettingsLyricsText = {
   wordFill: "逐字歌词填充",
+  textColor: "歌词颜色",
+  filledColor: "已填充颜色",
+  unfilledColor: "未填充颜色",
   marquee: "歌词过长时滚动显示",
   width: "歌词显示时的岛屿宽度",
   widthHint: "在独立设置窗口中拖动时，屏幕顶部的小岛会实时调整。宽度受外观中的自适应范围限制。",
@@ -68,6 +74,9 @@ export const zhCN: SettingsLyricsText = {
 
 export const en: SettingsLyricsText = {
   wordFill: "Word-by-word lyric fill",
+  textColor: "Lyrics color",
+  filledColor: "Filled lyric color",
+  unfilledColor: "Unfilled lyric color",
   marquee: "Scroll lyrics that don't fit",
   width: "Island width for lyrics",
   widthHint: "Drag in the separate settings window to resize the island at the top of your screen within the adaptive range set in Appearance.",

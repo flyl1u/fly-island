@@ -4,6 +4,7 @@ import { normalizeBatteryPreferences } from "../battery/preferences.ts";
 import { normalizeTodoIcon } from "../todos/index.ts";
 import { DEFAULT_SETTINGS } from "./settingsDefaults.ts";
 import { normalizeOrder } from "../../utils/order.ts";
+import { getColorSetting } from "../../utils/color.ts";
 import { AUTO_COLLAPSE_SECONDS, BROWSER_AUTO_TUCK_DELAY_SECONDS, TUCK_DELAY_SECONDS, TUCK_EDGE_HEIGHT, COLLAPSED_ITEMS, PAGE_DOTS, SHELF_CLEANUP_DAYS, oneOf } from "./settingsLimits.ts";
 import type { IslandSettings, LegacyIslandSettings } from "./types";
 import { normalizeCollapsedHidden, normalizeCollapsedLayout } from "./collapsedLayout.ts";
@@ -75,6 +76,7 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
     ...normalizeBatteryPreferences(settings),
     musicEnabled: settings?.musicEnabled !== false,
     musicWaveformPlayingOnly: settings?.musicWaveformPlayingOnly === true,
+    musicWaveColor: getColorSetting(settings?.musicWaveColor, ""),
     musicPageStyle: oneOf(["classic", "vinyl"] as const, settings?.musicPageStyle, DEFAULT_SETTINGS.musicPageStyle),
     agentStatusEnabled: settings?.agentStatusEnabled !== false,
     agentTitleEnabled: settings?.agentTitleEnabled !== false,

@@ -1,6 +1,7 @@
 export type SettingsMusicSourcesText = {
   title: string;
   waveformPlayingOnly: string;
+  waveColor: string;
   pageStyle: string;
   pageStyles: {
     classic: string;
@@ -25,6 +26,7 @@ export type SettingsMusicSourcesText = {
 export const zhCN: SettingsMusicSourcesText = {
   title: "播放器顺序",
   waveformPlayingOnly: "仅播放时显示波形",
+  waveColor: "波形颜色",
   pageStyle: "音乐页样式",
   pageStyles: {
     classic: "经典",
@@ -46,6 +48,7 @@ export const zhCN: SettingsMusicSourcesText = {
 export const en: SettingsMusicSourcesText = {
   title: "Player order",
   waveformPlayingOnly: "Show waveform only during playback",
+  waveColor: "Waveform color",
   pageStyle: "Music page style",
   pageStyles: {
     classic: "Classic",

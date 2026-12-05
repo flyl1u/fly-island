@@ -10,15 +10,28 @@
   display: block;
 }
 
-/* Both rows fit the minimum 26px island and follow its font tokens. */
+/*
+ * Dual-line lyrics adapt smoothly to the user's current collapsed height without raising it:
+ * on a 26px bar (or standalone fixture without --collapsed-island-height) they stay <= 26px;
+ * on 32-44px bars they use the available height with lighter 500 weight on the translation row
+ * so small CJK and Latin glyphs stay crisp rather than plugging into bold pixels.
+ */
+.collapsed-lyrics--additional {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+
 .collapsed-lyrics--additional > .collapsed-lyric {
-  font-size: min(12px, calc(var(--island-text-size) * 12 / 13));
-  line-height: 1.15;
+  font-size: clamp(11px, calc((var(--collapsed-island-height, 26px) - 4px) * 0.43), calc(var(--island-text-size) * 12.5 / 13));
+  line-height: 1.18;
 }
 
 .collapsed-lyrics--additional > .collapsed-lyric--additional {
-  font-size: min(10px, calc(var(--island-text-size-secondary) * 10 / 11));
-  font-weight: var(--island-text-weight-secondary);
+  font-size: clamp(10px, calc((var(--collapsed-island-height, 26px) - 4px) * 0.37), var(--island-text-size-secondary));
+  font-weight: 500;
+  line-height: 1.15;
   color: var(--text-2);
 }
 
@@ -26,7 +39,7 @@
   min-width: 0;
   flex: 1;
   overflow: hidden;
-  color: var(--task-text-color);
+  color: var(--lyric-text-color, var(--task-text-color));
   font-size: var(--island-text-size);
   font-weight: var(--island-text-weight);
   line-height: var(--island-text-line-height);
@@ -75,6 +88,34 @@
 
 @keyframes collapsed-lyric-word-fill {
   to { mask-position: 0 0; }
+}
+
+[data-lyric-fill-colors] .collapsed-lyric__word {
+  mask: none;
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    var(--lyric-filled-color, var(--lyric-text-color, var(--task-text-color))) 50%,
+    var(--lyric-unfilled-color, color-mix(in srgb, var(--lyric-text-color, var(--task-text-color)) 55%, transparent)) 50%
+  );
+  background-size: 200% 100%;
+  background-position: 100% 0;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation-name: collapsed-lyric-word-color-fill;
+}
+
+@keyframes collapsed-lyric-word-color-fill {
+  to { background-position: 0 0; }
+}
+
+.collapsed-lyric__preview-filled {
+  color: var(--lyric-filled-color, var(--lyric-text-color, var(--task-text-color)));
+}
+
+.collapsed-lyric__preview-unfilled {
+  color: var(--lyric-unfilled-color, color-mix(in srgb, var(--lyric-text-color, var(--task-text-color)) 55%, transparent));
 }
 
 @media (prefers-reduced-motion: reduce) {

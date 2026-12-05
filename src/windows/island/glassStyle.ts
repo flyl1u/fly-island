@@ -23,9 +23,6 @@ export function getGlassStyle(settings: IslandSettings, colors: ColorPalette) {
     "--glass-shadow-alpha": 0.14 + strength * 0.1,
     "--glass-sheen-alpha": liquid ? 0.06 + strength * 0.1 : 0.05,
     "--glass-inner-glow-alpha": liquid ? 0.05 + strength * 0.1 : 0,
-    "--glass-glow-alpha": 0.08 + strength * 0.1,
-    "--glass-accent-alpha": strength * 0.08,
-    "--glass-highlight-opacity": 0.34 + strength * 0.5,
     "--glass-grain-opacity": liquid ? 0 : 0.035,
     "--glass-panel-accent-alpha": strength * 0.085,
   };

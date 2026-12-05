@@ -1,9 +1,15 @@
+import { getColorSetting } from "../../../utils/color.ts";
+
 /** The lyrics settings kept with the island's settings (Settings → Music). */
 export type LyricsSettingValues = {
   lyricsFolder: string;
   lyricsOnline: boolean;
   lyricsChinese: boolean;
   lyricWordFill: boolean;
+  /** Optional custom hex colors; "" falls back to the island's theme/text colors. */
+  lyricTextColor: string;
+  lyricFilledColor: string;
+  lyricUnfilledColor: string;
   lyricMarquee: boolean;
   collapsedAdditionalLyrics: boolean;
   lyricsAppleMusic: boolean;
@@ -22,6 +28,9 @@ export const DEFAULT_LYRICS_SETTINGS: LyricsSettingValues = {
   lyricsOnline: true,
   lyricsChinese: true,
   lyricWordFill: false,
+  lyricTextColor: "",
+  lyricFilledColor: "",
+  lyricUnfilledColor: "",
   lyricMarquee: false,
   collapsedAdditionalLyrics: false,
   lyricsAppleMusic: false,
@@ -41,6 +50,9 @@ export function normalizeLyricsSettings(saved: Partial<Record<keyof LyricsSettin
     lyricsOnline: saved?.lyricsOnline !== false,
     lyricsChinese: saved?.lyricsChinese !== false,
     lyricWordFill: saved?.lyricWordFill === true,
+    lyricTextColor: getColorSetting(saved?.lyricTextColor, ""),
+    lyricFilledColor: getColorSetting(saved?.lyricFilledColor, ""),
+    lyricUnfilledColor: getColorSetting(saved?.lyricUnfilledColor, ""),
     lyricMarquee: saved?.lyricMarquee === true,
     collapsedAdditionalLyrics: saved?.collapsedAdditionalLyrics === true,
     lyricsAppleMusic: saved?.lyricsAppleMusic === true,

@@ -1,3 +1,4 @@
+import { SettingsColorRow } from "../../../components/settings/SettingsColorRow";
 import { SettingsGroup } from "../../../components/settings/SettingsGroup";
 import { SettingsLinkButton } from "../../../components/settings/SettingsLinkButton";
 import { SettingsNumberRow } from "../../../components/settings/SettingsNumberRow";
@@ -76,6 +77,26 @@ export function LyricsSettingsSection({
           description={text.collapsedAdditionalHint}
           checked={settings.collapsedAdditionalLyrics}
           onChange={(collapsedAdditionalLyrics) => onSettingsChange({ ...settings, collapsedAdditionalLyrics })}
+        />
+        <SettingsColorRow
+          title={text.textColor}
+          value={settings.lyricTextColor}
+          fallback={settings.taskTextColor || "#FFFFFF"}
+          onChange={(lyricTextColor) => onSettingsChange({ ...settings, lyricTextColor })}
+        />
+        <SettingsColorRow
+          indent
+          title={text.filledColor}
+          value={settings.lyricFilledColor}
+          fallback={settings.lyricTextColor || settings.taskTextColor || "#FFFFFF"}
+          onChange={(lyricFilledColor) => onSettingsChange({ ...settings, lyricFilledColor })}
+        />
+        <SettingsColorRow
+          indent
+          title={text.unfilledColor}
+          value={settings.lyricUnfilledColor}
+          fallback="#9CA3AF"
+          onChange={(lyricUnfilledColor) => onSettingsChange({ ...settings, lyricUnfilledColor })}
         />
         <SettingsToggleRow
           title={text.lxEnabled}

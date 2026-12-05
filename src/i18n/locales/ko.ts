@@ -1527,6 +1527,9 @@ const ko: Translations = {
     },
     lyrics: {
       wordFill: "단어별 가사 채우기",
+      textColor: "가사 색상",
+      filledColor: "채워진 가사 색상",
+      unfilledColor: "채워지지 않은 가사 색상",
       marquee: "긴 가사 스크롤 표시",
       width: "가사 표시 시 아일랜드 너비",
       widthHint: "별도 설정 창에서 드래그하면 화면 상단의 아일랜드가 모양 설정의 자동 너비 범위 안에서 즉시 조정됩니다.",
@@ -1561,6 +1564,7 @@ const ko: Translations = {
     musicSources: {
       title: "플레이어 순서",
       waveformPlayingOnly: "재생 중에만 파형 표시",
+      waveColor: "파형 색상",
       pageStyle: "음악 페이지 스타일",
       pageStyles: {
         classic: "클래식",
@@ -2094,6 +2098,10 @@ const ko: Translations = {
       islandBackground: "섬 배경",
       pageText: "페이지 텍스트 열기",
       pageTextAuto: "배경 따르기",
+      copyHex: "색상 코드 복사",
+      copiedHex: "복사됨",
+      eyedropper: "화면에서 색상 추출",
+      resetDefault: "기본값",
       restore: "이전 색상 복원",
       presets: "사전 설정",
       savePreset: "현재 색상을 사전 설정으로 저장",

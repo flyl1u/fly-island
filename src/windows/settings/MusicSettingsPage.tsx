@@ -7,6 +7,7 @@ import { useTranslation } from "../../i18n";
 import { ModuleSwitchSection } from "./ModuleSwitchSection";
 import { MediaCompatibilitySection } from "../../features/media/MediaCompatibilitySection";
 import { SettingsChoice } from "../../components/settings/SettingsChoice";
+import { SettingsColorRow } from "../../components/settings/SettingsColorRow";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
@@ -49,6 +50,13 @@ export function MusicSettingsPage({
               title={t.settings.musicSources.waveformPlayingOnly}
               checked={settings.musicWaveformPlayingOnly}
               onChange={(musicWaveformPlayingOnly) => onSettingsChange({ ...settings, musicWaveformPlayingOnly })}
+            />
+            <SettingsColorRow
+              indent
+              title={t.settings.musicSources.waveColor}
+              value={settings.musicWaveColor}
+              fallback={settings.taskTextColor || "#FFFFFF"}
+              onChange={(musicWaveColor) => onSettingsChange({ ...settings, musicWaveColor })}
             />
             <SettingsRow
               indent

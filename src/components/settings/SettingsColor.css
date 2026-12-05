@@ -95,3 +95,96 @@
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
+
+.settings-color__tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding-top: 2px;
+}
+
+.settings-color__picker-hex {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+
+.settings-color__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.settings-color__tool {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  background: var(--color-white-a06);
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-xs);
+  cursor: pointer;
+}
+
+.settings-color__tool:hover:not(:disabled) {
+  color: var(--color-fg-strong);
+  background: var(--color-white-a12);
+}
+
+.settings-color__tool:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.settings-color__tool:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.settings-color-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.settings-color__hex-button,
+.settings-color__hex-input {
+  width: 72px;
+  height: 26px;
+  padding: 0 6px;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--corner-xs);
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.settings-color__hex-button {
+  cursor: pointer;
+}
+
+.settings-color__hex-button:hover {
+  color: var(--color-fg-strong);
+  background: var(--color-white-a06);
+}
+
+.settings-color__hex-input {
+  color: var(--color-fg-strong);
+  background: var(--color-white-a08);
+  border-color: var(--color-white-a16);
+  outline: none;
+  user-select: text;
+}
+
+.settings-color__hex-button:focus-visible,
+.settings-color__hex-input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}

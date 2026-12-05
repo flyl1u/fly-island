@@ -56,7 +56,7 @@
 
 .lyrics-view__line--current {
   --lyrics-scale: 1;
-  color: var(--text-1);
+  color: var(--lyric-text-color, var(--text-1));
   font-weight: 600;
 }
 
@@ -94,7 +94,7 @@
 
 .lyrics-view--list .lyrics-view__line--current {
   --lyrics-scale: 1;
-  color: var(--text-1);
+  color: var(--lyric-text-color, var(--text-1));
   font-weight: 600;
 }
 
@@ -117,6 +117,28 @@
 @keyframes lyrics-word-fill {
   to {
     mask-position: 0 0;
+  }
+}
+
+[data-lyric-fill-colors] .lyrics-view__word {
+  mask: none;
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    var(--lyric-filled-color, var(--lyric-text-color, var(--text-1))) 50%,
+    var(--lyric-unfilled-color, color-mix(in srgb, var(--lyric-text-color, var(--text-1)) 55%, transparent)) 50%
+  );
+  background-size: 200% 100%;
+  background-position: 100% 0;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation-name: lyrics-word-color-fill;
+}
+
+@keyframes lyrics-word-color-fill {
+  to {
+    background-position: 0 0;
   }
 }
 
