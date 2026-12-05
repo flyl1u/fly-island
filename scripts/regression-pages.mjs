@@ -3,6 +3,8 @@ import { SCREENSHOT_SCALING_PAGES } from "./screenshot-scaling-cases.mjs";
 
 /** Each page with the query that starts its automated checks. */
 export const PAGES = [
+  "wireless-battery-alerts.html",
+  "wireless-battery-alerts.html?lang=en",
   "wireless-battery-dashboard.html",
   "wireless-battery-dashboard.html?lang=en&theme=light",
   "wireless-battery-dashboard.html?lang=en&theme=light&narrow=1&viewportWidth=400&viewportHeight=700&dpr=1.5",

@@ -24,7 +24,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Plugin build failed.' }
 Write-Host '[wireless-battery 3/4] Staging reader, plugin and corresponding source...'
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'target/release/wireless-battery.exe'), (Join-Path $PSScriptRoot 'fly-island-plugin.json'), (Join-Path $PSScriptRoot 'README.md'), (Join-Path $PSScriptRoot 'THIRD_PARTY_NOTICES.md'), (Join-Path $PSScriptRoot 'LICENSE') -Destination $output -Force
 Copy-Item -LiteralPath (Join-Path $backend 'upstream.json') -Destination $output -Force
-# Earlier builds staged a second executable here; the reader is now embedded.
+# Remove loose readers so packages use only the pinned embedded reader.
 $legacyReader = Join-Path $output 'batteryhub-json.exe'
 if (Test-Path -LiteralPath $legacyReader -PathType Leaf) { Remove-Item -LiteralPath $legacyReader -Force }
 Copy-Item -LiteralPath (Join-Path $backend 'source.zip') -Destination (Join-Path $output 'batteryhub-source.zip') -Force
@@ -48,7 +48,6 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Cargo.toml'), (Join-Path $PSScr
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../Cargo.lock') -Destination $sourceStage -Force
 [IO.File]::WriteAllText((Join-Path $sourceStage 'Cargo.toml'), "[workspace]`nmembers = [`"wireless-battery`", `"sdk`"]`nresolver = `"2`"`n", [Text.UTF8Encoding]::new($false))
 Compress-Archive -Path "$sourceStage/*" -DestinationPath (Join-Path $output 'plugin-source.zip') -Force
-# No distribution index or host-version constraint is generated.
 Write-Host '[wireless-battery 4/4] Creating ZIP...'
 Compress-Archive -Path "$output/*" -DestinationPath "$output.zip" -Force
 Write-Output "Local plugin directory: $output"

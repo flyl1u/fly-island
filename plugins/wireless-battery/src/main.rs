@@ -74,6 +74,11 @@ fn main() {
     }, move |id, settings| {
         let mut value = actions.lock().map_err(|_| "State unavailable")?;
         match id {
+            receipt if receipt.starts_with("ack-low-battery:") => {
+                let accepted = value.alerts.acknowledge(receipt)?;
+                value.publish(settings)?;
+                return Ok(json!(accepted));
+            }
             "refresh" => { if !value.reading { value.refresh_requested = true; } value.next_audio_read = None; },
             "next" => value.page = value.page.wrapping_add(1),
             "audio-outputs" | "switch-speaker" | "switch-headset" => {

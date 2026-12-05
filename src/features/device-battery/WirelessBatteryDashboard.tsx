@@ -5,7 +5,6 @@ import { hasAudioOutputSettings, islandPanelActions, refreshPlugins, runPluginAc
 import "./DeviceDashboard.css";
 import "./WirelessBatteryDashboard.css";
 
-/** Uses the device dashboard's host styles with the plugin's existing v1 data and actions. */
 export function WirelessBatteryDashboard({ onOpenSettings }: { onOpenSettings: () => void }) {
   const allText = useTranslation();
   const t = allText.deviceBattery;

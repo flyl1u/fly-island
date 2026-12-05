@@ -1,0 +1,125 @@
+use super::*;
+
+fn device(percent: i32) -> Device {
+    Device { key: "mouse".into(), name: "Mouse".into(), via: String::new(), percent, level: String::new(), detail: String::new(), charging: false, asleep: false, connected: true }
+}
+fn evaluate(alerts: &mut Alerts, devices: &[Device], seconds: u64) {
+    alerts.evaluate_at(devices, &json!({}), Instant::now() + Duration::from_secs(seconds));
+}
+fn receipt(alerts: &Alerts) -> String { alerts.event.as_ref().unwrap()["action"].as_str().unwrap().to_owned() }
+fn confirm(alerts: &mut Alerts, instant: Instant) {
+    let next = alerts.confirmed(&receipt(alerts)).expect("current receipt");
+    alerts.commit_receipt(next, instant);
+}
+
+#[test] fn discovery_is_not_delivery_and_pending_does_not_expire_in_quiet_mode() {
+    let mut a = Alerts::default();
+    evaluate(&mut a, &[device(20)], 0);
+    let token = receipt(&a);
+    assert!(a.notified.is_empty());
+    a.event.as_mut().unwrap()["receivedAt"] = json!(now() - 600_000);
+    assert_eq!(a.notifications(&json!({})).len(), 1);
+    evaluate(&mut a, &[device(19)], 60);
+    assert_eq!(receipt(&a), token);
+    assert!(a.notified.is_empty());
+    confirm(&mut a, Instant::now());
+    assert_eq!(a.notified.len(), 1);
+    assert!(receipt(&a).starts_with("shown-low-battery:"));
+    assert!(a.confirmed(&token).is_none());
+}
+
+#[test] fn reset_is_five_points_or_charging_not_threshold_jitter() {
+    let mut a = Alerts::default();
+    evaluate(&mut a, &[device(20)], 0);
+    confirm(&mut a, Instant::now());
+    evaluate(&mut a, &[device(24)], 11);
+    assert_eq!(a.notified.len(), 1);
+    evaluate(&mut a, &[device(25)], 12);
+    assert!(a.notified.is_empty());
+    evaluate(&mut a, &[device(20)], 13);
+    assert!(!a.pending.is_empty());
+    confirm(&mut a, Instant::now());
+    evaluate(&mut a, &[Device { charging: true, ..device(10) }], 14);
+    assert!(a.notified.is_empty());
+}
+
+#[test] fn failed_persistence_keeps_the_event_pending_for_retry() {
+    let mut a = Alerts::default();
+    evaluate(&mut a, &[device(20)], 0);
+    let token = receipt(&a);
+    assert!(a.acknowledge_with(&token, |_| Err("disk full".into())).is_err());
+    assert!(a.notified.is_empty());
+    assert_eq!(receipt(&a), token);
+    assert!(a.acknowledge_with(&token, |_| Ok(())).unwrap());
+    assert_eq!(a.notified.len(), 1);
+}
+
+#[test] fn late_receipt_cannot_confirm_replacement_or_recovered_devices() {
+    let mut a = Alerts::default();
+    evaluate(&mut a, &[device(5)], 0);
+    let old = receipt(&a);
+    evaluate(&mut a, &[Device { key: "other".into(), ..device(5) }], 1);
+    assert!(a.confirmed(&old).is_none());
+    let other = receipt(&a);
+    evaluate(&mut a, &[], 2);
+    assert!(a.confirmed(&other).is_none());
+    assert!(a.notifications(&json!({})).is_empty());
+    evaluate(&mut a, &[device(5)], 3);
+    assert_ne!(receipt(&a), old);
+}
+
+#[test] fn multiple_devices_are_confirmed_only_in_the_displayed_batch() {
+    let devices: Vec<_> = (0..17).map(|i| Device { key: format!("d{i}"), ..device(10) }).collect();
+    let mut a = Alerts::default();
+    let start = Instant::now();
+    for (i, count) in [8, 16, 17].into_iter().enumerate() {
+        let instant = start + Duration::from_secs(i as u64 * 60);
+        a.evaluate_at(&devices, &json!({}), instant);
+        assert_eq!(a.pending.len(), count - a.notified.len());
+        confirm(&mut a, instant);
+        assert_eq!(a.notified.len(), count);
+    }
+}
+
+#[test] fn actual_deliveries_have_a_ten_second_gap() {
+    let mut a = Alerts::default();
+    let start = Instant::now();
+    a.evaluate_at(&[device(5)], &json!({}), start);
+    confirm(&mut a, start);
+    let devices = [device(5), Device {key:"other".into(), ..device(5)}];
+    a.evaluate_at(&devices, &json!({}), start + Duration::from_secs(9));
+    assert!(a.pending.is_empty());
+    a.evaluate_at(&devices, &json!({}), start + Duration::from_secs(10));
+    assert_eq!(a.pending.len(), 1);
+    assert!(!a.notified.contains(&identity("other")));
+}
+
+#[test] fn persisted_confirmations_survive_restart_but_unshown_candidates_do_not_latch() {
+    let mut a = Alerts::default();
+    evaluate(&mut a, &[device(5)], 0);
+    let mut restored = Alerts { notified: serde_json::from_value(serde_json::to_value(&a.notified).unwrap()).unwrap(), ..Alerts::default() };
+    evaluate(&mut restored, &[device(5)], 0);
+    assert_eq!(restored.pending.len(), 1);
+    confirm(&mut a, Instant::now());
+    let mut restored = Alerts { notified: serde_json::from_value(serde_json::to_value(&a.notified).unwrap()).unwrap(), ..Alerts::default() };
+    evaluate(&mut restored, &[device(5)], 0);
+    assert!(restored.event.is_none());
+}
+
+#[test] fn disabled_unknown_offline_asleep_or_charging_devices_do_not_alert() {
+    for d in [device(-1), Device { connected:false, ..device(1) }, Device { asleep:true, ..device(1) }, Device { charging:true, ..device(1) }] {
+        let mut a = Alerts::default(); evaluate(&mut a, &[d], 0); assert!(a.event.is_none());
+    }
+    let mut a = Alerts::default();
+    a.evaluate_at(&[device(1)], &json!({"low-battery-alert":false}), Instant::now());
+    assert!(a.event.is_none());
+}
+
+#[test] fn coarse_alerts_remain_approximate_and_bounded() {
+    let devices: Vec<_> = (0..8).map(|i| Device { key:format!("long-{i}"), name:"长".repeat(80), level:"长".repeat(1024), ..device(10) }).collect();
+    let mut a = Alerts::default();
+    evaluate(&mut a, &devices, 0);
+    let event = a.event.as_ref().unwrap();
+    assert!(event["body"].as_str().unwrap().contains("≈10%"));
+    assert!(event["body"].as_str().unwrap().len() <= 4096);
+}

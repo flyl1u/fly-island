@@ -5,7 +5,7 @@ if ($Revision -and $Revision -cnotmatch '^[a-f0-9]{40}$') { throw 'Invalid upstr
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $root = [IO.Path]::GetFullPath($Destination)
 New-Item -ItemType Directory -Force -Path $root | Out-Null
-# A filesystem lock also prevents updates from two host processes racing activation.
+# Serialize builds that share the upstream cache.
 $lock = [IO.File]::Open((Join-Path $root 'update.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
 $workBase = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([char]92, [char]47)
 $work = Join-Path $workBase ('fly-wireless-' + [Guid]::NewGuid().ToString('N'))
@@ -57,7 +57,7 @@ try {
     $record = Get-Content -LiteralPath (Join-Path $version 'upstream.json') -Raw | ConvertFrom-Json
     $actual = (Get-FileHash -LiteralPath (Join-Path $version 'batteryhub-json.exe') -Algorithm SHA256).Hash
     if ($record.commit -cne $resolvedRevision -or $record.sha256 -ine $actual -or -not (Test-Path -LiteralPath (Join-Path $version 'source.zip'))) { throw 'Incomplete or changed upstream build; existing version retained.' }
-    # Atomic pointer switch: no running executable is overwritten, previous versions remain.
+    # Keep active.txt readable while another build activates the verified revision.
     $pointer = Join-Path $root 'active.txt'
     $pending = Join-Path $root 'active.pending'
     [IO.File]::WriteAllText($pending, $resolvedRevision, [Text.UTF8Encoding]::new($false))

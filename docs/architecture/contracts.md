@@ -338,3 +338,5 @@ Antigravity 额度缓存升级为版本 2，在原字段外增加 `fiveHour`、`
 ### 无线设备电量音频设置
 
 wireless-battery 清单新增非秘密 text 偏好 speaker-output / headset-output，默认空串，由现有 plugins-state.json 存储并通过 initialize.settings 交给插件，沿用现有插件配置备份/恢复与卸载。动作 audio-outputs / switch-speaker / switch-headset 复用 run_plugin_action，无新 Tauri 命令/事件、localStorage key、窗口 label 或 publish 字段。音频动作结果为 { devices: [{ id, name }], currentId: string|null, error: string|null }，宿主按不可信输入校验。旧插件无完整声明时不启用此适配，空绑定不自动选择或切换设备。
+
+无线设备电量 0.2.5 的展示回执沿用 API v1 通知的动态 `action` 和 `run_plugin_action(id, action)`：待展示事件使用 `ack-low-battery:<notification-id>`，确认后同一条事件改为 `shown-low-battery:<notification-id>`（宿主将其视为已确认标记，不提供点击动作）。宿主只对 wireless-battery/battery 的匹配事件应用此约定。通知形状、现有命令参数和 SDK 均不变；旧插件 action=null 的通知仍使用原预览通道。新插件在旧宿主上仍能显示通知，但自动展示确认需要新版宿主；旧宿主显式点击该通知也能发送既有动作。旧 alerts.json 字符串集合直接保留，无数据迁移。
