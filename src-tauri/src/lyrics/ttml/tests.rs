@@ -87,9 +87,14 @@ fn broken_xml_has_no_lyrics() {
     assert!(parse_ttml("not xml at all").is_none());
     assert!(parse_ttml(r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><p begin="1">x"#).is_none());
     assert!(parse_ttml(r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><div/></body></tt>"#).is_none());
-    // Word times that overlap cannot be shown, so the line falls back to plain text.
+}
+
+#[test]
+fn overlapping_spans_keep_their_word_starts() {
     let ttml = r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><p begin="1"><span begin="1" end="2">a</span><span begin="1.5" end="2">b</span></p></body></tt>"#;
-    assert_eq!(parse_ttml(ttml).unwrap().0, [(0, "ab".to_string())]);
+    assert_eq!(parse_ttml(ttml).unwrap().0, [(0, "<00:00.00>a<00:00.50><00:00.50>b<00:01.00>".to_string())]);
+    let backwards = ttml.replace("span begin=\"1\"", "span begin=\"1.8\"");
+    assert_eq!(parse_ttml(&backwards).unwrap().0, [(0, "ab".to_string())]);
 }
 
 #[test]

@@ -5,6 +5,7 @@ import type { IslandSettings } from "../../features/appearance/types";
 import { useResolvedScheme } from "../../features/appearance/useDocumentTheme";
 import { useTranslation } from "../../i18n";
 import { rgbChannels } from "../../utils/color";
+import "./MusicColorSettings.css";
 
 function blendOnIsland(ink: string, fill: string, opacity: number) {
   const background = rgbChannels(fill);
@@ -32,10 +33,12 @@ export function MusicColorSettings({ settings, onSettingsChange }: {
 
   return (
     <SettingsGroup title={t.settings.colors.title}>
-      {rows.map(([key, title, fallback]) => (
-        <SettingsColorRow key={key} title={title} value={settings[key]} fallback={fallback}
-          onChange={(color) => onSettingsChange({ ...settings, [key]: color })} />
-      ))}
+      <div className="music-color-grid">
+        {rows.map(([key, title, fallback]) => (
+          <SettingsColorRow key={key} title={title} value={settings[key]} fallback={fallback}
+            onChange={(color) => onSettingsChange({ ...settings, [key]: color })} />
+        ))}
+      </div>
     </SettingsGroup>
   );
 }

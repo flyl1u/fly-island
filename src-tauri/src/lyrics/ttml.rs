@@ -75,7 +75,7 @@ pub(super) fn parse_ttml(ttml: &str) -> Option<(Vec<(u64, String)>, Vec<String>)
         let mut words = Words::new();
         let mut pending = String::new();
         collect_words(&paragraph.content, &mut words, &mut pending);
-        // Word times that overlap cannot be shown, so the line falls back to plain text.
+        // Keep the text if the paragraph has no usable timing.
         let text = timed_text(&words).unwrap_or_else(|| plain_line(&paragraph.content));
         lines.push((start, text));
         keys.push(paragraph.attr("itunes:key").map(str::to_string));

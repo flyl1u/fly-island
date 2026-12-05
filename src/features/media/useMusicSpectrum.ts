@@ -4,7 +4,6 @@ import { clamp } from "../../utils/number";
 import { listenAudioSpectrum, setAudioSpectrumActive } from "./api";
 
 const BARS = ".music-wave-button__bar";
-const WEIGHTS = [0.74, 0.94, 1.03, 0.86, 0.72];
 let activation = Promise.resolve();
 
 function activate(active: boolean) {
@@ -41,7 +40,7 @@ export function useMusicSpectrum(button: RefObject<HTMLButtonElement | null>, en
       }
       bars.forEach((bar, index) => {
         const level = clamp(spectrum[index] ?? 0, 0, 1);
-        const scale = 0.18 + Math.pow(level, 0.85) * WEIGHTS[index];
+        const scale = 0.14 + Math.pow(level, 0.65) * 0.86;
         bar.style.setProperty("--wave-scale", scale.toFixed(3));
       });
     }).then((dispose) => {

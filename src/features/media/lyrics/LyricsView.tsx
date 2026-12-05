@@ -36,7 +36,7 @@ export function LyricsView({ lines, mediaState, offsetMs, onPosition, wordFillEn
   variant?: "centered" | "list"; active?: boolean;
 }) {
   const t = useTranslation();
-  const { index, position, playing } = useLyricClock(lines, mediaState, offsetMs, active);
+  const { index, position, playing } = useLyricClock(lines, mediaState, offsetMs, active, wordFillEnabled);
   const songKey = trackKey(mediaState) ?? "";
   // Bump the row key prefix on track changes or jumps of 2+ lines so rows mount directly
   // at their new slots instead of flying across the view.

@@ -1,15 +1,21 @@
 //! Native QRC (postfix absolute word times) and YRC (prefix absolute word times).
 use super::found::word_tag;
 
-/// Preserve each word's end, including silences before the next word.
+/// Preserve silences between words and give each word its advertised start.
 pub(super) fn timed_text(words: &[(u64, u64, String)]) -> Option<String> {
     let mut text = String::new();
-    let mut end = 0;
-    for (start, duration, word) in words {
-        if *start < end || *start > 24 * 60 * 60 * 1000 {
+    for (index, (start, duration, word)) in words.iter().enumerate() {
+        if *start > 24 * 60 * 60 * 1000 {
             return None;
         }
-        end = start.checked_add(*duration)?;
+        let mut end = start.checked_add(*duration)?;
+        if let Some((next_start, _, _)) = words.get(index + 1) {
+            if next_start < start {
+                return None;
+            }
+            // Imported timings can overlap. Keep the next word's cue and shorten the prior fill.
+            end = end.min(*next_start);
+        }
         text.push_str(&word_tag(*start));
         text.push_str(word);
         text.push_str(&word_tag(end));
@@ -101,16 +107,22 @@ pub(super) fn qrc(xml: &str) -> Vec<(u64, String)> {
 pub(super) fn yrc(raw: &str) -> Vec<(u64, String)> {
     raw.lines()
         .filter_map(|line| {
-            let (start, mut rest) = line_parts(line)?;
-            let mut words = Vec::new();
-            while !rest.is_empty() {
-                let (timing, tail) = rest.strip_prefix('(')?.split_once(')')?;
-                let mut times = timing.split(',');
+            let (start, rest) = line_parts(line)?;
+            let mut tags = rest.match_indices('(').filter_map(|(at, _)| {
+                let rest = &rest[at + 1..];
+                let close = rest.bytes().take(64).position(|byte| byte == b')')?;
+                let mut times = rest[..close].split(',');
                 let time = times.next()?.parse().ok()?;
                 let duration = times.next()?.parse().ok()?;
-                let end = tail.find('(').unwrap_or(tail.len());
-                words.push((time, duration, tail[..end].to_string()));
-                rest = &tail[end..];
+                Some((at, at + close + 2, time, duration))
+            }).peekable();
+            if tags.peek()?.0 != 0 {
+                return None;
+            }
+            let mut words = Vec::new();
+            while let Some((_, text_start, time, duration)) = tags.next() {
+                let text_end = tags.peek().map_or(rest.len(), |tag| tag.0);
+                words.push((time, duration, rest[text_start..text_end].to_string()));
             }
             Some((start, timed_text(&words)?))
         })
@@ -143,5 +155,15 @@ mod tests {
         assert!(qrc("[1000,500]say (hi)(1000,500)")[0]
             .1
             .contains("say (hi)"));
+    }
+
+    #[test]
+    fn overlapping_words_keep_the_next_cue_and_parenthesized_lyrics_keep_their_timing() {
+        let expected = vec![(
+            1000,
+            "<00:01.00>Sing (with me) <00:01.50><00:01.50>now<00:01.90>".into(),
+        )];
+        assert_eq!(yrc("[1000,900](1000,600,0)Sing (with me) (1500,400,0)now"), expected);
+        assert_eq!(qrc("[1000,900]Sing (with me) (1000,600)now(1500,400)"), expected);
     }
 }

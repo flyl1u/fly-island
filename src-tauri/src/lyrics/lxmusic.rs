@@ -157,20 +157,10 @@ fn lx_word_line(ms: u64, mut rest: &str, lyric_offset: i64) -> Option<(u64, Stri
         if fields.next().is_some() { return None; }
         let word_end = text.find('<').unwrap_or(text.len());
         let start = ms.checked_add(offset)?;
-        if start.checked_add(duration)? > MAX_LYRIC_MS || word_end == 0 { return None; }
+        if start.checked_add(duration)? > MAX_LYRIC_MS || word_end == 0
+            || words.last().is_some_and(|&(previous, _, _)| previous > start) { return None; }
         words.push((start, duration, text[..word_end].to_string()));
         rest = &text[word_end..];
-    }
-    // LX rounds adjacent millisecond values independently. Trim only tiny overlaps,
-    // keeping each next word's advertised start instead of rejecting the entire song.
-    for i in 1..words.len() {
-        let start = words[i].0;
-        let previous = &mut words[i - 1];
-        let end = previous.0.checked_add(previous.1)?;
-        if start < end {
-            if end - start > 2 || start < previous.0 { return None; }
-            previous.1 = start - previous.0;
-        }
     }
     if !words.iter().any(|(_, duration, text)| *duration > 0 && !text.trim().is_empty()) { return None; }
     for (start, duration, _) in &mut words {
@@ -319,7 +309,7 @@ mod tests {
     #[test]
     fn missing_or_invalid_word_times_fall_back_to_plain_lyrics() {
         for text in ["", "[00:01.00]普通歌词", "[00:01.00]<-1,100>字", "[00:01.00]<0,0>字",
-            "[00:01.00]<0,300>逐<100,100>字", "[00:01.00]<0,18446744073709551615>字",
+            "[00:01.00]<100,300>逐<0,100>字", "[00:01.00]<0,18446744073709551615>字",
             "[18446744073709551615:00.00]<0,100>字", "[00:NaN]<0,100>字",
             "[00:01.00]<0,100,0,0>字", "[00:01.00]<0,100>"] {
             let answer = json!({ "lyric": "[00:01.00]普通歌词", "lxlyric": text });

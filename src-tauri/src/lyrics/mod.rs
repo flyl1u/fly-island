@@ -189,7 +189,7 @@ fn write_cache(dir: &Path, key: &str, answer: Option<&Answer>, now: u64) {
         duration_ms: answer.and_then(|(_, found)| found.duration_ms),
         durations: true,
         fetched_at: now,
-        schema_version: 4,
+        schema_version: 5,
     };
     if let Ok(text) = serde_json::to_string(&entry) {
         let _ = fs::write(cache_path(dir, key), text);
@@ -295,6 +295,8 @@ pub async fn get_lyrics(app: AppHandle, query: LyricsQuery) -> Result<Option<Lyr
         .is_some_and(|entry| entry.key == key && entry.schema_version >= 3
             // Misses from before the scored search are asked again; lyrics found then are kept.
             && (entry.schema_version >= 4 || entry.lrc.is_some())
+            // Older conversions discarded lines with overlapping word times. Keep them as offline fallback.
+            && (!query.word_fill || entry.schema_version >= 5 || entry.lrc.is_none())
             && (entry.lrc.as_ref().is_some_and(|text| text.contains('<')) || now.saturating_sub(entry.fetched_at) < MISSING_TTL.as_secs()));
     let answer = if fresh && cached.is_some() { cached.flatten() } else {
         match online::fetch(&query).await {

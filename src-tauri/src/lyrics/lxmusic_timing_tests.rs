@@ -2,7 +2,7 @@ use super::{lx_line, lx_word_line, lyrics_of};
 use serde_json::json;
 
 #[test]
-fn one_or_two_milliseconds_of_rounding_do_not_discard_word_times() {
+fn overlapping_words_follow_the_next_word_start() {
     for offset in [1079, 1078] {
         let raw = format!("[01:02.940]<0,1080>first <{offset},100>second");
         let (ms, text) = lx_line(&raw).unwrap();
@@ -10,7 +10,8 @@ fn one_or_two_milliseconds_of_rounding_do_not_discard_word_times() {
         assert!(line.1.contains("<01:02.94>first "));
         assert!(line.1.contains("second<01:04.11>") || line.1.contains("second<01:04.12>"));
     }
-    assert!(lx_word_line(1_000, "<0,1080>first <1077,100>second", 0).is_none());
+    let (_, timed) = lx_word_line(1_000, "<0,600>first <400,100>second", 0).unwrap();
+    assert_eq!(timed, "<00:01.00>first <00:01.40><00:01.40>second<00:01.50>");
 }
 
 #[test]
@@ -38,7 +39,7 @@ fn offsets_shift_the_word_stream_and_translations_on_the_same_clock() {
 fn a_bad_line_does_not_remove_word_times_or_repeat_other_lines() {
     let found = lyrics_of(&json!({
         "lyric": "[00:01.00]first second\n[00:03.00]third",
-        "lxlyric": "[00:01.00]<0,100>first\n[00:02.00]<0,500>sec<100,100>ond\n[00:03.00]<0,100>third",
+        "lxlyric": "[00:01.00]<0,100>first\n[00:02.00]<100,500>sec<0,100>ond\n[00:03.00]<0,100>third",
     }), "Song").unwrap();
     let lines: Vec<_> = found.lrc.lines().collect();
     assert_eq!(lines.len(), 3);

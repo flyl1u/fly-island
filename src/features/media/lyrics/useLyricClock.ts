@@ -1,16 +1,17 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { MediaState } from "../api";
 import type { LyricLine } from "./lrc";
-import { lyricClockAt } from "./lyricClock";
+import { LYRIC_LEAD_MS, lyricClockAt } from "./lyricClock";
 
 /**
- * The line being sung and the playback position, `offsetMs` later. The line changes
- * `LYRIC_LEAD_MS` early; `position` is the true one, which word-by-word highlighting follows.
+ * The line being sung and the playback position, `offsetMs` later. Plain lines can appear early;
+ * timed words use the playback clock so a closely following line cannot cut their fill short.
  * Rather than checking on an interval (up to a tick late), it wakes when the next line starts.
  */
-export function useLyricClock(lines: LyricLine[] | null, mediaState: MediaState, offsetMs: number, active = true) {
+export function useLyricClock(lines: LyricLine[] | null, mediaState: MediaState, offsetMs: number, active = true, wordFill = false) {
   const [now, setNow] = useState(() => Date.now());
-  const { index, position, playing, wait } = lyricClockAt(lines, mediaState, now, offsetMs);
+  const leadMs = useMemo(() => wordFill && lines?.some((line) => line.words?.length) ? 0 : LYRIC_LEAD_MS, [lines, wordFill]);
+  const { index, position, playing, wait } = lyricClockAt(lines, mediaState, now, offsetMs, leadMs);
 
   useEffect(() => {
     if (!active || wait === null) return;

@@ -21,6 +21,8 @@ const lrc = [
   "[00:01.00]<00:01.00>逐字<00:03.00><00:04.00>歌词填充<00:08.00>",
   "[00:09.00]普通歌词",
   "[00:14.00]<00:14.00>这是一句非常非常长的逐字填色歌词，用来验证在窄小岛上同时开启逐字填充与超长滚动时互不干扰<00:22.00>",
+  "[00:25.00]<00:25.00>先<00:25.12>",
+  "[00:25.12]<00:25.12>后<00:25.80>",
 ].join("\n");
 const queries: Array<Record<string, unknown>> = [];
 mockIPC((command, payload) => {
@@ -95,6 +97,12 @@ if (preview) {
     "展开态逐字歌词在当前词中间显示填充");
   check(getComputedStyle(expanded!).color === getComputedStyle(expanded!.parentElement!).color
     && getComputedStyle(expanded!).fontWeight === getComputedStyle(expanded!.parentElement!).fontWeight, "展开态填充同样保留原字色与字重");
+  const betweenRapidLines = { ...base, positionMs: 25_060, updatedAt: Date.now() };
+  await render(betweenRapidLines);
+  check(words()[0]?.textContent === "先" && words()[0].style.animationDelay === "-60ms", "折叠态短句按实际时间填完，紧接的下一句不会抢先显示");
+  await act(async () => root.render(<I18nProvider><LyricsView lines={parseLrc(lrc)} mediaState={betweenRapidLines} offsetMs={0} wordFillEnabled /></I18nProvider>));
+  const rapidWord = document.querySelector<HTMLElement>(".lyrics-view__word");
+  check(rapidWord?.textContent === "先" && rapidWord.style.animationDelay === "-60ms", "展开态也按实际时间填充相邻的短句");
   check(!normalizeSettings({ lyricWordFill: false }).lyricWordFill && !normalizeSettings({}).lyricWordFill && normalizeSettings({ lyricWordFill: true }).lyricWordFill,
     "旧存档默认关闭，明确开启后保持开启");
   let saved = DEFAULT_SETTINGS;

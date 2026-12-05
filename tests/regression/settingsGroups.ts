@@ -25,6 +25,10 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
     check(titles(colors).join() === "歌词颜色,已填充颜色,未填充颜色,波形颜色"
       && colors.every((item) => /^#[0-9A-F]{6}$/.test(item.querySelector(".settings-color__hex-button")?.textContent ?? ""))
       && panel.querySelectorAll(".settings-color__hex-button").length === 4, "Music: all color controls are together and show current hex values");
+    const [topLeft, topRight, bottomLeft, bottomRight] = colors.map((row) => row.getBoundingClientRect());
+    check(topLeft.x < topRight.x && topLeft.x === bottomLeft.x && topRight.x === bottomRight.x
+      && topLeft.y === topRight.y && bottomLeft.y === bottomRight.y && topLeft.y < bottomLeft.y,
+    "Music: the colors form a two-by-two grid");
     await act(async () => hex()!.click());
     const input = colors[0].querySelector<HTMLInputElement>(".settings-color__hex-input")!;
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;

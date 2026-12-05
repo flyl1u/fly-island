@@ -93,14 +93,15 @@ export function CollapsedLyric({
   const lines = suppliedLines === undefined ? loaded.lines : suppliedLines;
   const [songOffsetMs] = useSongOffset(lines ? songOffsetKey(mediaState) : null);
   const offsetMs = lyricsSettings.lyricsOffsetMs + songOffsetMs;
-  const { index, playing } = useLyricClock(lines, mediaState, offsetMs, active);
+  const wordFillEnabled = lyricsSettings.lyricWordFill === true;
+  const { index, playing } = useLyricClock(lines, mediaState, offsetMs, active, wordFillEnabled);
   const song = previewText ?? formatFallbackLyric(mediaState.title, mediaState.artist, smtcLyricStreaming);
   const line = lines && index >= 0 ? lines[index] : null;
   const lineText = line?.text ? stripTrailingTrackInfo(line.text, mediaState.title, mediaState.artist) : "";
   const additional = lyricsSettings.collapsedAdditionalLyrics && lineText
     ? stripTrailingTrackInfo(line?.translation?.trim() ?? "", mediaState.title, mediaState.artist)
     : "";
-  const words = lyricsSettings.lyricWordFill === true && lineText ? line?.words : undefined;
+  const words = wordFillEnabled && lineText ? line?.words : undefined;
   const marqueeEnabled = lyricsSettings.lyricMarquee === true;
   const lineKey = `${lineText ? `line:${index}:${line?.timeMs ?? 0}:${lineText}` : `song:${song}`}:${marqueeEnabled}`;
   const lineDurationMs = lineText ? lyricLineDurationMs(lines, index, mediaState.durationMs) : null;
