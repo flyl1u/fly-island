@@ -112,9 +112,23 @@ pnpm tauri signer generate -w $env:USERPROFILE\.tauri\fly-island.key
 
 显式提供公钥或私钥时，脚本不会混入本机的另一套密钥，CI 仍需完整提供下面三项环境变量。
 
+## 发布前自动准备无线设备电量插件
+
+`pnpm release` 和独立的 `pnpm release:plugins` 默认先查询 BatteryHub 上游默认分支的最新提交，然后构建该精确提交。上游有变化时，自动递增 wireless-battery 的插件版本（已手动提升时保留），同步清单、Cargo.toml 和 plugins/Cargo.lock，并写入 `plugins/wireless-battery/upstream-release.json`。上游未变化且缓存校验通过时不重复编译。
+
+也可以先单独准备，不需要签名密钥或 GitHub 登录：
+
+```powershell
+pnpm release:prepare
+```
+
+准备阶段有源码变更时，默认发布命令会停止，退出码为 2（`release:plugins` 外层可能返回 1），不会上传。先验证、检查并提交上述四个文件，再按原流程发布。`release:prepare` 成功时返回 0，便于在提交前运行。上游查询或构建失败会中止，禁止悄悄退回旧读取器。
+
+正式宿主构建结束后，内部使用 `release:plugins --prepared`，只校验已准备的提交、版本、读取器哈希和源码/许可，不再查询上游。已有对应读取器缓存、需要离线复现已提交版本时，也可显式运行 `pnpm release:plugins --prepared --no-upload`；它不会自动跟进上游。公共打包脚本同样检查活动缓存与来源记录一致。以上命令不自动提交，不覆盖已发布的同版本 ZIP，也不自动提升宿主版本。
+
 ## 发布一个可自动更新的版本
 
-1. 三处版本号一起改，保持一致：`package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`。
+1. 先执行 `pnpm release:prepare`；有上游更新时验证并提交插件版本和来源记录。再将三处宿主版本号一起改，保持一致：`package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`。
    - **版本号只加最后一位**：在上一个版本上把最后一位加 1（3.5.1 → 3.5.2）；最后一位到 9 之后才进到中间位（3.4.9 → 3.5.0）。不管这次改动多大，都不自行跳中间位或主版本，除非用户明确指定版本号。v3.5.2 → v3.6.0 就是违反这条的一次跳号，下一版从 3.6.1 接着走。
 2. 写发布说明 `docs/releases/vX.Y.Z.md`，它会成为 `latest.json` 里的 `notes`，同时作为 Release 正文。
 3. Windows 发布机器配置一次上述本机凭据即可；其他机器或 CI 设置发布环境变量：
@@ -135,6 +149,7 @@ pnpm tauri signer generate -w $env:USERPROFILE\.tauri\fly-island.key
 
    脚本会依次：
 
+   - 先检查并准备无线设备电量插件；有新的来源/版本记录时停止，等待验证和提交；
    - 校验三处版本号一致、`docs/releases/vX.Y.Z.md` 存在、工作区没有未提交改动、`gh` 已登录；
    - 生成 `src-tauri/tauri.release.conf.json`（公钥 + `createUpdaterArtifacts`，该文件已被 git 忽略）；
    - `tauri build --config` 出带签名的 NSIS、MSI 安装包与各自 `.sig`；

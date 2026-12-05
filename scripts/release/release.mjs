@@ -45,6 +45,8 @@ const upload = !args.includes("--no-upload");
 if (baseFlag >= 0 && (!baseUrl || !URL.canParse(baseUrl) || new URL(baseUrl).protocol !== "https:")) {
   fail("--base-url requires a valid HTTPS URL.");
 }
+// Preparation can update tracked plugin versions; stop for validation/commit before signing or uploading.
+run(process.execPath, ["scripts/release/prepare-wireless-battery.mjs", "--release"]);
 try {
   Object.assign(process.env, loadSigningEnvironment());
 } catch (error) {
@@ -151,7 +153,7 @@ writeFileSync(checksumPath, installers.map((path) =>
 
 // Publish the approved plugin packages before offering a host that lists them.
 // A local release validates both sets of artifacts without uploading either.
-run("node", ["scripts/release/release-plugins.mjs", ...(!upload ? ["--no-upload"] : [])]);
+run("node", ["scripts/release/release-plugins.mjs", "--prepared", ...(!upload ? ["--no-upload"] : [])]);
 
 if (!upload) {
   console.log(`\n✓ Built v${version}. NSIS: ${BUNDLE_DIR}; MSI: ${MSI_DIR} (--no-upload).`);

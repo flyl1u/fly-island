@@ -152,7 +152,12 @@ function publish(local, indexPath) {
 }
 
 function main(args) {
-  if (args.some((arg) => arg !== "--no-upload")) throw new Error("Usage: pnpm release:plugins [--no-upload]");
+  if (args.some((arg) => !["--no-upload", "--prepared"].includes(arg))) throw new Error("Usage: pnpm release:plugins [--no-upload] [--prepared]");
+  run(process.execPath, ["scripts/release/prepare-wireless-battery.mjs", args.includes("--prepared") ? "--check" : "--release"]);
+  if (!args.includes("--no-upload")) {
+    const dirty = run("git", ["status", "--porcelain"], true).toString().trim();
+    if (dirty) throw new Error(`Working tree has uncommitted changes:\n${dirty}`);
+  }
   run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/release/build-plugins.ps1", "-MarketOnly", "-BaseUrl", BASE_URL]);
   const indexPath = join(OUTPUT, INDEX);
   const index = readFileSync(indexPath);

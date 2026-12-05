@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "build:web-demo": "vite build --config vite.web-demo.config.ts",
     "release": "node scripts/release/release.mjs",
+    "release:prepare": "node scripts/release/prepare-wireless-battery.mjs",
     "release:plugins": "node scripts/release/release-plugins.mjs",
     "tauri": "tauri",
     "test": "node --test --test-concurrency=8 \"tests/**/*.test.mjs\"",

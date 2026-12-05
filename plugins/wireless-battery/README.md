@@ -33,11 +33,13 @@ cargo test --manifest-path plugins/Cargo.toml -p wireless-battery
 cargo clippy --manifest-path plugins/Cargo.toml -p wireless-battery --all-targets -- -D warnings
 ```
 
-默认包为 artifacts/plugins/wireless-battery.zip，包含精确对应的上游及插件源码归档。统一 build-plugins.ps1 也能构建同一个单 EXE 插件。首次没有缓存时 build.rs 准备上游；普通缓存构建不会自动取得最新适配，发布前须显式更新。维护者构建会执行上游构建脚本/依赖，并访问 github.com 和 Cargo 依赖服务（或配置的镜像）。Update-Upstream.ps1 仅用于维护者构建，不嵌入运行程序。
+upstream-release.json 记录发布对应的上游仓库、完整提交号和插件版本；市场打包要求活动缓存与它一致。单独 build.ps1 属于开发构建，不自动修改发布来源记录。
+
+默认包为 artifacts/plugins/wireless-battery.zip，包含精确对应的上游及插件源码归档。统一 build-plugins.ps1 也能构建同一个单 EXE 插件。首次没有缓存时 build.rs 准备上游；普通缓存构建不会自动取得最新适配；正式发布入口会默认检查最新上游，也可先运行 pnpm release:prepare。维护者构建会执行上游构建脚本/依赖，并访问 github.com 和 Cargo 依赖服务（或配置的镜像）。Update-Upstream.ps1 仅用于维护者构建，不嵌入运行程序。
 
 上游或插件代码变化时，先提高插件清单与 Cargo 版本、更新 plugins/Cargo.lock 并提交，再发布新 ZIP；同版本包不覆盖。通过审核并加入 plugins/market-packages.json 后，维护者可按既有流程运行 pnpm release:plugins --no-upload 验证，再运行 pnpm release:plugins 发布 ZIP 和索引。本 fork 已批准上架；pnpm release 在宿主构建完成后发布市场插件，成功后才公开宿主。pnpm release --no-upload 同时验证两者而不上传。发布目标为 zloghs/fly-island。
 
-宿主发布复用已验证的读取器缓存；需要更新适配时，先显式更新上游、提高插件版本并验证，再执行宿主发布。插件适配更新不要求重建宿主。
+pnpm release 与 pnpm release:plugins 默认查询上游默认分支最新提交，按精确提交构建；上游变化时自动提升插件版本并同步锁文件，写入 upstream-release.json，然后停止等待验证和提交。也可先运行 pnpm release:prepare。宿主后续打包只验证已准备的提交，避免构建途中上游移动；网络或构建失败直接中止，不回退旧包。pnpm release:plugins --prepared --no-upload 用于离线复现已记录版本。插件适配更新不要求重建宿主。
 
 ## 本地测试
 
@@ -57,7 +59,7 @@ cargo clippy --manifest-path plugins/Cargo.toml -p wireless-battery --all-target
 
 The native panel displays BatteryHub readings with refresh, pagination and configurable low-battery alerts. Users install maintainer-built packages; no Rust, Git, MSVC or network access is required. One plugin EXE embeds the reader, its corresponding source and license, extracted into the per-user bundled/<hash>/ directory. There is no runtime updater, network permission or invocation of PowerShell/Git/Cargo. Legacy update pointers no longer override the embedded reader.
 
-Maintainers refresh upstream with build.ps1 -UpdateUpstream, validate and publish a new plugin version through the existing release:plugins channel after market approval. Cached builds alone do not refresh upstream. Build tools and network access are required only on the maintainer machine. Bump manifest/Cargo versions and update the lockfile before publishing changed code/readers; published ZIPs are immutable. This fork approves wireless-battery and publishes market plugins to zloghs/fly-island before the host. --no-upload validates both without uploading. Common packaging is reused; no minimum host version is declared.
+Maintainers refresh upstream with build.ps1 -UpdateUpstream, validate and publish a new plugin version through the existing release:plugins channel after market approval. Cached developer builds alone do not refresh upstream. Host and standalone plugin releases now query upstream HEAD by default, build that exact commit and update the plugin version, lockfile and upstream-release.json when it changes. Preparation stops publishing until those changes are validated and committed; pnpm release:prepare can run separately. Prepared builds verify the pinned cache without querying upstream again. Fetch/build failures abort instead of falling back to an old reader. Build tools and network access are required only on the maintainer machine. Bump manifest/Cargo versions and update the lockfile before publishing changed code/readers; published ZIPs are immutable. This fork approves wireless-battery and publishes market plugins to zloghs/fly-island before the host. --no-upload validates both without uploading. Common packaging is reused; no minimum host version is declared.
 
 Alerts default to 20%, configurable to 1–99% or off. Only current connected, awake, discharging readings trigger alerts. Hashed per-device latches prevent replay after restart; charging or recovery five points above the threshold rearms them. The host controls messages and DND. Dynamic copy uses the declared language setting; manifest labels follow the host language.
 
