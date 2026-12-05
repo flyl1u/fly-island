@@ -5,7 +5,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 2.5px;
+  gap: 3px;
   flex: 0 0 28px;
   padding: 0;
   color: var(--music-wave-color, var(--text-2));
@@ -23,12 +23,13 @@
 .music-wave-button__bar {
   --wave-height: var(--wave-scale, var(--wave-fallback));
   width: 3px;
-  height: 20px;
+  height: 13px;
   flex: 0 0 auto;
   border-radius: var(--radius-pill);
   background: currentColor;
-  opacity: calc(0.55 + var(--wave-height) * 0.45);
-  transform: translateY(calc(var(--wave-offset) * var(--wave-height))) scaleY(var(--wave-height));
+  opacity: calc(0.42 + var(--wave-height) * 0.47);
+  transform: scaleY(var(--wave-height));
+  transform-origin: 50% 50%;
   transition:
     opacity 70ms linear,
     transform 50ms ease-out;

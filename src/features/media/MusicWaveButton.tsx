@@ -9,13 +9,7 @@ import "./MusicWaveButton.css";
 
 const VOLUME_FEEDBACK_MS = 1000;
 const VOLUME_SYNC_LOCK_MS = 600;
-const BARS = [
-  { rest: 0.16, offset: -2, fallbackGain: 0.84 },
-  { rest: 0.29, offset: 1, fallbackGain: 0.70 },
-  { rest: 0.38, offset: 0, fallbackGain: 0.86 },
-  { rest: 0.28, offset: -1, fallbackGain: 0.73 },
-  { rest: 0.16, offset: 2, fallbackGain: 0.81 },
-];
+const REST_SCALES = [0.23, 0.40, 0.53, 0.39, 0.23];
 
 export function MusicWaveButton({
   isAvailable,
@@ -138,15 +132,14 @@ export function MusicWaveButton({
         onClick();
       }}
     >
-      {BARS.map(({ rest, offset, fallbackGain }, index) => (
+      {REST_SCALES.map((scale, index) => (
         <span
           key={index}
           className="music-wave-button__bar"
           style={
             {
-              "--wave-rest": rest,
-              "--wave-offset": `${offset}px`,
-              "--wave-fallback": animating ? 0.14 + liftedPeak * fallbackGain : rest,
+              "--wave-rest": scale,
+              "--wave-fallback": (animating ? 0.18 + liftedPeak * scale * 1.40 : scale).toFixed(3),
             } as CSSProperties
           }
         />
