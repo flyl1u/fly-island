@@ -290,6 +290,7 @@ const ja: Translations = {
       battery: "ノートPCバッテリー",
       offWorkCountdown: "退勤まで",
       history: "通知履歴",
+      forecast: "天気",
     },
     agentPage: "AI Agent",
     collapsedLyricsLabel: "歌詞",

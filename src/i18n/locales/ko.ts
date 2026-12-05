@@ -290,6 +290,7 @@ const ko: Translations = {
       battery: "노트북 배터리",
       offWorkCountdown: "퇴근까지",
       history: "알림 기록",
+      forecast: "날씨",
     },
     agentPage: "AI Agent",
     collapsedLyricsLabel: "가사",

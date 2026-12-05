@@ -290,6 +290,7 @@ const es: Translations = {
       battery: "Batería del portátil",
       offWorkCountdown: "Fin de jornada",
       history: "Historial de notificaciones",
+      forecast: "Clima",
     },
     agentPage: "AI Agent",
     collapsedLyricsLabel: "Letras",
