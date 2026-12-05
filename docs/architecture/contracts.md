@@ -229,6 +229,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 - `headerWheelPages` 和 `scheduledTodoReminders` 都是 `fly-island-settings` 里的可选布尔字段，缺失时关闭。待办的 `remindAt` 是可选的 Unix 毫秒时间戳，计划待办进入今日列表时随任务转移，提醒后清除。Markdown 仍保存任务、完成状态和笔记。
 - 开机自启：注册表值名为 `Fly Island`，命令行是 `"<exe>" --autostart`。登录启动时岛屿不抢焦点，QQ / 微信监听与网易云插件自动安装错峰延后。手动打开时在后台补齐旧参数，或在原程序文件已不存在时将现有自启记录改为当前路径。Windows「启动应用」的启用状态和 `get_launch_at_startup` / `set_launch_at_startup` 命令保持兼容。
 - 自启更名迁移遇到两份 Run 记录时，保留 `Fly Island` 的启动命令和 Windows 启用状态，清理旧名称的重复记录。只有旧名称时，用当前可执行文件和 `--autostart` 注册新值，保留原启用状态。成功写入新值后清理旧记录。
+- 重装保留开机自启（2026-12-04）：非更新卸载（例如手动安装新版本时默认的「先卸载再安装」）删除 `Fly Island` Run 值前，在 `HKCU\Software\flyisland\fly-island` 写 `RestoreLaunchAtStartup = "1"`；下一次安装读到它且 Run 值不存在时，按同样的值名和 `"<exe>" --autostart` 重新登记，然后删除标记。勾选「删除应用数据」时标记随键删除。Windows「启动应用」的启用状态保持不变。
 - 卸载清理（2026-11-17，3.2.6）：可执行文件新增命令行参数 `--remove-agent-hooks`，由卸载程序在勾选「Delete the application data」且不是更新卸载时调用（`src-tauri/nsis/installer-hooks.nsh` 的 `NSIS_HOOK_PREUNINSTALL`），只删 Codex 受管区块、Claude Code 里带 `fly-island-agent-` 签名的条目和回复标记规则文件，随后退出，不启动岛屿。
 - 新增 Tauri 命令 `set_island_game_quiet`（`quiet: boolean`，2026-11-17）：前端把游戏模式的 quiet 告诉原生侧，贴边的岛在游戏全屏时不再命中、不置顶、不抢焦点。
 - 展开面板（v3.4.7）：读取 `fly-island-settings` 时忽略旧图钉保存的 `islandPinned` 字段。面板收起与贴边继续由各自的设置控制。

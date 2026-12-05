@@ -5,6 +5,10 @@
 !define LEGACY_MANUFACTURER "focusd"
 !define CURRENT_MANUFACTURER "flyisland"
 !define LEGACY_STARTUP_VALUE "FocuSD Island"
+!define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
+!define STARTUP_VALUE "Fly Island"
+; Set by an uninstall that removed the Run value, read back by the next install.
+!define RESTORE_STARTUP_MARKER "RestoreLaunchAtStartup"
 
 !macro NSIS_HOOK_PREINSTALL
   ; Tauri's template derives Software\\<manufacturer>\\<product> from the
@@ -27,6 +31,18 @@
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "flyl1u"
   ; The new registration is authoritative; remove the stale manufacturer branch.
   DeleteRegKey HKCU "Software\${LEGACY_MANUFACTURER}"
+  ; Upgrading from a downloaded installer offers "Uninstall before installing" by default,
+  ; and that uninstall runs without /UPDATE, so it removed the Run value and the island
+  ; stopped starting at sign-in. Register it again for this installation. Windows' own
+  ; Startup Apps state is kept by the uninstall, so a disabled entry stays disabled.
+  ReadRegStr $0 HKCU "${MANUPRODUCTKEY}" "${RESTORE_STARTUP_MARKER}"
+  ${If} $0 == "1"
+    ReadRegStr $1 HKCU "${RUN_KEY}" "${STARTUP_VALUE}"
+    ${If} $1 == ""
+      WriteRegStr HKCU "${RUN_KEY}" "${STARTUP_VALUE}" '"$INSTDIR\${MAINBINARYNAME}.exe" --autostart'
+    ${EndIf}
+    DeleteRegValue HKCU "${MANUPRODUCTKEY}" "${RESTORE_STARTUP_MARKER}"
+  ${EndIf}
 !macroend
 
 ; "Delete the application data" also takes the island's AI hooks out of the Codex and
@@ -37,8 +53,16 @@
   ; The generated template removes the product-name value (fly-island); the
   ; migration contract uses the title shown to users, so clean both spellings.
   ${If} $UpdateMode <> 1
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Fly Island"
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${LEGACY_STARTUP_VALUE}"
+    ; Remember launch at startup for the next install (an upgrade that uninstalls first,
+    ; or a reinstall that kept the application data). "Delete the application data"
+    ; removes this key, marker included, after this hook.
+    ReadRegStr $0 HKCU "${RUN_KEY}" "${STARTUP_VALUE}"
+    ReadRegStr $1 HKCU "${RUN_KEY}" "${LEGACY_STARTUP_VALUE}"
+    ${If} "$0$1" != ""
+      WriteRegStr HKCU "${MANUPRODUCTKEY}" "${RESTORE_STARTUP_MARKER}" "1"
+    ${EndIf}
+    DeleteRegValue HKCU "${RUN_KEY}" "${STARTUP_VALUE}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${LEGACY_STARTUP_VALUE}"
   ${EndIf}
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
