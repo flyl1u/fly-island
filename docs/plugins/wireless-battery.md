@@ -1,6 +1,6 @@
 # 无线设备电量 / Wireless Battery
 
-详见 [源码及维护者构建发布说明](../../plugins/wireless-battery/README.md)。独立 API v1 插件，宿主仅登记设置归类、图标及 SDK 异步发布支持，使用既有统一打包脚本和市场批准流程。
+详见 [源码及维护者构建发布说明](../../plugins/wireless-battery/README.md)。独立 API v1 插件，宿主提供设置归类、图标、设备仪表盘及 SDK 异步发布支持，使用既有统一打包脚本和市场批准流程。
 
 作者 / Authors：[@zloghs](https://github.com/zloghs)、[flyliu](https://github.com/flyl1u)。
 
@@ -23,3 +23,11 @@ A single-EXE API v1 native panel with configurable low-battery alerts. Users ins
 设置中的活动输出下拉框分别绑定扬声器与耳机，使用宿主既有分段控件和岛上动作切换；读回实际输出，离线目标禁用，失败尝试回滚，通讯输出与麦克风保持原样。绑定通过清单的 speaker-output / headset-output 保存为 plugins-state.json 非秘密设置；不新增权限、窗口、网络请求或用户文件。每 5 秒只读刷新音频；电量仍每分钟读取，面板每页 15 台设备和一行音频状态。旧清单没有完整动作/设置时不启用宿主音频适配。
 
 Host selectors bind active output endpoints using existing manifest settings; segmented controls and panel actions switch console/media output after an explicit click. Readback confirms the actual result, partial failure rolls back, and communications/capture defaults are preserved. Bindings use the existing host settings store. There are no new permissions, windows, RPC methods or runtime network requests. Audio reads every five seconds; battery polling stays at one minute. Legacy manifests do not activate the settings adapter.
+
+## 展开页 / Expanded dashboard
+
+展开页复用 device-battery 的宿主 CSS：双列电量卡片、落单卡片通栏、大号百分比、独立音频切换区和底部刷新／翻页／设备设置。卡片区独立滚动；未知读数不画百分比和进度条，低电量使用宿主警告色。字体、字重和缩放遵循岛屿排版 token。设置仍在原来的独立栏目，分页只切换缓存，不重新扫描。页面只读取既有 panel 行和音频动作，不给插件包加入 HTML/CSS，不变更 API v1。
+
+The host reuses device-battery's dashboard CSS: two-column battery cards, a full-width odd card, large percentages, separate audio controls and a refresh/paging/settings footer. Cards scroll independently; unknown readings have no percentage or bar, and low battery uses the host warning color. Island typography tokens control fonts, weight and scaling. Settings keep their existing standalone category, and paging uses cached readings. The view consumes existing panel rows and audio actions without plugin-provided HTML/CSS or API v1 changes.
+
+刷新和异步扫描的读取状态显示在刷新按钮上，扫描完成后恢复；展开页不显示 BatteryHub 或单独的读取状态行，读取失败的诊断仍保留。/ Refresh and asynchronous scanning show their reading state on the refresh button until complete. The dashboard hides BatteryHub and separate reading-status lines while retaining useful failure diagnostics.

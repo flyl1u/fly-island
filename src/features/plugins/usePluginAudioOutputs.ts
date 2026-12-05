@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { runPluginAction } from "./api";
 import { parsePluginAudioSnapshot, type PluginAudioSnapshot } from "./audioOutputs";
 
-export function usePluginAudioOutputs(id: string, active: boolean, speaker: string, headset: string) {
+export function usePluginAudioOutputs(id: string, active: boolean, speaker: string, headset: string, publishedOutput?: string | null) {
   const [snapshot, setSnapshot] = useState<PluginAudioSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -26,6 +26,6 @@ export function usePluginAudioOutputs(id: string, active: boolean, speaker: stri
     if (active) void request();
     else { setSnapshot(null); setBusy(false); setFailed(false); }
     return () => { generation.current += 1; };
-  }, [active, speaker, headset, request]);
+  }, [active, speaker, headset, publishedOutput, request]);
   return { snapshot, busy, failed, request };
 }

@@ -201,7 +201,7 @@ export function getExpandedIslandHeight({
             )
       : page === "clipboard"
         ? getClipboardExpandedHeight(clipboardVisibleRows)
-        : page === "plugin:device-battery" ? Math.min(420, maxPanelHeight)
+        : page === "plugin:device-battery" || page === "plugin:wireless-battery" ? Math.min(420, maxPanelHeight)
         : page === "plugin:eye-care"
           ? Math.min(getEyeCareIslandHeight(pluginPanel?.rows ?? 0, pluginPanel?.actions ?? 0, pluginPanel?.note ?? false), maxPanelHeight)
         : page.startsWith("plugin:")
