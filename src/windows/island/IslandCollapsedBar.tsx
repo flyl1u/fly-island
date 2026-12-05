@@ -228,7 +228,9 @@ export function IslandCollapsedBar({
       </button>
     ),
     clock: clockWeatherVisible && <CollapsedClock active={!isExpanded && !isTucked} />,
-    centeredClock: !centerClock && clock,
+    centeredClock: centerClock && centeredClockVisible
+      ? <span className="island__centered-clock-spacer" aria-hidden="true" />
+      : !centerClock && clock,
     offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert
       && <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />,
     todoIcon: todoBadge && !preview && !quotaAlert && !batteryAlert && (
@@ -380,11 +382,11 @@ export function IslandCollapsedBar({
         }
       }}
     >
-      {centerClock && clock}
       {collapsedOrder.map((slot) => slot === "text" ? <Fragment key={slot}>{slots.text}</Fragment>
         : <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth}>
           {collapsedLayout.includes(slot) && slots[slot]}
         </CollapsedPresence>)}
+      {centerClock && clock}
     </div>
     <CollapsedPresence className="island__collapsed island__collapsed--notice" animate={animateWidth}>
       {reader && preview && noticeReader && <MessageNoticeReader preview={preview} scrolls={noticeReader.scrolls} onOpen={() => openPreview(preview)}
