@@ -11,6 +11,7 @@ import { ACTIVE_TODOS_STORAGE_KEY, TODO_DURATIONS_STORAGE_KEY, TODO_TIMER_STORAG
 import type { TodoTimer } from "../../src/features/todos/timer";
 import { DEFAULT_MEDIA_STATE } from "../../src/features/media/mediaState";
 import { checkTodoReminders } from "./todoTimerReminder";
+import { rightClickCollapsedIsland } from "./islandTourGestures";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 const query = new URLSearchParams(location.search);
@@ -265,7 +266,7 @@ try {
   await choose("t2");
   await pick(25);
   await go();
-  await click(".island__quiet-button");
+  await rightClickCollapsedIsland();
   check(document.querySelector(".island--tucked"), "倒计时期间可贴边收起");
   await advance(1_500_000);
   check(document.querySelector(".island--expanded") && !document.querySelector(".island--tucked") && sounds === 3, "贴边收起到时露出并展开，播放一次提示音");

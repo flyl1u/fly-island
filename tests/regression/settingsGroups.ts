@@ -164,6 +164,17 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
     // The island shape row joins the front of the corners group once the capsule ships (islandShape.ts).
     check(titles(rowsOf(panel, "圆角")).join() === "展开圆角,收起圆角,圆角形状,贴边圆角", "Appearance: every corner setting is in one group");
     check(titles(rowsOf(panel, "岛上的排列")).includes("页面按钮"), "Appearance: page buttons sit with the island's arrangement");
+    const layoutSlots = () => [...panel.querySelectorAll<HTMLElement>(".collapsed-layout [data-slot]")].map((slot) => slot.dataset.slot);
+    const originalAgentIndex = layoutSlots().indexOf("agents");
+    const settingsBefore = localStorage.getItem("fly-island-settings")!;
+    const syncSettings = (value: string) => act(async () => {
+      localStorage.setItem("fly-island-settings", value);
+      window.dispatchEvent(new StorageEvent("storage", { key: "fly-island-settings", newValue: value }));
+    });
+    await syncSettings(JSON.stringify({ ...JSON.parse(settingsBefore), agentStatusEnabled: false }));
+    check(!layoutSlots().includes("agents"), "Appearance: disabling AI sessions removes its layout preview slot");
+    await syncSettings(settingsBefore);
+    check(originalAgentIndex >= 0 && layoutSlots().indexOf("agents") === originalAgentIndex, "Appearance: re-enabling AI sessions restores its saved layout position");
     const size = () => rowsOf(panel, "大小");
     check(titles(size()).join() === "收起时的大小,展开后的大小,根据内容自动调整长度,最短,最长,高度,两侧留白", "Appearance: every size is in one group; manual width hidden while automatic");
     const auto = size()[2].querySelector<HTMLInputElement>("[role='switch']")!;
