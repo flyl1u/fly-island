@@ -19,8 +19,8 @@
 //! - 把窗口带到前台不涉及跨进程发消息，不需要额外权限，但仍受系统的前台锁定规则约束：用户正在
 //!   别的窗口里输入时，这次聚焦可能被系统拒绝，卡片只是不会跳过去。
 //! - 重新拉起豆包前不只查"文件在不在、是不是叫 Doubao.exe"：那挡不住有人把同名程序放到这个路径。
-//!   插件会验一次 Authenticode 签名（`WinVerifyTrust`，不联网、不查吊销），再核对签名证书的指纹
-//!   （或主体全名精确匹配），都过了才启动，否则报错让人手动打开。
+//!   插件会验一次 Authenticode 签名（`WinVerifyTrust`，只查本机缓存的证书链、不查吊销、不联网），
+//!   再核对签名证书的指纹（或主体全名精确匹配），都过了才启动，否则报错让人手动打开。
 
 use fly_island_plugin_sdk::{json, run, session, Value};
 use std::{
@@ -48,9 +48,9 @@ use windows::{
             },
             WinTrust::{
                 WinVerifyTrust, WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_DATA,
-                WINTRUST_DATA_0, WINTRUST_FILE_INFO, WTD_CHOICE_FILE, WTD_REVOKE_NONE,
-                WTD_SAFER_FLAG, WTD_STATEACTION_CLOSE, WTD_STATEACTION_VERIFY,
-                WTD_UICONTEXT_EXECUTE, WTD_UI_NONE,
+                WINTRUST_DATA_0, WINTRUST_DATA_PROVIDER_FLAGS, WINTRUST_FILE_INFO,
+                WTD_CACHE_ONLY_URL_RETRIEVAL, WTD_CHOICE_FILE, WTD_REVOKE_NONE, WTD_SAFER_FLAG,
+                WTD_STATEACTION_CLOSE, WTD_STATEACTION_VERIFY, WTD_UICONTEXT_EXECUTE, WTD_UI_NONE,
             },
         },
         System::{
@@ -453,7 +453,15 @@ fn signer_identity(path: &Path) -> Option<Signer> {
     unsafe { signer_from_signature(path) }
 }
 
-/// `WinVerifyTrust` 只做本地校验：不联网、不查吊销（`WTD_REVOKE_NONE`），所以插件仍然不联网。
+/// 校验时固定的提供方标志。`WTD_CACHE_ONLY_URL_RETRIEVAL` 是这组里最关键的一条：
+/// `WTD_REVOKE_NONE` 只关掉吊销检查，证书链缺中间证书时系统仍可能去 AIA 取一次，
+/// 那就不算"不联网"了。限制成本机缓存后，链不完整只会让校验失败，退回手动打开。
+const fn verify_flags() -> WINTRUST_DATA_PROVIDER_FLAGS {
+    WINTRUST_DATA_PROVIDER_FLAGS(WTD_SAFER_FLAG.0 | WTD_CACHE_ONLY_URL_RETRIEVAL.0)
+}
+
+/// `WinVerifyTrust` 只做本地校验：不查吊销（`WTD_REVOKE_NONE`）、证书链只吃本机缓存
+/// （见 [`verify_flags`]），所以插件确实不联网。
 fn signature_valid(path: &Path) -> bool {
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
     let mut file = WINTRUST_FILE_INFO {
@@ -473,7 +481,10 @@ fn signature_valid(path: &Path) -> bool {
         dwStateAction: WTD_STATEACTION_VERIFY,
         hWVTStateData: HANDLE::default(),
         pwszURLReference: PWSTR::null(),
-        dwProvFlags: WTD_SAFER_FLAG,
+        // 两个标志缺一不可：`WTD_REVOKE_NONE` 只是不查吊销，证书链本身仍可能为了补中间证书
+        // 去 AIA 拉一次网络；`WTD_CACHE_ONLY_URL_RETRIEVAL` 把取证限制在本机缓存里，插件才是
+        // 真的不联网。链不完整时校验直接失败，退回到"提示手动打开"。
+        dwProvFlags: verify_flags(),
         dwUIContext: WTD_UICONTEXT_EXECUTE,
         pSignatureSettings: std::ptr::null_mut(),
     };
@@ -643,7 +654,12 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
         return Err("读不到豆包的可执行文件路径，无法自动启动".into());
     }
     if !trusted_launcher(&exe) {
-        return Err("记下的豆包路径校验没通过（文件不在，或签名不是豆包的），请手动打开豆包".into());
+        // 可能的原因有三个：文件被换掉了、签名主体/指纹不认识、或者本机缺中间证书导致离线验不过。
+        // 都说清楚，用户才知道该手动打开还是该报问题。
+        return Err(
+            "记下的豆包路径没通过签名校验（文件不在、不是豆包签的，或本机证书链不全），请手动打开豆包"
+                .into(),
+        );
     }
     std::process::Command::new(&exe)
         .spawn()
@@ -662,283 +678,4 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// 几个用例要动全局的 `TRACKED`，测试默认并行跑，串行一下免得互相清掉对方的条目。
-    static TRACKED_GUARD: Mutex<()> = Mutex::new(());
-
-    fn lock_tracked() -> std::sync::MutexGuard<'static, ()> {
-        TRACKED_GUARD.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    #[test]
-    fn titles_lose_the_app_suffix_in_both_languages() {
-        assert_eq!(conversation_title("下载GitHub仓库 - 豆包").as_deref(), Some("下载GitHub仓库"));
-        assert_eq!(conversation_title("Fix the build - Doubao").as_deref(), Some("Fix the build"));
-        assert_eq!(conversation_title("豆包"), None);
-        assert_eq!(conversation_title(" - 豆包"), None);
-        assert_eq!(conversation_title("什么都没开"), None);
-    }
-
-    fn seen(hwnd: isize, title: &str, exe: &str) -> Seen {
-        Seen { hwnd, title: title.into(), exe: exe.into() }
-    }
-
-    #[test]
-    fn one_card_survives_a_renamed_conversation_and_a_new_window() {
-        let now = 1_000;
-        let mut tracked = Vec::new();
-        sync(&mut tracked, &[seen(11, "下载GitHub仓库", "C:\\Doubao\\Doubao.exe")], 11, now);
-        assert_eq!(tracked.len(), 1);
-        let id = tracked[0].id.clone();
-        assert_eq!(id, SESSION_ID);
-
-        // 同一个窗口换了对话：卡片还是那一张，只改标题。
-        sync(&mut tracked, &[seen(11, "插件开发", "C:\\Doubao\\Doubao.exe")], 0, now + 1);
-        assert_eq!(tracked.len(), 1);
-        assert_eq!(tracked[0].id, id);
-        assert_eq!(tracked[0].title, "插件开发");
-        assert_eq!(tracked[0].hwnd, Some(11));
-
-        // 豆包重启：句柄换了、标题也换了，仍然接回同一张卡，不留"已结束"的幽灵卡。
-        sync(&mut tracked, &[seen(77, "主对话", "C:\\Doubao\\Doubao.exe")], 77, now + 2);
-        assert_eq!(tracked.len(), 1);
-        assert_eq!(tracked[0].id, id);
-        assert_eq!(tracked[0].hwnd, Some(77));
-        assert_eq!(tracked[0].title, "主对话");
-        assert_eq!(tracked[0].last_seen, now + 2);
-    }
-
-    #[test]
-    fn a_vanished_window_marks_the_card_completed_instead_of_keeping_a_dead_handle() {
-        let mut tracked = Vec::new();
-        sync(&mut tracked, &[seen(11, "插件开发", "C:\\Doubao\\Doubao.exe")], 11, 1_000);
-        sync(&mut tracked, &[], 0, 2_000);
-        assert_eq!(tracked[0].hwnd, None);
-        assert_eq!(tracked[0].last_seen, 1_000);
-        assert_eq!(tracked[0].last_active, 1_000);
-    }
-
-    #[test]
-    fn a_window_without_a_readable_path_still_gets_a_card() {
-        // 管理员权限的豆包、或进程正在退出时可能读不到路径：只要还能确认是豆包，
-        // 卡片照常出现，只是拉起会报错。
-        let mut tracked = Vec::new();
-        sync(&mut tracked, &[seen(11, "插件开发", "")], 11, 1_000);
-        assert_eq!(tracked.len(), 1);
-        assert_eq!(tracked[0].exe, "");
-        assert_eq!(tracked[0].hwnd, Some(11));
-    }
-
-    #[test]
-    fn a_known_launch_path_survives_a_scan_that_cannot_read_it() {
-        // 先正常读到路径，之后某次扫描只认出了映像名（路径读不到）：不能把记下的路径清空，
-        // 否则窗口关掉后就再也拉不起来。
-        let mut tracked = Vec::new();
-        sync(&mut tracked, &[seen(11, "插件开发", "C:\\D\\Doubao.exe")], 11, 1_000);
-        sync(&mut tracked, &[seen(11, "插件开发", "")], 11, 2_000);
-        assert_eq!(tracked[0].exe, "C:\\D\\Doubao.exe");
-        assert_eq!(tracked[0].hwnd, Some(11));
-    }
-
-    #[test]
-    fn an_unidentifiable_window_is_not_treated_as_doubao() {
-        let path = Some("C:\\D\\Doubao.exe".to_string());
-        // 路径优先：拿到完整路径就直接用。
-        assert_eq!(owner_verdict(path.clone(), None), path);
-        assert_eq!(owner_verdict(path.clone(), Some("chrome.exe".into())), path);
-        // 路径拿不到，但映像名确认是豆包：认，只是没有路径。
-        assert_eq!(owner_verdict(None, Some("Doubao.exe".into())), Some(String::new()));
-        assert_eq!(owner_verdict(None, Some("DOUBAO.EXE".into())), Some(String::new()));
-        // 映像名是别的程序，或者两条都查不到：跳过，不能把它的标题当豆包会话。
-        assert_eq!(owner_verdict(None, Some("chrome.exe".into())), None);
-        assert_eq!(owner_verdict(None, None), None);
-    }
-
-    #[test]
-    fn the_window_choice_is_deterministic() {
-        // 没有前台窗口时按句柄取最小，和枚举顺序无关：同一组窗口每次算出来都是同一个。
-        let forward = [seen(90, "甲", "C:\\D\\Doubao.exe"), seen(20, "乙", "C:\\D\\Doubao.exe")];
-        let backward = [seen(20, "乙", "C:\\D\\Doubao.exe"), seen(90, "甲", "C:\\D\\Doubao.exe")];
-        let mut first = Vec::new();
-        sync(&mut first, &forward, 0, 1_000);
-        let mut second = Vec::new();
-        sync(&mut second, &backward, 0, 1_000);
-        assert_eq!(first[0].hwnd, Some(20));
-        assert_eq!(second[0].hwnd, Some(20));
-        assert_eq!(first[0].title, second[0].title);
-        // 前台窗口优先，用户正在看的那个对话说了算。
-        let mut third = Vec::new();
-        sync(&mut third, &backward, 90, 1_000);
-        assert_eq!(third[0].hwnd, Some(90));
-    }
-
-    #[test]
-    fn a_recorded_launch_path_is_checked_before_use() {
-        assert!(!looks_like_doubao(""));
-        assert!(!looks_like_doubao("C:\\definitely\\not\\here\\Doubao.exe"));
-        let dir = std::env::temp_dir().join(format!("fly-doubao-path-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let right = dir.join("Doubao.exe");
-        let wrong = dir.join("notepad.exe");
-        std::fs::write(&right, b"stub").unwrap();
-        std::fs::write(&wrong, b"stub").unwrap();
-        assert!(looks_like_doubao(right.to_str().unwrap()));
-        // 路径被换成别的程序时名字就对不上。
-        assert!(!looks_like_doubao(wrong.to_str().unwrap()));
-        // 目录同名也不算。
-        let folder = dir.join("Doubao.exe.d");
-        std::fs::create_dir_all(&folder).unwrap();
-        assert!(!looks_like_doubao(folder.to_str().unwrap()));
-        // 光是名字对还不够：签名验不过的 exe 不能拿来启动。
-        assert!(!trusted_launcher(right.to_str().unwrap()));
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn only_a_known_signer_is_trusted() {
-        const DOUBAO: &str = "5D37C15025DAF2656F152207714B7FA36753540A";
-        // 本机实测：官方豆包的签名主体是这家公司，不是 ByteDance 字样。
-        assert!(signer_is_known("北京春田知韵科技有限公司", ""));
-        // 指纹命中就够，主体名怎么变都行（换证书、改显示名不影响）。
-        assert!(signer_is_known("Some Other Name", DOUBAO));
-        assert!(signer_is_known("", "5d37c15025daf2656f152207714b7fa36753540a"));
-        // 只是名字里带这几个词，不能放行——这正是子串匹配的老问题。
-        assert!(!signer_is_known("Beijing ByteDance Technology Co., Ltd.", ""));
-        assert!(!signer_is_known("BYTEDANCE PTE. LTD.", ""));
-        assert!(!signer_is_known("北京字节跳动科技有限公司", ""));
-        assert!(!signer_is_known("北京春田知韵科技有限公司（伪造）", ""));
-        assert!(!signer_is_known("Contoso Ltd.", ""));
-        assert!(!signer_is_known("", ""));
-        // 指纹必须整串相同，前缀或截断都不算。
-        assert!(!signer_is_known("", "5D37C15025DAF2656F152207714B7FA3675354"));
-        assert!(!signer_is_known("", "5D37C150"));
-        // 签名验不过的普通 exe 不该被当成豆包启动器。
-        let own = std::env::current_exe().unwrap();
-        assert!(!trusted_launcher(own.to_string_lossy().as_ref()));
-    }
-
-    #[test]
-    #[ignore = "needs a locally installed Doubao desktop app"]
-    fn the_installed_doubao_is_signed_by_a_known_signer() {
-        let base = std::env::var("LOCALAPPDATA").unwrap();
-        let exe = format!("{base}\\Doubao\\Application\\app\\Doubao.exe");
-        assert!(looks_like_doubao(&exe), "本机没找到豆包：{exe}");
-        let signer = signer_identity(Path::new(&exe)).expect("豆包的可执行文件应该带有效签名");
-        eprintln!("doubao publisher = {}", signer.publisher);
-        eprintln!("doubao thumbprint = {}", signer.thumbprint);
-        assert!(
-            signer_is_known(&signer.publisher, &signer.thumbprint),
-            "签名主体 {} / 指纹 {} 都不在名单里",
-            signer.publisher,
-            signer.thumbprint
-        );
-        assert!(trusted_launcher(&exe));
-    }
-
-    #[test]
-    fn ids_may_arrive_namespaced_or_bare() {
-        assert_eq!(action_session_id("focus:doubao"), "doubao");
-        assert_eq!(action_session_id("doubao-sessions/focus:doubao"), "doubao");
-        assert_eq!(action_session_id("doubao"), "doubao");
-    }
-
-    #[test]
-    fn an_unknown_action_target_is_an_error_not_a_guess() {
-        let _guard = lock_tracked();
-        TRACKED.lock().unwrap_or_else(PoisonError::into_inner).clear();
-        assert!(action("focus:ds-missing", &Value::Null).is_err());
-    }
-
-    #[test]
-    fn the_master_switch_defaults_to_on() {
-        assert!(enabled(&Value::Null));
-        assert!(enabled(&json!({"enabled": true})));
-        assert!(!enabled(&json!({"enabled": false})));
-        assert!(enabled(&json!({"enabled": "yes"})));
-    }
-
-    #[test]
-    fn a_disabled_plugin_stops_publishing_but_keeps_its_tracking() {
-        let _guard = lock_tracked();
-        let now = fly_island_plugin_sdk::now();
-        {
-            let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
-            tracked.clear();
-            tracked.push(Tracked {
-                id: "ds-kept".into(),
-                hwnd: Some(1),
-                title: "关掉开关前的对话".into(),
-                exe: "Doubao.exe".into(),
-                last_seen: now,
-                last_active: now,
-            });
-        }
-        let snapshot = poll(&json!({"enabled": false})).unwrap();
-        assert_eq!(snapshot["sessions"].as_array().map(Vec::len), Some(0));
-        assert!(action("focus:ds-kept", &json!({"enabled": false})).is_err());
-        // 反过来：关掉开关只停发布，跟踪状态要留着，重新打开时正在运行的豆包还能接回这张卡。
-        let kept = TRACKED
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .iter()
-            .any(|entry| entry.id == "ds-kept");
-        assert!(kept, "关掉开关不该把跟踪状态一起丢掉");
-    }
-
-    #[test]
-    fn a_running_card_keeps_its_timestamp_fresh() {
-        assert_eq!(updated_at(true, 1_000, 200), 1_000);
-        assert_eq!(updated_at(false, 1_000, 200), 200);
-    }
-
-    #[test]
-    fn keep_zero_still_keeps_the_open_window() {
-        // 设成"立即消失"只针对已经关掉的窗口，正在用的卡片不能被顺手清掉。
-        assert!(should_keep(true, 0, 0));
-        assert!(should_keep(true, 999_999, 0));
-        assert!(!should_keep(false, 0, 0));
-        assert!(should_keep(false, 1_000, 5 * 60_000));
-        assert!(!should_keep(false, 5 * 60_000, 5 * 60_000));
-    }
-
-    #[test]
-    fn keep_follows_the_plugin_setting() {
-        assert_eq!(keep_minutes(&Value::Null), KEEP_DEFAULT_MINUTES);
-        assert_eq!(keep_minutes(&json!({"keep": "2"})), 2);
-        assert_eq!(keep_minutes(&json!({"keep": "60"})), 60);
-        assert_eq!(keep_minutes(&json!({"keep": "0"})), 0);
-        assert_eq!(keep_minutes(&json!({"keep": "abc"})), KEEP_DEFAULT_MINUTES);
-        assert_eq!(keep_minutes(&json!({"keep": "99999"})), KEEP_MAX_MINUTES);
-        assert_eq!(keep_minutes(&json!({"keep": "-5"})), 0);
-    }
-
-    #[test]
-    fn a_closed_window_keeps_its_card_for_a_while() {
-        let _guard = lock_tracked();
-        // 窗口已经重建，所以这里直接检查保留策略的边界：刚消失的留着，超时的丢掉。
-        let now = fly_island_plugin_sdk::now();
-        let keep_ms = keep_minutes(&json!({"keep": "5"})) * 60_000;
-        let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
-        tracked.clear();
-        for (id, title, last_seen) in [
-            ("ds-recent", "刚关掉的对话", now - 1_000),
-            ("ds-stale", "六分钟前关掉的对话", now - keep_ms - 1_000),
-        ] {
-            tracked.push(Tracked {
-                id: id.into(),
-                hwnd: None,
-                title: title.into(),
-                exe: "Doubao.exe".into(),
-                last_seen,
-                last_active: last_seen,
-            });
-        }
-        tracked.retain(|entry| now - entry.last_seen < keep_ms);
-        let stale_gone = tracked.iter().all(|entry| entry.id != "ds-stale");
-        let recent_kept = tracked.iter().any(|entry| entry.id == "ds-recent");
-        assert!(stale_gone, "超时的条目应该被清掉");
-        assert!(recent_kept, "刚关掉的条目应该留着");
-    }
-}
+mod tests;
