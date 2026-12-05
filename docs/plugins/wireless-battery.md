@@ -45,3 +45,9 @@ Enabled by default at 20%, configurable to 1–99%. Charging or recovery to thre
 音频后台枚举与切换操作错误分开：发布状态不会取消进行中的动作，切换/回滚失败提示保留到用户主动重试。失败后重新扫描会优先显示读取状态。低电量消息经过既有悬停和文字选择保留机制，离开或清除选区后释放，失效通知及时撤销。
 
 The host advertises `_host-wireless-battery-receipts=true` in transient initialize settings. Capable hosts use visible-delivery receipts; older hosts retain legacy one-shot notifications and persistent deduplication with a null notification action. Legacy hosts keep their original DND semantics; the updated host provides deferred delivery confirmation. The flag is not saved in preferences and requires no API v1 or latch-file migration. Background audio enumeration preserves operation failures until explicit retry and does not supersede in-flight actions. Retry scans show reading state ahead of previous failures. Battery notices share the existing hover/selection hold behavior and release when reading ends or the event is withdrawn.
+
+## 0.2.7 多设备提醒历史 / Multi-device notification history
+
+后续设备触发提醒时，保留之前已展示的消息及原 ID、时间和确认状态，不再覆盖。每条已展示消息仍保留五分钟；历史最多 99 条、序列化合计 128 KiB，超限先淘汰最早记录，另留一个当前事件位置。失效的待展示批次可独立撤销，不删除历史或提前确认其他设备。旧宿主的一次性通知同样保留历史。历史只存于内存，既有持久化去重文件格式不变。
+
+Later device alerts retain earlier confirmed messages with their original IDs, timestamps and receipt states. Confirmed messages still expire individually after five minutes. History is bounded to 99 events and 128 KiB of serialized event data, evicting oldest entries first and reserving one slot for the current event. Invalid pending batches can be withdrawn independently without deleting history or confirming other devices. Legacy hosts also retain prior notifications. History stays in memory; the persisted deduplication file format is unchanged.

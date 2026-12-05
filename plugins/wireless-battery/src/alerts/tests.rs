@@ -139,3 +139,94 @@ fn confirm(alerts: &mut Alerts, instant: Instant) {
     assert!(event["body"].as_str().unwrap().contains("≈10%"));
     assert!(event["body"].as_str().unwrap().len() <= 4096);
 }
+
+#[test] fn later_device_notifications_preserve_the_confirmed_batch_without_replaying_it() {
+    let mut a = Alerts::default();
+    let start = Instant::now();
+    a.evaluate_at(&[device(10)], &receipt_settings(), start);
+    let first_receipt = receipt(&a);
+    confirm(&mut a, start);
+    let first = a.notifications(&receipt_settings())[0].clone();
+    let devices = [device(9), Device { key: "headset".into(), name: "Headset".into(), ..device(15) }];
+    a.evaluate_at(&devices, &receipt_settings(), start + Duration::from_secs(60));
+    let second_receipt = receipt(&a);
+    let items = a.notifications(&receipt_settings());
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[1], first);
+    assert!(items[0]["body"].as_str().unwrap().contains("Headset"));
+    assert!(!items[0]["body"].as_str().unwrap().contains("Mouse"));
+    assert!(a.confirmed(&first_receipt).is_none());
+    assert_eq!(a.pending, BTreeSet::from([identity("headset")]));
+    assert!(a.acknowledge_with(&second_receipt, |_| Ok(())).unwrap());
+    assert_eq!(a.notified.len(), 2);
+    assert_eq!(a.notifications(&receipt_settings())[1], first);
+    a.evaluate_at(&devices, &receipt_settings(), start + Duration::from_secs(120));
+    assert_eq!(a.notifications(&receipt_settings()).len(), 2);
+    assert!(a.pending.is_empty());
+}
+
+#[test] fn withdrawing_or_replacing_an_unshown_batch_keeps_confirmed_history() {
+    let mut a = Alerts::default();
+    let start = Instant::now();
+    a.evaluate_at(&[device(10)], &receipt_settings(), start);
+    confirm(&mut a, start);
+    let first = a.notifications(&receipt_settings())[0].clone();
+    a.evaluate_at(&[Device { key: "headset".into(), ..device(5) }], &receipt_settings(), start + Duration::from_secs(60));
+    let withdrawn = receipt(&a);
+    a.evaluate_at(&[Device { key: "keyboard".into(), ..device(5) }], &receipt_settings(), start + Duration::from_secs(120));
+    assert_eq!(a.notifications(&receipt_settings()).len(), 2);
+    assert!(a.confirmed(&withdrawn).is_none());
+    let replacement = receipt(&a);
+    a.evaluate_at(&[], &receipt_settings(), start + Duration::from_secs(180));
+    assert!(a.confirmed(&replacement).is_none());
+    assert_eq!(a.notifications(&receipt_settings()), vec![first]);
+    assert_eq!(a.notified, BTreeSet::from([identity("mouse")]));
+}
+
+#[test] fn history_expires_independently_without_expiring_or_confirming_pending_events() {
+    let mut a = Alerts::default();
+    let start = Instant::now();
+    a.evaluate_at(&[device(10)], &receipt_settings(), start);
+    confirm(&mut a, start);
+    a.evaluate_at(&[Device { key: "headset".into(), ..device(5) }], &receipt_settings(), start + Duration::from_secs(60));
+    a.history.back_mut().unwrap()["receivedAt"] = json!(now() - 600_000);
+    a.event.as_mut().unwrap()["receivedAt"] = json!(now() - 600_000);
+    assert_eq!(a.notifications(&receipt_settings()).len(), 1);
+    assert!(a.notifications(&json!({"low-battery-alert":false})).is_empty());
+    a.evaluate_at(&[Device { key: "headset".into(), ..device(4) }], &receipt_settings(), start + Duration::from_secs(120));
+    assert!(a.history.is_empty());
+    assert_eq!(a.pending, BTreeSet::from([identity("headset")]));
+    assert_eq!(a.notified, BTreeSet::from([identity("mouse")]));
+}
+
+#[test] fn history_discards_oldest_events_at_the_protocol_count_and_memory_bounds() {
+    let mut a = Alerts::default();
+    let start = Instant::now();
+    for i in 0..105 {
+        let instant = start + Duration::from_secs(i * 60);
+        a.evaluate_at(&[Device { key: format!("d{i}"), ..device(10) }], &receipt_settings(), instant);
+        confirm(&mut a, instant);
+    }
+    let items = a.notifications(&receipt_settings());
+    assert_eq!(items.len(), 100);
+    assert_eq!(items.iter().map(|v| v["id"].as_str().unwrap()).collect::<BTreeSet<_>>().len(), 100);
+    assert_eq!(items.last(), a.history.front());
+    for event in &mut a.history { event["body"] = json!("x".repeat(4096)); }
+    a.evaluate_at(&[Device { key: "new".into(), ..device(10) }], &receipt_settings(), start + Duration::from_secs(7000));
+    assert!(a.history.iter().map(|event| event.to_string().len()).sum::<usize>() <= 128 * 1024);
+    assert!(a.history.len() < 99);
+    assert!(receipt(&a).starts_with("ack-low-battery:"));
+}
+
+#[test] fn older_hosts_also_keep_previous_notifications_without_receipts() {
+    let mut a = Alerts::default();
+    let start = Instant::now();
+    a.evaluate_at(&[device(10)], &json!({}), start);
+    let first = a.notifications(&json!({}))[0].clone();
+    a.evaluate_at(&[Device { key: "headset".into(), ..device(5) }], &json!({}), start + Duration::from_secs(60));
+    let items = a.notifications(&json!({}));
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[1], first);
+    assert!(items.iter().all(|event| event["action"].is_null()));
+    assert_eq!(a.notified.len(), 2);
+}

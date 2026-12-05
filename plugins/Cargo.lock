@@ -2164,7 +2164,7 @@ dependencies = [
 
 [[package]]
 name = "wireless-battery"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "fly-island-plugin-sdk",
  "serde",

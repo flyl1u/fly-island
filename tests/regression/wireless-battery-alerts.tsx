@@ -7,6 +7,7 @@ import { useDeferredBatteryNotice } from "../../src/features/messages/useDeferre
 import { usePluginPreview, type OwnedNotification } from "../../src/features/messages/pluginNotifications";
 import { usePluginNoticeReceipt } from "../../src/features/messages/usePluginNoticeReceipt";
 import { PluginNotificationCard } from "../../src/features/messages/PluginNotificationCard";
+import { PluginMessagesPanel } from "../../src/features/messages/PluginMessagesPanel";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 
@@ -14,11 +15,12 @@ Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 localStorage.setItem(LOCALE_STORAGE_KEY, new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh-CN");
 const notice = (token: string): OwnedNotification => ({ pluginId: "wireless-battery", id: `low-battery-${token}`, sourceId: "battery", appName: "Wireless Battery", icon: "plugin", title: "Low battery", body: "Mouse: 15%", receivedAt: Date.now() - 600_000, action: `ack-low-battery:low-battery-${token}` });
 let event: OwnedNotification | null = notice("first");
+let history: OwnedNotification[] = [];
 let active = true;
 let failures = 0;
 const attempts: string[] = [];
 mockIPC((command, payload) => {
-  if (command === "get_plugins") return structuredClone({ registry: { developerMode: false, indexUrl: "", installed: { "wireless-battery": { enabled: active, manifest: { id: "wireless-battery" } } } }, live: { "wireless-battery": { status: "running", notifications: event ? [event] : [], quota: [], sessions: [] } } });
+  if (command === "get_plugins") return structuredClone({ registry: { developerMode: false, indexUrl: "", installed: { "wireless-battery": { enabled: active, manifest: { id: "wireless-battery" } } } }, live: { "wireless-battery": { status: "running", notifications: event ? [event, ...history] : history, quota: [], sessions: [] } } });
   if (command === "run_plugin_action") {
     const action = String((payload as Record<string, unknown>).action);
     attempts.push(action);
@@ -35,12 +37,14 @@ let painted = true;
 let cards = false;
 let cardOpen = false;
 let ordinaryPreview = false;
+let messageList = false;
 function Harness() {
   const preview = useDeferredBatteryNotice(allowed && !occupied && !cards, 1.8);
   ordinaryPreview = Boolean(usePluginPreview(allowed));
   const visible = painted && allowed && !occupied && !cards ? preview : null;
   usePluginNoticeReceipt(visible?.pluginReceipt, Boolean(visible));
-  return cards && event ? <><div style={{ height: 1200 }} /><PluginNotificationCard notice={{ ...event }} onError={() => {}} active={cardOpen} /></>
+  return messageList ? <PluginMessagesPanel navigation={null} />
+    : cards && event ? <><div style={{ height: 1200 }} /><PluginNotificationCard notice={{ ...event }} onError={() => {}} active={cardOpen} /></>
     : <div data-preview>{visible?.body}</div>;
 }
 const fixture = document.getElementById("fixture")!;
@@ -100,6 +104,18 @@ try {
   fixture.style.opacity = "1";
   await wait(250);
   check(attempts.length === 4 && event.action?.startsWith("shown-low-battery:"), `A message card confirms delivery after entering the visible area (${attempts.length}, ${event.action}; ${fixture.scrollTop}/${fixture.scrollHeight}; ${fixture.lastElementChild?.getBoundingClientRect().top})`);
+  history = [{ ...event }];
+  cards = false;
+  event = { ...notice("headset"), body: "Headset: 10%" };
+  await render(); await wait();
+  check(attempts.length === 5 && fixture.textContent?.includes("Headset: 10%"), "A later device receives its own preview while the previous event remains in the snapshot");
+  check(!ordinaryPreview && attempts.filter((action) => action.endsWith(history[0].id)).length === 1, "Retained confirmed history neither replays nor sends another receipt");
+  messageList = true;
+  await render(); await wait();
+  check(fixture.textContent?.includes("Mouse: 15%") && fixture.textContent.includes("Headset: 10%"), "The real Messages panel retains both device notifications");
+  event = null;
+  await render(); await wait();
+  check(fixture.textContent?.includes("Mouse: 15%") && !fixture.textContent.includes("Headset: 10%"), "Removing the newer event leaves the earlier device notification intact");
   await act(async () => root.unmount());
   document.documentElement.dataset.testResult = "passed";
 } catch (error) {

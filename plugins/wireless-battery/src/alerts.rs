@@ -1,6 +1,6 @@
 use crate::reader::Device;
 use fly_island_plugin_sdk::{json, now, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
 
 pub fn threshold(settings: &Value) -> i32 {
@@ -16,6 +16,7 @@ pub struct Alerts {
     notified: BTreeSet<String>,
     pending: BTreeSet<String>,
     event: Option<Value>,
+    history: VecDeque<Value>,
     last_event_at: Option<Instant>,
     sequence: u64,
     dirty: bool,
@@ -44,6 +45,7 @@ impl Alerts {
     }
 
     fn evaluate_at(&mut self, devices: &[Device], settings: &Value, instant: Instant) -> bool {
+        self.history.retain(|event| Self::recent(event, now()));
         let before = self.notified.clone();
         let limit = threshold(settings);
         let mut low = Vec::new();
@@ -61,6 +63,16 @@ impl Alerts {
             let en = settings["language"] == "en";
             let body = low.iter().map(|d| format!("{}: {}", d.name.chars().take(80).collect::<String>(), d.battery_label(en))).collect::<Vec<_>>().join(" · ");
             if keys != self.pending {
+                if self.pending.is_empty() {
+                    if let Some(event) = self.event.take().filter(|event| Self::recent(event, now())) {
+                        self.history.push_back(event);
+                        // Reserve room in the bounded publish snapshot for the current event and panel.
+                        let mut bytes: usize = self.history.iter().map(|event| event.to_string().len()).sum();
+                        while self.history.len() > 99 || bytes > 128 * 1024 {
+                            if let Some(oldest) = self.history.pop_front() { bytes -= oldest.to_string().len(); }
+                        }
+                    }
+                }
                 self.sequence = self.sequence.wrapping_add(1);
                 let timestamp = now();
                 let token = identity(&format!("{timestamp}-{}-{}", std::process::id(), self.sequence));
@@ -116,8 +128,14 @@ impl Alerts {
     }
 
     pub fn notifications(&self, settings: &Value) -> Vec<Value> {
-        self.event.iter().filter(|event| enabled(settings) && (!self.pending.is_empty()
-            || now().saturating_sub(event["receivedAt"].as_i64().unwrap_or(0)) <= 300_000)).cloned().collect()
+        if !enabled(settings) { return Vec::new(); }
+        let timestamp = now();
+        self.event.iter().filter(|event| !self.pending.is_empty() || Self::recent(event, timestamp))
+            .chain(self.history.iter().rev().filter(|event| Self::recent(event, timestamp))).cloned().collect()
+    }
+
+    fn recent(event: &Value, timestamp: i64) -> bool {
+        timestamp.saturating_sub(event["receivedAt"].as_i64().unwrap_or(0)) <= 300_000
     }
 }
 
