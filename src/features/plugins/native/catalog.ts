@@ -27,6 +27,8 @@ export type PluginSettingsPlacement = {
   category?: "clockWeather" | "devices" | "battery" | "centeredClock" | "screenshot";
   /** Where the action buttons go when they belong on another page than the settings. */
   actionsPlacement?: PluginSettingsPlacementName;
+  /** Host-owned selector for declared audio bindings; not a plugin manifest extension. */
+  audioOutputs?: boolean;
 };
 
 export type NativePlugin = {
@@ -79,7 +81,7 @@ export const PACKAGED_MARKET_PLUGINS = [
   { id: "eye-care", accent: "#e796a8", authors: contributed("zloghs"),
     settings: { placement: "standalone" } },
   { id: "wireless-battery", accent: "#4ea7c1", authors: contributed("zloghs"),
-    settings: { placement: "standalone" } },
+    settings: { placement: "standalone", audioOutputs: true } },
 ] as const satisfies readonly { id: string; accent: string; authors: readonly PluginAuthor[]; settings: PluginSettingsPlacement | null }[];
 
 export type PackagedMarketId = (typeof PACKAGED_MARKET_PLUGINS)[number]["id"];

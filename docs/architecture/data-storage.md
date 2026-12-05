@@ -155,3 +155,5 @@ Apple Music 媒体令牌保存在凭据 service `com.flyisland.app.apple-music-l
 增强 OCR 资源仅在显式下载后写入 `app_data_dir()/screenshot-ocr/ppocr-v4-ort-1.22/`，固定模型、字典、DLL 和许可证；`.download` 是未完成的暂存目录，完整校验后一次改名生效。卸载插件保留下载，模型不进入安装包，识别图片不上传。截图贴图临时 PNG 沿用 `app_data_dir()/pinned-images/`，关闭窗口清理。
 
 长截图扩展上线后，`fly-island-screenshot-settings` 增加可选的 `scrollEnabled` 和 `actions`，读取旧配置时逐项补默认值。原图分块、采集缩略图、固定区域参考和按需生成的导出文件位于 `app_cache_dir()/screenshot-documents/<随机会话 ID>/`。取消、关闭长图窗口或停用插件会释放会话。异常退出可能留下缓存。前端按调用窗口读取会话内已知图块，保存目标由系统对话框或保存面板选定。
+
+无线设备电量 0.2.4 的 speaker-output / headset-output 是清单声明的非秘密 text 偏好，值为 Windows 活动 render 端点 ID，由宿主既有 plugins-state.json 和插件配置备份保存；默认空串，不自动绑定。设备名称只用于显示，不另写文件；音频快照、错误与 COM 接口仅在插件进程内存中，停用后释放。不新增 localStorage key、用户文件或秘密。

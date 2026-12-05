@@ -5,10 +5,10 @@
     "en": "Wireless Battery"
   },
   "description": {
-    "zh-CN": "显示无线设备电量并提供可配置的低电量提醒",
-    "en": "Show wireless device batteries with configurable low-battery alerts"
+    "zh-CN": "显示无线设备电量、低电量提醒及扬声器与耳机切换",
+    "en": "Wireless device batteries, low-battery alerts and speaker/headphone switching"
   },
-  "version": "0.2.3",
+  "version": "0.2.4",
   "apiVersion": 1,
   "runtime": {
     "command": "wireless-battery.exe"
@@ -71,6 +71,32 @@
       "default": "20",
       "min": 1,
       "max": 99
+    },
+    {
+      "key": "speaker-output",
+      "label": {
+        "zh-CN": "扬声器",
+        "en": "Speakers"
+      },
+      "description": {
+        "zh-CN": "选择切换时使用的活动输出设备",
+        "en": "Choose the active output used when switching"
+      },
+      "type": "text",
+      "default": ""
+    },
+    {
+      "key": "headset-output",
+      "label": {
+        "zh-CN": "耳机",
+        "en": "Headphones"
+      },
+      "description": {
+        "zh-CN": "选择切换时使用的活动输出设备",
+        "en": "Choose the active output used when switching"
+      },
+      "type": "text",
+      "default": ""
     }
   ],
   "actions": [
@@ -86,6 +112,27 @@
       "label": {
         "zh-CN": "下一页",
         "en": "Next page"
+      }
+    },
+    {
+      "id": "audio-outputs",
+      "label": {
+        "zh-CN": "刷新音频设备",
+        "en": "Refresh audio outputs"
+      }
+    },
+    {
+      "id": "switch-speaker",
+      "label": {
+        "zh-CN": "切换扬声器",
+        "en": "Use speakers"
+      }
+    },
+    {
+      "id": "switch-headset",
+      "label": {
+        "zh-CN": "切换耳机",
+        "en": "Use headphones"
       }
     }
   ]

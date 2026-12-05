@@ -2,6 +2,8 @@ mod reader;
 mod panel;
 mod embedded;
 mod alerts;
+mod audio;
+#[cfg(windows)] mod win32;
 
 use fly_island_plugin_sdk::{json, run_manual_publish as run};
 use std::{sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}}, thread::JoinHandle, time::{Duration, Instant}};
@@ -17,6 +19,8 @@ struct State {
     next_read: Option<Instant>,
     refresh_requested: bool,
     published: Option<fly_island_plugin_sdk::Value>,
+    audio: audio::Snapshot,
+    next_audio_read: Option<Instant>,
 }
 
 impl State {
@@ -41,6 +45,10 @@ fn main() {
     let stop = Arc::clone(&cancelled);
     let result = run(Duration::from_secs(1), move |settings| {
         let mut value = polling.lock().map_err(|_| "State unavailable")?;
+        if value.next_audio_read.is_none_or(|next| Instant::now() >= next) {
+            value.audio = audio::system(None);
+            value.next_audio_read = Some(Instant::now() + Duration::from_secs(5));
+        }
         if value.should_read() {
             value.reading = true;
             value.refresh_requested = false;
@@ -63,13 +71,21 @@ fn main() {
         }
         // Both publishers hold the same state lock through stdout publication.
         value.publish(settings)
-    }, move |id, _settings| {
+    }, move |id, settings| {
         let mut value = actions.lock().map_err(|_| "State unavailable")?;
         match id {
-            "refresh" => if !value.reading { value.refresh_requested = true; },
+            "refresh" => { if !value.reading { value.refresh_requested = true; } value.next_audio_read = None; },
             "next" => value.page = value.page.wrapping_add(1),
+            "audio-outputs" | "switch-speaker" | "switch-headset" => {
+                let target = id.strip_prefix("switch-").map(|role| audio::binding(settings, role).unwrap_or(""));
+                value.audio = audio::system(target);
+                value.next_audio_read = Some(Instant::now() + Duration::from_secs(5));
+                value.publish(settings)?;
+                return serde_json::to_value(&value.audio).map_err(|error| error.to_string());
+            }
             _ => return Err("Action unavailable".into()),
         }
+        value.publish(settings)?;
         Ok(json!(true))
     });
     // SDK returns on shutdown, EOF and protocol errors. Cancel and reap our child before exit.

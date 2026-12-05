@@ -8,7 +8,7 @@
 
 - 安装维护者发布的 ZIP：包内只有一个插件 EXE，另有清单和许可文件。用户无需 Rust、Git、MSVC 或网络。
 - 引擎及对应源码/许可嵌入 EXE，首次读取释放到 `%LOCALAPPDATA%/FlyIslandWirelessBattery/bundled/<hash>/`。
-- 每分钟读取一次，可手动刷新；每页最多 16 台设备，仅多页显示页码。翻页使用缓存，不重新扫描。未知、断连和休眠不显示当前百分比。
+- 每分钟读取一次，可手动刷新；每页最多 15 台设备，另有一行当前音频输出，仅多页显示页码。翻页使用缓存，不重新扫描。未知、断连和休眠不显示当前百分比。
 - 只有档位的电量显示为「低电量 (≈25%)」等约值，不显示精确百分比进度条。提醒同样标注约值；阈值仍按上游估算百分比比较。
 - 低电量提醒默认开启，阈值 20%，可设置 1–99% 或关闭。仅使用本轮已连接、未休眠、未充电的有效读数。每轮低电量提醒一次，充电或回升到阈值以上 5 个百分点才重新允许，多设备同轮低电量合并为一条消息。
 - alerts.json 仅保存设备键的 SHA-256，避免重启或设置重载重播。宿主管理消息显示和免打扰。
@@ -17,6 +17,16 @@
 - 停用、关闭或 stdin EOF 时主动取消读取、终止并回收读取器子进程；不会等待 180 秒的读取超时。
 
 0.2.1 起没有插件内更新按钮。运行时不联网，不启动 PowerShell、Git 或 Cargo。引擎更新由维护者编译成新版插件并发布，用户经宿主插件安装渠道更新。旧版 active.txt/versions 不再参与引擎选择，不自动删除；始终使用当前插件内嵌引擎。读数只在本机经 stdio 传给宿主。
+
+## 扬声器与耳机切换（0.2.4）
+
+在「功能 → 无线设备电量」选择扬声器和耳机对应的活动输出设备，选择后由宿主自动保存。列表按真实设备名称显示，不要求输入端点 ID；重名设备仍按不同 ID 绑定。随后可在设置中的分段控件或岛上插件页点击「切换扬声器／切换耳机」。未绑定、重复绑定或已断开的目标不会启用切换。
+
+只在用户点击时改变系统（console）和媒体（multimedia）输出，保留通讯输出和所有输入设备。成功必须读回确认；部分失败会尝试恢复原角色，无法恢复时明确提示检查 Windows 声音设置。仅枚举活动 render 端点，最多 128 个且序列化列表最多 64 KiB；音频状态每 5 秒读取一次，点击刷新或切换后立即更新，不增加硬件电量扫描频率。
+
+使用既有 API v1 action（audio-outputs、switch-speaker、switch-headset），不新增 RPC 方法、publish 字段、权限或自绘窗口。宿主目录的 audioOutputs 声明启用原生 SettingsRow / SettingsSelect / SettingsChoice 适配；升级宿主源码才能获得该下拉绑定界面，旧插件清单不完整时仍显示原设置，不触发音频查询。两个 text 设置 speaker-output / headset-output 在 plugins-state.json 作为非秘密偏好保存，跟随原有备份与卸载行为；不新增用户文件、localStorage key 或 Tauri 命令。
+
+Windows Core Audio / PolicyConfig 适配为本插件独立 Rust 实现，unsafe 仅位于 src/win32/；不编译或链接 device-battery 的 MyFinder/AGPL 音频桥。没有运行时网络、PowerShell 或外部音频工具。
 
 ## 维护者构建与发布
 
@@ -51,7 +61,7 @@ pnpm release 与 pnpm release:plugins 默认查询上游默认分支最新提交
 - 图标：`src/assets/plugins/wireless-battery.svg` 是本项目原创的电池闪电应用图标，随宿主 MIT 许可；64×64 viewBox、圆角 14、蓝青渐变底及白色主体，建议强调色 `#4ea7c1`。在卡片、分组标题和侧栏复用，清单不新增图片字段。
 - 运行时权限：`system-devices` 用于上游读取器访问 HID/蓝牙/USB 电量；`write-home-files` 用于释放内嵌文件与保存提醒标记；`panel`、`notifications` 分别发布面板和提醒。无账号、凭据、运行时网络请求或遥测。
 - 读写路径：安装目录只读取，不保存用户数据；`%LOCALAPPDATA%/FlyIslandWirelessBattery/bundled/<hash>/` 读写内嵌读取器、上游源码、许可与元数据，`alerts.json`/`alerts.pending` 保存设备键 SHA-256 集合。旧版本目录不自动清理。设备名称和读数仅驻留内存及本机 stdio，不写入提醒文件。
-- 边界：读取器每次输出最多 256 KiB、256 台设备，单次超时 180 秒，只允许一个读取任务；面板每页 16 台，持久提醒标记最多 4096 个，文件读取上限 512 KiB，通知最多保留一条且 5 分钟后清除。SDK 每秒仅检查缓存/调度，内容不变不重复 publish；设备扫描仍为每分钟一次或用户刷新。
+- 边界：读取器每次输出最多 256 KiB、256 台设备，单次超时 180 秒，只允许一个读取任务；面板每页 15 台设备和一行音频状态，持久提醒标记最多 4096 个，文件读取上限 512 KiB，通知最多保留一条且 5 分钟后清除。SDK 每秒检查缓存/调度，音频每 5 秒只读刷新，内容不变不重复 publish；设备扫描仍为每分钟一次或用户刷新。
 - 构建期域名：`github.com` 获取上游代码，Cargo 的 `index.crates.io`/`static.crates.io` 获取依赖（配置镜像时以维护者配置为准）；只发送公开依赖/仓库请求，不发送设备读数。
 - 提交审核仍需：真实小岛演示录屏、设备实测结果、明暗主题/中英文/窄窗口/免打扰与停用验收，以及测试机器和插件进程树的空闲/刷新 CPU、常驻/峰值内存、扫描规模及耗时。自动测试不能替代这些材料。
 
@@ -67,4 +77,8 @@ Coarse levels retain their label and approximate percentage; exact percentage ba
 
 Version 0.2.2 registers this device feature as a standalone settings page, with an original full-colour SVG application icon in the host (MIT). The host reuses it for the card, group title and sidebar; the manifest still uses the supported battery panel icon. Paging uses cached readings. A one-second cache/scheduling tick only publishes changed snapshots; hardware reads remain on a 60-second schedule or explicit refresh, with a single worker. Shutdown/EOF cancels and reaps the reader within the host grace period. New notification summaries are at least ten seconds apart, without latching deferred devices.
 
-Permissions cover local device access, user-directory writes and panel/notification publication. Runtime reads/writes only the installed bundle and `%LOCALAPPDATA%/FlyIslandWirelessBattery/` (embedded reader/source/license/metadata and hashed alert latches); no credentials, telemetry or network access. Bounds are 256 KiB/256 devices per read, a 180-second read timeout, 16 rows per page, 4096 latches and a 512 KiB latch-file read limit, plus one notification expiring after five minutes. Build-time network requests fetch public GitHub and Cargo sources only. Review still requires a real-island demo, real-device/visual/DND/disable acceptance and process-tree CPU/memory/scan measurements; automated checks do not replace them.
+Permissions cover local device access, user-directory writes and panel/notification publication. Runtime reads/writes only the installed bundle and `%LOCALAPPDATA%/FlyIslandWirelessBattery/` (embedded reader/source/license/metadata and hashed alert latches); no credentials, telemetry or network access. Bounds are 256 KiB/256 devices per read, a 180-second read timeout, 15 battery rows plus one current-output row per page, 4096 latches and a 512 KiB latch-file read limit, plus one notification expiring after five minutes. Build-time network requests fetch public GitHub and Cargo sources only. Review still requires a real-island demo, real-device/visual/DND/disable acceptance and process-tree CPU/memory/scan measurements; automated checks do not replace them.
+
+### Audio output switching (0.2.4)
+
+The host settings page uses existing selectors to bind active speakers/headphones by endpoint ID while showing device names. Bindings are declared non-secret settings in plugins-state.json and use the existing backup/uninstall flow. Only explicit clicks change console/media output; communications output and capture defaults are preserved. Switching requires readback; partial failures attempt rollback and distinguish a failed restore. Disconnected/unbound/duplicate targets are disabled. Audio reads every five seconds, independently of the battery reader. The plugin uses existing v1 actions and system-devices permission, with no new RPC methods, contribution fields, windows or runtime dependencies on another plugin. Update the host for the catalog-declared native audio settings adapter. Windows interop is independently implemented in src/win32/ rather than copying/linking the AGPL bridge.

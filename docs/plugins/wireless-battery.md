@@ -17,3 +17,9 @@
 ## English
 
 A single-EXE API v1 native panel with configurable low-battery alerts. Users install maintainer-built packages and require no build tools. Runtime upstream updating and network permission have been removed; legacy update pointers no longer override the embedded reader. Maintainers refresh upstream, bump versions, build/test and publish through the existing plugin channel after approval. Version 0.2.2 registers standalone settings and an original full-colour icon, adds reader cancellation on shutdown/EOF and ten-second notification throttling, and pages through cached data. The plugin is included in the approved market selection; host releases publish market packages to flyl1u/fly-island before the host. Standalone plugin releases remain available. Real-device, visual, DND and performance acceptance remains required.
+
+## 0.2.4 音频切换 / Audio switching
+
+设置中的活动输出下拉框分别绑定扬声器与耳机，使用宿主既有分段控件和岛上动作切换；读回实际输出，离线目标禁用，失败尝试回滚，通讯输出与麦克风保持原样。绑定通过清单的 speaker-output / headset-output 保存为 plugins-state.json 非秘密设置；不新增权限、窗口、网络请求或用户文件。每 5 秒只读刷新音频；电量仍每分钟读取，面板每页 15 台设备和一行音频状态。旧清单没有完整动作/设置时不启用宿主音频适配。
+
+Host selectors bind active output endpoints using existing manifest settings; segmented controls and panel actions switch console/media output after an explicit click. Readback confirms the actual result, partial failure rolls back, and communications/capture defaults are preserved. Bindings use the existing host settings store. There are no new permissions, windows, RPC methods or runtime network requests. Audio reads every five seconds; battery polling stays at one minute. Legacy manifests do not activate the settings adapter.

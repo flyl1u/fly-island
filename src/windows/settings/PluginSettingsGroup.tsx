@@ -5,6 +5,8 @@ import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { PluginIcon } from "../../features/plugins/PluginIcon";
 import { PluginSettingRow } from "../../features/plugins/PluginSettingRow";
+import { PluginAudioOutputSettings } from "../../features/plugins/PluginAudioOutputSettings";
+import { AUDIO_SETTING_KEYS, hasAudioOutputSettings } from "../../features/plugins/audioOutputs";
 import { runPluginAction, setPluginSetting, type InstalledPlugin } from "../../features/plugins/api";
 import { pluginFailureCode } from "../../features/plugins/errors";
 import { visiblePluginSettings } from "../../features/plugins/pluginSettings";
@@ -31,7 +33,9 @@ export function ExternalPluginGroup({ plugin, external, page }: { plugin: Placed
   const home = plugin.category === page;
   // A plugin with its own island page offers its actions there.
   const actions = plugin.actionsCategory === page && !manifest.contributes.includes("panel") ? manifest.actions : [];
-  const settings = home ? visiblePluginSettings(manifest.settings, external.settings) : [];
+  const audioOutputs = home && hasAudioOutputSettings(plugin.id, manifest);
+  const settings = home ? visiblePluginSettings(manifest.settings, external.settings).filter((setting) =>
+    !audioOutputs || !AUDIO_SETTING_KEYS.some((key) => key === setting.key)) : [];
   // A group that would only repeat the version belongs to the plugin's main page.
   if (!home && actions.length === 0) return null;
   const perform = async (action: () => Promise<unknown>, block: boolean) => {
@@ -53,6 +57,8 @@ export function ExternalPluginGroup({ plugin, external, page }: { plugin: Placed
       key={`${plugin.id}/${setting.key}/${setting.type === "number" ? "number" : JSON.stringify(external.settings[setting.key])}`}
       setting={setting} value={external.settings[setting.key] ?? setting.default} disabled={busy}
       onSave={(value) => { void perform(() => setPluginSetting(plugin.id, setting.key, value), setting.type !== "number"); }} />)}
+    {audioOutputs && <PluginAudioOutputSettings plugin={external} active={external.enabled && live[plugin.id]?.status === "running"} disabled={busy}
+      onSave={(key, value) => { void perform(() => setPluginSetting(plugin.id, key, value), true); }} />}
     {actions.map((action) => <SettingsRow key={action.id} title={action.label[pluginLocale]} control={
       <SettingsLinkButton disabled={busy} ariaLabel={action.label[pluginLocale]}
         onClick={() => { void perform(() => runPluginAction(plugin.id, action.id), true); }}>{t.runAction}</SettingsLinkButton>} />)}

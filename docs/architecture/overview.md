@@ -106,3 +106,5 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 市场插件日历标记由 features/todos/calendar-marks 提供。设备电量的界面和绑定在 features/device-battery，原生读取在 src-tauri/src/device_battery，仅执行宿主管理的市场包。MiniMax Code 的只读会话与额度、可选审批接入位于 plugins/minimax。
 
 倒计时显示：`components/countdown/Countdown.tsx` 与护眼休息面板复用 `lib/useCountdown.ts`，剩余秒数、下一刷新边界与格式化由 `utils/countdown.ts` 计算。按绝对截止时间刷新，隐藏时停止定时，恢复可见时校准；不新增后台 IPC 或持久化。
+
+无线设备电量的音频枚举/切换位于 plugins/wireless-battery/src/audio.rs（事务与回滚）和 src/win32/audio.rs（COM 安全封装），不把原生依赖加入宿主。features/plugins/PluginAudioOutputSettings 与 usePluginAudioOutputs 通过既有 action 读取并校验快照，windows/settings 依据目录 settings.audioOutputs 组合控件，仍使用既有插件偏好存储和普通插件面板。

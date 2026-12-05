@@ -334,3 +334,7 @@ Antigravity 额度缓存升级为版本 2，在原字段外增加 `fiveHour`、`
 - `fly-island-settings.musicPageStyle` 是音乐页和设置页共用的样式字段，取值为 `"classic"`（经典）或 `"vinyl"`（唱片）。新用户默认 `"vinyl"`。升级后首次启动在共享设置初始化锁内将存档里的值设为 `"vinyl"`，保存成功后写入本地迁移标记，之后按存档选择读取；归一化仍为旧配置中的无效字段提供 `"classic"` 兼容回退。
 - 播放模式命令 `media_set_play_mode({ target, shuffle?, repeat? })` 接收当前媒体会话 ID 和要变更的绝对值。`shuffle` 为布尔值，`repeat` 为 `"none"`、`"list"` 或 `"track"`。返回 `{ shuffleRejected, repeatRejected }` 两个布尔值，表示对应请求被会话拒绝或能力已关闭。用它取代仅供旧音乐页使用的 `media_toggle_shuffle` 和 `media_cycle_repeat`。
 - `fly-island-settings` 新增 `collapsedAdditionalLyrics`、`lyricsLxEnabled`（布尔，默认 false，缺失或非布尔值回退 false）：前者控制各歌词来源在收起岛文字位的第二行翻译，后者控制是否读取 LX 本机接口。旧配置的 `lyricsLxPort`（1–65535，默认 23330）继续保留，但单有端口不等于启用。不新增存储 key、命令或事件。
+
+### 无线设备电量音频设置
+
+wireless-battery 清单新增非秘密 text 偏好 speaker-output / headset-output，默认空串，由现有 plugins-state.json 存储并通过 initialize.settings 交给插件，沿用现有插件配置备份/恢复与卸载。动作 audio-outputs / switch-speaker / switch-headset 复用 run_plugin_action，无新 Tauri 命令/事件、localStorage key、窗口 label 或 publish 字段。音频动作结果为 { devices: [{ id, name }], currentId: string|null, error: string|null }，宿主按不可信输入校验。旧插件无完整声明时不启用此适配，空绑定不自动选择或切换设备。

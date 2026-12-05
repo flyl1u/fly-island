@@ -187,3 +187,9 @@ Every publish replaces the complete panel; omission/null clears it. Text is boun
 Eye Care 0.2.0 的窗口是固定宿主源码接入，不是插件可指定的通用 URL/HTML 窗口。仅支持带完整休息动作与 desktop-windows 权限的 eye-care 清单；由 attention、timer 行的累计起点（`countUpFrom`）与休息总长（`totalMs`）、`done` 和当前动作得到有界状态；`done` 为真时窗口留在原处、不给按钮，只显示结束说明。snooze_10 表示本轮可推迟，skip 表示可跳过。宿主初始化时临时提供 `_host-eye-care-windows` 能力标记。通知模式到点、以及通知模式下手动「现在休息」都没有截止时间：attention 为真且 timer 行不带 countdownTo 时不开窗口，改为把岛屿展开到插件页并保持在最前面，直到插件动作清掉 attention。其他适配器不受影响。
 
 Eye Care windows are a fixed host-source integration, not a general plugin-provided URL/HTML window. Supported manifests supply the running total's anchor and span, whether the break is done and the current action availability; the host derives snooze/skip state, injects the transient capability marker and owns all presentation. Legacy adapters remain compatible.
+
+## 已登记的音频设置适配 / Registered audio settings adapter
+
+宿主目录的 settings.audioOutputs 声明启用现有设置页内的音频控件，不是 manifest 新字段。适配要求 system-devices 权限、speaker-output / headset-output 两个 text 设置，以及 audio-outputs / switch-speaker / switch-headset 三个已声明动作。宿主仍只发送 action ID；audio-outputs 的 result 返回 { devices: [{ id, name }], currentId: string|null, error: string|null }，切换动作同样返回读回结果。宿主验证数量、长度和唯一 ID，不接受任意 HTML、路径或命令。绑定由 set_plugin_setting 保存，重启插件后经 initialize 传回。旧清单缺少完整声明时按原设置渲染，不发送音频动作。
+
+This is a catalog-declared host UI adapter using existing v1 settings/actions, not a new manifest or publish schema. Action IDs enumerate active outputs or switch an explicitly saved binding, returning the readback snapshot above. The host validates results and persists IDs through the existing settings command; plugins cannot initiate host API calls. Older manifests keep their original settings UI.

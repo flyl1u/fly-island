@@ -887,6 +887,11 @@ const ja: Translations = {
     lowThreshold: "通知しきい値",
     lowThresholdHint: "このパーセント以下になったら通知します。",
     reset: "既定値に戻す",
+    audioUnavailable: "音声出力を読み取れません。更新してください。",
+    switchFailed: "切り替えに失敗し、元の出力に戻しました。再試行してください。",
+    restoreFailed: "元の出力に戻せませんでした。Windows のサウンド設定を確認してください。",
+    chooseOutputs: "スピーカーとヘッドホンに異なる機器を選択してください。",
+    outputDisconnected: "選択した出力は切断されています。別の出力を選択してください。",
     lowAlert: (device, percent) => `${device} ${percent}% — 充電時間`,
   },
   offWorkCountdown: {

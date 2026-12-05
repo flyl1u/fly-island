@@ -139,3 +139,5 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 **硬性规则：岛屿外观设置要预览真实小岛。** 设置提交通过 `windows/settings/storage.ts` 的 `requestPanelPreview` 请求相应状态，首次改动前的展开、收起或贴边状态由 `usePanelPreview` 保存并在预览结束后恢复。验证独立设置窗口的跨窗口更新。内嵌设置使用同窗口请求时，要保留原来的设置页并避免打断拖动。
 
 插件 API v1：`features/plugins/` 保存协议类型与共享快照；额度/会话适配在 agent-status 中，插件消息在 messages 中；新增界面仍复用 SettingsRow 与岛屿原生组件。插件在岛上渲染的所有文字必须继承 `--island-font-family` 并使用 `tokens.css` 中的 `--island-text-*` 排版变量，不得写死字体或偏离字重规范（详见 `docs/plugins/specification.md` 与 `docs/plugins/design.md`）。
+
+插件音频绑定控件位于 features/plugins/PluginAudioOutputSettings.tsx，由目录 settings.audioOutputs 声明启用；动作结果校验在 audioOutputs.ts，副作用在 usePluginAudioOutputs.ts。设置窗口只组合，不添加插件 id 分支。

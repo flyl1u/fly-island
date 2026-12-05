@@ -439,6 +439,15 @@ fn built_artifacts_index_installs_and_runs() {
                         std::thread::sleep(Duration::from_millis(20));
                     }
                     assert_eq!(host.snapshot().live[id].status, "running");
+                    if id == "wireless-battery" {
+                        let audio = host.action(id, "audio-outputs").unwrap();
+                        assert!(audio["devices"].is_array(), "audio action uses an ordinary v1 result");
+                        assert!(audio["currentId"].is_null() || audio["currentId"].is_string());
+                        let snapshot = host.snapshot();
+                        let panel = snapshot.live[id].data.panel.as_ref().unwrap();
+                        assert!(panel.rows.len() <= 16 && panel.actions.len() <= 4);
+                        assert!(panel.rows.iter().any(|row| row.id == "audio-output"));
+                    }
                     host.uninstall(id).unwrap();
                 }
                 _ => panic!("Unexpected package in the selected market: {id}"),
