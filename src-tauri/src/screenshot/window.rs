@@ -89,12 +89,19 @@ pub(super) fn show_recording(app: &AppHandle) -> Result<(), String> {
 }
 
 pub(super) fn return_recording_focus(window: &WebviewWindow) {
-    let overlay = window.clone();
-    let _ = window.run_on_main_thread(move || {
-        if let Ok(hwnd) = overlay.hwnd() {
-            activation::return_foreground(hwnd.0 as isize, PREVIOUS_FOREGROUND.load(Ordering::Acquire));
-        }
-    });
+    if let Ok(hwnd) = window.hwnd() {
+        activation::return_foreground(hwnd.0 as isize, PREVIOUS_FOREGROUND.load(Ordering::Acquire));
+    }
+}
+
+pub(super) fn restore_recording_selection(window: &WebviewWindow, [x, y, w, h]: [i64; 4]) -> Result<(), String> {
+    let position = tauri::PhysicalPosition::new(x as i32, y as i32);
+    let size = tauri::PhysicalSize::new(w as u32, h as u32);
+    window.set_position(position).map_err(|error| error.to_string())?;
+    window.set_size(size).map_err(|error| error.to_string())?;
+    window.set_fullscreen(true).map_err(|error| error.to_string())?;
+    window.show().map_err(|error| error.to_string())?;
+    window.set_focus().map_err(|error| error.to_string())
 }
 
 fn open(app: &AppHandle, anchor: Option<windows::Win32::Foundation::HWND>, recording: bool) -> Result<(), String> {
@@ -182,6 +189,7 @@ fn abort(app: &AppHandle, id: u64) {
 }
 
 fn hide_overlay(app: &AppHandle, overlay: Option<&WebviewWindow>, id: u64) -> Result<(), String> {
+    super::recording::panel::forget(id);
     super::frame::clear();
     if let Ok(mut pending) = PENDING.lock() { *pending = None; }
     super::hotkey::set_escape(false);
@@ -240,6 +248,7 @@ pub(crate) fn destroyed() {
     super::frame::clear();
     super::hotkey::set_escape(false);
     if let Some(id) = SESSION.active_id() {
+        super::recording::panel::forget(id);
         super::scroll_capture::cancel(id);
         super::hotkey::release_activation(id);
     }

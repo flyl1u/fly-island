@@ -19,7 +19,7 @@ mockConvertFileSrc("windows");
 const t = recordingText("zh-CN");
 const starts: RecordingOptions[] = [];
 const controls: string[] = [];
-let clips = 0;
+let clips = 0, resizes = 0;
 mockIPC((command, payload) => {
   const data = payload as Record<string, unknown>;
   switch (command) {
@@ -27,6 +27,7 @@ mockIPC((command, payload) => {
     case "screenshot_fonts": return ["Segoe UI"];
     case "screenshot_recording_devices": return { hevc: true, microphones: [], folder: "C:/Videos/Fly Island" };
     case "screenshot_recording_clip": clips++; return null;
+    case "screenshot_recording_panel_size": resizes++; return null;
     case "screenshot_recording_start": starts.push(data.options as RecordingOptions); return null;
     case "screenshot_recording_control": controls.push(String(data.action)); return null;
     case "screenshot_recording_preview": return "C:/Videos/Fly Island/test.mp4";
@@ -67,7 +68,8 @@ await wait();
 check(starts[0]?.audio === "both" && starts[0]?.codec === "h265" && starts[0]?.rect[0] === -1920,
   "selected audio, encoder, and monitor origin reach the native recorder");
 await send(normal.id, "recording");
-check(!!panel() && !document.querySelector(".screenshot-selection") && clips > 0, "the same panel remains after the selection is released");
+check(!!panel()?.hasAttribute("data-compact") && !document.querySelector(".screenshot-selection") && clips === 1 && resizes > 0,
+  "the same panel fits its own small window after the selection is released");
 await click(t.pause);
 await send(normal.id, "paused");
 await click(t.resume);
@@ -79,6 +81,7 @@ await click(t.edit);
 await wait();
 check(!!panel()?.querySelector("video") && !!button(t.exportGif), "the saved result offers playback, trim and GIF");
 await click(t.close);
+check(!panel(), "closing the saved result dismisses the capture session");
 const direct = await act(async () => armScreenshot({ recording: true, width: innerWidth, height: innerHeight }));
 await wait();
 check(document.querySelector(".screenshot-hint")?.textContent === t.selectRegion, "direct shortcut leads to region selection");

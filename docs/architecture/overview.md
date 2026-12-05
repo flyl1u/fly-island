@@ -76,7 +76,7 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 长截图由原截图覆盖层直接开始。`win32/screenshot_region.rs` 从窗口区域减去物理选区，结束后还原；覆盖层保持全屏和置顶，不为滚动切换焦点或移动鼠标。`win32/scroll_input.rs` 观察选区滚轮（不转发或注入）并处理洞内右键取消。`windows/screenshot/ScreenshotScrollOverlay.tsx` 在洞外绘制指引、预览和四按钮。`screenshot/scroll_capture.rs` 采样选区像素并通过 `scroll_match` 双向配准；`document_*` 管理分块、导出和条带 OCR。完成直接复制到剪贴板，编辑或保存才打开 `screenshot-document`，复用按视口绘制的长图编辑器。`features/screenshot/scroll/` 收口长图 IPC、分块绘制和条带导出；翻译沿用既有配置、凭据和队列。
 
-录屏沿用截图选区。录制时，同一覆盖层只保留控件区域并从系统捕获中排除。`screenshot/recording/` 管理会话、暂停、磁盘空间和输出，`win32/recording/` 负责 Windows Graphics Capture、D3D11 裁切缩放、Media Foundation 编码及 WASAPI 声音采集。页面只接收录制状态。
+录屏沿用截图选区。录制时，同一窗口退出全屏，物理尺寸收缩为控件面板并从系统捕获中排除，以便播放器继续渲染。`screenshot/recording/` 管理会话、暂停、磁盘空间和输出，`win32/recording/` 负责 Windows Graphics Capture、D3D11 裁切缩放、Media Foundation 编码及 WASAPI 声音采集。页面只接收录制状态。
 
 - [data-storage.md](data-storage.md)：每项数据存在哪里、由哪个模块负责
 - [contracts.md](contracts.md)：对外契约清单（localStorage key、事件、命令与文件格式）

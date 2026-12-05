@@ -21,6 +21,8 @@ export const configureScreenshotRecording = (enabled: boolean, shortcut: string)
 export const recordingDevices = () => invoke<RecordingDevices>("screenshot_recording_devices");
 export const clipRecordingPanel = (id: number, panel: number[] | null) =>
   invoke<void>("screenshot_recording_clip", { id, panel });
+export const resizeRecordingPanel = (id: number, size: [number, number]) =>
+  invoke<void>("screenshot_recording_panel_size", { id, size });
 export const startRecording = (id: number, options: RecordingOptions) =>
   invoke<void>("screenshot_recording_start", { id, options });
 export const controlRecording = (id: number, action: "pause" | "resume" | "stop") =>

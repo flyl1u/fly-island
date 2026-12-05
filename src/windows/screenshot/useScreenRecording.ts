@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { clipRecordingPanel, controlRecording, onRecordingStatus, startRecording, type RecordingOptions, type RecordingStatus } from "../../features/screenshot/recording/api";
+import { clipRecordingPanel, controlRecording, onRecordingStatus, resizeRecordingPanel, startRecording, type RecordingOptions, type RecordingStatus } from "../../features/screenshot/recording/api";
 import type { ArmPayload } from "../../features/screenshot/api";
 
 export function useScreenRecording() {
   const [intent, setIntent] = useState(false);
   const [armed, setArmed] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [compact, setCompact] = useState(false);
   const [status, setStatus] = useState<RecordingStatus | null>(null);
   const [failure, setFailure] = useState("");
   const target = useRef<ArmPayload | null>(null);
@@ -15,6 +16,7 @@ export function useScreenRecording() {
     setIntent(Boolean(payload?.recording));
     setArmed(Boolean(payload?.recording));
     setStarting(false);
+    setCompact(false);
     setStatus(null);
     setFailure("");
   }, []);
@@ -37,34 +39,40 @@ export function useScreenRecording() {
     const rect = element.getBoundingClientRect();
     const sx = payload.width / window.innerWidth, sy = payload.height / window.innerHeight;
     return [
-      payload.x + Math.max(0, Math.floor(rect.left * sx) - 6),
-      payload.y + Math.max(0, Math.floor(rect.top * sy) - 6),
-      payload.x + Math.min(payload.width, Math.ceil(rect.right * sx) + 6),
-      payload.y + Math.min(payload.height, Math.ceil(rect.bottom * sy) + 6),
+      payload.x + Math.max(0, Math.floor(rect.left * sx)),
+      payload.y + Math.max(0, Math.floor(rect.top * sy)),
+      payload.x + Math.min(payload.width, Math.ceil(rect.right * sx)),
+      payload.y + Math.min(payload.height, Math.ceil(rect.bottom * sy)),
     ];
   }, []);
 
-  const position = useCallback((panel: HTMLElement) => {
+  const resize = useCallback((panel: HTMLElement) => {
     const id = target.current?.id;
-    if (id !== undefined) return clipRecordingPanel(id, panelBounds(panel));
-    return Promise.resolve();
-  }, [panelBounds]);
+    const { width, height } = panel.getBoundingClientRect();
+    if (id === undefined) return Promise.resolve();
+    const scale = window.devicePixelRatio;
+    return resizeRecordingPanel(id, [Math.ceil(width * scale), Math.ceil(height * scale)]);
+  }, []);
 
   const start = useCallback(async (panel: HTMLElement, options: RecordingOptions) => {
     const id = target.current?.id;
     if (id === undefined) return;
+    const bounds = panelBounds(panel);
     setStarting(true);
     setFailure("");
     try {
-      await position(panel);
+      await clipRecordingPanel(id, bounds);
+      if (target.current?.id !== id) return;
+      setCompact(true);
       await startRecording(id, options);
     } catch (error) {
       await clipRecordingPanel(id, null).catch(() => {});
       if (target.current?.id !== id) return;
       setStarting(false);
+      setCompact(false);
       setFailure(String(error));
     }
-  }, [position]);
+  }, [panelBounds]);
 
   const control = async (action: "pause" | "resume" | "stop") => {
     const id = target.current?.id;
@@ -79,12 +87,13 @@ export function useScreenRecording() {
     try {
       await clipRecordingPanel(id, null);
       if (target.current?.id !== id) return;
+      setCompact(false);
       setStatus(null);
       setFailure("");
     } catch (error) { setFailure(String(error)); }
   };
   const back = () => { setArmed(false); setIntent(false); setFailure(""); };
-  return { intent, armed, setArmed, starting, status, failure, position, start, control, back, retry, reset, id: target.current?.id };
+  return { intent, armed, setArmed, starting, compact, status, failure, resize, start, control, back, retry, reset, id: target.current?.id };
 }
 
 export type ScreenRecording = ReturnType<typeof useScreenRecording>;

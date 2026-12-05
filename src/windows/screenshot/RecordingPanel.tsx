@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Circle, Grip, Pause, Play, Square, X } from "lucide-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useLocale } from "../../i18n";
@@ -40,20 +41,17 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
   const panelRef = useRef<HTMLElement>(null);
   const draft = useRef<{ panel: HTMLElement; options: RecordingOptions } | null>(null);
   const drag = useToolbarDrag();
-  const { starting, status, position, start, control } = recording;
+  const { starting, compact, status, resize, start, control } = recording;
+  const [viewport] = useState(() => ({ width: innerWidth, height: innerHeight }));
   const live = starting || status?.phase === "recording" || status?.phase === "paused" || status?.phase === "saving";
   const clipped = live || status != null;
   const [size, setSize] = useState({ width: 330, height: 412 });
-  const width = Math.min(size.width, innerWidth - 16);
+  const width = Math.min(size.width, viewport.width - 16);
   const right = rect.x + rect.width;
-  const defaultX = right + width + 12 <= innerWidth ? right + 12 : rect.x >= width + 12 ? rect.x - width - 12 : right - width - 10;
+  const defaultX = right + width + 12 <= viewport.width ? right + 12 : rect.x >= width + 12 ? rect.x - width - 12 : right - width - 10;
   const defaultY = rect.y;
-  const x = clampToViewport(drag.position?.x ?? defaultX, width, innerWidth);
-  const y = clampToViewport(drag.position?.y ?? defaultY, size.height, innerHeight);
-  const xLocked = useRef(false);
-  const pinned = useRef({ x, y });
-  if (!clipped || !xLocked.current || drag.position) pinned.current = { x, y };
-  xLocked.current = clipped;
+  const x = clampToViewport(drag.position?.x ?? defaultX, width, viewport.width);
+  const y = clampToViewport(drag.position?.y ?? defaultY, size.height, viewport.height);
 
   useEffect(() => {
     let active = true;
@@ -73,12 +71,12 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
   }, []);
 
   useLayoutEffect(() => {
-    if (!clipped) return;
+    if (!compact) return;
     const panel = panelRef.current;
     if (!panel) return;
-    const frame = requestAnimationFrame(() => void position(panel).catch((error) => setIssue(String(error))));
+    const frame = requestAnimationFrame(() => void resize(panel).catch((error) => setIssue(String(error))));
     return () => cancelAnimationFrame(frame);
-  }, [clipped, x, y, size, position, editing]);
+  }, [compact, size, resize]);
 
   useEffect(() => {
     if (countdown === null) return;
@@ -98,20 +96,29 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
   const output = resultPath ?? status?.path;
   const mic = opts.audio === "microphone" || opts.audio === "both";
   const system = opts.audio === "system" || opts.audio === "both";
-  const at = clipped ? pinned.current : { x, y };
   const reveal = (path: string) => void revealItemInDir(path).catch((error) => setIssue(String(error)));
   return <section
-    ref={panelRef} className="recording-panel" data-editor={editing || undefined} aria-label={t.name}
-    style={{ left: at.x, top: Math.min(at.y, Math.max(0, innerHeight - size.height)) }}
+    ref={panelRef} className="recording-panel" data-editor={editing || undefined} data-compact={compact || undefined} aria-label={t.name}
+    style={{ left: compact ? 0 : x, top: compact ? 0 : y,
+      "--recording-available-width": `${viewport.width - 16}px`,
+      "--recording-available-height": `${viewport.height - 8}px`,
+      "--recording-video-height": `${Math.round(viewport.height * 0.4)}px`,
+    } as CSSProperties}
     onPointerDown={(event) => event.stopPropagation()} onPointerMove={(event) => event.stopPropagation()}
     onPointerUp={(event) => event.stopPropagation()} onWheel={(event) => event.stopPropagation()}
   >
-    <header className="recording-panel__header" onPointerDown={drag.down} onPointerMove={drag.move}
+    <header className="recording-panel__header" onPointerDown={(event) => {
+      if (!compact) { drag.down(event); return; }
+      if (event.button !== 0 || (event.target instanceof Element && event.target.closest("button"))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void getCurrentWindow().startDragging().catch((error) => setIssue(String(error)));
+    }} onPointerMove={drag.move}
       onPointerUp={drag.up} onPointerCancel={drag.up} onLostPointerCapture={drag.up}>
       <Grip size={16} />
       <strong>{t.name}</strong>
       <span className="recording-panel__dimensions">{pixels[2]} × {pixels[3]}</span>
-      {!live && <button aria-label={t.close} title={t.close} onClick={clipped ? close : recording.back}><X size={16} /></button>}
+      {!live && <button aria-label={t.close} title={t.close} onClick={() => { if (clipped) close(); else recording.back(); }}><X size={16} /></button>}
     </header>
 
     {!clipped && <div className="recording-panel__body">
