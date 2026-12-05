@@ -27,8 +27,9 @@ const SUFFIX_ZH: &str = " - 豆包";
 const SUFFIX_EN: &str = " - Doubao";
 /// 窗口在前台多久之内算"正在用"，超过就只是开着的旧会话。
 const RUNNING_WINDOW_MS: i64 = 180_000;
-/// 窗口消失后卡片还留多久；够用户切回来再看一眼，又不至于堆成历史。
-const FORGET_MS: i64 = 2 * 3600 * 1000;
+/// 窗口消失后卡片默认留 5 分钟；用户可以在插件设置里改（`keep`，单位分钟，0 表示立刻消失）。
+const KEEP_DEFAULT_MINUTES: i64 = 5;
+const KEEP_MAX_MINUTES: i64 = 24 * 60;
 /// 关掉豆包后点卡片会重新拉起，最多等这么久让窗口出现。
 const LAUNCH_WAIT: Duration = Duration::from_secs(8);
 const LAUNCH_POLL: Duration = Duration::from_millis(250);
@@ -163,7 +164,16 @@ fn scan() -> Vec<Seen> {
     search.found
 }
 
-fn poll(_settings: &Value) -> Result<Value, String> {
+/// 设置里的 `keep` 是分钟数；缺省或非法值退回 5 分钟，超范围夹到 0~24 小时。
+fn keep_minutes(settings: &Value) -> i64 {
+    settings["keep"]
+        .as_str()
+        .and_then(|value| value.trim().parse::<i64>().ok())
+        .unwrap_or(KEEP_DEFAULT_MINUTES)
+        .clamp(0, KEEP_MAX_MINUTES)
+}
+
+fn poll(settings: &Value) -> Result<Value, String> {
     let windows = scan();
     let now = fly_island_plugin_sdk::now();
     let foreground = unsafe { GetForegroundWindow() }.0 as isize;
@@ -191,8 +201,9 @@ fn poll(_settings: &Value) -> Result<Value, String> {
         }
     }
 
-    // 窗口关掉以后卡片先留着（状态变 completed），过一阵才消失。
-    tracked.retain(|entry| now - entry.last_seen < FORGET_MS);
+    // 窗口关掉以后卡片先留着（状态变 completed），过了设置的时间才消失。
+    let keep_ms = keep_minutes(settings) * 60_000;
+    tracked.retain(|entry| now - entry.last_seen < keep_ms);
 
     let mut sessions: Vec<Value> = Vec::new();
     for entry in tracked.iter() {
@@ -341,9 +352,21 @@ mod tests {
     }
 
     #[test]
+    fn keep_follows_the_plugin_setting() {
+        assert_eq!(keep_minutes(&Value::Null), KEEP_DEFAULT_MINUTES);
+        assert_eq!(keep_minutes(&json!({"keep": "2"})), 2);
+        assert_eq!(keep_minutes(&json!({"keep": "60"})), 60);
+        assert_eq!(keep_minutes(&json!({"keep": "0"})), 0);
+        assert_eq!(keep_minutes(&json!({"keep": "abc"})), KEEP_DEFAULT_MINUTES);
+        assert_eq!(keep_minutes(&json!({"keep": "99999"})), KEEP_MAX_MINUTES);
+        assert_eq!(keep_minutes(&json!({"keep": "-5"})), 0);
+    }
+
+    #[test]
     fn a_closed_window_keeps_its_card_for_a_while() {
-        // 窗口已经重建，所以这里直接检查保留策略的边界：刚消失的留着，两小时前的丢掉。
+        // 窗口已经重建，所以这里直接检查保留策略的边界：刚消失的留着，超时的丢掉。
         let now = fly_island_plugin_sdk::now();
+        let keep_ms = keep_minutes(&json!({"keep": "5"})) * 60_000;
         let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
         tracked.clear();
         tracked.push(Tracked {
@@ -357,12 +380,12 @@ mod tests {
         tracked.push(Tracked {
             id: "ds-stale".into(),
             hwnd: 2,
-            title: "两小时前的对话".into(),
+            title: "六分钟前关掉的对话".into(),
             exe: "Doubao.exe".into(),
-            last_seen: now - FORGET_MS - 1_000,
-            last_active: now - FORGET_MS - 1_000,
+            last_seen: now - keep_ms - 1_000,
+            last_active: now - keep_ms - 1_000,
         });
-        tracked.retain(|entry| now - entry.last_seen < FORGET_MS);
+        tracked.retain(|entry| now - entry.last_seen < keep_ms);
         let ids: Vec<String> = tracked.iter().map(|entry| entry.id.clone()).collect();
         assert_eq!(ids, vec!["ds-recent".to_owned()]);
     }

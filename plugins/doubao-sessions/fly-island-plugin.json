@@ -56,6 +56,70 @@
           }
         }
       ]
+    },
+    {
+      "key": "keep",
+      "label": {
+        "zh-CN": "关闭豆包后卡片保留",
+        "en": "Keep the card after Doubao closes"
+      },
+      "description": {
+        "zh-CN": "豆包关掉后会话卡片还留多久，这段时间里点卡片会把豆包重新拉起来。",
+        "en": "How long the card stays after Doubao closes. Clicking it during this window reopens Doubao."
+      },
+      "type": "select",
+      "default": "5",
+      "options": [
+        {
+          "value": "0",
+          "label": {
+            "zh-CN": "立即消失",
+            "en": "Disappear at once"
+          }
+        },
+        {
+          "value": "1",
+          "label": {
+            "zh-CN": "1 分钟",
+            "en": "1 minute"
+          }
+        },
+        {
+          "value": "2",
+          "label": {
+            "zh-CN": "2 分钟",
+            "en": "2 minutes"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "zh-CN": "5 分钟",
+            "en": "5 minutes"
+          }
+        },
+        {
+          "value": "15",
+          "label": {
+            "zh-CN": "15 分钟",
+            "en": "15 minutes"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "zh-CN": "1 小时",
+            "en": "1 hour"
+          }
+        },
+        {
+          "value": "120",
+          "label": {
+            "zh-CN": "2 小时",
+            "en": "2 hours"
+          }
+        }
+      ]
     }
   ],
   "actions": []
