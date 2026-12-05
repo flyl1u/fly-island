@@ -176,6 +176,15 @@ fn keep_minutes(settings: &Value) -> i64 {
         .clamp(0, KEEP_MAX_MINUTES)
 }
 
+/// 卡片右下角那个时间：开着的时候每次刷新都算"刚刚"，关掉之后才冻结在关闭时刻。
+fn updated_at(alive: bool, now: i64, last_active: i64) -> i64 {
+    if alive {
+        now
+    } else {
+        last_active
+    }
+}
+
 /// 一条记录该不该留在列表里：窗口还开着就留，关掉了才按 `keep` 倒计时。
 fn should_keep(alive: bool, age_ms: i64, keep_ms: i64) -> bool {
     alive || age_ms < keep_ms
@@ -237,13 +246,14 @@ fn poll(settings: &Value) -> Result<Value, String> {
     let mut sessions: Vec<Value> = Vec::new();
     for entry in tracked.iter() {
         // 豆包是单窗口应用，窗口还在就等于这个会话还开着；只有窗口没了才算结束。
-        let status = if live.contains(&entry.hwnd) { "running" } else { "completed" };
+        let alive = live.contains(&entry.hwnd);
+        let status = if alive { "running" } else { "completed" };
         sessions.push(session(
             &entry.id,
             &entry.title,
             None,
             status,
-            entry.last_active,
+            updated_at(alive, now, entry.last_active),
             Some(&format!("focus:{}", entry.id)),
         ));
     }
@@ -413,6 +423,12 @@ mod tests {
             .any(|entry| entry.id == "ds-kept");
         assert!(!kept);
         assert!(action("focus:ds-kept", &json!({"enabled": false})).is_err());
+    }
+
+    #[test]
+    fn a_running_card_keeps_its_timestamp_fresh() {
+        assert_eq!(updated_at(true, 1_000, 200), 1_000);
+        assert_eq!(updated_at(false, 1_000, 200), 200);
     }
 
     #[test]
