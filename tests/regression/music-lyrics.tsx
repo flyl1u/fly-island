@@ -128,9 +128,11 @@ if (new URLSearchParams(location.search).get("view") === "diagnostic") {
   check(
     getComputedStyle(current).fontSize === "18px"
     && Math.abs(matrixOf(current).a - 1) < 0.01
-    && Math.abs(matrixOf(side).a * 18 - 13) < 0.2
-    && current.getBoundingClientRect().height > side.getBoundingClientRect().height,
-    "当前句更大更亮",
+    && getComputedStyle(side).fontSize === "13px"
+    && getComputedStyle(side).fontWeight === "400"
+    && Math.abs(matrixOf(side).a - 1) < 0.01
+    && getComputedStyle(current).color !== getComputedStyle(side).color,
+    "当前句更大更亮，旁边歌词按实际字号渲染",
   );
   const lyricsBox = box(".lyrics-view");
   const page = box(".music-player");

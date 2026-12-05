@@ -6,7 +6,7 @@ import {
   INITIAL_SMTC_LYRIC_TRACKER,
   stripTrailingTrackInfo,
 } from "../../src/features/media/lyrics/lyricClean.ts";
-import { isSeekConfirmed, withSessionPlayingIntent } from "../../src/features/media/positionAnchor.ts";
+import { isSeekConfirmed } from "../../src/features/media/positionAnchor.ts";
 import { normalizeSettings } from "../../src/features/appearance/settings.ts";
 import { featurePreviewMode } from "../../src/windows/settings/appearancePreview.ts";
 
@@ -49,14 +49,9 @@ test("formatFallbackLyric avoids duplicating artist when title already contains 
   assert.equal(formatFallbackLyric("晴天", "周杰伦", false), "晴天 · 周杰伦");
 });
 
-test("optimistic session playing intent and seek confirmation work cleanly", () => {
-  const sessions = [{ id: "ncm", label: "NetEase", playing: false }, { id: "edge", label: "Edge", playing: false }];
-  const next = withSessionPlayingIntent(sessions, "ncm", true);
-  assert.equal(next[0].playing, true);
-  assert.equal(next[1].playing, false);
-  assert.equal(withSessionPlayingIntent(next, "ncm", true), next);
-
+test("a seek is confirmed near the requested position, even while it advances", () => {
   assert.equal(isSeekConfirmed(30_200, 120_000, 1000, 1100, true), false);
+  assert.equal(isSeekConfirmed(30_200, 31_000, 1000, 1100, true), false);
   assert.equal(isSeekConfirmed(120_300, 120_000, 1000, 1150, true), true);
 });
 

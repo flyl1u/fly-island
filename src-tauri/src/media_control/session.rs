@@ -2,7 +2,6 @@
 
 use base64::Engine;
 use std::{
-    cell::RefCell,
     sync::{Mutex, OnceLock},
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -89,25 +88,6 @@ pub(super) fn request_manager() -> Result<MediaSessionManager, String> {
     })?;
     pollster::block_on(operation)
         .map_err(|error| media_error("Failed to open the Windows media session manager", error))
-}
-
-thread_local! {
-    static POLL_MANAGER: RefCell<Option<MediaSessionManager>> = const { RefCell::new(None) };
-}
-
-fn poll_manager() -> Result<MediaSessionManager, String> {
-    POLL_MANAGER.with(|cached| {
-        if let Some(manager) = cached.borrow().as_ref() {
-            return Ok(manager.clone());
-        }
-        let manager = request_manager()?;
-        cached.replace(Some(manager.clone()));
-        Ok(manager)
-    })
-}
-
-pub(super) fn release_poll_manager() {
-    POLL_MANAGER.with(|cached| cached.replace(None));
 }
 
 pub(super) fn resolve_session(
@@ -308,9 +288,10 @@ pub(super) fn send_media_key(key: VIRTUAL_KEY) {
 }
 
 pub(super) fn read_media_state(target: Option<&str>) -> Result<MediaState, String> {
-    match poll_manager() {
-        Ok(manager) => read_media_state_from_manager(&manager, target)
-            .inspect_err(|_| release_poll_manager()),
+    // The manager and its sessions can keep the snapshot from RequestAsync for seconds
+    // (observed with NetEase), even after a fresh manager already reports the new state.
+    match request_manager() {
+        Ok(manager) => read_media_state_from_manager(&manager, target),
         Err(_) => read_media_state_without_session(),
     }
 }
@@ -390,7 +371,10 @@ pub(super) fn read_media_state_from_manager(
         .unwrap_or(1.0);
 
     let now_ms = current_unix_millis();
-    let (position_ms, duration_ms) = read_timeline(&session, is_playing, playback_rate, now_ms);
+    let sample = timeline_sample(&session).filter(|sample| sample.has_timeline(now_ms));
+    let (position_ms, duration_ms) = sample.map_or((0, 0), |sample| {
+        timeline::observe(source_app.as_deref().unwrap_or_default(), sample, is_playing, playback_rate, now_ms)
+    });
     let Metadata { title, artist, album, thumbnail, track_id } = read_metadata(&session, source_app.as_deref());
 
     Ok(MediaState {
@@ -407,7 +391,7 @@ pub(super) fn read_media_state_from_manager(
         track_id,
         position_ms,
         duration_ms,
-        has_timeline: timeline_sample(&session).is_some_and(|sample| sample.has_timeline(now_ms)),
+        has_timeline: sample.is_some(),
         can_seek,
         can_next,
         can_previous,
@@ -416,8 +400,8 @@ pub(super) fn read_media_state_from_manager(
         repeat_mode,
         can_repeat,
         volume,
+        active_session_id: source_app.clone(),
         source_app,
-        active_session_id: session_id(&session),
         sessions,
         // The time the position is for, not when the metadata read finished.
         updated_at: now_ms,
@@ -471,19 +455,6 @@ impl MediaState {
             updated_at: current_unix_millis(),
         }
     }
-}
-
-/// The elapsed time and length of the session's track at `now_ms` (see `timeline`).
-pub(super) fn read_timeline(
-    session: &MediaSession,
-    is_playing: bool,
-    playback_rate: f64,
-    now_ms: i64,
-) -> (i64, i64) {
-    let Some(sample) = timeline_sample(session) else { return (0, 0); };
-    if !sample.has_timeline(now_ms) { return (0, 0); }
-    let key = session_id(session).unwrap_or_default();
-    timeline::observe(&key, sample, is_playing, playback_rate, now_ms)
 }
 
 pub(super) fn timeline_sample(session: &MediaSession) -> Option<TimelineSample> {

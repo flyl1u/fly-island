@@ -18,20 +18,20 @@
 
 /*
  * Keep a row beyond each edge so outgoing and incoming lines share the same motion.
- * All rows share one layout font-size and fixed height, using scale() for emphasis so
- * line changes run purely on transform/opacity/color without per-frame reflow jitter.
+ * Move fixed-height rows and set type at its actual size, so the smaller side lyrics
+ * are rasterized at their reading size.
  */
 .lyrics-view__line {
-  --lyrics-scale: 0.7222;
+  --lyrics-current-size: 18px;
   position: absolute;
-  top: calc(50% - 0.675em);
+  top: calc(50% - var(--lyrics-step) / 2);
   inset-inline: 60px;
   width: calc(100% - 120px);
-  height: 1.35em;
-  font-size: calc(18px * var(--island-font-scale, 1));
-  line-height: 1.35;
-  transform-origin: center center;
-  transform: translateY(calc(var(--lyrics-slot) * var(--lyrics-step))) scale(var(--lyrics-scale));
+  height: var(--lyrics-step);
+  font-size: calc(13px * var(--island-font-scale, 1));
+  font-weight: 400;
+  line-height: var(--lyrics-step);
+  transform: translateY(calc(var(--lyrics-slot) * var(--lyrics-step)));
   transition:
     transform 340ms cubic-bezier(0.22, 0.8, 0.3, 1),
     color 340ms cubic-bezier(0.22, 0.8, 0.3, 1),
@@ -55,7 +55,7 @@
 }
 
 .lyrics-view__line--current {
-  --lyrics-scale: 1;
+  font-size: calc(var(--lyrics-current-size) * var(--island-font-scale, 1));
   color: var(--lyric-text-color, var(--text-1));
   font-weight: 600;
 }
@@ -77,10 +77,10 @@
 }
 
 .lyrics-view--list .lyrics-view__line {
-  --lyrics-scale: 0.84;
+  --lyrics-current-size: 16px;
   inset-inline: 0;
   width: 100%;
-  font-size: calc(16px * var(--island-font-scale, 1));
+  font-size: calc(13.5px * var(--island-font-scale, 1));
 }
 
 /* Every line but the sung one a step smaller and darker, so it alone stands out. */
@@ -93,9 +93,7 @@
 }
 
 .lyrics-view--list .lyrics-view__line--current {
-  --lyrics-scale: 1;
-  color: var(--lyric-text-color, var(--text-1));
-  font-weight: 600;
+  font-size: calc(var(--lyrics-current-size) * var(--island-font-scale, 1));
 }
 
 .lyrics-view__line--jump-in {

@@ -216,9 +216,11 @@ if (view) {
       "歌手一行是更小的灰字，和歌名拉开层级");
     const sideLine = el(".lyrics-view__line--side:not(.lyrics-view__line--current)");
     const sideScale = new DOMMatrix(getComputedStyle(sideLine).transform).a;
-    check(Number.parseFloat(getComputedStyle(sub).fontSize) < 12 && sideScale < 0.9
+    check(Number.parseFloat(getComputedStyle(sub).fontSize) < 12 && Math.abs(sideScale - 1) < 0.01
+      && getComputedStyle(sideLine).fontSize === "13.5px"
+      && getComputedStyle(sideLine).fontWeight === "400"
       && getComputedStyle(sideLine).color !== getComputedStyle(current).color,
-      `歌手和非当前歌词都比当前句小一档、暗一档，整列不再是同样的字 (歌词缩放 ${sideScale.toFixed(2)})`);
+      "歌手和非当前歌词都比当前句小一档、暗一档，旁边歌词使用常规字重和实际字号");
     const textBox = (element: HTMLElement) => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect(); };
     const lineBox = textBox(current);
     const towardsRecord = lineBox.left - disc.right;

@@ -22,7 +22,7 @@ struct PlayerDiagnostic {
     netease_plugin_state: Option<&'static str>,
 }
 
-fn player_kind(id: &str) -> Option<&'static str> {
+pub(super) fn player_kind(id: &str) -> Option<&'static str> {
     // LX-N's AUMID contains "netease", but it cannot use CloudMusic's process or plugin.
     if crate::lyrics::is_lx_music_player(Some(id)) { return None; }
     let id = id.to_ascii_lowercase();

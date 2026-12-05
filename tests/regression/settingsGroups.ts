@@ -19,6 +19,26 @@ const titles = (rows: HTMLElement[]) => rows.map((row) => row.querySelector(".se
 
 export async function checkGroups(category: string, panel: HTMLElement, check: (condition: unknown, message: string) => void) {
   if (category === "music") {
+    const colors = rowsOf(panel, "颜色");
+    const hex = () => colors[0]?.querySelector<HTMLButtonElement>(".settings-color__hex-button");
+    const initial = hex()?.textContent;
+    check(titles(colors).join() === "歌词颜色,已填充颜色,未填充颜色,波形颜色"
+      && colors.every((item) => /^#[0-9A-F]{6}$/.test(item.querySelector(".settings-color__hex-button")?.textContent ?? ""))
+      && panel.querySelectorAll(".settings-color__hex-button").length === 4, "Music: all color controls are together and show current hex values");
+    await act(async () => hex()!.click());
+    const input = colors[0].querySelector<HTMLInputElement>(".settings-color__hex-input")!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setValue.call(input, "#41B8AA");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    check(hex()?.textContent === "#41B8AA" && JSON.parse(localStorage.getItem("fly-island-settings")!).lyricTextColor === "#41B8AA"
+      && JSON.parse(localStorage.getItem("fly-island-panel-preview")!).mode === "lyrics", "Music: a new hex is saved and previews on the island");
+    await act(async () => colors[0].querySelector<HTMLButtonElement>(".settings-color-row > button")!.click());
+    check(hex()?.textContent === initial && JSON.parse(localStorage.getItem("fly-island-settings")!).lyricTextColor === "",
+      "Music: reset restores the theme color and its displayed hex");
+
     const row = rowsOf(panel, "歌词").find((item) => item.querySelector(".settings-row__title")?.textContent === "收起态附加歌词");
     const toggle = row?.querySelector<HTMLInputElement>("input[role='switch']");
     check(toggle && !toggle.checked, "Music: translated collapsed lyrics are opt-in");

@@ -115,6 +115,7 @@ export const PAGES = [
   "music-lyrics.html",
   "music-vinyl.html",
   "music-volume.html",
+  "music-sync.html",
   "notification-startup.html",
   "panel-preview.html",
   "release-features.html",

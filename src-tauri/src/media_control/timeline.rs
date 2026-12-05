@@ -14,9 +14,9 @@ const FUTURE_TOLERANCE_MS: i64 = 1_000;
 /// A sample older than the track by this much is not believed to be the time it was taken.
 const STALE_SLACK_MS: i64 = 60_000;
 /// How long an island-initiated seek holds off stale pre-seek timeline ticks from the player.
-const SEEK_HOLD_MS: i64 = 1_500;
-/// A player sample within this distance of the requested seek confirms the seek took effect.
-const SEEK_MATCH_TOLERANCE_MS: i64 = 3_000;
+const SEEK_HOLD_MS: i64 = 3_000;
+/// Allow timestamp jitter when matching the first new sample after a seek.
+const SEEK_MATCH_TOLERANCE_MS: i64 = 400;
 
 /// One reading of a session's timeline, in milliseconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -102,12 +102,15 @@ impl TimelineTracker {
         }
 
         let hold_seek = if let Some(pending) = self.pending_seek {
+            let sampled_at = sample.updated_ms.filter(|&time| time >= pending.requested_at && time <= now_ms)
+                .unwrap_or(now_ms);
             let expected = clamp_to(
-                pending.target_ms + if playing { (now_ms - pending.requested_at).max(0) } else { 0 },
+                pending.target_ms + if playing { (sampled_at - pending.requested_at).max(0) } else { 0 },
                 duration,
             );
-            let caught_up = (sample.elapsed() - expected).abs() <= SEEK_MATCH_TOLERANCE_MS
-                || (sample.elapsed() - pending.target_ms).abs() <= SEEK_MATCH_TOLERANCE_MS;
+            let caught_up = previous != Some(sample)
+                && ((sample.elapsed() - expected).abs() <= SEEK_MATCH_TOLERANCE_MS
+                    || (sample.elapsed() - pending.target_ms).abs() <= SEEK_MATCH_TOLERANCE_MS);
             if caught_up || now_ms - pending.requested_at >= SEEK_HOLD_MS {
                 self.pending_seek = None;
                 false
@@ -159,21 +162,6 @@ impl TimelineTracker {
             self.pending_seek = Some(PendingSeek { target_ms, requested_at: now_ms });
         }
     }
-
-    /// The island toggled play/pause; re-anchor the estimate right away so resume does not wait
-    /// for a sluggish SMTC status flip.
-    pub(super) fn play_state_changed(&mut self, session: &str, playing: bool, now_ms: i64) {
-        if self.session.as_deref() != Some(session) {
-            return;
-        }
-        if let (Some(anchor), Some(sample)) = (self.anchor.as_mut(), self.sample) {
-            if anchor.playing != playing {
-                anchor.position_ms = anchor.position_at(now_ms, sample.duration());
-                anchor.at_ms = now_ms;
-                anchor.playing = playing;
-            }
-        }
-    }
 }
 
 fn believable(updated_ms: i64, now_ms: i64, duration: i64) -> bool {
@@ -206,11 +194,6 @@ pub(super) fn observe(session: &str, sample: TimelineSample, playing: bool, rate
 /// [`TimelineTracker::seeked`] on the island's one tracker.
 pub(super) fn seeked(session: &str, elapsed_ms: i64, now_ms: i64) {
     with_tracker(|tracker| tracker.seeked(session, elapsed_ms, now_ms));
-}
-
-/// [`TimelineTracker::play_state_changed`] on the island's one tracker.
-pub(super) fn play_state_changed(session: &str, playing: bool, now_ms: i64) {
-    with_tracker(|tracker| tracker.play_state_changed(session, playing, now_ms));
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@ import { useTranslation } from "../../i18n";
 import { ModuleSwitchSection } from "./ModuleSwitchSection";
 import { MediaCompatibilitySection } from "../../features/media/MediaCompatibilitySection";
 import { SettingsChoice } from "../../components/settings/SettingsChoice";
-import { SettingsColorRow } from "../../components/settings/SettingsColorRow";
+import { MusicColorSettings } from "./MusicColorSettings";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { MusicShortcutRows } from "../../features/media/MusicShortcutRows";
@@ -43,33 +43,25 @@ export function MusicSettingsPage({
         onChange={(musicEnabled) => onSettingsChange({ ...settings, musicEnabled })}
       >
         {settings.musicEnabled && (
-          <>
-            <SettingsColorRow
-              indent
-              title={t.settings.musicSources.waveColor}
-              value={settings.musicWaveColor}
-              fallback={settings.taskTextColor || "#FFFFFF"}
-              onChange={(musicWaveColor) => onSettingsChange({ ...settings, musicWaveColor })}
-            />
-            <SettingsRow
-              indent
-              title={t.settings.musicSources.pageStyle}
-              control={
-                <SettingsChoice<MusicPageStyle>
-                  value={settings.musicPageStyle}
-                  options={[
-                    { value: "classic", label: t.settings.musicSources.pageStyles.classic },
-                    { value: "vinyl", label: t.settings.musicSources.pageStyles.vinyl },
-                  ]}
-                  ariaLabel={t.settings.musicSources.pageStyle}
-                  onChange={(musicPageStyle) => onSettingsChange({ ...settings, musicPageStyle })}
-                />
-              }
-            />
-          </>
+          <SettingsRow
+            indent
+            title={t.settings.musicSources.pageStyle}
+            control={
+              <SettingsChoice<MusicPageStyle>
+                value={settings.musicPageStyle}
+                options={[
+                  { value: "classic", label: t.settings.musicSources.pageStyles.classic },
+                  { value: "vinyl", label: t.settings.musicSources.pageStyles.vinyl },
+                ]}
+                ariaLabel={t.settings.musicSources.pageStyle}
+                onChange={(musicPageStyle) => onSettingsChange({ ...settings, musicPageStyle })}
+              />
+            }
+          />
         )}
       </ModuleSwitchSection>
       {settings.musicEnabled && <MusicSourcePrioritySection />}
+      {settings.musicEnabled && <MusicColorSettings settings={settings} onSettingsChange={onSettingsChange} />}
       {settings.musicEnabled && <SettingsGroup title={t.settings.categories.shortcuts} footer={t.settings.shortcuts.globalHint}>
         <MusicShortcutRows shortcuts={shortcuts} onChange={updateShortcuts} takenBy={(shortcut, action) => findShortcutOwner(shortcut, owners, `music-${action}`)} />
       </SettingsGroup>}

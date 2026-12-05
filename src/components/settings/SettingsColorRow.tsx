@@ -1,7 +1,7 @@
 import { useState } from "react";
+import { RotateCcw } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { SettingsColor } from "./SettingsColor";
-import { SettingsLinkButton } from "./SettingsLinkButton";
 import { SettingsRow } from "./SettingsRow";
 
 function normalizeHexDraft(input: string, fallback: string): string {
@@ -42,7 +42,7 @@ export function SettingsColorRow({
     if (!editing) return;
     const next = normalizeHexDraft(editing.draft, editing.original);
     setEditing(null);
-    if (next !== value) onChange(next);
+    if (next !== editing.original) onChange(next);
   };
 
   const hexControl = editing ? (
@@ -76,7 +76,7 @@ export function SettingsColorRow({
       aria-label={title}
       onClick={() => setEditing({ draft: shown, original: shown })}
     >
-      {value ? shown : t.settings.colors.resetDefault}
+      {shown}
     </button>
   );
 
@@ -88,9 +88,15 @@ export function SettingsColorRow({
       control={
         <div className="settings-color-row">
           {value && (
-            <SettingsLinkButton onClick={() => onChange("")}>
-              {t.settings.colors.resetDefault}
-            </SettingsLinkButton>
+            <button
+              className="settings-color__tool"
+              type="button"
+              aria-label={`${t.settings.layout.resetToDefault} · ${title}`}
+              title={t.settings.layout.resetToDefault}
+              onClick={() => onChange("")}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+            </button>
           )}
           <SettingsColor
             value={shown}

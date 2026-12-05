@@ -109,11 +109,12 @@ export function setMediaPlayMode(target: string, change: PlayModeChange) {
   return invoke<PlayModeRejections>("media_set_play_mode", { target, ...change });
 }
 
-// 与 media_control/watcher.rs 中的 MEDIA_CHANGED_EVENT 一致；无载荷，收到后重新读取状态。
+// 与 media_control/watcher.rs 的 MEDIA_CHANGED_EVENT 和 PlaybackObservation 一致。
 export const MEDIA_SESSION_CHANGED_EVENT = "media-session-changed";
+export type PlaybackObservation = { sessionId: string; playing: boolean; observedAt: number };
 
-export function listenMediaSessionChanged(handler: () => void) {
-  return listen(MEDIA_SESSION_CHANGED_EVENT, handler);
+export function listenMediaSessionChanged(handler: (playback?: PlaybackObservation) => void) {
+  return listen<PlaybackObservation | null>(MEDIA_SESSION_CHANGED_EVENT, (event) => handler(event.payload ?? undefined));
 }
 
 // 对应 src-tauri/src/media_control/diagnostics.rs 的 MediaDiagnostics、PlayerDiagnostic。

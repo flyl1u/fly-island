@@ -23,11 +23,12 @@ pub async fn get_media_state(
     app: tauri::AppHandle,
     target: Option<String>,
 ) -> Result<service::MediaState, String> {
-    // Reading the state is what keeps the session event watcher alive.
-    watcher::keep_alive(&app);
-    tauri::async_runtime::spawn_blocking(move || service::get_state(target))
+    let state = tauri::async_runtime::spawn_blocking(move || service::get_state(target))
         .await
-        .map_err(|error| format!("Failed to join the media state task: {error}"))?
+        .map_err(|error| format!("Failed to join the media state task: {error}"))??;
+    watcher::follow_netease(state.active_session_id.as_deref());
+    watcher::keep_alive(&app);
+    Ok(state)
 }
 
 #[tauri::command]
