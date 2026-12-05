@@ -324,9 +324,10 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
     };
 
     if unsafe { IsWindow(Some(HWND(target.0 as *mut _))).as_bool() } {
-        if let Some(seen) = scan().into_iter().find(|window| window.hwnd == target.0) {
-            unsafe { focus_window(HWND(seen.hwnd as *mut _)) };
-            eprintln!("doubao-sessions: focused {}", seen.title);
+        if scan().into_iter().any(|window| window.hwnd == target.0) {
+            unsafe { focus_window(HWND(target.0 as *mut _)) };
+            // 不打日志里的会话标题：标题就是用户在豆包里聊的东西，不该落到磁盘上。
+            eprintln!("doubao-sessions: focused");
             return Ok(json!(true));
         }
     }
@@ -334,7 +335,7 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
     // 记录的那个窗口没了，但豆包可能已经被重新打开（新窗口、新 id）：先认领现成的。
     if let Some(window) = scan().into_iter().find(|window| window.exe == target.1) {
         unsafe { focus_window(HWND(window.hwnd as *mut _)) };
-        eprintln!("doubao-sessions: focused reopened window {}", window.title);
+        eprintln!("doubao-sessions: focused reopened window");
         return Ok(json!(true));
     }
 
@@ -348,7 +349,7 @@ fn action(action_id: &str, settings: &Value) -> Result<Value, String> {
         let found = scan().into_iter().find(|window| window.exe == target.1);
         if let Some(window) = found {
             unsafe { focus_window(HWND(window.hwnd as *mut _)) };
-            eprintln!("doubao-sessions: launched and focused {}", window.title);
+            eprintln!("doubao-sessions: launched and focused");
             return Ok(json!(true));
         }
     }
