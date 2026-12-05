@@ -330,3 +330,7 @@ Antigravity 额度缓存升级为版本 2，在原字段外增加 `fiveHour`、`
 - `fly-island-settings.musicPageStyle` 是音乐页和设置页共用的样式字段，取值为 `"classic"`（经典）或 `"vinyl"`（唱片）。新用户默认 `"vinyl"`。升级后首次启动在共享设置初始化锁内将存档里的值设为 `"vinyl"`，保存成功后写入本地迁移标记，之后按存档选择读取；归一化仍为旧配置中的无效字段提供 `"classic"` 兼容回退。
 - 播放模式命令 `media_set_play_mode({ target, shuffle?, repeat? })` 接收当前媒体会话 ID 和要变更的绝对值。`shuffle` 为布尔值，`repeat` 为 `"none"`、`"list"` 或 `"track"`。返回 `{ shuffleRejected, repeatRejected }` 两个布尔值，表示对应请求被会话拒绝或能力已关闭。用它取代仅供旧音乐页使用的 `media_toggle_shuffle` 和 `media_cycle_repeat`。
 - `fly-island-settings` 新增 `collapsedAdditionalLyrics`、`lyricsLxEnabled`（布尔，默认 false，缺失或非布尔值回退 false）：前者控制各歌词来源在收起岛文字位的第二行翻译，后者控制是否读取 LX 本机接口。旧配置的 `lyricsLxPort`（1–65535，默认 23330）继续保留，但单有端口不等于启用。不新增存储 key、命令或事件。
+
+### Fork 发布线（3.6.5）
+
+本分支宿主更新端点为 `https://github.com/zloghs/fly-island/releases/latest/download/latest.json`，beta 清单仍由相同规则派生；市场默认索引为 `https://github.com/zloghs/fly-island/releases/download/plugins-channel/plugins-index.json`。使用本 fork 独立密钥，旧上游客户端不会收到此发布，不能用本 fork 签名包覆盖上游更新。无存储格式或数据迁移；市场模式使用编译时默认索引，开发者显式保存的自定义索引仍按原规则读取。

@@ -34,7 +34,7 @@ const BUNDLE_DIR = `${RELEASE_DIR}/bundle/nsis`;
 const MSI_DIR = `${RELEASE_DIR}/bundle/msi`;
 const MSI_OVERLAY = `${RELEASE_DIR}/msi-version.conf.json`;
 const BETA_CHANNEL_DIR = `${RELEASE_DIR}/beta-channel`;
-const REPO = "flyl1u/fly-island";
+const REPO = "zloghs/fly-island";
 const LEGACY_NAME_PATTERN = /focus[\s_-]?d(?![a-z])/i;
 
 const args = process.argv.slice(2);
@@ -60,7 +60,7 @@ function run(command, commandArgs, options = {}) {
   const result = spawnSync(command, commandArgs, {
     stdio: options.capture ? "pipe" : "inherit",
     encoding: "utf8",
-    shell: process.platform === "win32",
+    shell: false,
     windowsHide: true,
   });
   if (result.error) fail(`${command} failed: ${result.error.message}`);
@@ -132,7 +132,7 @@ if (wixVersion) {
   configs.push("--config", MSI_OVERLAY);
   console.log(`MSI version for ${version}: ${wixVersion}`);
 }
-run("pnpm", ["tauri", "build", "--ci", ...configs, "--bundles", "nsis,msi"]);
+run(process.execPath, ["node_modules/@tauri-apps/cli/tauri.js", "build", "--ci", ...configs, "--bundles", "nsis,msi"]);
 assertCleanArtifactNames(RELEASE_DIR);
 
 const latestArgs = ["scripts/release/make-latest-json.mjs", "--notes-file", notesFile];
@@ -148,6 +148,10 @@ const checksumPath = `${BUNDLE_DIR}/SHA256SUMS.txt`;
 writeFileSync(checksumPath, installers.map((path) =>
   `${createHash("sha256").update(readFileSync(path)).digest("hex")}  ${path.split("/").pop()}`,
 ).join("\n") + "\n");
+
+// Publish the approved plugin packages before offering a host that lists them.
+// A local release validates both sets of artifacts without uploading either.
+run("node", ["scripts/release/release-plugins.mjs", ...(!upload ? ["--no-upload"] : [])]);
 
 if (!upload) {
   console.log(`\n✓ Built v${version}. NSIS: ${BUNDLE_DIR}; MSI: ${MSI_DIR} (--no-upload).`);
@@ -182,8 +186,6 @@ console.log(`\n✓ Published ${tag}${prerelease ? " as a pre-release (beta chann
 updateBetaChannel(revision);
 
 function updateBetaChannel(target) {
-  // `run` goes through the Windows shell, which splits arguments at spaces, so
-  // nothing passed here may contain one.
   const dir = BETA_CHANNEL_DIR;
   mkdirSync(dir, { recursive: true });
   const exists = run("gh", ["release", "view", BETA_CHANNEL_TAG, "--repo", REPO], { capture: true, allowFailure: true });

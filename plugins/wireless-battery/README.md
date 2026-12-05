@@ -35,9 +35,9 @@ cargo clippy --manifest-path plugins/Cargo.toml -p wireless-battery --all-target
 
 默认包为 artifacts/plugins/wireless-battery.zip，包含精确对应的上游及插件源码归档。统一 build-plugins.ps1 也能构建同一个单 EXE 插件。首次没有缓存时 build.rs 准备上游；普通缓存构建不会自动取得最新适配，发布前须显式更新。维护者构建会执行上游构建脚本/依赖，并访问 github.com 和 Cargo 依赖服务（或配置的镜像）。Update-Upstream.ps1 仅用于维护者构建，不嵌入运行程序。
 
-上游或插件代码变化时，先提高插件清单与 Cargo 版本、更新 plugins/Cargo.lock 并提交，再发布新 ZIP；同版本包不覆盖。通过审核并加入 plugins/market-packages.json 后，维护者可按既有流程运行 pnpm release:plugins --no-upload 验证，再运行 pnpm release:plugins 发布 ZIP 和索引。当前没有修改市场批准列表、发布目标或宿主发布任务，也没有实际发布市场。
+上游或插件代码变化时，先提高插件清单与 Cargo 版本、更新 plugins/Cargo.lock 并提交，再发布新 ZIP；同版本包不覆盖。通过审核并加入 plugins/market-packages.json 后，维护者可按既有流程运行 pnpm release:plugins --no-upload 验证，再运行 pnpm release:plugins 发布 ZIP 和索引。本 fork 已批准上架；pnpm release 在宿主构建完成后发布市场插件，成功后才公开宿主。pnpm release --no-upload 同时验证两者而不上传。发布目标为 zloghs/fly-island。
 
-若宿主发布时需要同时刷新插件，由维护者在发布任务中串接“更新上游 → 编译验证插件 → 发布插件渠道 → 发布宿主”。插件适配更新不要求重建宿主。
+宿主发布复用已验证的读取器缓存；需要更新适配时，先显式更新上游、提高插件版本并验证，再执行宿主发布。插件适配更新不要求重建宿主。
 
 ## 本地测试
 
@@ -45,7 +45,7 @@ cargo clippy --manifest-path plugins/Cargo.toml -p wireless-battery --all-target
 
 ## 规范与审核信息
 
-- 设置归类：`src/features/plugins/native/catalog.ts` 中 `standalone`；语言为面板及通知偏好，提醒开关与阈值为通知偏好，刷新和翻页为用户动作。未加入市场批准列表。
+- 设置归类：`src/features/plugins/native/catalog.ts` 中 `standalone`；语言为面板及通知偏好，提醒开关与阈值为通知偏好，刷新和翻页为用户动作。本 fork 已加入市场批准列表。
 - 图标：`src/assets/plugins/wireless-battery.svg` 是本项目原创的电池闪电应用图标，随宿主 MIT 许可；64×64 viewBox、圆角 14、蓝青渐变底及白色主体，建议强调色 `#4ea7c1`。在卡片、分组标题和侧栏复用，清单不新增图片字段。
 - 运行时权限：`system-devices` 用于上游读取器访问 HID/蓝牙/USB 电量；`write-home-files` 用于释放内嵌文件与保存提醒标记；`panel`、`notifications` 分别发布面板和提醒。无账号、凭据、运行时网络请求或遥测。
 - 读写路径：安装目录只读取，不保存用户数据；`%LOCALAPPDATA%/FlyIslandWirelessBattery/bundled/<hash>/` 读写内嵌读取器、上游源码、许可与元数据，`alerts.json`/`alerts.pending` 保存设备键 SHA-256 集合。旧版本目录不自动清理。设备名称和读数仅驻留内存及本机 stdio，不写入提醒文件。
@@ -57,7 +57,7 @@ cargo clippy --manifest-path plugins/Cargo.toml -p wireless-battery --all-target
 
 The native panel displays BatteryHub readings with refresh, pagination and configurable low-battery alerts. Users install maintainer-built packages; no Rust, Git, MSVC or network access is required. One plugin EXE embeds the reader, its corresponding source and license, extracted into the per-user bundled/<hash>/ directory. There is no runtime updater, network permission or invocation of PowerShell/Git/Cargo. Legacy update pointers no longer override the embedded reader.
 
-Maintainers refresh upstream with build.ps1 -UpdateUpstream, validate and publish a new plugin version through the existing release:plugins channel after market approval. Cached builds alone do not refresh upstream. Build tools and network access are required only on the maintainer machine. Bump manifest/Cargo versions and update the lockfile before publishing changed code/readers; published ZIPs are immutable. The host release task, market allowlist and common packaging script are unchanged, and no minimum host version is declared.
+Maintainers refresh upstream with build.ps1 -UpdateUpstream, validate and publish a new plugin version through the existing release:plugins channel after market approval. Cached builds alone do not refresh upstream. Build tools and network access are required only on the maintainer machine. Bump manifest/Cargo versions and update the lockfile before publishing changed code/readers; published ZIPs are immutable. This fork approves wireless-battery and publishes market plugins to zloghs/fly-island before the host. --no-upload validates both without uploading. Common packaging is reused; no minimum host version is declared.
 
 Alerts default to 20%, configurable to 1–99% or off. Only current connected, awake, discharging readings trigger alerts. Hashed per-device latches prevent replay after restart; charging or recovery five points above the threshold rearms them. The host controls messages and DND. Dynamic copy uses the declared language setting; manifest labels follow the host language.
 

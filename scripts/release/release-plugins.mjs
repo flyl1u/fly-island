@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { loadSigningEnvironment } from "./release-signing.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const REPO = "flyl1u/fly-island";
+const REPO = "zloghs/fly-island";
 const TAG = "plugins-channel";
 const BASE_URL = `https://github.com/${REPO}/releases/download/${TAG}`;
 const OUTPUT = join(ROOT, "artifacts", "plugins");
@@ -61,8 +61,12 @@ export function selectPublishedPlugin(local, existing, previousEntry) {
 }
 
 function run(command, args, capture = false, allowNotFound = false) {
+  const env = { ...process.env };
+  // PowerShell 7 module directories prevent Windows PowerShell 5 loading its cmdlets.
+  if (command === "powershell") delete env.PSModulePath;
   const result = spawnSync(command, args, {
     cwd: ROOT, stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit", maxBuffer: MAX_PACKAGE_BYTES + 1024 * 1024,
+    env,
   });
   if (result.error) throw result.error;
   if (result.status === 0) return result.stdout;
@@ -106,8 +110,8 @@ function signIndex(indexPath) {
   const fromFile = existsSync(keyPath);
   const childEnv = { ...env };
   if (fromFile) delete childEnv.TAURI_SIGNING_PRIVATE_KEY;
-  const result = spawnSync("pnpm", ["tauri", "signer", "sign", ...(fromFile ? ["-f", keyPath] : []), indexPath], {
-    cwd: ROOT, env: childEnv, stdio: "inherit", shell: process.platform === "win32", windowsHide: true,
+  const result = spawnSync(process.execPath, [join(ROOT, "node_modules/@tauri-apps/cli/tauri.js"), "signer", "sign", ...(fromFile ? ["-f", keyPath] : []), indexPath], {
+    cwd: ROOT, env: childEnv, stdio: "inherit", windowsHide: true,
   });
   if (result.error || result.status !== 0) throw new Error("Signing the plugin index failed.");
   return readFileSync(`${indexPath}.sig`);

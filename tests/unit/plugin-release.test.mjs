@@ -6,7 +6,7 @@ import { selectPublishedPlugin, verifyPluginBuild } from "../../scripts/release/
 const bytes = Buffer.from("plugin zip bytes");
 const sha256 = createHash("sha256").update(bytes).digest("hex");
 const name = "eye-care-0.2.0-windows-x86_64.zip";
-const entry = { id: "eye-care", version: "0.2.0", apiVersion: 1, minAppVersion: "3.3.0", url: `https://github.com/flyl1u/fly-island/releases/download/plugins-channel/${name}`, sha256, size: bytes.length };
+const entry = { id: "eye-care", version: "0.2.0", apiVersion: 1, minAppVersion: "3.3.0", url: `https://github.com/zloghs/fly-island/releases/download/plugins-channel/${name}`, sha256, size: bytes.length };
 
 test("build verification checks the exact selection, URL and ZIP integrity", () => {
   assert.deepEqual(verifyPluginBuild([entry], [entry.id], () => bytes), [{ name, entry }]);

@@ -5,7 +5,7 @@ use tauri::Emitter;
 use super::{download, index_signature, jobs::{self, Job, Jobs, Phase}, manifest::Manifest, packages::{self, IndexEntry}, process::{self, Worker}, protocol::Contributions, storage::{self, Installed, Registry}};
 
 pub const EVENT: &str = "plugins-changed";
-const DEFAULT_INDEX: &str = "https://github.com/flyl1u/fly-island/releases/download/plugins-channel/plugins-index.json";
+const DEFAULT_INDEX: &str = "https://github.com/zloghs/fly-island/releases/download/plugins-channel/plugins-index.json";
 
 #[derive(Clone, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]

@@ -75,7 +75,7 @@ node scripts/release/make-latest-json.mjs --base-url "https://ghfast.top/https:/
 
 更新包必须用私钥签名，App 用内置的公钥验证。**私钥不进仓库**，归仓库维护者所有。
 
-`tauri.conf.json` 的 `plugins.updater.pubkey` 在仓库里是空串，发布构建时才由 `prepare-release-config.mjs` 写入公钥，所以本地 `pnpm tauri build`、`pnpm tauri dev` 出来的程序不能应用内更新。维护者也可以把公钥直接写进这个字段（公钥不是秘密），让本地构建也能检查和安装发布的更新。这个字段在插件配置里是必填项（没有默认值），删掉整个键会让应用在启动阶段报 `missing field \`pubkey\`` 并直接退出；改成空串不会影响启动，面板会显示「这里不能应用内更新」并禁用更新入口。别人 fork 本仓库做自己的发布线时，应把它换成自己的公钥或清空。
+本 fork 在 `tauri.conf.json` 的 `plugins.updater.pubkey` 固定独立发布公钥，本地构建也可以使用 fork 更新通道。私钥仅保存在维护者机器，不提交仓库。该字段不可删除；没有签名配置的其他 fork 应生成自己的密钥并替换公钥，或清空该字段以关闭应用内更新。
 
 发布构建仍通过 `TAURI_UPDATER_PUBKEY` 传入公钥，`prepare-release-config.mjs` 会核对它和 `tauri.conf.json` 里的公钥一致，不一致就中止：用别的私钥签名的更新包，已装的 App 都会拒绝安装。
 
@@ -140,6 +140,7 @@ pnpm tauri signer generate -w $env:USERPROFILE\.tauri\fly-island.key
    - `tauri build --config` 出带签名的 NSIS、MSI 安装包与各自 `.sig`；
    - 生成 `latest.json`；
    - 生成两种安装包的 `SHA256SUMS.txt`；
+   - 构建、校验并发布批准的市场插件，失败时不公开宿主；
    - 创建指向当前提交的 Release 草稿，上传安装包、`.sig`、`latest.json` 与校验文件；
    - 比较 GitHub 上每个文件的 SHA-256 与本地产物，一致后才公开并设为最新版本；已存在的版本会被拒绝，避免覆盖用户正在下载的更新包。
 
@@ -153,13 +154,13 @@ pnpm tauri signer generate -w $env:USERPROFILE\.tauri\fly-island.key
    - 两个通道的清单都是新版本：
 
      ```powershell
-     curl.exe -sL https://github.com/flyl1u/fly-island/releases/latest/download/latest.json
-     curl.exe -sL https://github.com/flyl1u/fly-island/releases/download/beta-channel/latest.json
+     curl.exe -sL https://github.com/zloghs/fly-island/releases/latest/download/latest.json
+     curl.exe -sL https://github.com/zloghs/fly-island/releases/download/beta-channel/latest.json
      ```
 
      正式版两个都应是新版本；beta 版只有第二个是，第一个仍是上一个正式版。
 
-版本号和发布说明的提交先合入 `main`，再在停在这个提交、工作区干净的 `main` 上运行 `pnpm release`。
+本 fork 发布到 `zloghs/fly-island`，在已推送、工作区干净的发布分支上运行 `pnpm release`；本次分支为 `wireless-battery-plugin`。宿主更新与插件市场均指向此 fork，使用独立密钥。
 
 CI 也可以复用同样的步骤：在仓库 Secrets 里存 `TAURI_UPDATER_PUBKEY`、`TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`，按上面的顺序跑 `prepare-release-config` → `tauri build --config` → `make-latest-json` → `gh release`。
 
@@ -170,7 +171,7 @@ CI 也可以复用同样的步骤：在仓库 Secrets 里存 `TAURI_UPDATER_PUBK
 **测试版（beta）有问题**：把 beta 通道的清单换回上一个好的版本。
 
 ```powershell
-$repo = "flyl1u/fly-island"
+$repo = "zloghs/fly-island"
 # 取上一个好版本 Release 里的 latest.json，覆盖到 beta-channel 上
 gh release download v0.3.1-beta.2 --repo $repo --pattern latest.json --dir $env:TEMP\rollback --clobber
 gh release upload beta-channel "$env:TEMP\rollback\latest.json" --repo $repo --clobber
@@ -181,8 +182,8 @@ gh release upload beta-channel "$env:TEMP\rollback\latest.json" --repo $repo --c
 **正式版有问题**：把 GitHub 的 Latest 指回上一个好版本，稳定版用户检查更新就会拿到它的清单（版本不比自己新，所以不会再提示）。
 
 ```powershell
-gh release edit v0.3.0 --repo flyl1u/fly-island --latest
-gh release edit v0.3.2 --repo flyl1u/fly-island --prerelease --latest=false   # 有问题的那个
+gh release edit v0.3.0 --repo zloghs/fly-island --latest
+gh release edit v0.3.2 --repo zloghs/fly-island --prerelease --latest=false   # 有问题的那个
 ```
 
 把有问题的版本改成 Pre-release，是为了它不会被 GitHub 重新当成 Latest。修好后照常 `pnpm release` 一个更高的版本，它会重新成为 Latest。
@@ -197,12 +198,12 @@ gh release edit v0.3.2 --repo flyl1u/fly-island --prerelease --latest=false   # 
 - **一直显示已是最新版本**：确认 release 里的 `latest.json` 的 `version` 高于客户端版本；同一版本号重发不会触发更新。
 - **提示签名校验失败**：`latest.json` 里的 `signature` 必须来自本次安装包的 `.sig` 文件，且签名私钥与构建时注入的公钥配对。
 - **发布后短时间内检查不到**：`releases/latest/download/` 走 CDN，通常几分钟内生效。
-- **只想手动下载安装包**：直接访问 [GitHub Releases](https://github.com/flyl1u/fly-island/releases/latest)；设置 →「关于」里的「检查更新」用于应用内检查、下载和安装。
+- **只想手动下载安装包**：直接访问 [GitHub Releases](https://github.com/zloghs/fly-island/releases/latest)；设置 →「关于」里的「检查更新」用于应用内检查、下载和安装。
 - **不想自动安装**：在「关于」里关掉「自动更新」，之后只在点「检查更新」时检查，下载好后点「立即安装」或待办里的按钮安装。
 
 ## 可下载功能插件
 
-应用发布 `pnpm release` 不构建或上传插件，不改 `latest.json` 的格式或更新端点。插件使用独立的 `plugins-channel` 预发布，创建时设为非 latest；不要把它转为正式版本或标为 latest。v3.3.0 及以前的正式版不受影响。
+本 fork 的 `pnpm release` 在宿主构建完成后调用 `release-plugins.mjs`，构建、校验并发布批准的市场插件（含 `wireless-battery`），成功后才公开宿主。`pnpm release --no-upload` 同时验证宿主和插件，不上传。插件仍可用 `pnpm release:plugins` 独立更新；`latest.json` 格式不变。插件使用独立的 `plugins-channel` 预发布，创建时设为非 latest；不要把它转为正式版本或标为 latest。v3.3.0 及以前的正式版不受影响。
 
 1. 收录时先改 `plugins/market-packages.json`；更新已收录插件的内容时提升该插件的 manifest 版本，不需要改应用版本。市场索引最低宿主默认 `3.3.0`；插件如果需要更新的宿主 API，可在其目录下增加 `min-app-version.txt`。
 2. 先运行 `pnpm release:plugins --no-upload`：构建市场 ZIP、生成索引、核对文件大小和 SHA-256、打印资产清单。不运行 GitHub 上传命令。用本地产物验证安装链路后，由维护者运行 `pnpm release:plugins`。
