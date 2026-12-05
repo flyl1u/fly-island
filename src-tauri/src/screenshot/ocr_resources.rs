@@ -1,20 +1,14 @@
 //! Optional, pinned OCR resource pack. No model or runtime DLL is bundled with the host.
 //!
-//! The system OCR misreads small Chinese UI text badly, so the pack is fetched in the background
-//! once the screenshot plugin is on (and again when text is recognized, if that attempt failed);
-//! until it is ready the system OCR answers. Every file is checked against its pinned size and
-//! SHA-256, so the GitHub mirrors can make a download fail but never change what is loaded.
-use std::{fs, io::Write, path::{Path, PathBuf}, sync::Mutex, time::{Duration, Instant}};
+//! Only downloaded when the user explicitly requests it in Settings; until then the system OCR
+//! answers. Every file is checked against its pinned size and SHA-256, so the GitHub mirrors can
+//! make a download fail but never change what is loaded.
+use std::{fs, io::Write, path::{Path, PathBuf}, time::Duration};
 use ring::digest::{Context, SHA256};
 use tauri::{AppHandle, Manager};
 use crate::system::github_sources::{self, Route};
 
 static INSTALL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-/// When the last background download started; a failed one is retried after `RETRY_AFTER`.
-static BACKGROUND: Mutex<Option<Instant>> = Mutex::new(None);
-const RETRY_AFTER: Duration = Duration::from_secs(10 * 60);
-/// Leaves the network to the window and plugins that start with the app.
-const STARTUP_DELAY: Duration = Duration::from_secs(20);
 const USER_AGENT: &str = "Fly-Island-ScreenshotOcr/1.0";
 const PACK: &str = "ppocr-v4-ort-1.22";
 const SOURCE: &str = "https://raw.githubusercontent.com/Philipfanw/fly-island/2b196e358404a0fca7240049edd72bef1665d720/src-tauri/resources/ocr";
@@ -68,7 +62,7 @@ pub(crate) async fn install_screenshot_ocr(app: AppHandle) -> Result<(), String>
     if staging.exists() { fs::remove_dir_all(&staging).map_err(|error| error.to_string())?; }
     fs::create_dir_all(&staging).map_err(|error| error.to_string())?;
     let result = async {
-        let routes = routes().await;
+        let routes = routes();
         for &(name, size, checksum) in FILES {
             let mut last = String::from("No download source");
             let mut done = false;
@@ -95,34 +89,17 @@ pub(crate) async fn install_screenshot_ocr(app: AppHandle) -> Result<(), String>
     result
 }
 
-/// GitHub and its mirrors, directly and through the system proxy, fastest first
-/// (`system/github_sources.rs`). Each route's address is the pack's base; files are appended.
-async fn routes() -> Vec<Route> {
+/// GitHub and its mirrors in sequential fallback order (`system/github_sources.rs`).
+/// Each route's address is the pack's base; files are appended.
+fn routes() -> Vec<Route> {
     let probe = format!("{SOURCE}/{}", FILES[0].0);
     let suffix = format!("/{}", FILES[0].0);
     let urls = github_sources::mirrored(&probe);
     let proxy = crate::system::updater::get_updater_proxy();
-    let race = github_sources::fastest_first(github_sources::routes(&urls, proxy.as_deref()), github_sources::LARGE_FILE, USER_AGENT).await;
-    let ordered = if race.decided { race.routes } else { github_sources::routes(&urls, proxy.as_deref()) };
-    ordered.into_iter().map(|route| Route { url: route.url.trim_end_matches(suffix.as_str()).to_owned(), proxy: route.proxy }).collect()
-}
-
-/// Starts fetching the pack in the background unless it is ready, being fetched, or failed less
-/// than `RETRY_AFTER` ago. `delay` lets a start-up call wait for the app to settle first.
-pub(super) fn prefetch(app: &AppHandle, delay: bool) {
-    if installed_dir(app).is_some() { return; }
-    {
-        let Ok(mut started) = BACKGROUND.lock() else { return };
-        if started.is_some_and(|at| at.elapsed() < RETRY_AFTER) { return; }
-        *started = Some(Instant::now());
-    }
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        if delay { tokio::time::sleep(STARTUP_DELAY).await; }
-        if let Err(error) = install_screenshot_ocr(app).await {
-            eprintln!("screenshot: background OCR pack download failed: {error}");
-        }
-    });
+    github_sources::sequential_routes(&urls, proxy.as_deref())
+        .into_iter()
+        .map(|route| Route { url: route.url.trim_end_matches(suffix.as_str()).to_owned(), proxy: route.proxy })
+        .collect()
 }
 
 #[cfg(test)]

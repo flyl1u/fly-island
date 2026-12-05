@@ -24,9 +24,8 @@ function latencyLabel(ms: number, unavailable: string) {
 }
 
 /**
- * Settings → About → GitHub acceleration: the switch, the site picker and the measured
- * latency of every site. The backend races the sites on every download, so the numbers here
- * are a preview, not the routing decision.
+ * Settings → About → GitHub acceleration: the switch, the site picker and optional manual
+ * latency measurement. Downloads try routes sequentially rather than racing every site in parallel.
  */
 export function GithubMirrorSettingsSection() {
   const text = useTranslation().settings.project.githubMirror;
@@ -57,11 +56,6 @@ export function GithubMirrorSettingsSection() {
       .then(setSites)
       .catch((error) => console.error("Failed to load the GitHub mirror sites", error));
   }, []);
-
-  // Measuring reaches every third-party site, so it waits until acceleration is on.
-  useEffect(() => {
-    if (policy.enabled) void measure();
-  }, [policy.enabled, measure]);
 
   const options = useMemo<SelectOption<string>[]>(() => {
     const latency = new Map(probes.map((probe) => [probe.site, probe.ms]));

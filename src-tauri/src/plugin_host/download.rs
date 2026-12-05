@@ -1,8 +1,8 @@
 //! Streaming downloads for the plugin index and packages. There is no limit on the whole
 //! request: a large package on a slow link keeps going as long as bytes keep arriving.
 //! A dropped transfer is retried, resuming with a Range request when the server allows it.
-//! A GitHub address also goes through the mirrors (system/github_sources.rs), fastest first; the
-//! next route is tried when one fails. The index's SHA-256 checks what a mirror delivers.
+//! A GitHub address also falls back sequentially through the mirrors (system/github_sources.rs);
+//! the next route is tried when one fails. The index's SHA-256 checks what a mirror delivers.
 
 use std::{fs::File, io::{Read, Write}, path::Path, time::{Duration, Instant}};
 use reqwest::{header, StatusCode, Url};
@@ -122,16 +122,15 @@ fn client(local: bool, limits: Limits, route: Option<&Route>) -> Result<reqwest:
 /// One place to download from: an address, and the route's proxy when a race chose it.
 struct Attempt { url: Url, route: Option<Route> }
 
-/// A GitHub address and its mirrors (only the address itself with `origin_only`), fastest route
-/// first. Anything else, or a race that decides nothing, keeps the plain order and client.
-async fn attempts(url: &Url, local: bool, origin_only: bool) -> Vec<Attempt> {
+/// A GitHub address and its mirrors (only the address itself with `origin_only`), tried one by one.
+fn attempts(url: &Url, local: bool, origin_only: bool) -> Vec<Attempt> {
     if local || !github_sources::is_github(url.as_str()) { return vec![Attempt { url: url.clone(), route: None }]; }
     let urls = if origin_only { vec![url.to_string()] } else { github_sources::mirrored(url.as_str()) };
     let proxy = crate::system::updater::get_updater_proxy();
-    let race = github_sources::fastest_first(github_sources::routes(&urls, proxy.as_deref()), github_sources::LARGE_FILE, USER_AGENT).await;
-    let plain = || urls.iter().filter_map(|url| Url::parse(url).ok()).map(|url| Attempt { url, route: None }).collect();
-    if !race.decided { return plain(); }
-    race.routes.into_iter().filter_map(|route| Url::parse(&route.url).ok().map(|url| Attempt { url, route: Some(route) })).collect()
+    github_sources::sequential_routes(&urls, proxy.as_deref())
+        .into_iter()
+        .filter_map(|route| Url::parse(&route.url).ok().map(|url| Attempt { url, route: Some(route) }))
+        .collect()
 }
 
 /// Where the bytes go. `restart` is called when a retry cannot resume.
@@ -181,7 +180,7 @@ async fn attempt(client: &reqwest::Client, url: &Url, limit: u64, sink: &mut dyn
 /// Tries each route in turn; returns whether the bytes came straight from the address (not a mirror).
 async fn transfer(url: &Url, local: bool, limit: u64, limits: Limits, sink: &mut dyn Sink, complete: Option<u64>, origin_only: bool) -> Result<bool, Failure> {
     let mut last = Failure::new(FAILED, "No download source");
-    for (index, attempt) in attempts(url, local, origin_only).await.into_iter().enumerate() {
+    for (index, attempt) in attempts(url, local, origin_only).into_iter().enumerate() {
         if index > 0 { sink.restart()?; }
         let result = async {
             let client = client(local, limits, attempt.route.as_ref())?;

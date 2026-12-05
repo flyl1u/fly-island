@@ -16,7 +16,6 @@ const STABLE_MANIFEST: &str = "releases/latest/download/latest.json";
 const BETA_MANIFEST: &str = "releases/download/beta-channel/latest.json";
 const CHECK_TIMEOUT: Duration = Duration::from_secs(20);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
-const USER_AGENT: &str = concat!("Fly-Island-Updater/", env!("CARGO_PKG_VERSION"));
 
 /// The update found by the last check, kept for `updater_download` and `updater_install`.
 static PENDING: Mutex<Option<Update>> = Mutex::new(None);
@@ -136,45 +135,54 @@ fn endpoint_groups(endpoints: &[Url]) -> Vec<Vec<String>> {
     [beta, stable].into_iter().filter(|group| !group.is_empty()).collect()
 }
 
-/// After a race: the endpoints to read, group by group and fastest first within each, and the proxy
-/// the winner used (`None`: connect directly). The updater takes one proxy setting for all of them.
-pub(crate) fn endpoint_order(ranked: &[Route], groups: &[Vec<String>]) -> (Vec<String>, Option<String>) {
-    let proxy = ranked.first().and_then(|route| route.proxy.clone());
-    let urls = groups.iter().flat_map(|group| {
-        ranked.iter().filter(|route| route.proxy == proxy && group.contains(&route.url)).map(|route| route.url.clone())
-    }).collect();
-    (urls, proxy)
-}
-
-/// How many addresses of each group to read when the race decides nothing: GitHub and the first
-/// mirrors. The updater reads them one after another, each with `CHECK_TIMEOUT`, so every mirror
+/// How many addresses of each group to read in order: GitHub and the first mirrors.
+/// The updater reads them one after another, each with `CHECK_TIMEOUT`, so every mirror
 /// would keep a failing check going for minutes.
 const FALLBACK_PER_GROUP: usize = 3;
 
-/// The addresses to read when the race decides nothing, group by group in their listed order.
+/// The addresses to read sequentially, group by group in their listed order.
 pub(crate) fn fallback_order(groups: &[Vec<String>]) -> Vec<String> {
     groups.iter().flat_map(|group| group.iter().take(FALLBACK_PER_GROUP).cloned()).collect()
 }
 
-/// The endpoints fastest first, and the proxy to reach them through. When the race decides nothing
-/// the first addresses of each group are read in order behind the system proxy, as before.
-async fn ranked_endpoints(endpoints: Vec<Url>, proxy: Option<String>) -> Result<(Vec<Url>, Option<String>), String> {
-    // Each configured endpoint also goes through every mirror the settings allow, so the race
-    // compares real routes rather than a fixed list in tauri.conf.json.
-    let groups: Vec<Vec<String>> = endpoint_groups(&endpoints)
-        .into_iter()
-        .map(|group| group.iter().flat_map(|url| github_sources::mirrored(url)).collect())
+/// The sequential passes `check_update` tries without racing every site in parallel.
+/// When a system proxy is configured, try the origin addresses through it first so a working VPN
+/// never touches third-party mirrors; if that fails, fall back directly to mirrors and then origin.
+pub(crate) fn check_passes(groups: &[Vec<String>], proxy: Option<String>) -> Vec<(Vec<String>, Option<String>)> {
+    let Some(proxy) = proxy else {
+        return vec![(fallback_order(groups), None)];
+    };
+    let origins: Vec<String> = groups
+        .iter()
+        .flat_map(|group| group.iter().filter(|url| !github_sources::is_mirror(url)).cloned())
         .collect();
-    let urls: Vec<String> = groups.concat();
-    let race = github_sources::fastest_first(github_sources::routes(&urls, proxy.as_deref()), github_sources::SMALL_FILE, USER_AGENT).await;
-    let (ordered, proxy) = if race.decided { endpoint_order(&race.routes, &groups) } else { (fallback_order(&groups), proxy) };
-    let ordered = ordered.iter().map(|url| Url::parse(url).map_err(|error| error.to_string())).collect::<Result<_, _>>()?;
-    Ok((ordered, proxy))
+    let direct: Vec<String> = groups
+        .iter()
+        .flat_map(|group| {
+            group
+                .iter()
+                .filter(|url| github_sources::is_mirror(url))
+                .take(FALLBACK_PER_GROUP.saturating_sub(1))
+                .cloned()
+                .chain(group.iter().filter(|url| !github_sources::is_mirror(url)).cloned())
+        })
+        .collect();
+    let mut passes = Vec::new();
+    if !origins.is_empty() {
+        passes.push((origins, Some(proxy)));
+    }
+    if !direct.is_empty() {
+        passes.push((direct, None));
+    }
+    passes
 }
 
-async fn check_update(app: &tauri::AppHandle, channel: &str, proxy: Option<String>, allow_downgrade: Option<bool>) -> Result<Option<UpdateInfo>, String> {
-    let endpoints = channel_endpoints(&configured_endpoints(app)?, channel)?;
-    let (endpoints, proxy) = ranked_endpoints(endpoints, proxy).await?;
+async fn check_with_endpoints(
+    app: &tauri::AppHandle,
+    endpoints: Vec<Url>,
+    proxy: Option<String>,
+    allow_downgrade: Option<bool>,
+) -> Result<Option<Update>, String> {
     let mut builder = app
         .updater_builder()
         .endpoints(endpoints)
@@ -189,12 +197,40 @@ async fn check_update(app: &tauri::AppHandle, channel: &str, proxy: Option<Strin
         Some(proxy) => builder.proxy(Url::parse(&proxy).map_err(|error| error.to_string())?),
         None => builder.no_proxy(),
     };
-    let found = builder
+    builder
         .build()
         .map_err(|error| error.to_string())?
         .check()
         .await
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| error.to_string())
+}
+
+async fn check_update(app: &tauri::AppHandle, channel: &str, proxy: Option<String>, allow_downgrade: Option<bool>) -> Result<Option<UpdateInfo>, String> {
+    let endpoints = channel_endpoints(&configured_endpoints(app)?, channel)?;
+    let groups: Vec<Vec<String>> = endpoint_groups(&endpoints)
+        .into_iter()
+        .map(|group| group.iter().flat_map(|url| github_sources::mirrored(url)).collect())
+        .collect();
+    let mut last_error = String::from("No update endpoints configured");
+    let mut found = None;
+    let mut succeeded = false;
+    for (urls, pass_proxy) in check_passes(&groups, proxy) {
+        let parsed = urls
+            .iter()
+            .map(|url| Url::parse(url).map_err(|error| error.to_string()))
+            .collect::<Result<Vec<_>, _>>()?;
+        match check_with_endpoints(app, parsed, pass_proxy, allow_downgrade).await {
+            Ok(update) => {
+                found = update;
+                succeeded = true;
+                break;
+            }
+            Err(error) => last_error = error,
+        }
+    }
+    if !succeeded {
+        return Err(last_error);
+    }
 
     let info = found.as_ref().map(|update| UpdateInfo {
         version: update.version.clone(),
@@ -212,21 +248,17 @@ pub(crate) fn package_urls(download_url: &Url) -> Vec<Url> {
     github_sources::mirrored(download_url.as_str()).iter().filter_map(|url| Url::parse(url).ok()).collect()
 }
 
-/// The package's routes in the order to try. The race takes a few seconds and spares a download
-/// stuck on a crawling route for minutes; when it decides nothing, the addresses go in their own
-/// order behind the system proxy, as before.
-async fn package_routes(update: &Update) -> Vec<Route> {
+/// The package's routes in sequential order, without parallel mirror probing.
+fn package_routes(update: &Update) -> Vec<Route> {
     let urls: Vec<String> = package_urls(&update.download_url).iter().map(ToString::to_string).collect();
     let proxy = super::updater::get_updater_proxy();
-    let race = github_sources::fastest_first(github_sources::routes(&urls, proxy.as_deref()), github_sources::LARGE_FILE, USER_AGENT).await;
-    if race.decided { return race.routes; }
-    urls.into_iter().map(|url| Route { url, proxy: proxy.clone() }).collect()
+    github_sources::sequential_routes(&urls, proxy.as_deref())
 }
 
 /// Downloads the package from the first route that delivers it; the error is the last one tried.
 async fn download_package(update: &Update, on_event: &Channel<DownloadEvent>) -> Result<Vec<u8>, String> {
     let mut last_error = String::from("No download source");
-    for route in package_routes(update).await {
+    for route in package_routes(update) {
         let mut candidate = update.clone();
         let (Ok(url), Ok(proxy)) = (Url::parse(&route.url), route.proxy.as_deref().map(Url::parse).transpose()) else { continue };
         candidate.download_url = url;
@@ -323,21 +355,26 @@ mod tests {
     }
 
     #[test]
-    fn the_winner_picks_the_proxy_and_beta_manifests_stay_ahead_of_stable_ones() {
+    fn check_passes_try_proxied_origins_before_direct_mirrors() {
         let beta = "https://github.com/o/r/releases/download/beta-channel/latest.json";
-        let beta_mirror = format!("https://ghfast.top/{beta}");
+        let beta_mirror = format!("https://gh-proxy.com/{beta}");
         let stable = "https://github.com/o/r/releases/latest/download/latest.json";
-        let endpoints = urls(&[beta, &beta_mirror, stable]);
-        let groups = endpoint_groups(&endpoints);
-        assert_eq!(groups, vec![vec![beta.to_owned(), beta_mirror.clone()], vec![stable.to_owned()]]);
-        let route = |url: &str, proxy: Option<&str>| Route { url: url.into(), proxy: proxy.map(Into::into) };
-        // The stable manifest straight from GitHub won, then the beta mirror; the proxied routes lost.
-        let ranked = [route(stable, None), route(&beta_mirror, None), route(beta, Some("http://p:1")), route(beta, None)];
-        let (order, proxy) = endpoint_order(&ranked, &groups);
-        assert_eq!(order, vec![beta_mirror, beta.to_owned(), stable.to_owned()]);
-        assert_eq!(proxy, None);
-        let (order, proxy) = endpoint_order(&ranked[2..], &groups);
-        assert_eq!((order, proxy.as_deref()), (vec![beta.to_owned()], Some("http://p:1")));
+        let stable_mirror = format!("https://gh-proxy.com/{stable}");
+        let groups = vec![
+            vec![beta.to_owned(), beta_mirror.clone()],
+            vec![stable.to_owned(), stable_mirror.clone()],
+        ];
+        assert_eq!(
+            check_passes(&groups, None),
+            vec![(vec![beta.to_owned(), beta_mirror.clone(), stable.to_owned(), stable_mirror.clone()], None)]
+        );
+        assert_eq!(
+            check_passes(&groups, Some("http://p:1".into())),
+            vec![
+                (vec![beta.to_owned(), stable.to_owned()], Some("http://p:1".into())),
+                (vec![beta_mirror, beta.to_owned(), stable_mirror, stable.to_owned()], None),
+            ]
+        );
     }
 
     #[test]

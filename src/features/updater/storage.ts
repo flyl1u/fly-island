@@ -25,12 +25,12 @@ export function saveAutoUpdate(enabled: boolean) {
   return writeString(AUTO_UPDATE_KEY, enabled ? "true" : "false");
 }
 
-// GitHub 加速：镜像开关与固定站点。默认开启并让后端竞速选路；固定站点后只用它。
+// GitHub 加速：镜像开关与固定站点。默认开启并按顺序回退；固定站点后只回退到该站点。
 export const GITHUB_MIRROR_KEY = "fly-island-github-mirror";
 
 export type GithubMirrorPolicy = {
   enabled: boolean;
-  /** `null`: race every site. Otherwise the full site address, such as `https://gh-proxy.com`. */
+  /** `null`: fall back through sites in order. Otherwise the full site address, such as `https://gh-proxy.com`. */
   site: string | null;
 };
 

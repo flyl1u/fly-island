@@ -1,9 +1,7 @@
 //! Where to download a GitHub file from. GitHub itself is often slow or unreachable from mainland
-//! China, and a system proxy (the user's VPN) can be slower still (issue #171: a cheap proxy made
-//! every update crawl). So each GitHub address also goes through the public mirrors in `SITES` (only
-//! the one the user picked, or none when acceleration is off in Settings → About), both with and
-//! without the system proxy, and a short race decides the order to try them in: the first route
-//! to deliver the opening bytes goes first.
+//! China, and a system proxy (the user's VPN) can be slower or broken. Each GitHub address can
+//! fall back sequentially through the public mirrors in `SITES` (only the one the user picked, or
+//! none when acceleration is off in Settings → About) without firing parallel probe bursts.
 //!
 //! Mirrors only carry bytes that are checked afterwards: the updater's signature, the pinned
 //! SHA-256 of the NetEase plugin, the plugin index's hash or signature. A mirror can make a
@@ -29,7 +27,7 @@ pub(crate) const SITES: [&str; 8] = [
 
 /// The small file the settings panel measures every site with.
 const PROBE_TARGET: &str = "https://github.com/flyl1u/fly-island/releases/latest/download/latest.json";
-const PROBE_TIMEOUT: Duration = Duration::from_secs(6);
+const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 const PROBE_USER_AGENT: &str = concat!("Fly-Island-Updater/", env!("CARGO_PKG_VERSION"));
 
 #[derive(Clone, Debug)]
@@ -97,51 +95,35 @@ pub(crate) fn mirrored_with(url: &str, mirrors: &[String]) -> Vec<String> {
 /// `url` itself, then through the mirrors the settings allow when it is a GitHub address.
 pub(crate) fn mirrored(url: &str) -> Vec<String> { mirrored_with(url, &active_mirrors()) }
 
-/// Every address directly, and through `proxy` too when there is one, in that order.
-pub(crate) fn routes(urls: &[String], proxy: Option<&str>) -> Vec<Route> {
-    let direct = urls.iter().map(|url| Route { url: url.clone(), proxy: None });
-    let proxied = proxy.into_iter().flat_map(|proxy| {
-        urls.iter().map(move |url| Route { url: url.clone(), proxy: Some(proxy.to_owned()) })
-    });
-    direct.chain(proxied).collect()
-}
-
-/// How a route did in the race.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Outcome {
-    /// Delivered the opening bytes; the number is its finishing place.
-    Finished(usize),
-    /// Still going when the race ended.
-    Unfinished,
-    Failed,
-}
-
-/// Finishers in the order they finished, then the ones still going, then the failures, each group
-/// in its original order. A failed route stays last rather than dropped: the race is short, and a
-/// route that failed once may answer on the real attempt.
-pub(crate) fn order(routes: Vec<Route>, outcomes: &[Outcome]) -> Vec<Route> {
-    let mut indexed: Vec<(usize, Route)> = routes.into_iter().enumerate().collect();
-    let rank = |index: usize| match outcomes.get(index).copied().unwrap_or(Outcome::Unfinished) {
-        Outcome::Finished(place) => (0, place),
-        Outcome::Unfinished => (1, index),
-        Outcome::Failed => (2, index),
+/// Routes to try one by one, without probing every site in parallel.
+///
+/// With a system proxy, origin GitHub addresses try the proxy first (a working VPN reaches GitHub
+/// directly without touching third-party mirrors), then each mirror connects directly (so a slow
+/// or broken proxy does not stall mirrors), then origin addresses fall back to direct. Without a
+/// proxy, addresses are tried directly in order.
+pub(crate) fn sequential_routes(urls: &[String], proxy: Option<&str>) -> Vec<Route> {
+    let Some(proxy) = proxy else {
+        return urls
+            .iter()
+            .map(|url| Route { url: url.clone(), proxy: None })
+            .collect();
     };
-    indexed.sort_by_key(|(index, _)| rank(*index));
-    indexed.into_iter().map(|(_, route)| route).collect()
+    let (mirrors, origins): (Vec<_>, Vec<_>) =
+        urls.iter().partition(|url| is_mirror(url));
+    origins
+        .iter()
+        .map(|url| Route { url: (*url).clone(), proxy: Some(proxy.to_owned()) })
+        .chain(mirrors.into_iter().map(|url| Route { url: url.clone(), proxy: None }))
+        .chain(origins.iter().map(|url| Route { url: (*url).clone(), proxy: None }))
+        .collect()
 }
 
-/// What the race downloads from each route: the opening `bytes` of the file (the whole of a small
-/// file), within `budget` for all routes together.
+/// What a manual site probe downloads: the opening `bytes` within `budget`.
 #[derive(Clone, Copy)]
-pub(crate) struct Probe {
-    pub bytes: u64,
-    pub budget: Duration,
+struct Probe {
+    bytes: u64,
+    budget: Duration,
 }
-
-/// For a small file such as a manifest or index: all of it.
-pub(crate) const SMALL_FILE: Probe = Probe { bytes: 1024 * 1024, budget: Duration::from_secs(6) };
-/// For a large package: its first 256 KB, enough to tell a fast route from a crawling one.
-pub(crate) const LARGE_FILE: Probe = Probe { bytes: 256 * 1024, budget: Duration::from_secs(8) };
 
 async fn opening_bytes(route: &Route, probe: Probe, user_agent: &str) -> Result<(), String> {
     let builder = reqwest::Client::builder().user_agent(user_agent).connect_timeout(probe.budget).timeout(probe.budget);
@@ -161,35 +143,6 @@ async fn opening_bytes(route: &Route, probe: Probe, user_agent: &str) -> Result<
     if received == 0 { Err("Empty response".into()) } else { Ok(()) }
 }
 
-/// The routes after a race, fastest first (see `order`).
-pub(crate) struct Race {
-    pub routes: Vec<Route>,
-    /// Whether any route finished. When none did the order is the original one, which says
-    /// nothing, and callers keep their old behaviour.
-    pub decided: bool,
-}
-
-/// Races every route. With a single route there is nothing to race.
-pub(crate) async fn fastest_first(routes: Vec<Route>, probe: Probe, user_agent: &'static str) -> Race {
-    if routes.len() < 2 { return Race { routes, decided: false }; }
-    let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
-    for (index, route) in routes.iter().cloned().enumerate() {
-        let sender = sender.clone();
-        tauri::async_runtime::spawn(async move {
-            let result = opening_bytes(&route, probe, user_agent).await;
-            let _ = sender.send((index, result.is_ok()));
-        });
-    }
-    drop(sender);
-    let mut outcomes = vec![Outcome::Unfinished; routes.len()];
-    let mut finished = 0;
-    let deadline = tokio::time::Instant::now() + probe.budget;
-    while let Ok(Some((index, ok))) = tokio::time::timeout_at(deadline, receiver.recv()).await {
-        outcomes[index] = if ok { finished += 1; Outcome::Finished(finished) } else { Outcome::Failed };
-    }
-    Race { routes: order(routes, &outcomes), decided: finished > 0 }
-}
-
 /// One site's result in the settings panel.
 #[derive(Clone, Serialize)]
 pub struct MirrorProbe {
@@ -205,7 +158,7 @@ pub fn github_mirror_sites() -> Vec<String> {
     SITES.iter().map(|site| site.trim_end_matches('/').to_owned()).collect()
 }
 
-/// Turns acceleration on or off, and picks one site (`None`: race them all).
+/// Turns acceleration on or off, and picks one site (`None`: try sites in order).
 #[tauri::command]
 pub fn set_github_mirror_policy(enabled: bool, site: Option<String>) {
     let site = site
@@ -216,27 +169,18 @@ pub fn set_github_mirror_policy(enabled: bool, site: Option<String>) {
     policy.site = site;
 }
 
-/// Measures every known site in parallel, against the same small GitHub file the update check
-/// reads. A slow site reports its real time; one that fails reports a negative number.
+/// Measures every known site sequentially when the user clicks "Measure" in Settings → About.
+/// A slow site reports its real time; one that fails reports a negative number.
 #[tauri::command]
 pub async fn github_mirror_probe(proxy: Option<String>) -> Vec<MirrorProbe> {
-    let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
-    for site in SITES {
-        let sender = sender.clone();
-        let proxy = proxy.clone();
-        tauri::async_runtime::spawn(async move {
-            let route = Route { url: format!("{site}{PROBE_TARGET}"), proxy };
-            let started = std::time::Instant::now();
-            let probe = Probe { bytes: 4096, budget: PROBE_TIMEOUT };
-            let ok = opening_bytes(&route, probe, PROBE_USER_AGENT).await.is_ok();
-            let ms = if ok { started.elapsed().as_millis() as i64 } else { -1 };
-            let _ = sender.send(MirrorProbe { site: site.trim_end_matches('/').to_owned(), ms });
-        });
-    }
-    drop(sender);
+    let probe = Probe { bytes: 4096, budget: PROBE_TIMEOUT };
     let mut probes = Vec::with_capacity(SITES.len());
-    while let Some(probe) = receiver.recv().await {
-        probes.push(probe);
+    for site in SITES {
+        let route = Route { url: format!("{site}{PROBE_TARGET}"), proxy: proxy.clone() };
+        let started = std::time::Instant::now();
+        let ok = opening_bytes(&route, probe, PROBE_USER_AGENT).await.is_ok();
+        let ms = if ok { started.elapsed().as_millis() as i64 } else { -1 };
+        probes.push(MirrorProbe { site: site.trim_end_matches('/').to_owned(), ms });
     }
     probes
 }
@@ -246,10 +190,6 @@ mod tests {
     use super::*;
 
     const ASSET: &str = "https://github.com/o/r/releases/download/v1/app.exe";
-
-    fn route(url: &str, proxy: Option<&str>) -> Route {
-        Route { url: url.into(), proxy: proxy.map(Into::into) }
-    }
 
     fn two_mirrors() -> Vec<String> {
         vec!["https://gh-proxy.com/".into(), "https://wget.la/".into()]
@@ -270,14 +210,19 @@ mod tests {
     }
 
     #[test]
-    fn every_address_is_tried_directly_and_through_the_proxy() {
+    fn sequential_routes_try_proxied_origin_then_direct_mirrors_then_direct_origin() {
         let urls = mirrored_with(ASSET, &two_mirrors());
-        assert_eq!(routes(&urls, None).len(), 3);
-        let both = routes(&urls, Some("http://127.0.0.1:7890"));
-        assert_eq!(both.len(), 6);
-        assert!(both[..3].iter().all(|route| route.proxy.is_none()));
-        assert!(both[3..].iter().all(|route| route.proxy.as_deref() == Some("http://127.0.0.1:7890")));
-        assert!(!is_mirror(&both[0].url) && is_mirror(&both[1].url));
+        let direct = sequential_routes(&urls, None);
+        assert_eq!(direct.len(), 3);
+        assert!(direct.iter().all(|route| route.proxy.is_none()));
+        assert_eq!(direct[0].url, ASSET);
+
+        let with_proxy = sequential_routes(&urls, Some("http://127.0.0.1:7890"));
+        assert_eq!(with_proxy.len(), 4);
+        assert_eq!(with_proxy[0], Route { url: ASSET.into(), proxy: Some("http://127.0.0.1:7890".into()) });
+        assert_eq!(with_proxy[1], Route { url: format!("https://gh-proxy.com/{ASSET}"), proxy: None });
+        assert_eq!(with_proxy[2], Route { url: format!("https://wget.la/{ASSET}"), proxy: None });
+        assert_eq!(with_proxy[3], Route { url: ASSET.into(), proxy: None });
     }
 
     #[test]
@@ -286,19 +231,5 @@ mod tests {
             assert!(site.ends_with('/'), "{site} must end with a slash");
             assert!(mirrored_with(ASSET, &[site.to_owned()]).contains(&format!("{site}{ASSET}")));
         }
-    }
-
-    #[test]
-    fn finishers_lead_in_finishing_order_and_failures_trail() {
-        let all = vec![route("a", None), route("b", None), route("c", None), route("d", Some("p"))];
-        let outcomes = [Outcome::Failed, Outcome::Finished(2), Outcome::Unfinished, Outcome::Finished(1)];
-        let urls: Vec<_> = order(all, &outcomes).into_iter().map(|route| route.url).collect();
-        assert_eq!(urls, ["d", "b", "c", "a"]);
-    }
-
-    #[test]
-    fn a_race_nobody_finished_keeps_the_original_order() {
-        let all = vec![route("a", None), route("b", None)];
-        assert_eq!(order(all.clone(), &[Outcome::Unfinished, Outcome::Unfinished]), all);
     }
 }
