@@ -95,7 +95,7 @@ try {
   await request("collapsedMax", 610);
   check(state() === "collapsed/out" && width() === 610 && normalWidth < 610, "Maximum width reveals the tucked island even with narrower content");
   await wait(2700);
-  check(state() === "collapsed/tucked" && width() === normalWidth && navigation.retractsAfterPeek && navigation.peekRetractDelayMs === null,
+  check(state() === "collapsed/tucked" && width() === normalWidth && navigation.retractsAfterPeek,
     "A minimized island restores its tucked and peek behavior");
 
   await request("collapsed");

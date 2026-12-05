@@ -46,7 +46,7 @@ export function usePanelPreview(options: PreviewOptions) {
       // Preserve the first state across repeated changes and changes of preview mode.
       const original = session.current?.original ?? {
         mode: navigation.mode, page: navigation.page, isTucked: navigation.isTucked,
-        retractsAfterPeek: navigation.retractsAfterPeek, peekRetractDelayMs: navigation.peekRetractDelayMs,
+        retractsAfterPeek: navigation.retractsAfterPeek,
       };
       const target = previewTarget(request.mode, navigation);
       session.current = { original, target, inline: inline && original.page === "settings" };

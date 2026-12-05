@@ -28,7 +28,7 @@ type IslandTuckingOptions = {
  * collapsed island away when idle (B), sliding it out for what needs to be seen, and ending a peek.
  */
 export function useIslandTucking({ settings, navigation, hasMessagePreview, activity, gameHolds, browserOnIslandMonitor }: IslandTuckingOptions) {
-  const { mode, page, isTucked, isPeeking, peekRetractDelayMs, tuckSource, idleTuck, collapseIsland, tuckForBrowser, revealIsland, revealForMessage, endPeek } = navigation;
+  const { mode, page, isTucked, isPeeking, tuckSource, idleTuck, collapseIsland, tuckForBrowser, revealIsland, revealForMessage, endPeek } = navigation;
   const browserEnabled = canAutoTuck(settings, "browser");
   const browserActive = browserEnabled && browserOnIslandMonitor === true;
   const browserCollapsedLeaveTuckRef = useRef<() => void>(() => {});
@@ -76,17 +76,13 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, acti
     if (releaseIdle) revealIsland("idle_tuck_disabled");
     else if (revealForActivity) revealIsland("keep_visible");
   }, [releaseIdle, revealForActivity, revealIsland]);
-  // A showing preview holds the idle timer, which then restarts in full once it ends.
-  const tuckWhenIdle = useCallback(
-    () => idleTuck(settings.autoTuckRetract ? settings.autoTuckRetractDelayMs : null),
-    [idleTuck, settings.autoTuckRetract, settings.autoTuckRetractDelayMs],
-  );
   // Closing under a draft would lose it; the next keystroke or move starts the wait again.
   const collapseWhenIdle = useCallback(() => {
     if (!isEditingText() && !isIslandPickerOpen()) collapseIsland("idle_timer");
     else logDiagnostic("island", "collapse_blocked", { reason: "editing_or_picker" });
   }, [collapseIsland]);
-  const plan = navigation.isPreviewing || pickerOpen || browserActive ? null : idlePlan(mode, settings, hasMessagePreview, isHovering, keepVisible);
+  const plan = navigation.isPreviewing || pickerOpen || browserActive || (isPeeking && mode === "collapsed")
+    ? null : idlePlan(mode, settings, hasMessagePreview, isHovering, keepVisible);
   const tuckBlocked = !browserActive && mode === "collapsed" && !isTucked && canAutoTuck(settings, "idle_timer")
     ? navigation.isPreviewing ? "panel_preview" : pickerOpen ? "picker_open" : hasMessagePreview ? "message" : holdReason
     : null;
@@ -98,12 +94,12 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, acti
     plan?.seconds ?? 0,
     isTucked,
     `${mode}:${page}`,
-    plan?.action === "collapse" ? collapseWhenIdle : tuckWhenIdle,
+    plan?.action === "collapse" ? collapseWhenIdle : idleTuck,
   );
   // A preview holds the peek; the island slides back once it has gone and the cursor is away.
   const retractDelay = mode === "expanded"
-    ? Math.max(settings.hoverCollapseDelayMs + 80, peekRetractDelayMs ?? 300)
-    : peekRetractDelayMs ?? undefined;
+    ? Math.max(settings.hoverCollapseDelayMs + 80, 300)
+    : undefined;
   useTuckPeek(!releaseIdle && tuckSource !== "browser" && retractsPeek(tuckState), endPeek, retractDelay);
   return nativeHoverRef;
 }

@@ -21,8 +21,6 @@ export function useIslandNavigation() {
   // Tucked by the minimize button: hovering only peeks the island out, and it slides
   // back once the cursor leaves. A click (or anything else that reveals it) ends this.
   const [isPeekTuck, setIsPeekTuck] = useState(false);
-  // How long a peeking island waits after the cursor leaves; null keeps the minimize default.
-  const [peekRetractDelayMs, setPeekRetractDelayMs] = useState<number | null>(null);
   const [tuckSource, setTuckSource] = useState<TuckSource | null>(null);
   const [page, setPage] = useState<IslandPage>(loadLastPage);
   const markMode = useModeDiagnostics(mode, isTucked, isPeekTuck && !isTucked);
@@ -34,7 +32,6 @@ export function useIslandNavigation() {
     setPage(snapshot.page);
     setIsTucked(snapshot.isTucked);
     setIsPeekTuck(snapshot.retractsAfterPeek);
-    setPeekRetractDelayMs(snapshot.peekRetractDelayMs);
   }, [markMode]);
 
   const setIslandMode = useCallback((nextMode: IslandMode, reason: IslandModeReason = "click") => {
@@ -79,19 +76,13 @@ export function useIslandNavigation() {
     setIslandMode("collapsed", "minimize_button");
     setIsTucked(true);
     setIsPeekTuck(true);
-    setPeekRetractDelayMs(null);
     setTuckSource("manual");
   }, [setIslandMode]);
 
-  /**
-   * Tucks after idling. Given a delay, hovering only peeks the island out and it slides
-   * back that long after the cursor leaves, like a minimized one; null leaves it out.
-   */
-  const idleTuck = useCallback((retractDelayMs: number | null) => {
+  /** Hovering after an idle tuck returns to the normal collapsed idle timer. */
+  const idleTuck = useCallback(() => {
     setIslandMode("collapsed", "idle_timer");
     setIsTucked(true);
-    setIsPeekTuck(retractDelayMs !== null);
-    setPeekRetractDelayMs(retractDelayMs);
     setTuckSource("idle");
   }, [setIslandMode]);
 
@@ -170,9 +161,8 @@ export function useIslandNavigation() {
     mode,
     isTucked,
     isPeeking: isPeekTuck && !isTucked,
-    /** Tucked such that hovering only peeks it out (minimized, or idle-tucked with retract). */
+    /** A manual minimize or message reveal should slide back when its peek ends. */
     retractsAfterPeek: isPeekTuck,
-    peekRetractDelayMs,
     tuckSource,
     page,
     setPage,

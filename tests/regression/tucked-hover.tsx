@@ -7,8 +7,8 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import { ISLAND_HOVER_CHANGED_EVENT } from "../../src/windows/island/api";
 import { useIslandNavigation } from "../../src/windows/island/useIslandNavigation";
-import { useRevealOnMessage } from "../../src/windows/island/useIslandAutomation";
-import { useTuckPeek } from "../../src/windows/island/useTuckPeek";
+import { DEFAULT_SETTINGS } from "../../src/features/appearance/settings";
+import { useIslandTucking } from "../../src/windows/island/useIslandTucking";
 import { useTuckMorph } from "../../src/windows/island/useTuckMorph";
 import { useTuckedHoverOpen } from "../../src/windows/island/useTuckedHoverOpen";
 import { tuckedHoverOpensPanel } from "../../src/windows/island/tuckedHover";
@@ -20,7 +20,6 @@ mockIPC((command, args) => {
   return null;
 }, { shouldMockEvents: true });
 
-const RETRACT_MS = 120;
 const HOVER_DELAY_MS = 0; // The user's setting; opening still waits for the 320 ms slide-out.
 
 type Island = ReturnType<typeof useIslandNavigation>;
@@ -31,12 +30,16 @@ let setOpensPanel: (value: boolean) => void;
 let setBrowserHoverDelay: (value: number) => void;
 let setClickToOpen: (value: boolean) => void;
 let setPreview: (value: boolean) => void;
+let setIdleTuck: (value: boolean) => void;
+const activity = { agentVisualState: "idle", activeAgentSessionCount: 0, collapsedItem: null,
+  songPlaying: false, activeTodoId: null, timer: null } as const;
 
 function Harness() {
   const [opensPanel, changeOpensPanel] = useState(false);
   const [browserHoverDelay, changeBrowserHoverDelay] = useState(0);
   const [clickToOpen, changeClickToOpen] = useState(false);
   const [preview, changePreview] = useState(false);
+  const [autoTuck, changeIdleTuck] = useState(false);
   const navigation = useIslandNavigation();
   island = navigation;
   const tuckClass = useTuckMorph(navigation.isTucked, "line");
@@ -44,9 +47,9 @@ function Harness() {
   setBrowserHoverDelay = changeBrowserHoverDelay;
   setClickToOpen = changeClickToOpen;
   setPreview = changePreview;
-  // As useIslandTucking wires them: a message preview reveals the island and holds the peek.
-  useRevealOnMessage(preview, navigation.isTucked, navigation.revealForMessage);
-  useTuckPeek(navigation.isPeeking && !preview, navigation.endPeek, navigation.peekRetractDelayMs ?? RETRACT_MS);
+  setIdleTuck = changeIdleTuck;
+  useIslandTucking({ navigation, activity, hasMessagePreview: preview, gameHolds: false,
+    settings: { ...DEFAULT_SETTINGS, autoTuck, tuckDelaySeconds: 3, autoCollapseSeconds: 0, hoverCollapseDelayMs: 100 } });
   const handlers = useTuckedHoverOpen({
     opensPanel: tuckedHoverOpensPanel(opensPanel ? "hover" : "click", false),
     delayMs: HOVER_DELAY_MS,
@@ -168,13 +171,17 @@ async function runChecks() {
     await wait(600);
     check(state() === "collapsed/tucked", "输入框失去焦点后再收回");
 
-    // Idle-tucked without "鼠标移开后重新收起": the panel opens and the island stays out.
-    await act(async () => island.idleTuck(null));
+    // Issue #183: a hover on the idle-tucked island starts the same configured wait again.
+    await act(async () => { island.revealIsland(); island.collapseIsland(); setOpensPanel(false); setIdleTuck(true); });
+    await wait(3_150);
+    check(state() === "collapsed/tucked", "闲置贴边使用设置的延迟");
     await arrive();
-    await wait(400);
     await hover(false);
-    await wait(450);
-    check(state() === "expanded/out", "没开「鼠标移开后重新收起」时，展开后不自动收回");
+    await wait(750);
+    check(state() === "collapsed/out", "从闲置贴边悬停唤醒后，移开鼠标超过半秒仍可见");
+    await wait(2_400);
+    check(state() === "collapsed/tucked", "从闲置贴边唤醒后，走完设置的完整延迟才再次贴边");
+    await act(async () => setIdleTuck(false));
 
     // A message on a tucked island: it slides out for the preview and back once it has gone.
     await act(async () => island.tuckIsland());

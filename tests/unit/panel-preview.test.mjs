@@ -5,7 +5,7 @@ import { panelPreviewPage, previewCollapsedWidth, previewTarget, shouldRestorePr
 import { appearancePreviewMode, featurePreviewMode } from "../../src/windows/settings/appearancePreview.ts";
 import { DEFAULT_SETTINGS } from "../../src/features/appearance/settings.ts";
 
-const original = { mode: "expanded", page: "todo", isTucked: false, retractsAfterPeek: true, peekRetractDelayMs: 500 };
+const original = { mode: "expanded", page: "todo", isTucked: false, retractsAfterPeek: true };
 const idle = { hovering: false, interacted: false, blocked: false };
 const pageModes = { todoPanel: "todo", agentsPanel: "agents", batteryPanel: "battery", offWorkCountdownPanel: "offWorkCountdown", musicPanel: "music" };
 const modes = ["expanded", "collapsed", "tucked", "lyrics", "todoIcon", "collapsedMin", "collapsedMax", "centeredClock", "message", ...Object.keys(pageModes)];
