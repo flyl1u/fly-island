@@ -167,13 +167,22 @@
       display: block;
       position: absolute;
       inset: 0 calc(-1 * var(--island-shoulder-radius));
-      border-radius: inherit;
       background: var(--island-material-fill);
       clip-path: var(--island-shouldered-shape);
       pointer-events: none;
       transition:
         background-color var(--island-tuck-in-duration) ease,
         box-shadow var(--island-tuck-in-duration) ease;
+    }
+
+    &.island--collapsed:not(.island--tucked) {
+      --island-corner-shape: round;
+      --island-shoulder-size-factor: 1;
+    }
+
+    &.island--tuck-line .island__material,
+    &.island--untuck-line .island__material {
+      border-radius: inherit;
     }
 
     /* Tucking to a thin line morphs .island__material itself instead of swapping fill owners. */

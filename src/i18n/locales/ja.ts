@@ -1563,7 +1563,6 @@ const ja: Translations = {
     },
     musicSources: {
       title: "選手の順番",
-      waveformPlayingOnly: "再生中のみ波形を表示",
       waveColor: "波形の色",
       pageStyle: "音楽ページのスタイル",
       pageStyles: {

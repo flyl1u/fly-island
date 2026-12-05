@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getMediaState, listenMediaSessionChanged, seekMedia, sendMediaCommand, type MediaCommand, type MediaPlaybackStatus, type MediaState } from "./api";
 import { isIslandMoving } from "../../lib/islandMotion";
-import { AUDIO_ACTIVE_THRESHOLD, DEFAULT_MEDIA_STATE, hasPlayingMediaSession, isSameMediaState } from "./mediaState";
+import { AUDIO_ACTIVE_THRESHOLD, DEFAULT_MEDIA_STATE, isSameMediaState } from "./mediaState";
 import { isSameTrack, isSeekConfirmed, keptAnchor, steadyAnchor, withSessionPlayingIntent } from "./positionAnchor";
 import { playbackPosition } from "./lyrics/lrc";
 import { advanceClock, clockPosition, hasTimeline, setClockPosition, NO_CLOCK, type TrackClock } from "./trackClock";
@@ -17,7 +17,7 @@ import { useMusicShortcutRegistration } from "./useMusicShortcuts";
  * `waveformOnScreen` says whether the collapsed waveform slot can show the output level;
  * while it is not, the level is neither polled nor folded in, so it re-renders nothing.
  */
-export function useMediaState(enabled: boolean, waveformOnScreen: boolean, waveformPlayingOnly: boolean) {
+export function useMediaState(enabled: boolean, waveformOnScreen: boolean) {
   const [mediaState, setMediaState] =
     useState<MediaState>(DEFAULT_MEDIA_STATE);
   useMusicShortcutRegistration(enabled, mediaState.activeSessionId ?? undefined);
@@ -54,8 +54,8 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
   const volumeIntent = useRef<VolumeIntent | null>(null);
   const { musicSourcePriority, archivedMusicSources, reorderMusicSource, removeMusicSource } =
     useMusicSourcePriority(mediaState.sessions);
-  const showWaveform = !waveformPlayingOnly || hasPlayingMediaSession(mediaState.sessions, archivedMusicSources);
-  const showsLevel = waveformOnScreen && showWaveform;
+  const showWaveform = true;
+  const showsLevel = waveformOnScreen;
   const showsLevelRef = useRef(showsLevel);
   useEffect(() => {
     showsLevelRef.current = showsLevel;

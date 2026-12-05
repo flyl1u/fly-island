@@ -86,7 +86,7 @@ function Harness({ tucked = false, expandedWidth = 560, expandedScale = 1, onWav
   const islandRef = useRef<HTMLElement>(null);
   const [itemIndex, setItemIndex] = useState(0);
   const [page, setPage] = useState<IslandPage>("music");
-  const media = useMediaState(true, true, false);
+  const media = useMediaState(true, true);
 
   useCollapsedWheelSwitch(islandRef, tucked ? null : (dir) => {
     setItemIndex((index) => (index + dir + COLLAPSED_ITEMS.length) % COLLAPSED_ITEMS.length);

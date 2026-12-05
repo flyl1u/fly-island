@@ -1563,7 +1563,6 @@ const ko: Translations = {
     },
     musicSources: {
       title: "플레이어 순서",
-      waveformPlayingOnly: "재생 중에만 파형 표시",
       waveColor: "파형 색상",
       pageStyle: "음악 페이지 스타일",
       pageStyles: {

@@ -84,7 +84,6 @@ export function IslandApp() {
   const media = useMediaState(
     settings.musicEnabled,
     mode === "collapsed" && !isTucked && !settings.collapsedHidden.includes("music"),
-    settings.musicWaveformPlayingOnly,
   );
   const { agentStatus, agentSessions, listedAgentSessions, activeAgentSessionCount, unseenAgentSessions, agentRemoval, agentSession, runningAgents, agentUsages, alertUsages, agentListHeight, setAgentListHeight } =
     useIslandAgents(settings);

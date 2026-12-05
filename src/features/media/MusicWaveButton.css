@@ -5,7 +5,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 2.5px;
+  gap: 3px;
   flex: 0 0 28px;
   padding: 0;
   color: var(--music-wave-color, var(--text-2));
@@ -21,30 +21,21 @@
 }
 
 .music-wave-button__bar {
-  width: 2.25px;
-  height: 15px;
+  width: 3px;
+  height: 13px;
   flex: 0 0 auto;
   border-radius: var(--radius-pill);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, currentColor 92%, #ffffff) 0%,
-    currentColor 50%,
-    color-mix(in srgb, currentColor 76%, transparent) 100%
-  );
+  background: currentColor;
+  opacity: var(--wave-opacity, 0.72);
+  transform: scaleY(var(--wave-scale, 0.35));
   transform-origin: 50% 50%;
-  will-change: transform;
-}
-
-.music-wave-button--paused .music-wave-button__bar,
-.music-wave-button--idle .music-wave-button__bar {
-  will-change: auto;
   transition:
-    opacity 220ms ease,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 100ms linear,
+    transform 100ms linear;
 }
 
 .music-wave-button--volume .music-wave-button__bar {
-  opacity: 0 !important;
+  opacity: 0;
 }
 
 /* Absolutely positioned so the wheel-volume readout never shifts the collapsed island layout. */

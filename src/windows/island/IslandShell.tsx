@@ -295,7 +295,7 @@ export function IslandShell({
       >
         <div
           className={glass ? "island__material island__material--glass" : "island__material"}
-          style={{ "--island-shouldered-shape": shoulderedShapeCss(islandCornerShape) } as CSSProperties}
+          style={{ "--island-shouldered-shape": shoulderedShapeCss(isExpanded ? islandCornerShape : "round") } as CSSProperties}
           aria-hidden="true"
         >
           {/* Outside .island__glass, whose top fades out when attached (IslandTopEdge.css). */}

@@ -233,7 +233,6 @@ export type IslandSettings = BatteryPreferences & {
    */
   todoEnabled: boolean;
   musicEnabled: boolean;
-  musicWaveformPlayingOnly: boolean;
   /** Optional custom hex color for the music waveform bars; "" follows the theme ink. */
   musicWaveColor: string;
   musicPageStyle: MusicPageStyle;

@@ -140,7 +140,6 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   todoEnabled: true,
   ...DEFAULT_BATTERY_PREFERENCES,
   musicEnabled: true,
-  musicWaveformPlayingOnly: false,
   musicWaveColor: "",
   musicPageStyle: "classic",
   agentStatusEnabled: true,
