@@ -44,11 +44,13 @@ mockIPC((command, payload) => {
     case "search_weather_cities": return [{ name: "北京 · 中国", latitude: 39.9, longitude: 116.4 }];
     case "locate_weather": return { location: { name: "深圳市 · 广东省", latitude: 22.54, longitude: 114.06 }, source: "windows" };
     case "get_current_weather": return { temperature: 23, code: 2, observedAt: Date.now(), fetchedAt: Date.now() };
-    case "get_notification_capture_config": return { enabled: false, captureSound: "off", apps: [] };
+    case "get_notification_capture_config": return { enabled: false, captureSound: "", apps: [] };
     case "get_captured_notifications":
     case "get_notification_history": return [];
     case "list_notification_app_entries": return [
       { appId: "example.mail", name: "Example Mail" },
+      { appId: "example.legacy", name: "  " },
+      { appId: "", name: "" },
       { appId: "example.long", name: "Microsoft.Windows.NotificationCapture.Example.".repeat(5) },
       ...Array.from({ length: 12 }, (_, i) => ({ appId: `example.${i}`, name: `App ${i + 1}` })),
     ];

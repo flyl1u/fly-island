@@ -10,15 +10,16 @@ import "./NotificationCaptureSettings.css";
 import { openQQNotificationSettings } from "../messages/qq-notifications/api";
 import { useTranslation } from "../../i18n";
 import { refreshWhenVisible } from "../../lib/refreshWhenVisible";
-import { getCaptureConfig, setCaptureConfig, clearFiltered, removeCaptured, listAppEntries, importCaptureSound, readCaptureSound, getNotificationHistory, clearNotificationHistory, listenCaptureChanged, type CaptureConfig, type AppRule, type Captured, type AppEntry } from "./api";
-import { previewAgentSound } from "../agent-status/sounds/player";
-import { loadAgentSoundSettings } from "../agent-status/sounds/storage";
+import { DEFAULT_CAPTURE_CONFIG, getCaptureConfig, setCaptureConfig, clearFiltered, removeCaptured, listAppEntries,
+  importCaptureSound, getNotificationHistory, clearNotificationHistory, listenCaptureChanged,
+  type CaptureConfig, type CaptureSoundMode, type AppRule, type Captured, type AppEntry } from "./api";
+import { previewCaptureSound } from "./captureSound";
 
 /** Any-app capture: edits are kept as a local draft and committed once via Save (diff applied by backend). */
 export function NotificationCaptureSettings() {
   const t = useTranslation().settings.messageSources;
   const [original, setOriginal] = useState<CaptureConfig | null>(null);
-  const [draft, setDraft] = useState<CaptureConfig>({ enabled: false, apps: [] });
+  const [draft, setDraft] = useState(DEFAULT_CAPTURE_CONFIG);
   const [appQuery, setAppQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -76,7 +77,7 @@ export function NotificationCaptureSettings() {
       {draft.enabled && rules.map((rule) => (
         <div key={rule.appId} className="notification-capture__app">
           <SettingsToggleRow indent title={nameOf(rule.appId)} checked={rule.capture} onChange={(capture) => patch(rule.appId, { capture })} />
-          {rule.capture && <SettingsRow indent title={t.captureSoundMode} control={<SettingsSelect value={rule.captureSound ?? ""} ariaLabel={t.captureSoundMode} options={[{ value: "", label: t.captureSoundFollow }, { value: "agent", label: t.captureSoundAgent }, { value: "custom", label: t.captureSoundCustom }, { value: "off", label: t.captureSoundOff }]} onChange={(v) => patch(rule.appId, { captureSound: v || undefined })} />} />}
+          {rule.capture && <SettingsRow indent title={t.captureSoundMode} control={<SettingsSelect<CaptureSoundMode | ""> value={rule.captureSound ?? ""} ariaLabel={t.captureSoundMode} options={[{ value: "", label: t.captureSoundFollow }, { value: "agent", label: t.captureSoundAgent }, { value: "custom", label: t.captureSoundCustom }, { value: "off", label: t.captureSoundOff }]} onChange={(v) => patch(rule.appId, { captureSound: v || undefined })} />} />}
           {rule.capture && <SettingsRow indent title={t.captureKeywords} control={<textarea className="settings-input settings-input--area" value={(rule.keywords ?? []).join("\n")} aria-label={t.captureKeywords} onChange={(e) => patch(rule.appId, { keywords: e.target.value.split(/\r?\n/) })} />} />}
           <SettingsRow indent title={nameOf(rule.appId)} control={<SettingsLinkButton ariaLabel={t.captureRemove} onClick={() => removeApp(rule.appId)}><X size={14} aria-hidden="true" /></SettingsLinkButton>} />
         </div>
@@ -91,7 +92,7 @@ export function NotificationCaptureSettings() {
       <SettingsRow title={t.captureSystem} control={<SettingsLinkButton onClick={() => void run(() => openQQNotificationSettings(false))}>
         {t.captureSystem}
       </SettingsLinkButton>} />
-      {draft.enabled && <CaptureSoundSettings mode={draft.captureSound || "off"} onChange={(captureSound) => setDraft((d) => ({ ...d, captureSound }))} />}
+      {draft.enabled && <CaptureSoundSettings mode={draft.captureSound} onChange={(captureSound) => setDraft((d) => ({ ...d, captureSound }))} />}
       {original && <SettingsRow title={t.captureSave} control={<><SettingsLinkButton disabled={!dirty} onClick={save}>{t.captureSave}</SettingsLinkButton><SettingsLinkButton disabled={!dirty} onClick={reset}>{t.captureReset}</SettingsLinkButton></>} />}
       </fieldset>
       <SettingsGroup title={t.historyTitle}>
@@ -110,7 +111,7 @@ export function NotificationCaptureSettings() {
   );
 }
 /** Global capture notification sound: agent-completion by default, uploaded audio, or off. */
-function CaptureSoundSettings({ mode, onChange }: { mode: string; onChange: (mode: string) => void }) {
+function CaptureSoundSettings({ mode, onChange }: { mode: CaptureSoundMode; onChange: (mode: CaptureSoundMode) => void }) {
   const t = useTranslation().settings.messageSources;
   const [fileName, setFileName] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -120,15 +121,11 @@ function CaptureSoundSettings({ mode, onChange }: { mode: string; onChange: (mod
     r.onload = () => { void importCaptureSound(String(r.result)).then(() => onChange("custom")).catch(() => {}); };
     r.readAsDataURL(f);
   };
-  const preview = () => {
-    if (mode === "custom") { void readCaptureSound().then((u) => { if (u) { const a = new Audio(u); a.volume = 0.8; void a.play().catch(() => {}); } }); }
-    else if (mode !== "off") { const s = loadAgentSoundSettings(); void previewAgentSound("complete", s.pack, s.volume); }
-  };
   return (
     <SettingsGroup title={t.captureSoundTitle}>
-      <SettingsRow title={t.captureSoundMode} control={<SettingsSelect value={mode} ariaLabel={t.captureSoundMode} options={[{ value: "agent", label: t.captureSoundAgent }, { value: "custom", label: t.captureSoundCustom }, { value: "off", label: t.captureSoundOff }]} onChange={onChange} />} />
+      <SettingsRow title={t.captureSoundMode} control={<SettingsSelect<CaptureSoundMode> value={mode} ariaLabel={t.captureSoundMode} options={[{ value: "agent", label: t.captureSoundAgent }, { value: "custom", label: t.captureSoundCustom }, { value: "off", label: t.captureSoundOff }]} onChange={onChange} />} />
       <SettingsRow title={t.captureSoundUpload} description={fileName || undefined} control={<><input ref={fileRef} type="file" accept="audio/*" hidden onChange={onFile} /><SettingsLinkButton onClick={() => fileRef.current?.click()}>{t.captureSoundUpload}</SettingsLinkButton></>} />
-      <SettingsRow title={t.captureSoundPreview} control={<SettingsLinkButton onClick={preview}>{t.captureSoundPreview}</SettingsLinkButton>} />
+      <SettingsRow title={t.captureSoundPreview} control={<SettingsLinkButton disabled={mode === "off"} onClick={() => void previewCaptureSound(mode)}>{t.captureSoundPreview}</SettingsLinkButton>} />
     </SettingsGroup>
   );
 }

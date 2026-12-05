@@ -8,9 +8,7 @@ use tauri::{AppHandle, Emitter, Manager};
 const EVENT: &str = "notification-capture-changed";
 const CONFIG_FILE: &str = "notification-capture.json";
 const HISTORY_FILE: &str = "notification-history.json";
-fn default_capture_sound() -> String {
-    "off".into()
-}
+const DEFAULT_CAPTURE_SOUND: &str = "agent";
 
 #[derive(Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
@@ -22,13 +20,33 @@ pub struct AppRule {
     pub keywords: Vec<String>,
 }
 
-#[derive(Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Config {
     pub enabled: bool,
-    #[serde(default = "default_capture_sound")]
     pub capture_sound: String,
     pub apps: Vec<AppRule>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self { enabled: false, capture_sound: DEFAULT_CAPTURE_SOUND.into(), apps: Vec::new() }
+    }
+}
+
+impl Config {
+    fn normalize_sounds(mut self) -> Self {
+        self.capture_sound = valid_sound(&self.capture_sound).unwrap_or(DEFAULT_CAPTURE_SOUND).into();
+        for rule in &mut self.apps {
+            rule.capture_sound = rule.capture_sound.as_deref().and_then(valid_sound).map(str::to_owned);
+        }
+        self
+    }
+}
+
+fn valid_sound(mode: &str) -> Option<&str> {
+    let mode = mode.trim();
+    matches!(mode, "agent" | "custom" | "off").then_some(mode)
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -91,10 +109,11 @@ fn load_config(app: &AppHandle) -> Config {
     config_path(app)
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|s| serde_json::from_str(&s).ok())
+        .map(Config::normalize_sounds)
         .unwrap_or_default()
 }
 
-/// A readable label for registry entries that use a full executable path.
+/// A readable label for browser notifications and classic executable paths.
 fn display_name(app_id: &str) -> String {
     if app_id.eq_ignore_ascii_case("qq") {
         return "QQ".into();
@@ -102,17 +121,30 @@ fn display_name(app_id: &str) -> String {
     if app_id.eq_ignore_ascii_case("wechat") || app_id.eq_ignore_ascii_case("weixin") {
         return "微信".into();
     }
+    if let Some(origin) = app_id.split_once('!').map(|(_, origin)| origin) {
+        if let Ok(url) = reqwest::Url::parse(origin) {
+            if let Some(host) = url.host_str() {
+                return match url.scheme() {
+                    "https" | "http" => host.to_string(),
+                    scheme => format!("{scheme}://{host}"),
+                };
+            }
+        }
+    }
     // Path-like AUMIDs (classic apps) appear in Settings under their executable base name.
     if app_id.contains('/')
         || app_id.contains('\\')
         || app_id.to_ascii_lowercase().ends_with(".exe")
     {
         let base = app_id.rsplit(['/', '\\']).next().unwrap_or(app_id);
-        let lower = base.to_ascii_lowercase();
-        if lower.ends_with(".exe") {
-            return base[..base.len() - 4].to_string();
+        let name = if base.to_ascii_lowercase().ends_with(".exe") {
+            &base[..base.len() - 4]
+        } else {
+            base
+        };
+        if !name.trim().is_empty() {
+            return name.trim().to_string();
         }
-        return base.to_string();
     }
     app_id.to_string()
 }
@@ -341,6 +373,7 @@ pub async fn set_notification_capture_config(
     if config.apps.len() > 256 {
         return Err("Too many notification rules.".into());
     }
+    config = config.normalize_sounds();
     for rule in &mut config.apps {
         rule.keywords = rule
             .keywords
@@ -505,8 +538,31 @@ pub(crate) use tauri_commands;
 
 #[cfg(test)]
 mod tests {
-    use super::{recompute_filtered, same_recent_notification, AppRule, Captured, Config};
+    use super::{display_name, recompute_filtered, same_recent_notification, AppRule, Captured, Config};
     use crate::win32::notification_access::ToastInfo;
+
+    #[test]
+    fn browser_notification_ids_with_trailing_slashes_have_labels() {
+        let prefix = "Microsoft.MicrosoftEdge.Stable_8wekyb3d8bbwe!";
+        assert_eq!(display_name(&format!("{prefix}https://example.com/")), "example.com");
+        assert_eq!(display_name(&format!("{prefix}chrome-extension://abc/")), "chrome-extension://abc");
+        assert_eq!(display_name(r"C:\Program Files\Player\Player.EXE"), "Player");
+        assert_eq!(display_name(r"C:\App\"), r"C:\App\");
+    }
+
+    #[test]
+    fn legacy_empty_capture_sound_uses_the_default_and_explicit_off_is_preserved() {
+        assert_eq!(Config::default().capture_sound, "agent");
+        let missing: Config = serde_json::from_str(r#"{"enabled":true}"#).unwrap();
+        assert_eq!(missing.capture_sound, "agent");
+        let empty: Config = serde_json::from_str(r#"{"captureSound":"", "apps":[{"captureSound":""},{"captureSound":"off"}]}"#).unwrap();
+        let normalized = empty.normalize_sounds();
+        assert_eq!(normalized.capture_sound, "agent");
+        assert_eq!(normalized.apps[0].capture_sound, None);
+        assert_eq!(normalized.apps[1].capture_sound.as_deref(), Some("off"));
+        let muted: Config = serde_json::from_str(r#"{"captureSound":"off"}"#).unwrap();
+        assert_eq!(muted.normalize_sounds().capture_sound, "off");
+    }
 
     #[test]
     fn merges_only_matching_content_within_two_seconds() {

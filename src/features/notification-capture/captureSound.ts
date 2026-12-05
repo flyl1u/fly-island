@@ -1,8 +1,7 @@
-import { getCaptureConfig, readCaptureSound } from "./api";
+import { getCaptureConfig, readCaptureSound, type CaptureSoundMode } from "./api";
 import { previewAgentSound } from "../agent-status/sounds/player";
 import { loadAgentSoundSettings } from "../agent-status/sounds/storage";
 
-/** The capture notification sound: the agent-completion sound by default, a uploaded file, or off. */
 const lastPlay = new Map<string, number>();
 
 export async function playCaptureSound(appId?: string) {
@@ -11,19 +10,30 @@ export async function playCaptureSound(appId?: string) {
   if (now - (lastPlay.get(key) ?? 0) < 1500) return;
   lastPlay.set(key, now);
   const config = await getCaptureConfig().catch(() => null);
+  if (!config?.enabled) return;
   const norm = (s: string) => /^(wechat|weixin)$/i.test(s) ? "wechat" : s.toLowerCase();
-  const rule = appId ? config?.apps.find((a) => norm(a.appId) === norm(appId)) : undefined;
-  const mode = rule?.captureSound ?? config?.captureSound ?? "off";
+  const rule = appId ? config.apps.find((a) => norm(a.appId) === norm(appId)) : undefined;
+  await previewCaptureSound(rule?.captureSound ?? config.captureSound);
+}
+
+/** Both playback paths use the same sound, including recovery from a missing custom file. */
+export async function previewCaptureSound(mode: CaptureSoundMode) {
   if (mode === "off") return;
   if (mode === "custom") {
-    const url = await readCaptureSound().catch(() => null);
-    if (!url) return;
-    const audio = new Audio(url); audio.volume = 0.8;
-    void audio.play().catch(() => {});
-    return;
+    try {
+      const url = await readCaptureSound();
+      if (url) {
+        const audio = new Audio(url);
+        audio.volume = 0.8;
+        await audio.play();
+        return;
+      }
+    } catch (error) {
+      console.warn("Could not play the uploaded notification sound", error);
+    }
   }
-  const s = loadAgentSoundSettings();
-  void previewAgentSound("complete", s.pack, s.volume);
+  const { pack, volume } = loadAgentSoundSettings();
+  await previewAgentSound("complete", pack, volume);
 }
 /** Whether a message matches an enabled app's capture filter keywords (blocked words). */
 export async function isCaptureBlocked(appId: string, title: string, body: string): Promise<boolean> {
