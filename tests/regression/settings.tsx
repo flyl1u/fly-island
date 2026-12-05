@@ -46,7 +46,7 @@ localStorage.removeItem("fly-island-todo-file-sync"); localStorage.setItem("fly-
 // Other pages in the same run leave their own agent settings behind; start from the defaults.
 localStorage.removeItem("fly-island-agent-approval");
 localStorage.removeItem("fly-island-agent-sounds");
-localStorage.removeItem("fly-island-detached-settings");
+localStorage.removeItem("fly-island-detached-settings"); localStorage.removeItem("fly-island-settings-legacy-ui");
 localStorage.removeItem("fly-island-music-shortcuts");
 // The player order as the old Music page saved it.
 localStorage.setItem("fly-island-music-sources", JSON.stringify([{ id: "Spotify.exe", label: "Spotify" }, { id: "QQMusic", label: "QQ音乐" }]));
@@ -117,9 +117,9 @@ if (!automated) {
         await checkTodoFileSync(panel, check);
       }
       // Appearance 16 -> 19: the page text colour row and the whole-look presets (empty state + name row); 24 -> 28: idle text, pending display, auto min/max.
-      // General: v3.2.6 adds game mode's "still show notifications"; appearance +3 open and collapsed corners; clipboard +1 storage folder.
+      // General: v3.2.6 adds game mode's "still show notifications", +1 classic settings icons; appearance +3 open and collapsed corners; clipboard +1 storage folder.
       // Todos has two icon rows: the built-in choices and the custom SVG.
-      const maxRows = category === "agents" ? 16 : category === "general" ? 20 : category === "appearance" ? 29 : category === "clipboard" ? 12 : category === "todos" ? 11 : category === "music" ? 12 : 8;
+      const maxRows = category === "agents" ? 16 : category === "general" ? 21 : category === "appearance" ? 29 : category === "clipboard" ? 12 : category === "todos" ? 11 : category === "music" ? 12 : 8;
       if (category === "clipboard") check([...panel.querySelectorAll("label")].some((label) =>
         label.textContent === "悬停时预览完整内容" && label.control?.matches('[role="switch"]:not(:checked)')),
       "Clipboard hover preview defaults off in settings");
