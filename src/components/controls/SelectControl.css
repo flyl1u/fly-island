@@ -67,7 +67,7 @@
   right: 0;
   left: 0;
   z-index: 30;
-  max-height: 232px;
+  max-height: min(232px, var(--select-menu-height, 232px));
   margin: 0;
   padding: 4px;
   overflow-y: auto;
@@ -80,6 +80,12 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(var(--overlay-rgb), 0.2) transparent;
   animation: select-control-in 120ms ease-out;
+}
+
+.select-control__menu[data-above] {
+  --select-menu-enter: 4px;
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 
 .select-control__option {
@@ -116,7 +122,7 @@
 @keyframes select-control-in {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(var(--select-menu-enter, -4px));
   }
 }
 
