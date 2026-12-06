@@ -26,8 +26,8 @@ function makeSquircleQuarter(): readonly Cubic[] {
   const diagonal = 2 ** (-1 / exponent);
   const height = (x: number) => 1 - (1 - x ** exponent) ** (1 / exponent);
   const slope = (x: number, y: number) => (x / (1 - y)) ** (exponent - 1);
-  // Curvature changes fastest near the diagonal. Shorter sections there keep the fit accurate.
-  const stops = [0, 0.5, 0.8, 1];
+  // Curvature changes fastest near the diagonal. Finer stops keep small collapsed radii smooth.
+  const stops = [0, 0.3, 0.6, 0.82, 1];
   const firstHalf: Cubic[] = [];
   for (let section = 1; section < stops.length; section++) {
     const x0 = diagonal * stops[section - 1];

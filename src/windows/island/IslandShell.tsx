@@ -23,7 +23,6 @@ import type { BatteryDisplayMode, BatteryReadoutStyle } from "../../features/bat
 import { IslandHeader } from "./IslandHeader";
 import type { IslandDragSource, IslandMode, IslandPage, NativeGlassState } from "./types";
 import { useWindowDragGesture } from "./useWindowDragGesture";
-import { useGlassPointer } from "./useGlassPointer";
 import { useIslandPreparing } from "./useIslandPreparing";
 import { useMotionLayer } from "./useMotionLayer";
 import { useCollapsedWheelSwitch } from "./useCollapsedWheelSwitch";
@@ -217,7 +216,6 @@ export function IslandShell({
   const ctrlDrag = useWindowDragGesture(!isExpanded || isTucked || positionLocked || !expandedCtrlDrag, () => onWindowDragStart("ctrl"), true);
   const glass = isGlass(material);
   const isLiquidGlass = material === "liquidGlass";
-  const { handleGlassPointerMove, resetGlassPointer } = useGlassPointer(isLiquidGlass);
   const isPreparing = useIslandPreparing(isExpanded);
   const islandRef = useRef<HTMLElement>(null);
   const wheelSwitches = !isExpanded && !isTucked && !preview && !quotaAlert && !batteryAlert && !lyricsPreview;
@@ -282,8 +280,6 @@ export function IslandShell({
         // The native menu is already suppressed (main.tsx); here it tucks the collapsed island.
         if (rightClickTucks(mode, isTucked)) onContextTuck();
       }}
-      onPointerMove={handleGlassPointerMove}
-      onPointerLeave={resetGlassPointer}
       onMouseEnter={() => {
         if (isTucked) {
           onReveal();
@@ -299,7 +295,7 @@ export function IslandShell({
       >
         <div
           className={glass ? "island__material island__material--glass" : "island__material"}
-          style={{ "--island-shouldered-shape": shoulderedShapeCss(islandCornerShape) } as CSSProperties}
+          style={{ "--island-shouldered-shape": shoulderedShapeCss(isExpanded ? islandCornerShape : "round") } as CSSProperties}
           aria-hidden="true"
         >
           {/* Outside .island__glass, whose top fades out when attached (IslandTopEdge.css). */}
@@ -309,7 +305,6 @@ export function IslandShell({
           {glass && (
             <div className="island__glass" aria-hidden="true">
               {isLiquidGlass && <span className="island__glass-refraction" />}
-              {isLiquidGlass && <span className="island__glass-highlight" />}
             </div>
           )}
           <IslandCollapsedBar

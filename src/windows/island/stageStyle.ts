@@ -36,12 +36,15 @@ export function getIslandStageStyle(
     // Unitless; IslandShell.css derives the collapsed, detached and inner panel radii from it.
     "--island-corner-radius-size": settings.islandCornerRadius,
     "--island-collapsed-corner-radius-size": settings.collapsedCornerRadius,
+    // Snapped round-corner radius for crisp analytic AA on the collapsed bar.
+    "--island-collapsed-round-radius": `${Math.round(settings.collapsedCornerRadius * settings.collapsedScale * 2) / 2}px`,
     // The corner-shape of the island and every layer that inherits its radius (IslandShell.css).
     "--island-corner-shape": cornerShapeCss(settings.islandCornerShape),
     "--island-shoulder-size-factor": settings.islandCornerShape === "squircle" ? 1.4 : 1,
     "--island-shoulder-size-target": `${settings.topEdgeShoulderSize}px`,
-    // The expanded page's resting transform. At scale 1 it is none: a transform, even scale(1), keeps
-    // the page on its own compositing layer, and the text there is drawn again once the layer goes.
+    // Resting transforms. At scale 1 use none so neither pane stays on a permanent compositing layer.
+    "--island-collapsed-shown": settings.collapsedScale === 1 ? "none" : `scale(${settings.collapsedScale})`,
+    "--island-collapsed-hidden": settings.collapsedScale === 1 ? "translateY(-6px)" : `translateY(-6px) scale(${settings.collapsedScale})`,
     "--island-panel-shown": settings.expandedScale === 1 ? "none" : `scale(${settings.expandedScale})`,
     "--island-panel-hidden": settings.expandedScale === 1 ? "translateY(-6px)" : `translateY(-6px) scale(${settings.expandedScale})`,
     "--task-text-color": colors.taskTextColor,

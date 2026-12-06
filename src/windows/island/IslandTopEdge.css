@@ -104,11 +104,6 @@
   box-shadow: none;
 }
 
-:root[data-island-top-edge="attached"] .island--collapsed:is(.island--material-liquidGlass, .island--material-frostedGlass):not(:has(:focus-visible)),
-:root:not([data-island-top-edge]) .island--docked.island--collapsed:is(.island--material-liquidGlass, .island--material-frostedGlass):not(:has(:focus-visible)) {
-  box-shadow: 0 12px 22px -10px rgba(0, 0, 0, calc(0.16 - var(--is-light) * 0.06));
-}
-
 @supports (clip-path: shape(from 0 0, line to 1px 1px, close)) and (corner-shape: superellipse(1.6)) and (opacity: calc(1px / 1px)) {
   .island--shoulders > .island__surface,
   .island--shoulders::after {
@@ -134,7 +129,13 @@
 
   .island--shoulders.island--tuck-line > .island__surface,
   .island--shoulders.island--tuck-line::after {
+    --island-shoulder-length: 0px;
     --island-outline-radius: calc(2.5px * var(--island-collapsed-scale));
+  }
+
+  .island--shoulders.island--tuck-edge > .island__surface,
+  .island--shoulders.island--tuck-edge::after {
+    --island-shoulder-length: 0px;
   }
 
   .island--shoulders:is(.island--untuck-line, .island--untuck-hidden) > .island__surface,
@@ -143,13 +144,18 @@
     --island-shoulder-curve: var(--island-spring-open);
   }
 
+  /*
+   * Keep the shouldered wrapper tree stable across tuck and untuck so Chromium never tears down
+   * display: block <-> display: contents or flashes transparent mid-morph. Only clear clip-path
+   * once a tucked state has settled (not during tucking-line / tucking-hidden).
+   */
   :is(:root[data-island-top-edge="attached"] .island--shoulders,
-      :root:not([data-island-top-edge]) .island--docked.island--shoulders):not(.island--tucked) {
+      :root:not([data-island-top-edge]) .island--docked.island--shoulders) {
     container-type: size;
     background: transparent;
 
-    & > .island__surface,
-    &::after {
+    &:not(.island--tucked) > .island__surface,
+    &:not(.island--tucked)::after {
       --island-shoulder-length: calc(var(--island-shoulder-size-target, 10px) * var(--island-shoulder-scale) * var(--island-shoulder-size-factor, 1));
     }
 
@@ -164,6 +170,48 @@
       background: var(--island-material-fill);
       clip-path: var(--island-shouldered-shape);
       pointer-events: none;
+      transition:
+        background-color var(--island-tuck-in-duration) ease,
+        box-shadow var(--island-tuck-in-duration) ease;
+    }
+
+    &.island--collapsed:not(.island--tucked) {
+      --island-corner-shape: round;
+      --island-shoulder-size-factor: 1;
+    }
+
+    &.island--tuck-line .island__material,
+    &.island--untuck-line .island__material {
+      border-radius: inherit;
+    }
+
+    /* Tucking to a thin line morphs .island__material itself instead of swapping fill owners. */
+    &.island--tuck-line {
+      box-shadow: none !important;
+      transition:
+        width var(--island-tuck-in-duration) var(--island-spring-close),
+        height var(--island-tuck-in-duration) var(--island-spring-close),
+        border-radius var(--island-tuck-in-duration) var(--island-spring-close);
+    }
+
+    &.island--tucking-line {
+      background-color: transparent !important;
+    }
+
+    &.island--untuck-line {
+      transition:
+        width var(--island-tuck-out-duration) var(--island-spring-open),
+        height var(--island-tuck-out-duration) var(--island-spring-open),
+        border-radius var(--island-tuck-out-duration) var(--island-spring-open);
+    }
+
+    &.island--tuck-line .island__material {
+      background: var(--island-background-color);
+      box-shadow: inset 0 0 0 1px var(--color-white-a18);
+    }
+
+    &.island--tucked:not(.island--tucking-line):not(.island--tucking-hidden) .island__material {
+      clip-path: none;
     }
 
     & .island__surface-contents {
@@ -240,6 +288,18 @@
     .island--shoulders > .island__surface,
     .island--shoulders::after {
       transition-duration: var(--island-shoulder-duration) !important;
+    }
+
+    .island--shoulders .island__material {
+      transition-duration: var(--island-tuck-in-duration) !important;
+    }
+
+    .island--shoulders.island--tuck-line {
+      transition-duration: var(--island-tuck-in-duration) !important;
+    }
+
+    .island--shoulders.island--untuck-line {
+      transition-duration: var(--island-tuck-out-duration) !important;
     }
   }
 }
