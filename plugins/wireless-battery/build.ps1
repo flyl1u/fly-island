@@ -51,6 +51,9 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Cargo.toml'), (Join-Path $PSScr
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'upstream-release.json') -Destination $adapterSource -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../Cargo.lock') -Destination $sourceStage -Force
 [IO.File]::WriteAllText((Join-Path $sourceStage 'Cargo.toml'), "[workspace]`nmembers = [`"wireless-battery`", `"sdk`"]`nresolver = `"2`"`n", [Text.UTF8Encoding]::new($false))
+# Prune packages outside the standalone workspace while retaining the resolved versions.
+& cargo metadata --offline --format-version 1 --filter-platform x86_64-pc-windows-msvc --manifest-path (Join-Path $sourceStage 'Cargo.toml') | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the standalone Cargo.lock.' }
 Compress-Archive -Path "$sourceStage/*" -DestinationPath (Join-Path $output 'plugin-source.zip') -Force
 if ($StageOnly) { return }
 Write-Host '[wireless-battery 4/4] Creating ZIP...'
