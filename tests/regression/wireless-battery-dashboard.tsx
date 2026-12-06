@@ -81,6 +81,7 @@ try {
   hold = true;
   await click(footer()[0]);
   check(footer()[0].disabled && footer()[0].textContent === t.refreshing, "Refresh button shows reading while the action is pending");
+  check(outputs().every((button) => !button.disabled), "A queued refresh does not disable audio switching");
   note = "正在读取设备";
   hold = false;
   await act(async () => { finish?.(); await Promise.resolve(); });
@@ -112,6 +113,16 @@ try {
   check(calls.every((action) => action === "audio-outputs" || action === "refresh") && outputs()[0].getAttribute("aria-pressed") === "true", "Opening and refreshing only read outputs and show verified selection");
   await click(outputs()[1]);
   check(current === "hp" && outputs()[1].getAttribute("aria-pressed") === "true", "Headphone switch displays confirmed readback");
+  note = "Reading devices";
+  await render();
+  const refreshCount = calls.filter((action) => action === "refresh").length;
+  check(outputs().every((button) => !button.disabled), "A running battery scan leaves bound audio outputs available");
+  await click(outputs()[0]);
+  check(current === "spk" && outputs()[0].getAttribute("aria-pressed") === "true", "Speaker switching succeeds during a battery scan");
+  await click(outputs()[1]);
+  check(current === "hp" && outputs()[1].getAttribute("aria-pressed") === "true", "Headphone switching succeeds during the same battery scan");
+  check(footer()[0].disabled && footer()[0].textContent === t.refreshing && calls.filter((action) => action === "refresh").length === refreshCount, "Audio switching preserves scan state without queuing another scan");
+  note = "BatteryHub";
   await render();
   failure = "switch-failed";
   await click(outputs()[0]);

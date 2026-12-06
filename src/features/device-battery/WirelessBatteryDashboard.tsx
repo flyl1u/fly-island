@@ -32,7 +32,8 @@ export function WirelessBatteryDashboard({ onOpenSettings }: { onOpenSettings: (
   const note = readingNote || panel?.note === "BatteryHub" ? null : panel?.note;
   const rows = panel?.rows.filter((row) => row.id !== "audio-output") ?? [];
   const actions = islandPanelActions(panel).filter((id) => plugin.manifest.actions.some((action) => action.id === id));
-  const blocked = !active || Boolean(pending) || reading || audio.busy;
+  const audioBlocked = !active || audio.busy;
+  const blocked = audioBlocked || Boolean(pending) || reading;
   const current = audio.snapshot?.devices.find((device) => device.id === audio.snapshot?.currentId)?.name ?? t.unknown;
   const audioError = audio.error === "rollback-failed" ? t.restoreFailed : audio.error === "switch-failed" ? t.switchFailed
     : audio.error === "unbound" ? t.chooseOutputs : audio.error === "disconnected" ? t.outputDisconnected : t.audioUnavailable;
@@ -79,7 +80,7 @@ export function WirelessBatteryDashboard({ onOpenSettings }: { onOpenSettings: (
           const Icon = role === "speaker" ? Volume2 : Headphones;
           const available = id && speaker !== headset && audio.snapshot?.devices.some((device) => device.id === id);
           return <button type="button" key={role} aria-pressed={Boolean(id && audio.snapshot?.currentId === id)}
-            disabled={blocked || !available || !actions.includes(`switch-${role}`)} onClick={() => { void audio.request(`switch-${role}`); }}>
+            disabled={audioBlocked || !available || !actions.includes(`switch-${role}`)} onClick={() => { void audio.request(`switch-${role}`); }}>
             <Icon size={17} strokeWidth={1.5} aria-hidden="true" /><span>{t[role]}</span></button>;
         })}
       </div>
