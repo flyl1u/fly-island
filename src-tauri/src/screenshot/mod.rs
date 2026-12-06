@@ -171,12 +171,10 @@ pub async fn screenshot_ocr_lines(app: tauri::AppHandle, png_base64: String) -> 
         .map(|line| (line.text, line.x, line.y, line.width, line.height))
         .collect())
 }
-/// 内置 OCR 模型的资源目录；还没下载好时返回 None，调用方退回系统 OCR，并在后台补下载。
+/// 内置 OCR 模型的资源目录；还没下载时返回 None，调用方使用系统 OCR（模型由用户在设置中手动下载）。
 fn resolve_engine_dir(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     use tauri::Manager;
-    let dir = ocr_resources::installed_dir(app).or_else(|| ocr_engine::resolve_dir(app.path().resource_dir().ok()));
-    if dir.is_none() { ocr_resources::prefetch(app, false); }
-    dir
+    ocr_resources::installed_dir(app).or_else(|| ocr_engine::resolve_dir(app.path().resource_dir().ok()))
 }
 
 

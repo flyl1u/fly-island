@@ -1,30 +1,12 @@
 //! Updater support: proxy discovery and whether this build can check for updates.
 
-use std::{os::windows::process::CommandExt, process::Command};
 use tauri::AppHandle;
+use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 
-use super::CREATE_NO_WINDOW;
+use crate::win32::registry;
 
 pub(super) const INTERNET_SETTINGS_KEY: &str =
-    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings";
-
-pub(super) fn registry_value(key: &str, value: &str) -> Option<String> {
-    let output = Command::new("reg")
-        .creation_flags(CREATE_NO_WINDOW)
-        .args(["query", key, "/v", value])
-        .output()
-        .ok()?;
-
-    if !output.status.success() {
-        return None;
-    }
-
-    String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .find(|line| line.contains(value))
-        .and_then(|line| line.split_whitespace().last())
-        .map(str::to_string)
-}
+    r"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
 
 /// The HTTP proxy in a Windows proxy setting, or `None` when it names none the
 /// updater can use. The setting is either one `host:port` for every protocol or
@@ -66,11 +48,15 @@ pub fn get_updater_proxy() -> Option<String> {
         }
     }
 
-    if registry_value(INTERNET_SETTINGS_KEY, "ProxyEnable")?.trim() != "0x1" {
+    if registry::read_dword(HKEY_CURRENT_USER, INTERNET_SETTINGS_KEY, "ProxyEnable") != Some(1) {
         return None;
     }
 
-    normalize_proxy(&registry_value(INTERNET_SETTINGS_KEY, "ProxyServer")?)
+    normalize_proxy(&registry::read_string(
+        HKEY_CURRENT_USER,
+        INTERNET_SETTINGS_KEY,
+        "ProxyServer",
+    )?)
 }
 
 /// Whether this build carries an updater public key. tauri.conf.json ships the

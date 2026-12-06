@@ -963,7 +963,7 @@ const ja: Translations = {
       actionsHint: "撮影画面でのみ有効です。例：Alt+Zを元に戻す操作に設定できます。他のアプリのグローバルキーは占有しません。",
       actionsConflict: "このキーの組み合わせは別の撮影操作で使用されています。他の組み合わせを選んでください。",
       ocrModel: "強化されたテキスト認識",
-      ocrDownloadHint: "スクリーンショットプラグインをオンにすると、約 30 MB の中国語/英語モデルをバックグラウンドでダウンロードします（以後オフラインで使用）。Windows OCR より高精度で、準備ができるまでは Windows OCR を使います。",
+      ocrDownloadHint: "デフォルトで Windows オフライン OCR を使用します。オプションで、オフラインで使用するために約 30 MB の中国語/英語モデルをダウンロードします。",
       ocrInstalled: "拡張モデルの準備ができており、認識に使用されます。",
       ocrDownload: "モデルをダウンロードする",
       ocrDownloading: "ダウンロード中…",
