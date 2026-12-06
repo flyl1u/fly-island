@@ -74,7 +74,7 @@ pub fn run() {
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
                 screenshot::cleanup_pin(window.app_handle(), window.label());
-                if window.label() == screenshot::window::WINDOW_LABEL { screenshot::window::destroyed(); }
+                if window.label() == screenshot::window::WINDOW_LABEL { screenshot::window::destroyed(window.app_handle()); }
             }
             if window.label() == "translation" {
                 if let WindowEvent::CloseRequested { api, .. } = event {

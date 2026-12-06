@@ -59,7 +59,7 @@ pub(super) fn repeated_shortcut(app:&tauri::AppHandle,source:isize,source_region
         std::thread::sleep(Duration::from_millis(30));
         if cycle==3||cycle==7{
             let (done,wait)=mpsc::channel();let old=overlay.clone();
-            app.run_on_main_thread(move||{super::window::destroyed();let _=old.destroy();let _=done.send(());}).unwrap();
+            app.run_on_main_thread(move||{super::window::destroyed(old.app_handle());let _=old.destroy();let _=done.send(());}).unwrap();
             wait.recv_timeout(Duration::from_secs(2)).unwrap();
             println!("destroyed cached WebView after cycle {cycle}; next capture is cold again");
         }

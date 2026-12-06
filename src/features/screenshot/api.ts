@@ -10,6 +10,7 @@ const ESCAPE_EVENT = "screenshot-escape";
 /** 对应 screenshot/frame.rs 的 ArmPayload：冻结的显示器（物理像素）与当时的窗口矩形。 */
 export type ArmPayload = {
   id: number;
+  recording?: boolean;
   x: number;
   y: number;
   width: number;

@@ -11,6 +11,7 @@ use super::capture::ScreenRect;
 #[derive(Clone, serde::Serialize)]
 pub(crate) struct ArmPayload {
     pub(crate) id: u64,
+    pub(crate) recording: bool,
     /// 显示器左上角与物理像素尺寸。
     pub(crate) x: i32,
     pub(crate) y: i32,
@@ -42,7 +43,7 @@ pub(crate) fn freeze(id: u64, monitor: ScreenRect) -> Result<ArmPayload, String>
     if slot.as_ref().is_none_or(|frame| frame.id < id) {
         *slot = Some(Frozen { id, width, height, rgba });
     }
-    Ok(ArmPayload { id, x: monitor.0, y: monitor.1, width, height, scale: 1.0, cursor, windows })
+    Ok(ArmPayload { id, recording: false, x: monitor.0, y: monitor.1, width, height, scale: 1.0, cursor, windows })
 }
 
 /// 取走 `id` 这一帧，编码成 `[宽 u32 LE][高 u32 LE][RGBA...]`。

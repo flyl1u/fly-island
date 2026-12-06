@@ -55,7 +55,7 @@ const arm = async (cursor: [number, number]) => {
   await act(async () => {
     const { x, y } = monitorOrigin;
     await armScreenshot({ x, y, width: innerWidth, height: innerHeight, cursor: [x + cursor[0], y + cursor[1]],
-      windows: [[x + 100, y + 80, x + 700, y + 380]] });
+      windows: [[x + 100, y + 80, x + 750, y + 380]] });
     await frame();
   });
 };
@@ -97,7 +97,7 @@ check(bar().getBoundingClientRect().top === 306 && bar().getBoundingClientRect()
   "narrow drag places the toolbar 6px below and clamps it to the left screen edge");
 const toolButtons = [...bar().querySelectorAll<HTMLButtonElement>("button")];
 const toolLabels = [t.shapeRect, t.shapeEllipse, t.toolArrow, t.toolPen, t.toolNumber, t.toolBlur, t.toolText,
-  t.translate, t.extractText, t.scroll.arm, t.undo, t.save, t.pinToDesktop, t.cancel, t.complete];
+  t.translate, t.extractText, t.scroll.arm, t.plugin.recording, t.undo, t.save, t.pinToDesktop, t.cancel, t.complete];
 check(toolButtons.map((item) => item.getAttribute("aria-label")).join("|") === toolLabels.join("|")
   && bar().querySelectorAll(".screenshot-tool-separator").length === 3, "single row has the specified tool order and three separators");
 check(getComputedStyle(bar()).height === "44px" && toolButtons.every((item) => item.offsetWidth === 30 && item.offsetHeight === 30
@@ -183,7 +183,7 @@ check(geometry() === `200px 0px ${innerWidth - 200}px ${innerHeight}px`, "a full
 await arm([150, 120]);
 await pointer(overlay, "pointerdown", 150, 120);
 await pointer(overlay, "pointerup", 150, 120);
-check(bar().getBoundingClientRect().right === 692 && bar().getBoundingClientRect().bottom === 372 && visible(bar().getBoundingClientRect()),
+check(bar().getBoundingClientRect().right === 742 && bar().getBoundingClientRect().bottom === 372 && visible(bar().getBoundingClientRect()),
   "a clicked window keeps the toolbar inside, even with ample room below");
 await arm([20, 20]);
 await drag(overlay, innerWidth - 180, 0, innerWidth, 100);

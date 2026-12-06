@@ -15,9 +15,11 @@ import { useClipboardSettings } from "../../features/clipboard/useClipboardSetti
 import { useTranslationSettings } from "../../features/translation/useTranslationSettings";
 import { useMusicShortcuts } from "../../features/media/useMusicShortcuts";
 import type { IslandSettings } from "../../features/appearance/types";
-import { useTranslation } from "../../i18n";
+import { useLocale, useTranslation } from "../../i18n";
+import { recordingText } from "../../i18n/sections/settings/recording";
+import { configureScreenshotRecording } from "../../features/screenshot/recording/api";
 import { useSettingsShortcutOwners } from "./useSettingsShortcutOwners";
-import { findShortcutOwner } from "./shortcutConflicts";
+import { findShortcutOwner, shortcutKey } from "./shortcutConflicts";
 import "../../features/clipboard/ClipboardSettingsSection.css";
 import "./ScreenshotPluginSettings.css";
 import { ScreenshotOcrResourcesRow } from "../../features/screenshot/ScreenshotOcrResourcesRow";
@@ -28,6 +30,7 @@ export function ScreenshotPluginSettings({ settings, onBack, issue: suppliedIssu
   settings: IslandSettings; onBack?: () => void; issue?: ScreenshotShortcutIssue | null; onIssueResolved?: () => void;
 }) {
   const all = useTranslation(), t = all.screenshot.plugin;
+  const r = recordingText(useLocale().locale);
   const { installed, enabled } = useNativePluginStates();
   const config = useScreenshotSettings();
   const issue = suppliedIssue ?? config.shortcutIssue;
@@ -37,12 +40,16 @@ export function ScreenshotPluginSettings({ settings, onBack, issue: suppliedIssu
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [available, setAvailable] = useState(false);
+  const [recordingAvailable, setRecordingAvailable] = useState(false);
   const recordArea = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     let alive = true;
-    void screenshotCapabilities().then((caps) => { if (alive) setAvailable(caps.screenshot); }).catch((cause) => { if (alive) setError(String(cause)); });
+    void screenshotCapabilities().then((caps) => { if (alive) { setAvailable(caps.screenshot); setRecordingAvailable(caps.recording); } }).catch((cause) => { if (alive) setError(String(cause)); });
     // Recheck saved keys when settings opens, so conflicts from another application are visible.
-    void configureScreenshotPlugin(enabled.screenshot, config.shortcutEnabled ? config.shortcut : "").catch((cause) => { if (alive) setError(String(cause)); });
+    void configureScreenshotPlugin(enabled.screenshot, config.shortcutEnabled ? config.shortcut : "")
+      .then(async () => {
+        if (enabled.screenshot) await configureScreenshotRecording(config.recordingEnabled, config.recordingShortcut);
+      }).catch((cause) => { if (alive) setError(String(cause)); });
     return () => { alive = false; };
     // Settings edits below report their own registration result.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,6 +71,20 @@ export function ScreenshotPluginSettings({ settings, onBack, issue: suppliedIssu
       throw cause;
     }
     if (issue) { setNativePluginEnabled("screenshot", true); resolveIssue(); }
+  });
+  const applyRecording = (recordingEnabled: boolean, recordingShortcut: string) => void perform(async () => {
+    if (recordingEnabled && recordingShortcut && config.shortcutEnabled && shortcutKey(config.shortcut) === shortcutKey(recordingShortcut)) {
+      throw new Error(all.settings.shortcuts.taken(recordingShortcut, t.shortcut));
+    }
+    if (recordingShortcut && recordingEnabled && enabled.screenshot) {
+      const taken = findShortcutOwner(recordingShortcut, owners, "screenshot-recording");
+      if (taken) throw new Error(all.settings.shortcuts.taken(recordingShortcut, taken));
+    }
+    await configureScreenshotRecording(recordingEnabled, recordingShortcut);
+    try { save({ recordingEnabled, recordingShortcut }); } catch (cause) {
+      await configureScreenshotRecording(config.recordingEnabled, config.recordingShortcut);
+      throw cause;
+    }
   });
   if (!installed.screenshot) return null;
   return <section className="settings-section settings-section--list screenshot-plugin-settings">
@@ -118,7 +139,20 @@ export function ScreenshotPluginSettings({ settings, onBack, issue: suppliedIssu
     <SettingsGroup title={t.extensions}>
       <SettingsToggleRow title={t.longCapture} description={all.screenshot.scroll.ready} checked={config.scrollEnabled}
         onChange={(scrollEnabled) => { try { save({ scrollEnabled }); setError(""); } catch (cause) { setError(String(cause)); } }} />
-      <SettingsToggleRow title={t.recording} description={t.developing} checked={false} disabled onChange={() => {}} />
+      {recordingAvailable && <>
+        <SettingsToggleRow title={t.recording} description={r.switchHelp} checked={config.recordingEnabled}
+          disabled={busy} onChange={(on) => applyRecording(on, config.recordingShortcut)} />
+        {config.recordingEnabled && <SettingsRow title={r.shortcut} description={r.shortcutHelp} control={
+          <div className="shortcut-control__actions">
+            <span>{config.recordingShortcut || r.noShortcut}</span>
+            <ShortcutResetButton label={r.noShortcut} isDefault={!config.recordingShortcut}
+              disabled={busy} onReset={() => applyRecording(true, "")} />
+            <ShortcutRecordButton shortcut={config.recordingShortcut} pressKeysLabel={all.translator.pressShortcut}
+              disabled={busy} toShortcut={buildShortcutFromEvent} onRecord={(key) => applyRecording(true, key)}
+              onInterrupted={() => setError(all.settings.shortcuts.takenElsewhere)} />
+          </div>
+        } />}
+      </>}
     </SettingsGroup>
   </section>;
 }
