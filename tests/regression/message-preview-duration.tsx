@@ -121,7 +121,7 @@ try {
     batteryNotice = { id, sourceId: "battery", appName: "Wireless Battery", icon: "plugin", title: "Low battery", body: "Mouse: 15%", receivedAt: now, action: `ack-low-battery:${id}` };
     await act(async () => { await refreshPlugins(); });
     check(notice.preview?.source === "plugin", "battery notification enters the real island message pipeline");
-    batteryNotice.action = `shown-low-battery:${id}`;
+    batteryNotice = { ...batteryNotice, action: `shown-low-battery:${id}` };
     await act(async () => { await refreshPlugins(); });
   };
   await battery("low-battery-hover");
