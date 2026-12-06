@@ -5,13 +5,18 @@ use std::{fs, thread, time::{Duration, Instant}};
 #[test]
 #[ignore = "requires an unlocked Windows desktop and a graphics driver"]
 fn record_desktop_and_export_subclip() {
+    use windows::Win32::UI::HiDpi::{SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
     let _apartment = WinRtApartment::multithreaded().unwrap();
     let _media = MediaFoundation::start().unwrap();
+    // SAFETY: This test harness has no Tauri manifest. Match the app's physical coordinates on this thread.
+    let previous = unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     let monitor = crate::win32::window::cursor_monitor_rect().unwrap();
     let geometry = Geometry { left: 20, top: 20, width: 320, height: 240, output_width: 320, output_height: 240 };
     let target = std::env::temp_dir().join(format!("flyisland-recording-check-{}", std::process::id()));
     fs::create_dir_all(&target).unwrap();
     let mut desktop = Desktop::start(monitor, geometry, true).unwrap();
+    // SAFETY: Restore the context returned on this same thread after opening the monitor.
+    let _ = unsafe { SetThreadDpiAwarenessContext(previous) };
     let wait = Instant::now();
     let first = loop {
         if let Some(frame) = desktop.frame(false).unwrap() { break frame; }

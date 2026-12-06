@@ -42,7 +42,7 @@ fn error() -> windows::core::Error { E_FAIL.into() }
 impl Desktop {
     pub(crate) fn start(bounds: RECT, geometry: Geometry, cursor: bool) -> Result<Self> {
         if !GraphicsCaptureSession::IsSupported()? {
-            return Err(error());
+            return Err(windows::core::Error::new(E_FAIL, "Windows Graphics Capture is unavailable on this desktop"));
         }
         let mut device = None;
         let mut context = None;
@@ -63,12 +63,17 @@ impl Desktop {
         let interop = windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?;
         // SAFETY: bounds came from a real monitor. No monitor handle is owned by this caller.
         let monitor = unsafe { MonitorFromPoint(POINT { x: bounds.left, y: bounds.top }, MONITOR_DEFAULTTONULL) };
-        if monitor.is_invalid() { return Err(error()); }
+        if monitor.is_invalid() {
+            return Err(windows::core::Error::new(E_FAIL, "The recording monitor is no longer available"));
+        }
         // SAFETY: the factory receives a live monitor and the return type's matching interface ID.
         let item: GraphicsCaptureItem = unsafe { interop.CreateForMonitor(monitor) }?;
         let size = item.Size()?;
         if size.Width != bounds.right - bounds.left || size.Height != bounds.bottom - bounds.top {
-            return Err(error());
+            return Err(windows::core::Error::new(E_FAIL, format!(
+                "Capture monitor is {}×{}; the selected desktop is {}×{}",
+                size.Width, size.Height, bounds.right - bounds.left, bounds.bottom - bounds.top,
+            )));
         }
         let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
             &runtime_device, DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, SizeInt32 { Width: size.Width, Height: size.Height },
