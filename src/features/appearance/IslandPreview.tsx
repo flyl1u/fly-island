@@ -1,6 +1,7 @@
 import claudeCodeIcon from "../../assets/brands/claude-code.png";
 import { useTranslation } from "../../i18n";
 import { useNativePlugins } from "../plugins";
+import { useClockWeather } from "../weather";
 import { AgentPagePreview } from "./AgentPagePreview";
 import type { IslandSettings } from "./types";
 import { islandPreviewStyle } from "./islandPreviewStyle";
@@ -17,6 +18,8 @@ import "./IslandPreview.css";
 export function IslandPreview({ settings }: { settings: IslandSettings }) {
   const text = useTranslation().settings.appearance.preview;
   const batteryInstalled = useNativePlugins().battery;
+  const weather = useClockWeather();
+  const forecastAvailable = weather.installed && weather.settings.showWeather && weather.settings.location !== null;
   const { style, islandClass, tone } = islandPreviewStyle(settings, useResolvedScheme(settings.colorScheme));
 
   return (
@@ -37,7 +40,8 @@ export function IslandPreview({ settings }: { settings: IslandSettings }) {
       </div>
       <div className="island-preview__desktop">
         <div className={`${islandClass} island-preview__island--expanded`}>
-          <AgentPagePreview pageOrder={settings.pageOrder.filter((page) => page !== "battery" || batteryInstalled)} pageButtonStyle={settings.pageButtonStyle} />
+          <AgentPagePreview pageOrder={settings.pageOrder.filter((page) => (page !== "battery" || batteryInstalled)
+            && (page !== "forecast" || forecastAvailable))} pageButtonStyle={settings.pageButtonStyle} />
         </div>
         <figcaption className="island-preview__caption">{text.expanded}</figcaption>
       </div>
