@@ -1,4 +1,5 @@
-import type { PointerEventHandler } from "react";
+import { useRef, type PointerEventHandler } from "react";
+import { usePluginNoticeReceipt } from "./usePluginNoticeReceipt";
 import { ArrowUpRight } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { MessageSourceIcon } from "./MessageSourceIcon";
@@ -26,10 +27,12 @@ export function MessageNoticeReader({ preview, scrolls, drag, onOpen, onRetry }:
   onRetry?: () => void;
 }) {
   const t = useTranslation();
+  const element = useRef<HTMLDivElement>(null);
+  usePluginNoticeReceipt(preview.pluginReceipt, true, element);
   const { sender, body } = noticeText(preview, t.messages);
   const source = t.messages.sourceLabels[preview.source];
   return (
-    <div className="message-notice" role="status" aria-live="polite" aria-label={t.messages.noticeReader(sender)}>
+    <div ref={element} className="message-notice" role="status" aria-live="polite" aria-label={t.messages.noticeReader(sender)}>
       <div className="message-notice__header">
         <span className="message-notice__drag" {...drag}><MessageSourceIcon source={preview.source} size={16} /></span>
         <strong className="message-notice__sender">{sender}</strong>

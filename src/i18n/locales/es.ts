@@ -890,6 +890,11 @@ const es: Translations = {
     lowThreshold: "Umbral de aviso",
     lowThresholdHint: "Avisar con este porcentaje o menos.",
     reset: "Restablecer",
+    audioUnavailable: "La salida de audio no está disponible. Actualiza la lista.",
+    switchFailed: "No se pudo cambiar; se restauró la salida anterior. Inténtalo de nuevo.",
+    restoreFailed: "No se pudo restaurar la salida. Revisa la configuración de sonido de Windows.",
+    chooseOutputs: "Elige dispositivos distintos para altavoces y auriculares.",
+    outputDisconnected: "La salida seleccionada está desconectada. Elige otra.",
     lowAlert: (device, percent) => `${device} al ${percent}%: tiempo de carga`,
   },
   forecast: {
@@ -1448,6 +1453,10 @@ const es: Translations = {
           "doubao-sessions": {
             name: "Conversaciones de Doubao",
             description: "Consulta la conversación abierta en la aplicación de escritorio de Doubao y haz clic en ella para volver a Doubao.",
+          },
+          "wireless-battery": {
+            name: "Batería inalámbrica",
+            description: "Consulta la batería de dispositivos inalámbricos compatibles y configura el umbral de aviso de batería baja.",
           },
           "device-battery": {
             name: "Batería y audio del dispositivo",

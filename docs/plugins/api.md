@@ -151,6 +151,7 @@ fn main() {
 | SDK 函数 / Function | 行为 / Behavior |
 | --- | --- |
 | `run(interval,poll,action)` | 初始化、poll、action、shutdown/EOF；settings.interval 若为可解析整数字符串则覆盖 interval，夹到 1–3600 秒 / Initialize, poll, action, shutdown/EOF; a parseable integer-string settings.interval overrides interval, clamped to 1–3600 seconds |
+| `run_manual_publish(interval,poll,action)` | 生命周期同 run；poll 返回 Result<(), String>，插件自行在状态锁内调用 publish，SDK 不再额外发布旧快照。适合后台读取器；不增加硬件轮询频率 / Same lifecycle; poll returns Result<(), String> and publishes under the adapter's state lock, without an additional SDK snapshot. For asynchronous readers; does not increase hardware polling. |
 | `empty()` / `now()` | 空三数组 / Unix 毫秒 / Empty three arrays / Unix milliseconds |
 | `quota(id,label,percent,balance,reset)` | secondary 为 null、updatedAt 为 now，percent 夹到 0–100 / Null secondary, current updatedAt, clamped percentage |
 | `session(id,title,cwd,status,updated,action)` | 使用传入真实时间 / Uses supplied real timestamp |
@@ -186,3 +187,11 @@ Every publish replaces the complete panel; omission/null clears it. Text is boun
 Eye Care 0.2.0 的窗口是固定宿主源码接入，不是插件可指定的通用 URL/HTML 窗口。仅支持带完整休息动作与 desktop-windows 权限的 eye-care 清单；由 attention、timer 行的累计起点（`countUpFrom`）与休息总长（`totalMs`）、`done` 和当前动作得到有界状态；`done` 为真时窗口留在原处、不给按钮，只显示结束说明。snooze_10 表示本轮可推迟，skip 表示可跳过。宿主初始化时临时提供 `_host-eye-care-windows` 能力标记。通知模式到点、以及通知模式下手动「现在休息」都没有截止时间：attention 为真且 timer 行不带 countdownTo 时不开窗口，改为把岛屿展开到插件页并保持在最前面，直到插件动作清掉 attention。其他适配器不受影响。
 
 Eye Care windows are a fixed host-source integration, not a general plugin-provided URL/HTML window. Supported manifests supply the running total's anchor and span, whether the break is done and the current action availability; the host derives snooze/skip state, injects the transient capability marker and owns all presentation. Legacy adapters remain compatible.
+
+## 已登记的音频设置适配 / Registered audio settings adapter
+
+宿主目录的 settings.audioOutputs 声明启用现有设置页内的音频控件，不是 manifest 新字段。适配要求 system-devices 权限、speaker-output / headset-output 两个 text 设置，以及 audio-outputs / switch-speaker / switch-headset 三个已声明动作。宿主仍只发送 action ID；audio-outputs 的 result 返回 { devices: [{ id, name }], currentId: string|null, error: string|null }，切换动作同样返回读回结果。宿主验证数量、长度和唯一 ID，不接受任意 HTML、路径或命令。绑定由 set_plugin_setting 保存，重启插件后经 initialize 传回。旧清单缺少完整声明时按原设置渲染，不发送音频动作。
+
+This is a catalog-declared host UI adapter using existing v1 settings/actions, not a new manifest or publish schema. Action IDs enumerate active outputs or switch an explicitly saved binding, returning the readback snapshot above. The host validates results and persists IDs through the existing settings command; plugins cannot initiate host API calls. Older manifests keep their original settings UI.
+
+wireless-battery 0.2.6 的宿主在 initialize.settings 临时注入 `_host-wireless-battery-receipts=true`，表示支持上文通知动态 action 的实际展示回执；不声明该能力的旧宿主使用兼容的一次性通知（action=null）。该能力不是可编辑或持久化的 manifest 设置。/ The wireless-battery host advertises visible-delivery receipts through the transient `_host-wireless-battery-receipts=true` initialize setting. Older hosts use legacy one-shot notifications with null actions. This capability is not a persisted or editable manifest setting.

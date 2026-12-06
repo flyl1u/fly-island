@@ -19,6 +19,10 @@ Get-ChildItem -LiteralPath (Join-Path $workspace 'plugins') -Directory | ForEach
     $manifest = Get-Content -Raw -Encoding UTF8 $manifestPath | ConvertFrom-Json
     if ($manifest.id -notmatch '^[a-z][a-z0-9.-]{0,99}$' -or $manifest.id.Contains('..')) { throw 'Invalid plugin ID' }
     if ($Ids.Count -gt 0 -and $manifest.id -notin $Ids) { return }
+    if ($manifest.id -eq 'wireless-battery') {
+        & node (Join-Path $workspace 'scripts/release/prepare-wireless-battery.mjs') --check
+        if ($LASTEXITCODE -ne 0) { throw 'Prepare the pinned Wireless Battery reader with pnpm release:prepare first.' }
+    }
     $target = if ($env:CARGO_TARGET_DIR) {
         $env:CARGO_TARGET_DIR
     } elseif (Test-Path ~/.cargo/config.toml) {
@@ -46,6 +50,8 @@ Get-ChildItem -LiteralPath (Join-Path $workspace 'plugins') -Directory | ForEach
         Copy-Item -LiteralPath $manifestPath -Destination $stage
         if ($manifest.id -eq 'device-battery') {
             & (Join-Path $_.FullName 'build.ps1') -OutputDirectory $stage
+        } elseif ($manifest.id -eq 'wireless-battery') {
+            & (Join-Path $_.FullName 'build.ps1') -OutputDirectory $stage -TargetDirectory $target -StageOnly
         } else {
             & cargo build --locked --release --manifest-path (Join-Path $_.FullName 'Cargo.toml') --target-dir $target
             if ($LASTEXITCODE -ne 0) { throw "Plugin build failed: $($manifest.id)" }

@@ -1,0 +1,69 @@
+.wireless-battery-dashboard {
+  font-family: var(--island-font-family);
+  font-weight: var(--island-text-weight);
+  line-height: var(--island-text-line-height);
+}
+
+.wireless-battery-dashboard .device-dashboard__level {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: calc(var(--island-text-size-display) * 32 / 15);
+  font-weight: var(--island-text-weight);
+}
+
+.wireless-battery-dashboard__cached {
+  min-width: 0;
+  color: var(--text-3);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  line-height: var(--island-text-line-height);
+  overflow-wrap: anywhere;
+}
+
+.wireless-battery-dashboard .device-dashboard__name,
+.wireless-battery-dashboard .device-dashboard__percent,
+.wireless-battery-dashboard .device-dashboard__outputs button {
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
+}
+
+.wireless-battery-dashboard .device-dashboard__unknown {
+  font-size: var(--island-text-size-display);
+}
+
+.wireless-battery-dashboard .device-dashboard__status,
+.wireless-battery-dashboard .device-dashboard__audio-title,
+.wireless-battery-dashboard .device-dashboard__footer button,
+.wireless-battery-dashboard .device-dashboard__error,
+.wireless-battery-dashboard .device-dashboard__empty {
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+}
+
+.wireless-battery-dashboard .device-dashboard__status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wireless-battery-dashboard__note {
+  flex: none;
+  max-height: 32px;
+  overflow-y: auto;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  overflow-wrap: anywhere;
+}
+
+.wireless-battery-dashboard .device-dashboard__card[data-tone="warning"] .device-dashboard__level { color: var(--color-warning); }
+.wireless-battery-dashboard .device-dashboard__card[data-tone="warning"] .device-dashboard__meter > span { background: var(--color-warning); }
+.wireless-battery-dashboard .device-dashboard__card[data-tone="danger"] .device-dashboard__level { color: var(--color-light-needs); }
+.wireless-battery-dashboard .device-dashboard__card[data-tone="danger"] .device-dashboard__meter > span { background: var(--color-light-needs); }
+.wireless-battery-dashboard .device-dashboard__footer { flex-wrap: wrap; }
+.wireless-battery-dashboard .device-dashboard__audio { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.wireless-battery-dashboard .device-dashboard__outputs button svg { flex: none; }
+.wireless-battery-dashboard .device-dashboard__outputs button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

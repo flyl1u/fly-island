@@ -5,6 +5,8 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { I18nProvider } from "../../src/i18n";
 import { DEFAULT_SETTINGS } from "../../src/features/appearance/settings";
 import { useIslandNotices } from "../../src/windows/island/useIslandNotices";
+import { refreshPlugins } from "../../src/features/plugins/usePlugins";
+import type { PluginNotification } from "../../src/features/plugins/api";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 let seconds = 10;
@@ -15,6 +17,7 @@ let quiet = false;
 let tucked = false;
 let autoExpand = false;
 let gameShowNotices = false;
+let batteryNotice: PluginNotification | null = null;
 const calls: string[] = [];
 const realNow = Date.now;
 const realTimeout = window.setTimeout;
@@ -39,12 +42,13 @@ mockIPC((command) => {
   if (command === "set_wechat_reminders_enabled") return wechat();
   if (command === "get_qq_mail_state") return [mail()];
   if (command === "request_qq_notification_access") return "allowed";
+  if (command === "get_plugins") return { registry: { developerMode: false, indexUrl: "", installed: { "wireless-battery": { enabled: true, manifest: { id: "wireless-battery" } } } }, live: { "wireless-battery": { status: "running", quota: [], sessions: [], notifications: batteryNotice ? [batteryNotice] : [] } } };
   return null;
 }, { shouldMockEvents: true });
 function Fixture() {
   notice = useIslandNotices({ ...DEFAULT_SETTINGS, messagePreviewSeconds: seconds, messageAutoExpand: autoExpand,
     messageExpandSeconds: 12, gameShowNotices, gameNoticeSeconds: 2, revealOnMessage: false }, { mode: "collapsed", isTucked: tucked, quiet });
-  return <div>{notice.qqNotifications.preview?.title}{notice.wechatReminders.preview?.source}{notice.qqMail.preview?.subject}</div>;
+  return <div>{notice.qqNotifications.preview?.title}{notice.wechatReminders.preview?.source}{notice.qqMail.preview?.subject}<span className="message-notice" data-battery-reading>{notice.preview?.body}</span></div>;
 }
 const root = createRoot(document.getElementById("root")!);
 const render = () => act(async () => root.render(<I18nProvider><Fixture /></I18nProvider>));
@@ -110,6 +114,38 @@ try {
   check(shown().every(Boolean), "game notices work while tucked even with normal reveal disabled ");
   await advance(1);
   check(shown().every(value => !value), "game notices use their independent two-second duration");
+  quiet = false; tucked = false; autoExpand = false;
+  await render();
+  const battery = async (id: string) => {
+    now += 1;
+    batteryNotice = { id, sourceId: "battery", appName: "Wireless Battery", icon: "plugin", title: "Low battery", body: "Mouse: 15%", receivedAt: now, action: `ack-low-battery:${id}` };
+    await act(async () => { await refreshPlugins(); });
+    check(notice.preview?.source === "plugin", "battery notification enters the real island message pipeline");
+    batteryNotice.action = `shown-low-battery:${id}`;
+    await act(async () => { await refreshPlugins(); });
+  };
+  await battery("low-battery-hover");
+  await act(async () => { await emit("island-hover-changed", true); });
+  await advance(8000);
+  check(notice.preview?.source === "plugin" && notice.hasMessagePreview, "hover keeps a confirmed battery notice past its timeout");
+  await act(async () => { await emit("island-hover-changed", false); });
+  check(notice.preview === null && !notice.hasMessagePreview, "leaving releases the held battery notice without replay");
+  await battery("low-battery-selection");
+  const selection = window.getSelection()!;
+  const range = document.createRange();
+  range.selectNodeContents(document.querySelector("[data-battery-reading]")!);
+  selection.removeAllRanges(); selection.addRange(range);
+  await advance(8000);
+  check(notice.preview?.source === "plugin" && notice.hasMessagePreview, "selected battery text keeps the notice and suppresses hover expansion");
+  selection.removeAllRanges();
+  await render();
+  check(notice.preview === null, "clearing the selection releases the timed-out battery notice");
+  await battery("low-battery-withdrawn");
+  await act(async () => { await emit("island-hover-changed", true); });
+  await advance(8000);
+  batteryNotice = null;
+  await act(async () => { await refreshPlugins(); });
+  check(notice.preview === null, "withdrawn or disabled plugin notices cannot stay held indefinitely");
   document.documentElement.dataset.testResult = "passed";
 } catch (error) {
   checks.push(`FAIL ${String(error)}`);

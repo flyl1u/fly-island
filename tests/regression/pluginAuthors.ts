@@ -16,6 +16,7 @@ const CONTRIBUTED: Readonly<Record<string, string>> = {
   "doubao-sessions": "Xiaoye450",
   "device-battery": "Anobod1119",
   "eye-care": "zloghs",
+  "wireless-battery": "zloghs",
 };
 
 /**

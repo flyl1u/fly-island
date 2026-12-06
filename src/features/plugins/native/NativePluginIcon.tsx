@@ -20,6 +20,7 @@ import clockWeatherIcon from "../../../assets/plugins/clock-weather.svg";
 import deviceBatteryIcon from "../../../assets/plugins/device-battery.svg";
 import eyeCareIcon from "../../../assets/plugins/eye-care.svg";
 import offWorkCountdownIcon from "../../../assets/plugins/off-work-countdown.svg";
+import wirelessBatteryIcon from "../../../assets/plugins/wireless-battery.svg";
 import type { MarketPluginId } from "./catalog";
 import "./NativePluginIcon.css";
 
@@ -46,6 +47,7 @@ const APP_ICONS: Readonly<Record<MarketPluginId, string>> = {
   "doubao-sessions": messagesIcon,
   "device-battery": deviceBatteryIcon,
   "eye-care": eyeCareIcon,
+  "wireless-battery": wirelessBatteryIcon,
   offWorkCountdown: offWorkCountdownIcon,
 };
 

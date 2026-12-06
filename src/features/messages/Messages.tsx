@@ -18,6 +18,7 @@ import { PLUGIN_RUNTIME_ENABLED } from "../releaseFlags.ts";
 export type MessageView = MessageSource;
 
 type MessagesProps = {
+  isOpen?: boolean;
   qqMail: MailController;
   qqNotifications: QQNotificationsController;
   wechatReminders: WeChatRemindersController;
@@ -38,7 +39,7 @@ function visibleSources(enabled: MessagesProps["enabledSources"]): MessageSource
 
 export { messagePanelHeight };
 
-export function MessagesPanel({ qqMail, qqNotifications, wechatReminders, telegram, source: requestedSource, enabledSources, onSourceChange, onOpenMailSettings }: MessagesProps) {
+export function MessagesPanel({ qqMail, qqNotifications, wechatReminders, telegram, source: requestedSource, enabledSources, onSourceChange, onOpenMailSettings, isOpen = true }: MessagesProps) {
   const t = useTranslation();
   const source = requestedSource === "plugin" && !PLUGIN_RUNTIME_ENABLED
     ? enabledSources.wechat ? "wechat" : enabledSources.qq ? "qq" : "qqMail"
@@ -65,7 +66,7 @@ export function MessagesPanel({ qqMail, qqNotifications, wechatReminders, telegr
   );
 
   if (source === "qqMail") return <MailPanel controller={qqMail} navigation={navigation} onOpenSettings={onOpenMailSettings} />;
-  if (source === "plugin") return <PluginMessagesPanel navigation={navigation} />;
+  if (source === "plugin") return <PluginMessagesPanel navigation={navigation} isOpen={isOpen} />;
   if (isOfficeSource(source)) return <OfficeImPanel source={source} navigation={navigation} />;
   if (source === "wechat") return <WeChatReminderPanel controller={wechatReminders} navigation={navigation} />;
   if (source === "telegram" && telegram) return <TelegramMessages controller={telegram} navigation={navigation} />;

@@ -133,6 +133,10 @@ MiniMax 可选密钥走宿主凭据管理器，额度和会话只读 MiniMax 本
 
 - Tauri `app_cache_dir()` 下 `antigravity-quota.json`（原子写入用 `.tmp`）保存 Antigravity 最后成功的模型额度：`version: 1`、`updatedAt`、`plan`、`models: [{ name, used, resetsAt }]`。只保存额度与时间，不保存 CSRF token、账号或对话。读取上限 64 KiB，超过 7 天不恢复；保留原始时间，前端过滤已重置窗口。属于可丢弃缓存，不进入配置备份。
 
+## 无线设备电量外部插件
+
+无线设备电量外部插件使用 `%LOCALAPPDATA%/FlyIslandWirelessBattery/`：`bundled/<读取器 SHA-256>/` 存放从插件 EXE 释放的读取器、对应源码、许可与元数据；`alerts.json` 保存最多 4096 个设备键 SHA-256，`alerts.pending` 为写入暂存，不保存名称、硬件路径或电量。读取上限 512 KiB，损坏文件忽略；旧版 `active.txt`/`versions/` 不再参与读取器选择。卸载保留这些用户文件，设备读数仅在内存与本机 stdio 中流转。
+
 ## 插件市场作者头像缓存（2026-11-26）
 
 插件市场作者头像从 GitHub 头像 CDN 加载，每个 URL 的并发请求合并，解码后保存为当前 WebView 内存中的 blob URL；离开、重新进入市场时直接复用。初次请求使用 HTTP 缓存且不发送凭据或 referrer，失败显示姓名首字母，下次进入可重试。不新增 localStorage key。
@@ -152,3 +156,7 @@ Apple Music 媒体令牌保存在凭据 service `com.flyisland.app.apple-music-l
 录制边编码边写入本机应用数据目录 `recording-cache/session-<随机 ID>/`。停止后直接预览。完整另存复用已编码文件，剪切优先重封装。只有用户选择位置并成功保存后才写出正式 MP4 或 GIF；点复制时将当前片段硬链接（或拷贝）到私有暂存目录 `recording-cache/staged/` 并写入系统剪贴板（可选加入文件中转站），不写入用户视频目录。保存成功或放弃后清理会话目录；暂存目录中的条目在文件中转站、剪贴板历史和当前系统剪贴板都不再引用时自动删除，未被引用的条目最多保留 8 个并在下次启动时清理。缓存盘接近 512 MiB 保留线时停止录制。
 
 长截图扩展上线后，`fly-island-screenshot-settings` 增加可选的 `scrollEnabled` 和 `actions`，读取旧配置时逐项补默认值。原图分块、采集缩略图、固定区域参考和按需生成的导出文件位于 `app_cache_dir()/screenshot-documents/<随机会话 ID>/`。取消、关闭长图窗口或停用插件会释放会话。异常退出可能留下缓存。前端按调用窗口读取会话内已知图块，保存目标由系统对话框或保存面板选定。
+
+无线设备电量 0.2.4 的 speaker-output / headset-output 是清单声明的非秘密 text 偏好，值为 Windows 活动 render 端点 ID，由宿主既有 plugins-state.json 和插件配置备份保存；默认空串，不自动绑定。设备名称只用于显示，不另写文件；音频快照、错误与 COM 接口仅在插件进程内存中，停用后释放。不新增 localStorage key、用户文件或秘密。
+
+无线设备电量 0.2.5 沿用 `%LOCALAPPDATA%/FlyIslandWirelessBattery/alerts.json` 的 SHA-256 字符串集合（最多 4096 项、读取上限 512 KiB）。新事件只在宿主实际展示并回传匹配回执、文件写入成功后加入集合；临时文件仍为 alerts.pending。未展示的待提醒批次只在插件内存中，重启后从当前读数重新发现，不写入已提醒记录。原有文件直接兼容读取并保留历史标记，无格式迁移或新增用户文件。充电或回升至阈值 +5% 清除对应标记。宿主不新增 localStorage 去重副本。
