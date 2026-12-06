@@ -19,6 +19,7 @@ export function ClockWeatherSettingsGroup({ onPreview }: { onPreview: () => void
   const { installed, settings } = useClockWeather();
   const centeredClock = useCenteredClock();
   const t = useTranslation().settings.plugins.clockWeather;
+  const tForecast = useTranslation().forecast;
   const title = useTranslation().settings.plugins.market.items.clockWeather.name;
   const { locale } = useLocale();
   const [query, setQuery] = useState("");
@@ -96,6 +97,8 @@ export function ClockWeatherSettingsGroup({ onPreview }: { onPreview: () => void
     }
     <SettingsToggleRow title={t.showWeather} checked={settings.showWeather}
       onChange={(showWeather) => { if (setClockWeatherSettings({ showWeather })) onPreview(); }} />
+    {settings.showWeather && <SettingsToggleRow title={tForecast.rainAlerts} checked={settings.rainAlerts}
+      onChange={(rainAlerts) => { setClockWeatherSettings({ rainAlerts }); }} />}
     <SettingsRow title={t.city} description={<span className="clock-weather-settings__current">
       {settings.location ? t.currentCity(settings.location.name) : t.noCity}
     </span>}
@@ -124,6 +127,7 @@ export function ClockWeatherSettingsGroup({ onPreview }: { onPreview: () => void
       {forecast.state === "loading" && <p className="clock-weather-settings__status" role="status" aria-live="polite">{t.weatherChecking}</p>}
       {forecast.state === "ok" && <p className="clock-weather-settings__status" role="status" aria-live="polite">{t.weatherOk(forecast.detail)}</p>}
       {forecast.state === "error" && <p className="clock-weather-settings__status clock-weather-settings__status--error" role="alert">{t.weatherFailed(forecast.detail)}</p>}
+      {settings.location && settings.showWeather && <p className="clock-weather-settings__status">{tForecast.settingsHint}</p>}
       {status === "saveError" && <p className="clock-weather-settings__status clock-weather-settings__status--error" role="alert">{t.saveFailed}</p>}
       {locationStatus === "locating" && <p className="clock-weather-settings__status" role="status" aria-live="polite">{t.locating}</p>}
       {locationStatus === "ip" && <p className="clock-weather-settings__status" role="status" aria-live="polite">{t.locatedByIp}</p>}

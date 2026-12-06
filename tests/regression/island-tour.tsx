@@ -44,7 +44,6 @@ localStorage.setItem(LOCALE_STORAGE_KEY, query.get("lang") === "en" ? "en" : "zh
 localStorage.setItem("fly-island-current-date", date);
 // This tour exercises the embedded settings page even though new users get a separate window.
 localStorage.setItem("fly-island-detached-settings", "false");
-// Exercise the explicitly selected style after the one-time default migration.
 installTourPlugins();
 localStorage.setItem("fly-island-todos", JSON.stringify(empty ? [] : TOUR_TODOS));
 localStorage.setItem("fly-island-qq-notification-access-requested", "true");
@@ -82,6 +81,7 @@ mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
   switch (command) {
     case "get_current_weather": return clockWeatherMock.current();
+    case "get_weather_forecast": return clockWeatherMock.forecast();
     case "get_workbuddy_usage": return { status: "signedOut" };
     case "get_office_im_state": case "set_office_im_enabled": case "clear_office_im": return tourOffice(empty);
     case "plugin:app|version": return "3.0.9";

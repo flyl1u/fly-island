@@ -1,4 +1,4 @@
-import { Clipboard, FolderInput, History, Languages, ListChecks, Music2, Timer, type LucideIcon } from "lucide-react";
+import { Clipboard, CloudSun, FolderInput, History, Languages, ListChecks, Music2, Timer, type LucideIcon } from "lucide-react";
 import { NotebookBatteryIcon } from "../battery/NotebookBatteryIcon";
 import type { PageDot } from "./types";
 
@@ -13,4 +13,5 @@ export const PAGE_ICONS: Record<PageDot, LucideIcon> = {
   battery: NotebookBatteryIcon,
   offWorkCountdown: Timer,
   history: History,
+  forecast: CloudSun,
 };

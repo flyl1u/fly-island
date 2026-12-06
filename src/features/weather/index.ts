@@ -1,7 +1,12 @@
 export { CollapsedClock } from "./CollapsedClock";
 export { CollapsedWeather } from "./CollapsedWeather";
+export { CollapsedWeatherButton } from "./CollapsedWeatherButton";
 export { ClockWeatherSettingsGroup } from "./ClockWeatherSettingsGroup";
+export { ForecastPanel } from "./ForecastPanel";
+export { RainAlertPopup, rainAlertText } from "./RainAlertPopup";
 export { useClockWeather, setClockWeatherSettings } from "./useClockWeather";
 export { useCurrentWeather } from "./useCurrentWeather";
+export { useForecast, useRainAlert } from "./useForecast";
 export { WeatherIcon } from "./WeatherIcon";
-export { fitClockWeather, formatTemperature } from "./model";
+export { fitClockWeather, formatTemperature, weatherCondition } from "./model";
+export type { RainAlert, WeatherForecast } from "./forecast";

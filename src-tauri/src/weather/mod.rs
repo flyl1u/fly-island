@@ -1,5 +1,8 @@
 mod aliases;
 mod diagnostics;
+mod forecast;
+
+pub use forecast::WeatherForecast;
 
 use reqwest::{redirect::Policy, Client};
 use serde::{Deserialize, Serialize};
@@ -65,7 +68,7 @@ struct Observation {
     time: u64,
 }
 
-fn coordinates(latitude: f64, longitude: f64) -> Result<(), String> {
+pub(super) fn coordinates(latitude: f64, longitude: f64) -> Result<(), String> {
     if latitude.is_finite()
         && longitude.is_finite()
         && latitude.abs() <= 90.0
@@ -76,14 +79,14 @@ fn coordinates(latitude: f64, longitude: f64) -> Result<(), String> {
         Err("Invalid weather coordinates.".into())
     }
 }
-fn client() -> Result<Client, String> {
+pub(super) fn client() -> Result<Client, String> {
     Client::builder()
         .timeout(Duration::from_secs(12))
         .redirect(Policy::none())
         .build()
         .map_err(|error| format!("Could not create weather request: {error}"))
 }
-async fn response(request: reqwest::RequestBuilder) -> Result<Vec<u8>, String> {
+pub(super) async fn response(request: reqwest::RequestBuilder) -> Result<Vec<u8>, String> {
     let mut response = request
         .send()
         .await
@@ -672,9 +675,17 @@ async fn current_weather(latitude: f64, longitude: f64) -> Result<CurrentWeather
     reading(&data, now)
 }
 
+#[tauri::command]
+pub async fn get_weather_forecast(latitude: f64, longitude: f64) -> Result<WeatherForecast, String> {
+    let start = std::time::Instant::now();
+    let result = forecast::fetch(latitude, longitude).await;
+    diagnostics::outlook(start, latitude, longitude, &result);
+    result
+}
+
 macro_rules! tauri_commands {
     ($next:ident [$($done:tt)*] $($rest:tt)*) => {
-        $next!([$($done)* crate::weather::search_weather_cities, crate::weather::locate_weather, crate::weather::get_current_weather,] $($rest)*)
+        $next!([$($done)* crate::weather::search_weather_cities, crate::weather::locate_weather, crate::weather::get_current_weather, crate::weather::get_weather_forecast,] $($rest)*)
     };
 }
 pub(crate) use tauri_commands;

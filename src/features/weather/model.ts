@@ -1,5 +1,5 @@
 export type WeatherLocation = { name: string; latitude: number; longitude: number };
-export type ClockWeatherSettings = { showClock: boolean; showWeather: boolean; location: WeatherLocation | null };
+export type ClockWeatherSettings = { showClock: boolean; showWeather: boolean; rainAlerts: boolean; location: WeatherLocation | null };
 export type WeatherReading = { temperature: number; code: number; observedAt: number; fetchedAt: number };
 export type WeatherCache = WeatherReading & { latitude: number; longitude: number };
 export type WeatherCondition = "clear" | "partlyCloudy" | "cloudy" | "fog" | "drizzle" | "rain" | "freezingRain" | "snow" | "showers" | "snowShowers" | "thunderstorm" | "unknown";
@@ -21,7 +21,8 @@ export function normalizeWeatherLocation(value: unknown): WeatherLocation | null
 }
 export function normalizeClockWeatherSettings(value: unknown): ClockWeatherSettings {
   const item = record(value);
-  return { showClock: item.showClock !== false, showWeather: item.showWeather !== false, location: normalizeWeatherLocation(item.location) };
+  return { showClock: item.showClock !== false, showWeather: item.showWeather !== false, rainAlerts: item.rainAlerts === true,
+    location: normalizeWeatherLocation(item.location) };
 }
 export function normalizeWeatherCache(value: unknown): WeatherCache | null {
   const item = record(value);
