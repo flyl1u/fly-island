@@ -20,16 +20,9 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   const staticWave = () => waveform()?.classList.contains("music-wave-button--paused") && !spectrumActive();
   const barScales = () => Array.from(waveform()?.querySelectorAll<HTMLElement>(".music-wave-button__bar") ?? [],
     (bar) => Number(bar.style.getPropertyValue("--wave-scale")));
-  const emitFrame = async (spectrum: number[], draws = [0.5]) => {
-    const random = Math.random;
-    let index = 0;
-    Math.random = () => draws[index++ % draws.length];
-    try {
-      await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, spectrum));
-    } finally {
-      Math.random = random;
-    }
-  };
+  const kickDuration = () => Number.parseFloat(waveform()?.querySelectorAll<HTMLElement>(".music-wave-button__bar")[2]
+    ?.style.getPropertyValue("--wave-duration") ?? "");
+  const emitFrame = (spectrum: number[]) => act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, spectrum));
   const setPlayback = async (value: TourMedia) => {
     await act(async () => {
       setMedia(value);
@@ -57,15 +50,17 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   check(waveform()?.classList.contains("music-wave-button--playing") && spectrumActive(), "播放时显示波形并开始采集真实频段");
   await emitFrame([0.12, 0.2, 1, 0.15, 0.08]);
   const hit = barScales();
+  const attack = kickDuration();
   await emitFrame([0.12, 0.2, 0.14, 0.15, 0.08]);
   const rest = barScales();
   check(hit[2] > 1.6 && hit[2] <= 1.9 && rest[2] < 0.8, "鼓点把中心音柱抬高到 20 像素以上并随信号回落");
-  check(hit.length === 5 && hit.every((scale, index) => scale - rest[index] > 0.25), "五根音柱都随鼓点明显起伏");
-  await emitFrame([0.12, 0.2, 1, 0.15, 0.45]);
+  check(attack > 30 && kickDuration() > attack * 2, "鼓点迅速抬升，回落更缓");
+  check(hit.length === 5 && hit.every((scale, index) => index === 2 || scale === rest[index]), "仅低频变化时其他四柱保持各自高度");
+  await emitFrame([0.12, 0.2, 0.14, 0.15, 0.45]);
   const treble = barScales();
-  check(treble[4] - hit[4] > 0.25 && treble[2] === hit[2], "高频单独抬高最右柱");
-  await emitFrame([0.5, 0.5, 0.5, 0.5, 0.5], [0, 0.2, 0.4, 0.6, 0.8]);
-  check(new Set(barScales()).size === 5, "相同频段强度下每根音柱仍有独立起伏");
+  check(treble[4] - rest[4] > 0.25 && treble.slice(0, 4).every((scale, index) => scale === rest[index]), "仅高频变化时只有最右柱响应");
+  await emitFrame([0.12, 0.2, 0.14, 0.15, 0.45]);
+  check(barScales().every((scale, index) => scale === treble[index]), "连续收到相同频谱时柱高保持稳定");
   await emitFrame([0, 0, 0, 0, 0]);
   check(barScales().every((scale) => scale === 0.18), "静音帧让五根音柱回到最低高度");
   await setPlayback("paused");

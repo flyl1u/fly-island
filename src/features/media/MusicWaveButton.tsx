@@ -9,7 +9,8 @@ import "./MusicWaveButton.css";
 
 const VOLUME_FEEDBACK_MS = 1000;
 const VOLUME_SYNC_LOCK_MS = 600;
-const FALLBACK_TRAVEL = [0.95, 1.30, 1.55, 1.25, 1.05];
+// A single output level can drive one indicator until the individual bands arrive.
+const FALLBACK_TRAVEL = [0, 0, 0.80, 0, 0];
 
 export function MusicWaveButton({
   isAvailable,
