@@ -18,8 +18,7 @@ export const PAGE_BUTTONS: Record<IslandPage, string> = {
   agents: ".island__agent-button",
   battery: ".dot-button--battery",
   offWorkCountdown: ".dot-button--offWorkCountdown",
-  // The weather page has no page button: the weather on the collapsed island opens it.
-  forecast: ".island__weather-button",
+  forecast: ".dot-button--forecast",
   history: ".dot-button--history",
   settings: ".island-settings-button",
 };
