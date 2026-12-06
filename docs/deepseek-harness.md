@@ -58,7 +58,7 @@ DSH 官方账户采用充值与赠送钱包；没有查到本地持久化的余�
 
 额度提醒打开时，仅在可用→不足、以及不足→恢复可用的变化时提醒。首次启动、过期数据和请求失败不触发；没有分母，所以不使用 80% 等订阅阈值，阈值开关仍决定是否启用余额提醒。
 
-官方依据：[DeepSeek API 余额格式](https://api-docs.deepseek.com/api/get-user-balance/)、[DSH 账户钱包查询](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/credentials/deepseek-account/src/details.ts)、[账户请求协议](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/credentials/deepseek-account/src/protocol.ts)、[凭据存储](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/credentials/credentials-local/src/index.ts)、[API key 默认引用](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/llm/llm-deepseek-api-key/src/config.ts)。
+官方依据：[DeepSeek API 余额格式](https://api-docs.deepseek.com/api/get-user-balance/)、[DSH 账户钱包查询](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/account/deepseek-account/src/details.ts)、[账户请求协议](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/credentials/deepseek-account/src/protocol.ts)、[凭据存储](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/credentials/credentials-local/src/index.ts)、[API key 默认引用](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/llm/llm-deepseek-api-key/src/config.ts)。
 
 ## 本地服务、聚焦与限制
 
