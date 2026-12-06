@@ -166,8 +166,10 @@ mod tests {
     #[test]
     #[ignore = "needs a locally installed Doubao desktop app"]
     fn installed_launcher_has_a_known_verified_certificate() {
-        let path = Path::new(&std::env::var("LOCALAPPDATA").unwrap())
-            .join(r"Doubao\Application\Doubao.exe");
+        let path = std::env::var_os("FLY_ISLAND_TEST_DOUBAO_LAUNCHER").map_or_else(
+            || Path::new(&std::env::var("LOCALAPPDATA").unwrap()).join(r"Doubao\Application\Doubao.exe"),
+            std::path::PathBuf::from,
+        );
         assert!(verify(&path).is_some());
     }
 }
