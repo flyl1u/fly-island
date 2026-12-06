@@ -93,7 +93,7 @@ DSH（issue #51）：`agent_status/dsh_sessions.rs` 只读 `%APPDATA%/dsh-deskto
 
 WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插件 id，`fly-island-native-plugins-disabled` 记录已安装但手动关闭的 id。旧配置缺少关闭清单时，已安装的插件均启用。关闭仅暂停功能，保留插件的设置；卸载清除对应的关闭标记，重装时默认启用。
 
-截图使用上述清单的 `screenshot` id，默认未安装。`fly-island-screenshot-settings` 保存快捷键（默认 Alt+A）、快捷键开关、放大镜、窗口自动框选和操作提示，缺失和损坏字段回退安全默认值；关闭或卸载不删除偏好。不新增原生配置文件或密钥，主窗口按偏好同步原生运行状态，截图覆盖层在插件启用后预建并常驻（冻结帧像素只在一次截图内持有），识别资源仅在使用时创建。热键注册失败时在同一记录保存 `shortcutIssue: { shortcut, reason }`，修复成功清除；停用时仅为修复保留设置入口。长截图和录屏各有独立开关，同一设置记录也可保存录屏快捷键和输出目录。
+截图使用上述清单的 `screenshot` id，默认未安装。`fly-island-screenshot-settings` 保存快捷键（默认 Alt+A）、快捷键开关、放大镜、窗口自动框选和操作提示，缺失和损坏字段回退安全默认值；关闭或卸载不删除偏好。不新增原生配置文件或密钥，主窗口按偏好同步原生运行状态，截图覆盖层在插件启用后预建并常驻（冻结帧像素只在一次截图内持有），识别资源仅在使用时创建。热键注册失败时在同一记录保存 `shortcutIssue: { shortcut, reason }`，修复成功清除；停用时仅为修复保留设置入口。长截图和录屏各有独立开关，同一设置记录也可保存录屏快捷键；旧有的录屏目录偏好只用作另存为的初始位置。
 
 ## 插件 API v1
 
@@ -149,6 +149,6 @@ Apple Music 媒体令牌保存在凭据 service `com.flyisland.app.apple-music-l
 
 增强 OCR 资源仅在显式下载后写入 `app_data_dir()/screenshot-ocr/ppocr-v4-ort-1.22/`，固定模型、字典、DLL 和许可证；`.download` 是未完成的暂存目录，完整校验后一次改名生效。卸载插件保留下载，模型不进入安装包，识别图片不上传。截图贴图临时 PNG 沿用 `app_data_dir()/pinned-images/`，关闭窗口清理。
 
-录屏默认写入 Windows 已知文件夹「视频」下的 `Fly Island` 子目录，或用户指定的目录。编码数据边录边写 `.partial.mp4`，正常结束后改名为 `.mp4`；每秒检查剩余空间，达到 512 MiB 保留线后收尾保存。H.264 写入可分段读取的 MP4，H.265 首选相同容器，部分设备回退到常规 MP4。异常终止时保留已写入的临时文件，其可播放性取决于容器和已写入的片段。剪切与 GIF 输出为同目录的独立文件。
+录制边编码边写入本机应用数据目录 `recording-cache/session-<随机 ID>/`。停止后直接预览。完整另存复用已编码文件，剪切优先重封装。只有用户选择位置并成功保存后才写出正式 MP4 或 GIF。保存成功或放弃后清理会话，异常退出遗留的会话在下次启动清理。缓存盘接近 512 MiB 保留线时停止录制。
 
 长截图扩展上线后，`fly-island-screenshot-settings` 增加可选的 `scrollEnabled` 和 `actions`，读取旧配置时逐项补默认值。原图分块、采集缩略图、固定区域参考和按需生成的导出文件位于 `app_cache_dir()/screenshot-documents/<随机会话 ID>/`。取消、关闭长图窗口或停用插件会释放会话。异常退出可能留下缓存。前端按调用窗口读取会话内已知图块，保存目标由系统对话框或保存面板选定。
