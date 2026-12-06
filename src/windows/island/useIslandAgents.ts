@@ -59,10 +59,17 @@ export function useIslandAgents(settings: IslandSettings) {
   });
   const { state: workbuddy } = useWorkbuddyUsage(settings.agentStatusEnabled && (shown.includes("workbuddy") || alertSources.workbuddy));
   const workbuddyUsage = workbuddy.status === "connected" ? workbuddy.usage : null;
+  const activeSources = useMemo(() => shown.filter((source) =>
+    source === "kimiCode" ? native.kimiCode
+      : source === "zcode" ? native.zcode
+        : source === "antigravity" ? native.antigravity
+          : source === "relay" ? native.relay
+            : true,
+  ), [shown, native.kimiCode, native.zcode, native.antigravity, native.relay]);
   const agentUsages = useMemo(() => filterQuotaUsages({
     ...usages,
     workbuddy: workbuddyUsage,
-  }, shown), [usages, workbuddyUsage, shown]);
+  }, activeSources), [usages, workbuddyUsage, activeSources]);
   const { claudeCode, codex, dsh, workbuddy: watchesWorkbuddy, kimiCode, zcode, antigravity } = alertSources;
   const alertUsages = useMemo(() => ({
     claude: claudeCode ? usages.claude : null,

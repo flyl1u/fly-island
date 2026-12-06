@@ -4,12 +4,14 @@ import { isStale, tightestWindow, untilReset, usageLevel } from "../../src/featu
 
 const window = (name, used, resetsAt = null) => ({ name, used, resetsAt });
 
-test("filtered quota rows use exactly the selected data, including zero WorkBuddy credits", async () => {
-  const { EMPTY_USAGES, filterQuotaUsages, usageLineCount } = await import("../../src/features/agent-status/usage.ts");
+test("filtered quota rows keep enabled sources visible even without readable data, including zero WorkBuddy credits", async () => {
+  const { EMPTY_USAGES, filterQuotaUsages, quotaRings, usageLineCount } = await import("../../src/features/agent-status/usage.ts");
   const workbuddy = { updatedAt: 100, total: 300, remaining: 0 };
   const usages = { ...EMPTY_USAGES, workbuddy, readAt: 100 };
   assert.equal(usageLineCount(filterQuotaUsages(usages, [])), 0);
-  assert.equal(usageLineCount(filterQuotaUsages(usages, ["dsh"])), 0);
+  assert.equal(usageLineCount(filterQuotaUsages(usages, ["dsh"])), 1);
+  assert.equal(usageLineCount(filterQuotaUsages(usages, ["claudeCode"])), 1);
+  assert.deepEqual(quotaRings({ updatedAt: null, fiveHour: null, sevenDay: null, models: [], plan: null, source: "hud" }, true), { outer: null, inner: null });
   assert.equal(usageLineCount(filterQuotaUsages(usages, ["workbuddy"])), 1);
   assert.equal(filterQuotaUsages(usages, ["workbuddy"]).workbuddy, workbuddy);
 });

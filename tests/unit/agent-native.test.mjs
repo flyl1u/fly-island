@@ -39,7 +39,8 @@ test("Kimi Code and Z Code rings follow their quota checkboxes like the others",
   const unticked = filterQuotaUsages(usages, ["claudeCode"]);
   assert.equal(unticked.kimi, null);
   assert.equal(unticked.zcode, null);
-  assert.equal(usageLineCount(unticked), 0);
+  assert.equal(usageLineCount(unticked), 1, "enabled Claude Code keeps a placeholder ring even without data");
+  assert.equal(usageLineCount(filterQuotaUsages(usages, [])), 0);
 });
 
 test("Kimi Code and Z Code limits raise the same usage alerts as Claude and Codex", () => {
