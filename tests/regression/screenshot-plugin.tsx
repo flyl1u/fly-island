@@ -21,6 +21,7 @@ localStorage.removeItem("fly-island-screenshot-settings");
 localStorage.setItem("fly-island-settings", JSON.stringify({ colorScheme: query.get("theme") ?? "dark" }));
 mockWindows("main");
 const t = TRANSLATIONS[lang], p = t.screenshot.plugin, market = t.settings.plugins.market;
+let recordingBinding = "";
 const configurations: { enabled: boolean; shortcut: string }[] = [];
 let enabled = false, shortcut = "", starts = 0, blockDefault = false;
 let ocrInstalled = false, ocrDownloads = 0;
@@ -32,7 +33,12 @@ mockIPC((command, payload) => {
     if (config.enabled && (config.shortcut === "Ctrl+Alt+J" || blockDefault && config.shortcut === "Alt+A")) return Promise.reject("Shortcut occupied by another app");
     enabled = config.enabled; shortcut = enabled ? config.shortcut : ""; return shortcut;
   }
-  if (command === "screenshot_capabilities") return { version: 1, screenshot: true, scroll: true, recording: false };
+  if (command === "configure_screenshot_recording") {
+    if (args.enabled && args.shortcut === "Ctrl+Alt+J") return Promise.reject("Shortcut occupied by another app");
+    recordingBinding = args.enabled ? String(args.shortcut) : "";
+    return recordingBinding;
+  }
+  if (command === "screenshot_capabilities") return { version: 1, screenshot: true, scroll: true, recording: true };
   if (command === "screenshot_ocr_installed") return ocrInstalled;
   if (command === "install_screenshot_ocr") {
     if (++ocrDownloads === 1) return Promise.reject("Download interrupted");
@@ -79,8 +85,24 @@ await click(textButton(p.ocrDownload));
 check(!!document.querySelector('[role="alert"]') && !ocrInstalled, "an interrupted OCR pack download reports failure and allows retry");
 await click(textButton(p.ocrDownload));
 check(ocrInstalled && textButton(p.ocrInstalledAction).disabled, "successful OCR download is shown as installed");
-const disabledSwitches = [...document.querySelectorAll<HTMLInputElement>('input[role="switch"]:disabled')];
-check(disabledSwitches.length === 1 && document.body.textContent?.includes(p.longCapture) && document.body.textContent?.includes(p.recording) && document.body.textContent?.includes(p.developing), "scrolling capture is configurable; recording remains In development");
+const captureSwitches = [...document.querySelectorAll<HTMLInputElement>('input[role="switch"]')];
+const recordingSwitch = captureSwitches.find((node) => node.closest(".settings-row")?.textContent?.includes(p.recording))!;
+await click(recordingSwitch);
+check(!loadScreenshotSettings().recordingEnabled && loadScreenshotSettings().scrollEnabled && enabled,
+  "recording can be disabled independently of screenshot and long capture");
+await click(recordingSwitch);
+const recordingRow = [...document.querySelectorAll(".settings-row")].find((node) => node.querySelector(".shortcut-record-button"))!;
+const recordingButton = recordingRow.querySelector<HTMLButtonElement>(".shortcut-record-button")!;
+await click(recordingButton);
+await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", code: "F10", ctrlKey: true, shiftKey: true, bubbles: true })));
+await settle();
+check(loadScreenshotSettings().recordingShortcut === "Ctrl+Shift+F10" && recordingBinding === "Ctrl+Shift+F10" && shortcut === "Alt+A",
+  "recording shortcut saves independently of the screenshot shortcut");
+await click(recordingButton);
+await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "j", code: "KeyJ", ctrlKey: true, altKey: true, bubbles: true })));
+await settle();
+check(loadScreenshotSettings().recordingShortcut === "Ctrl+Shift+F10" && recordingBinding === "Ctrl+Shift+F10" && !!document.querySelector('[role="alert"]'),
+  "recording shortcut conflict keeps the active shortcut and reports the error");
 const actionRows = [...document.querySelectorAll<HTMLElement>(".shortcut-row")];
 const undoRow = actionRows.find((row) => row.textContent?.includes(t.screenshot.undo))!;
 const nativeBeforeAction = configurations.length;

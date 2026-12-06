@@ -3,7 +3,8 @@ import type { ClipboardHistorySettings } from "../../features/clipboard/api";
 import { APPROVAL_HOTKEYS } from "../../features/agent-status/approvals/api";
 import { MUSIC_SHORTCUT_ACTIONS, type MusicShortcuts } from "../../features/media/shortcuts";
 import type { TranslationSettings } from "../../features/translation/storage";
-import { useTranslation } from "../../i18n";
+import { useLocale, useTranslation } from "../../i18n";
+import { recordingText } from "../../i18n/sections/settings/recording";
 import { collectShortcutOwners } from "./shortcutConflicts";
 import { useNativePlugins } from "../../features/plugins/native";
 import { useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
@@ -11,6 +12,7 @@ import { useScreenshotSettings } from "../../features/screenshot/useScreenshotSe
 /** Each shortcut page supplies the live settings it already uses; labels stay in this window layer. */
 export function useSettingsShortcutOwners(settings: IslandSettings, clipboard: ClipboardHistorySettings, translation: TranslationSettings, music: MusicShortcuts) {
   const t = useTranslation();
+  const { locale } = useLocale();
   const screenshot = useScreenshotSettings();
   const screenshotEnabled = useNativePlugins().screenshot;
   const owners = collectShortcutOwners({
@@ -21,5 +23,8 @@ export function useSettingsShortcutOwners(settings: IslandSettings, clipboard: C
     approvals: APPROVAL_HOTKEYS.map((hotkey) => ({ id: `approval-${hotkey.action}`, label: t.settings.shortcuts.approval, shortcut: hotkey.shortcut })),
   });
   if (screenshotEnabled && screenshot.shortcutEnabled) owners.push({ id: "screenshot", label: t.screenshot.plugin.shortcut, shortcut: screenshot.shortcut });
+  if (screenshotEnabled && screenshot.recordingEnabled && screenshot.recordingShortcut) {
+    owners.push({ id: "screenshot-recording", label: recordingText(locale).shortcut, shortcut: screenshot.recordingShortcut });
+  }
   return owners;
 }

@@ -1,0 +1,57 @@
+.recording-panel {
+  position: fixed;
+  z-index: 47;
+  box-sizing: border-box;
+  width: min(330px, var(--recording-available-width));
+  max-height: var(--recording-available-height);
+  overflow-y: auto;
+  border: 1px solid #494e59;
+  border-radius: 10px;
+  background: #202226;
+  color: #f4f4f5;
+  color-scheme: dark;
+  font: 13px/1.4 system-ui, sans-serif;
+  cursor: default;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 38%);
+}
+.recording-panel[data-editor] { width: min(480px, var(--recording-available-width)); }
+.recording-panel[data-compact] { border-radius: 0; box-shadow: none; }
+.recording-panel__header {
+  display: flex;
+  align-items: center;
+  min-height: 37px;
+  gap: 7px;
+  padding: 0 10px;
+  border-bottom: 1px solid #3a3e46;
+  cursor: grab;
+  touch-action: none;
+}
+.recording-panel__header strong { flex: 1; }
+.recording-panel__dimensions, .recording-panel__hint { color: #c2c5ce; }
+.recording-panel__body { padding: 10px; display: grid; gap: 10px; }
+.recording-panel__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.recording-panel__grid label { min-width: 0; display: grid; gap: 3px; }
+.recording-panel__grid label.recording-panel__check { display: flex; align-items: center; gap: 5px; }
+.recording-panel select, .recording-panel button {
+  border: 1px solid #505560;
+  border-radius: 5px;
+  background: #343841;
+  color: inherit;
+  min-height: 28px;
+  padding: 3px 6px;
+  font: inherit;
+}
+.recording-panel select { min-width: 0; width: 100%; }
+.recording-panel button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; }
+.recording-panel button:hover:not(:disabled) { background: #484e5a; }
+.recording-panel button:disabled { opacity: .48; cursor: default; }
+.recording-panel button.recording-panel__primary { background: #a02a3b; border-color: #d65d6e; }
+.recording-panel button.recording-panel__primary:hover:not(:disabled) { background: #ba3447; }
+.recording-panel__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.recording-panel__timer { display: flex; align-items: center; gap: 7px; }
+.recording-panel__timer span { width: 8px; height: 8px; border-radius: 50%; background: #777d89; }
+.recording-panel__timer[data-live] span { background: #ff596d; }
+.recording-panel__timer time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.recording-panel meter { width: 100%; height: 11px; }
+.recording-panel video { width: 100%; max-height: var(--recording-video-height); background: #121315; }
+.recording-panel__error { color: #ffd3a5; margin: 0 10px 9px; overflow-wrap: anywhere; }

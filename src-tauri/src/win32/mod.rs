@@ -53,6 +53,7 @@ pub(crate) mod eye_care;
 
 #[cfg(test)]
 pub(crate) mod screen_capture;
+pub(crate) mod recording;
 pub(crate) mod scroll_input;
 pub(crate) mod capture_activation;
 pub(crate) mod screenshot_region;

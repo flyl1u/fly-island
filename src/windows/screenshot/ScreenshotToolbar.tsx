@@ -33,6 +33,7 @@ type ToolbarProps = {
   editor: EditorState;
   capture: ToolbarCapture;
   scroll?: () => void;
+  recording?: () => void;
   selection?: ScreenRect;
   workArea?: ScreenRect | null;
   toolbarDrag?: ToolbarDragState;
@@ -54,7 +55,7 @@ function Separator() {
   return <span className="screenshot-tool-separator" aria-hidden="true" />;
 }
 
-export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea = null, toolbarDrag, onToolChange, hideToolSelection }: ToolbarProps) {
+export function ScreenshotToolbar({ editor, capture, scroll, recording, selection, workArea = null, toolbarDrag, onToolChange, hideToolSelection }: ToolbarProps) {
   const { screenshot: t } = useTranslation();
   const { actions, scrollEnabled } = useScreenshotSettings();
   const shellRef = useRef<HTMLDivElement>(null);
@@ -149,6 +150,7 @@ export function ScreenshotToolbar({ editor, capture, scroll, selection, workArea
           active={capture.translationActive} loading={capture.translationBusy} onClick={() => void capture.translateInline()} />
         <ToolButton icon="recognize" label={recognizeLabel} title={`${recognizeLabel} (${actions.recognize})`} onClick={() => void capture.recognize()} />
         {showScroll && <ToolButton icon="scroll" label={t.scroll.arm} onClick={scroll} />}
+        {recording && <ToolButton icon="recording" label={t.plugin.recording} onClick={recording} />}
         <Separator />
         <ToolButton icon="undo" label={t.undo} title={t.undoHint.replace("Ctrl+Z", actions.undo)} disabled={!editor.canUndo} onClick={editor.undo} />
         <ToolButton icon="save" label={t.save} title={`${t.save} (${actions.save})`} onClick={capture.save} />

@@ -48,7 +48,7 @@ type CaptureOptions = {
   /** 窗口矩形缓存，框选时用来吸附。 */
   windowRects: RefObject<ScreenRect[]>;
   /** 新的冻结帧画好后清空标注层；`cursor` 是冻结时光标在覆盖层里的位置。 */
-  onArm: (cursor: Point, id: number) => void;
+  onArm: (cursor: Point, id: number, payload: ArmPayload) => void;
   /** 导出完成或取消后收起覆盖层。 */
   onClose: (id?: number) => void;
   /** 点保存时把合成后的 PNG 交给弹窗（base64）。 */
@@ -126,7 +126,7 @@ export function useScreenshotCapture({
         setOcrBusy(false);
         setFailure(null);
         resetTranslation();
-        onArm({ x: (payload.cursor[0] - payload.x) / ratio, y: (payload.cursor[1] - payload.y) / ratioY }, payload.id);
+        onArm({ x: (payload.cursor[0] - payload.x) / ratio, y: (payload.cursor[1] - payload.y) / ratioY }, payload.id, payload);
       });
       await activateScreenshot(payload.id);
       fontJob.current ??= screenshotFonts();

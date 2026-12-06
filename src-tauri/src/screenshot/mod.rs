@@ -22,6 +22,7 @@ mod scroll_desktop_tests;
 #[cfg(test)]
 mod scroll_source_tests;
 pub(crate) mod runtime;
+pub(crate) mod recording;
 mod session;
 mod start_failure;
 mod ocr;
@@ -39,6 +40,8 @@ use image::GenericImageView;
 pub(crate) fn init(app: &tauri::AppHandle) {
     use tauri::{Emitter as _, Manager};
     pin::cleanup_stale(app);
+    let recording_app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || recording::cache::cleanup_stale(&recording_app));
     // 贴图窗口 label → 本地图片路径。窗口 URL 只带 window=pinned-image 一个参数
     // （见 window.rs：查询串带额外参数会被资产解析丢掉），路径由前端用命令取。
     app.manage(std::sync::Mutex::new(std::collections::HashMap::<String, String>::new()));
@@ -568,6 +571,14 @@ macro_rules! tauri_commands {
             crate::screenshot::window::screenshot_close,
             crate::screenshot::hotkey::set_screenshot_shortcut,
             crate::screenshot::runtime::configure_screenshot_plugin,
+            crate::screenshot::runtime::configure_screenshot_recording,
+            crate::screenshot::recording::screenshot_recording_devices,
+            crate::screenshot::recording::panel::screenshot_recording_clip,
+            crate::screenshot::recording::panel::screenshot_recording_panel_size,
+            crate::screenshot::recording::screenshot_recording_start,
+            crate::screenshot::recording::screenshot_recording_control,
+            crate::screenshot::recording::export::screenshot_recording_preview,
+            crate::screenshot::recording::export::screenshot_recording_export,
             crate::screenshot::runtime::screenshot_capabilities,
             crate::screenshot::runtime::screenshot_start_task,
             crate::screenshot::window::screenshot_ready,

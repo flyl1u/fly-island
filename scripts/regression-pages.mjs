@@ -33,6 +33,7 @@ export const PAGES = [
   "screenshot-window-mask.html?dpr=1.25",
   "screenshot-window-mask.html?dpr=2",
   "screenshot-session.html",
+  "screenshot-recording.html",
   "screenshot-shapes.html",
   "screenshot-text.html",
   "screenshot-translation.html",

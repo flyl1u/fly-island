@@ -17,6 +17,7 @@ type Options = {
   actions: ScreenshotSettings["actions"];
   escapeScroll: () => boolean;
   scrolling: boolean;
+  recordingPrepared?: boolean;
   saving: boolean;
   closeSave: () => void;
   probe: React.RefObject<ColorProbe>;
@@ -85,6 +86,7 @@ export function useScreenshotKeys(options: Options) {
         });
         return;
       }
+      if (latest.current.recordingPrepared) return;
       const action = CAPTURE_ACTIONS.find((name) => actions[name] === pressed);
       if (action && !editor.editing) {
         event.preventDefault();
