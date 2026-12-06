@@ -4,7 +4,7 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { refreshPlugins } from "../../src/features/plugins/usePlugins";
 import { useDeferredBatteryNotice } from "../../src/features/messages/useDeferredBatteryNotice";
-import { usePluginPreview, type OwnedNotification } from "../../src/features/messages/pluginNotifications";
+import { usePluginNotifications, usePluginPreview, type OwnedNotification } from "../../src/features/messages/pluginNotifications";
 import { usePluginNoticeReceipt } from "../../src/features/messages/usePluginNoticeReceipt";
 import { PluginNotificationCard } from "../../src/features/messages/PluginNotificationCard";
 import { PluginMessagesPanel } from "../../src/features/messages/PluginMessagesPanel";
@@ -39,8 +39,9 @@ let cardOpen = false;
 let ordinaryPreview = false;
 let messageList = false;
 function Harness() {
-  const preview = useDeferredBatteryNotice(allowed && !occupied && !cards, 1.8);
-  ordinaryPreview = Boolean(usePluginPreview(allowed));
+  const notices = usePluginNotifications();
+  const preview = useDeferredBatteryNotice(notices, allowed && !occupied && !cards, 1.8);
+  ordinaryPreview = Boolean(usePluginPreview(notices, allowed));
   const visible = painted && allowed && !occupied && !cards ? preview : null;
   usePluginNoticeReceipt(visible?.pluginReceipt, Boolean(visible));
   return messageList ? <PluginMessagesPanel navigation={null} />

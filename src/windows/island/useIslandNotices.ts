@@ -26,7 +26,8 @@ export function useIslandNotices(settings: IslandSettings, { mode, isTucked, qui
   const wechatReminders = useWeChatReminders(canPreviewMessages, { previewSeconds });
   const qqMail = useMail(canPreviewMessages, { previewSeconds, autoCopyOtp: settings.autoCopyOtp, previewBody: settings.messageAutoExpand });
   // Plugin previews keep their own 8 s unless an adaptive or game-mode duration applies.
-  const pluginPreview = usePluginPreview(canPreviewMessages, settings.messageAutoExpand || quiet ? previewSeconds : undefined);
+  const pluginNotices = usePluginNotifications();
+  const pluginPreview = usePluginPreview(pluginNotices, canPreviewMessages, settings.messageAutoExpand || quiet ? previewSeconds : undefined);
   const office = useOfficeIm(canPreviewMessages, previewSeconds);
   const telegram = useTelegramNotifications(canPreviewMessages, previewSeconds, true);
   // Kept while the cursor is on it, and counted as showing, so the island neither opens under the
@@ -35,8 +36,7 @@ export function useIslandNotices(settings: IslandSettings, { mode, isTucked, qui
   const latest = useLatestPreview(qqNotifications, wechatReminders, pluginPreview, qqMail, office.preview, telegram.preview);
   const preview = useHeldPreview(latest, !quiet, (held) =>
     held.source !== "telegram" || telegram.snapshot.items.some(({ id }) => id === held.telegramId));
-  const batteryPreview = useDeferredBatteryNotice(canPreviewMessages && !preview, settings.messageAutoExpand || quiet ? previewSeconds : undefined);
-  const pluginNotices = usePluginNotifications();
+  const batteryPreview = useDeferredBatteryNotice(pluginNotices, canPreviewMessages && !preview, settings.messageAutoExpand || quiet ? previewSeconds : undefined);
   const heldBatteryPreview = useHeldPreview(batteryPreview, !quiet && canPreviewMessages, (held) => pluginNotices.some((n) =>
     n.pluginId === held.pluginReceipt?.pluginId && `ack-low-battery:${n.id}` === held.pluginReceipt.action));
   const hasMessagePreview = Boolean(

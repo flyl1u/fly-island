@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePlugins, type PluginNotification } from "../plugins";
 import type { MessagePreview } from "./messagePreview";
 import { isBatteryReceiptNotice } from "./pluginNoticeReceipt";
@@ -6,10 +6,13 @@ import { isBatteryReceiptNotice } from "./pluginNoticeReceipt";
 export type OwnedNotification = PluginNotification & { pluginId: string };
 export function usePluginNotifications(): OwnedNotification[] {
   const snapshot = usePlugins();
-  return Object.entries(snapshot.live).flatMap(([id, live]) => snapshot.registry.installed[id]?.enabled && live.status === "running" ? live.notifications.map((n) => ({ ...n, pluginId: id })) : []).sort((a, b) => b.receivedAt - a.receivedAt);
+  return useMemo(() => Object.entries(snapshot.live)
+    .flatMap(([id, live]) => snapshot.registry.installed[id]?.enabled && live.status === "running"
+      ? live.notifications.map((notice) => ({ ...notice, pluginId: id })) : [])
+    .sort((a, b) => b.receivedAt - a.receivedAt), [snapshot]);
 }
-export function usePluginPreview(enabled: boolean, seconds = 8): MessagePreview | null {
-  const newest = usePluginNotifications().find((n) => !isBatteryReceiptNotice(n));
+export function usePluginPreview(items: readonly OwnedNotification[], enabled: boolean, seconds = 8): MessagePreview | null {
+  const newest = items.find((notice) => !isBatteryReceiptNotice(notice));
   const timestamp = newest?.receivedAt ?? 0;
   const [expired, setExpired] = useState(0);
   useEffect(() => {

@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import type { MessagePreview } from "./messagePreview";
-import { usePluginNotifications } from "./pluginNotifications";
+import type { OwnedNotification } from "./pluginNotifications";
 import { pendingBatteryReceipt } from "./pluginNoticeReceipt";
 
 /** Pending low battery events wait for an unoccupied preview slot; their age does not consume them. */
-export function useDeferredBatteryNotice(enabled: boolean, seconds = 8): MessagePreview | null {
-  const items = usePluginNotifications();
-  const candidate = items.find((n) => pendingBatteryReceipt(n));
+export function useDeferredBatteryNotice(items: readonly OwnedNotification[], enabled: boolean, seconds = 8): MessagePreview | null {
+  const candidate = enabled ? items.find((notice) => pendingBatteryReceipt(notice)) : undefined;
   const [shown, setShown] = useState<MessagePreview | null>(null);
   const stillLive = !shown?.pluginReceipt || items.some((n) => n.pluginId === shown.pluginReceipt?.pluginId
     && `ack-low-battery:${n.id}` === shown.pluginReceipt.action);
