@@ -64,7 +64,7 @@ export type AgentText = {
     fromDshAccount: string;
     /** Why DSH is set up but shows no balance: a word or two beside the empty ring, then the hover detail. */
     dshProblem: Record<"noSession" | "customRoute" | "credential" | "timeout" | "network" | "auth" | "http" | "format", { short: string; detail: string }>;
-    workbuddy: { label: string; credits: (value: string) => string; balance: (remaining: string, total: string) => string; percent: (value: number) => string; source: string };
+    workbuddy: { label: string; credits: (value: string) => string; balance: (remaining: string, total: string) => string; percent: (value: number) => string; source: string; loginPrompt: string; signInPrompt: string };
     /** Third-party relay balances: money, not percentage windows. */
     relay: {
       label: (name: string, adapter: string) => string;
@@ -214,6 +214,8 @@ export const zhCN: AgentText = {
       balance: (remaining, total) => `剩余 ${remaining} / ${total} 积分`,
       percent: (value) => `剩余 ${value}%`,
       source: "WorkBuddy 官网",
+      loginPrompt: "登录已过期，点此重新登录",
+      signInPrompt: "未登录，点此登录",
     },
     relay: {
       label: (name, adapter) => `${name} · ${({ "newapi-account": "New API 账户", "newapi-token": "New API 令牌", sub2api: "Sub2API", custom: "自定义" } as Record<string, string>)[adapter] ?? adapter}`,
@@ -363,6 +365,8 @@ export const en: AgentText = {
       balance: (remaining, total) => `${remaining} of ${total} credits left`,
       percent: (value) => `${value}% left`,
       source: "WorkBuddy website",
+      loginPrompt: "Sign-in expired. Select to sign in again.",
+      signInPrompt: "Not signed in. Select to sign in.",
     },
     relay: {
       label: (name, adapter) => `${name} · ${({ "newapi-account": "New API account", "newapi-token": "New API token", sub2api: "Sub2API", custom: "Custom" } as Record<string, string>)[adapter] ?? adapter}`,

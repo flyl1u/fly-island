@@ -453,6 +453,8 @@ const es: Translations = {
         balance: (remaining, total) => `Quedan ${remaining} de créditos ${total}`,
         percent: (value) => `${value}% restante`,
         source: "Sitio web de WorkBuddy",
+        loginPrompt: "La sesión ha caducado. Selecciónalo para volver a iniciar sesión.",
+        signInPrompt: "No has iniciado sesión. Selecciónalo para iniciar sesión.",
       },
       relay: {
         label: (name, adapter) => `${name} · ${({ "cuenta-newapi": "New API account", "token-newapi": "New API token", sub2api: "Sub2API", custom: "personalizado" }                           as Record<string, string>)[adapter] ?? adapter}`,

@@ -4,13 +4,15 @@ import type { AgentProvider } from "./api";
 import type { CSSProperties } from "react";
 
 /** Two separate arcs: the short window above the app, the weekly window below it. Hovering
-    anywhere on the ring shows both. */
-export function QuotaRings({ outer, inner, size = 24, provider, hints }: {
+    anywhere on the ring shows both. With `onClick`, the ring is an action (e.g. re-login) and
+    the hover target points at it. */
+export function QuotaRings({ outer, inner, size = 24, provider, hints, onClick }: {
   outer: number | null;
   inner: number | null;
   size?: number;
   provider?: AgentProvider;
   hints?: readonly [string, string];
+  onClick?: () => void;
 }) {
   // A balance has no separate windows, so both arcs carry the same line: say it once.
   const lines = [...new Set(hints)];
@@ -22,7 +24,7 @@ export function QuotaRings({ outer, inner, size = 24, provider, hints }: {
     {provider && <span className="quota-rings__logo" aria-hidden="true"><AgentProviderMark provider={provider} size={size * 13.5 / 22} /></span>}
     {lines.length > 0 && <IslandHoverCard lines={lines.map((text) => ({ text }))} placement="right" compact delayMs={0}
       alignTo=".quota-rings" anchorClassName="quota-rings__hover">
-      <button type="button" className="quota-rings__target" aria-label={lines.join(", ")} />
+      <button type="button" className={`quota-rings__target${onClick ? " quota-rings__target--action" : ""}`} aria-label={lines.join(", ")} onClick={onClick} />
     </IslandHoverCard>}
   </span>;
 }

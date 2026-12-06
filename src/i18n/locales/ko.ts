@@ -453,6 +453,8 @@ const ko: Translations = {
         balance: (remaining, total) => `${total} 크레딧 중 ${remaining}가 남음`,
         percent: (value) => `${value}% 남음`,
         source: "워크버디 웹사이트",
+        loginPrompt: "로그인이 만료되었습니다. 탭하여 다시 로그인하세요.",
+        signInPrompt: "로그인되어 있지 않습니다. 탭하여 로그인하세요.",
       },
       relay: {
         label: (name, adapter) => `${name} · ${({ "newapi-계정": "New API account", "newapi-토큰": "New API token", sub2api: "Sub2API", custom: "맞춤" }                           as Record<string, string>)[adapter] ?? adapter}`,

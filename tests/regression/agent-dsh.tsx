@@ -13,7 +13,7 @@ export const DSH_USAGE: DshUsage = {
 };
 
 export async function checkWorkbuddyRing(root: Root, sessions: AgentSessionSummary[], usages: AgentUsages,
-  check: (condition: unknown, message: string) => void) {
+  check: (condition: unknown, message: string) => void, loginCalls: string[] = []) {
   const data = { ...usages, dsh: DSH_USAGE, workbuddy: { remaining: 125.5, total: 500, updatedAt: usages.readAt } };
   const fixture = document.getElementById("fixture")!;
   fixture.style.setProperty("--island-font-scale", "1.2");
@@ -59,6 +59,19 @@ export async function checkWorkbuddyRing(root: Root, sessions: AgentSessionSumma
   check(fixture.querySelector(".agent-quota__agent--antigravity") && fixture.querySelectorAll(".quota-rings__fill--unknown").length === 2
     && [...fixture.querySelectorAll(".quota-rings__target")].map((target) => target.getAttribute("aria-label")).join() === "5 小时 · 暂无数据, 每周 · 暂无数据",
     "AGY 缓存窗口已过重置时间时保留暗弧，不再显示旧百分比");
+  // An expired WorkBuddy sign-in prompts re-login instead of "no data": the hover card names
+  // the expired sign-in, and selecting the ring opens the login window.
+  const expiredLogin = filterQuotaUsages({ ...data, workbuddy: null, workbuddyStatus: "loginRequired" }, ["workbuddy"]);
+  await render(expiredLogin);
+  const prompt = fixture.querySelector<HTMLElement>(".agent-quota__agent--workbuddy");
+  const promptButton = prompt?.querySelector("button");
+  check(promptButton?.getAttribute("aria-label") === "登录已过期，点此重新登录"
+    && prompt?.getAttribute("aria-label")?.includes("登录已过期，点此重新登录"),
+    "WorkBuddy 登录过期时额度环提示重新登录，而不是暂无数据");
+  const callsBefore = loginCalls.length;
+  await act(async () => { promptButton?.click(); await new Promise((resolve) => setTimeout(resolve, 20)); });
+  check(loginCalls.length === callsBefore + 1 && loginCalls[loginCalls.length - 1] === "open_workbuddy_login",
+    "点 WorkBuddy 额度环打开登录窗口");
   fixture.style.removeProperty("--island-font-scale");
 }
 

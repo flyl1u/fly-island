@@ -13,8 +13,10 @@ const params = new URLSearchParams(location.search);
 localStorage.setItem(LOCALE_STORAGE_KEY, params.get("locale") === "en" ? "en" : "zh-CN");
 const now = Date.now();
 const focusCalls: Record<string, unknown>[] = [];
+const loginCalls: string[] = [];
 mockIPC((command, payload) => {
   if (command === "focus_agent_window") { focusCalls.push((payload ?? {}) as Record<string, unknown>); return true; }
+  if (command === "open_workbuddy_login") { loginCalls.push(command); return true; }
   if (command === "list_agent_effort_labels") return {};
   return null;
 });
@@ -45,7 +47,7 @@ try {
       messages.push(`PASS ${message}`);
     };
     await checkDsh(root, sessions, usages, check, focusCalls);
-    await checkWorkbuddyRing(root, sessions, usages, check);
+    await checkWorkbuddyRing(root, sessions, usages, check, loginCalls);
     await checkWorkbuddySessions(root, sessions, check, focusCalls);
     results.textContent = messages.join("\n");
     results.dataset.result = "passed";
