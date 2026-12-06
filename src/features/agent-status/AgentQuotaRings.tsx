@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { useTranslation } from "../../i18n";
 import type { AgentProvider, AgentUsage } from "./api";
+import { openWorkbuddyLogin } from "./api";
 import { isStale, percentLeft, quotaRings, untilReset, usageLineCount, windowLabel, windowSummary, type AgentUsages } from "./usage";
 import { useAgentUsages } from "./useAgentUsages";
 import { DshProblemNote, DshQuotaRing } from "./DshQuotaRing";
@@ -45,6 +47,8 @@ export function AgentQuotaRings({ usages: given }: { usages?: AgentUsages }) {
   if (usageLineCount(usages) === 0) return null;
   const showDsh = Boolean(usages.dsh?.wallets.length);
   const showRelay = Boolean(usages.relay?.accounts.length);
+  const workbuddyNeedsLogin = enabled.has("workbuddy")
+    && (usages.workbuddyStatus === "loginRequired" || usages.workbuddyStatus === "signedOut");
   return (
     <div className="agent-quota">
       {shown.map(([provider, usage, keepEmpty]) => <AgentQuota key={provider} provider={provider} usage={usage} now={usages.readAt} keepEmpty={keepEmpty} />)}
@@ -52,11 +56,38 @@ export function AgentQuotaRings({ usages: given }: { usages?: AgentUsages }) {
         : usages.dshProblem ? <DshProblemNote problem={usages.dshProblem} />
           : enabled.has("dsh") && <QuotaRingPair provider="dsh" outer={null} inner={null} label={text.rings(text.dshLabel, [])} hints={[text.ringUnknown(text.dshLabel), text.ringUnknown(text.dshLabel)]} />}
       {usages.workbuddy ? <WorkbuddyQuotaRing usage={usages.workbuddy} now={Math.max(usages.readAt, usages.workbuddy.updatedAt)} />
-        : enabled.has("workbuddy") && <QuotaRingPair provider="workbuddy" outer={null} inner={null} label={text.rings(text.workbuddy.label, [])} hints={[text.ringUnknown(text.workbuddy.label), text.ringUnknown(text.workbuddy.label)]} />}
+        : workbuddyNeedsLogin ? <WorkbuddyLoginPrompt status={usages.workbuddyStatus === "signedOut" ? "signedOut" : "loginRequired"} />
+          : enabled.has("workbuddy") && <QuotaRingPair provider="workbuddy" outer={null} inner={null} label={text.rings(text.workbuddy.label, [])} hints={[text.ringUnknown(text.workbuddy.label), text.ringUnknown(text.workbuddy.label)]} />}
       {showRelay && usages.relay ? <RelayQuotaRings usage={usages.relay} now={usages.readAt} />
         : enabled.has("relay") && <QuotaRingPair provider="relay" outer={null} inner={null} label={text.rings(text.relay.source, [])} hints={[text.ringUnknown(text.relay.source), text.ringUnknown(text.relay.source)]} />}
       <PluginQuotaRings items={usages.plugins ?? []} />
     </div>
+  );
+}
+
+/**
+ * In place of the WorkBuddy ring when the sign-in is expired or missing: the hover card
+ * says so and points at sign-in, and selecting the ring opens the login window. A
+ * transient read failure keeps the dim unknown ring instead.
+ */
+function WorkbuddyLoginPrompt({ status }: { status: "loginRequired" | "signedOut" }) {
+  const text = useTranslation().agent.usage;
+  const [busy, setBusy] = useState(false);
+  const prompt = status === "signedOut" ? text.workbuddy.signInPrompt : text.workbuddy.loginPrompt;
+  const open = () => {
+    if (busy) return;
+    setBusy(true);
+    void openWorkbuddyLogin().catch(() => undefined).finally(() => setBusy(false));
+  };
+  return (
+    <QuotaRingPair
+      provider="workbuddy"
+      outer={null}
+      inner={null}
+      label={text.rings(text.workbuddy.label, [prompt])}
+      hints={[prompt, prompt]}
+      onClick={open}
+    />
   );
 }
 
@@ -97,6 +128,7 @@ export function QuotaRingPair({
   stale = false,
   label,
   hints,
+  onClick,
 }: {
   provider: AgentProvider;
   /** Percent left of the upper and lower windows; null means unknown. */
@@ -106,6 +138,8 @@ export function QuotaRingPair({
   stale?: boolean;
   label?: string;
   hints?: readonly [string, string];
+  /** Selecting the ring runs this (e.g. open sign-in); without it the ring only shows its hover card. */
+  onClick?: () => void;
 }) {
   return (
     <span
@@ -114,7 +148,7 @@ export function QuotaRingPair({
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <QuotaRings outer={outer} inner={inner} size={size} provider={provider} hints={hints} />
+      <QuotaRings outer={outer} inner={inner} size={size} provider={provider} hints={hints} onClick={onClick} />
     </span>
   );
 }

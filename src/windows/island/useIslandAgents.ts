@@ -69,7 +69,8 @@ export function useIslandAgents(settings: IslandSettings) {
   const agentUsages = useMemo(() => filterQuotaUsages({
     ...usages,
     workbuddy: workbuddyUsage,
-  }, activeSources), [usages, workbuddyUsage, activeSources]);
+    workbuddyStatus: workbuddy.status,
+  }, activeSources), [usages, workbuddyUsage, workbuddy.status, activeSources]);
   const { claudeCode, codex, dsh, workbuddy: watchesWorkbuddy, kimiCode, zcode, antigravity } = alertSources;
   const alertUsages = useMemo(() => ({
     claude: claudeCode ? usages.claude : null,
