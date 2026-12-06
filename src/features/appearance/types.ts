@@ -233,6 +233,8 @@ export type IslandSettings = BatteryPreferences & {
    */
   todoEnabled: boolean;
   musicEnabled: boolean;
+  /** Hide the collapsed waveform while there is no available media session. */
+  musicWaveformPlayingOnly: boolean;
   /** Optional custom hex color for the music waveform bars; "" follows the theme ink. */
   musicWaveColor: string;
   musicPageStyle: MusicPageStyle;

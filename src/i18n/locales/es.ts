@@ -1570,6 +1570,8 @@ const es: Translations = {
     musicSources: {
       title: "Orden de los jugadores",
       waveColor: "Color de la onda",
+      waveformPlayingOnly: "Mostrar la forma de onda solo con un reproductor abierto",
+      waveformPlayingOnlyHint: "La forma de onda queda inmóvil al pausar la reproducción.",
       pageStyle: "Estilo de página de música",
       pageStyles: {
         classic: "Clásico",

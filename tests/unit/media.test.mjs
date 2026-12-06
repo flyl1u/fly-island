@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DEFAULT_MEDIA_STATE, isSameMediaState } from "../../src/features/media/mediaState.ts";
+import { DEFAULT_SETTINGS, normalizeSettings } from "../../src/features/appearance/settings.ts";
 import { MUSIC_SOURCE_PRIORITY_STORAGE_KEY, loadMusicSourcePriority } from "../../src/features/media/storage.ts";
 
 function withStorage(entries, run) {
@@ -33,6 +34,13 @@ test("the default media state reports nothing playing", () => {
   assert.equal(DEFAULT_MEDIA_STATE.available, false);
   assert.equal(DEFAULT_MEDIA_STATE.playbackStatus, "unavailable");
   assert.deepEqual(DEFAULT_MEDIA_STATE.sessions, []);
+});
+
+test("optional waveform visibility uses the saved boolean and defaults to always visible", () => {
+  assert.equal(DEFAULT_SETTINGS.musicWaveformPlayingOnly, false);
+  assert.equal(normalizeSettings({}).musicWaveformPlayingOnly, false);
+  assert.equal(normalizeSettings({ musicWaveformPlayingOnly: true }).musicWaveformPlayingOnly, true);
+  assert.equal(normalizeSettings({ musicWaveformPlayingOnly: "true" }).musicWaveformPlayingOnly, false);
 });
 
 test("stored music source priority drops invalid and duplicate entries", () => {

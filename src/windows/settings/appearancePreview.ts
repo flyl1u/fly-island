@@ -31,7 +31,7 @@ const FEATURE_PREVIEWS = [
   ["agentsPanel", "agentVisibleRows", "agentSessionSort", "agentSessionGroup"],
   ["musicPanel", "musicPageStyle"],
   ["musicWave", "musicWaveColor"],
-  ["collapsed", "agentTitleEnabled"],
+  ["collapsed", "musicWaveformPlayingOnly", "agentTitleEnabled"],
   ["lyrics", "lyricMarquee", "lyricWordFill", "lyricTextColor", "lyricFilledColor", "lyricUnfilledColor"],
   ["message", "messageAutoExpand", "messageExpandMaxWidth", "messageExpandMaxHeight"],
 ] as const satisfies readonly (readonly [PanelPreviewMode, ...(keyof IslandSettings)[]])[];

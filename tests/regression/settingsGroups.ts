@@ -19,6 +19,19 @@ const titles = (rows: HTMLElement[]) => rows.map((row) => row.querySelector(".se
 
 export async function checkGroups(category: string, panel: HTMLElement, check: (condition: unknown, message: string) => void) {
   if (category === "music") {
+    const waveRow = [...panel.querySelectorAll<HTMLElement>(".settings-row")].find((row) =>
+      row.querySelector(".settings-row__title")?.textContent === "仅有播放器时显示波形");
+    const waveSwitch = waveRow?.querySelector<HTMLInputElement>("input[role='switch']");
+    check(waveSwitch?.checked === false && waveRow?.classList.contains("settings-row--indent"),
+      "Music: the optional waveform switch appears under the module switch and defaults off");
+    await act(async () => waveSwitch!.click());
+    check(JSON.parse(localStorage.getItem("fly-island-settings")!).musicWaveformPlayingOnly === true
+      && JSON.parse(localStorage.getItem("fly-island-panel-preview")!).mode === "collapsed",
+      "Music: waveform visibility is saved and requests a real collapsed preview");
+    await act(async () => waveSwitch!.click());
+    check(JSON.parse(localStorage.getItem("fly-island-settings")!).musicWaveformPlayingOnly === false,
+      "Music: the always-visible waveform preference can be restored");
+
     const colors = rowsOf(panel, "颜色");
     const hex = () => colors[0]?.querySelector<HTMLButtonElement>(".settings-color__hex-button");
     const initial = hex()?.textContent;

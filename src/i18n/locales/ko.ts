@@ -1570,6 +1570,8 @@ const ko: Translations = {
     musicSources: {
       title: "플레이어 순서",
       waveColor: "파형 색상",
+      waveformPlayingOnly: "플레이어가 열려 있을 때만 파형 표시",
+      waveformPlayingOnlyHint: "재생을 일시 정지하면 파형이 멈춥니다.",
       pageStyle: "음악 페이지 스타일",
       pageStyles: {
         classic: "클래식",

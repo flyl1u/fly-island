@@ -28,7 +28,7 @@ function changePlayback(state: MediaState, status: "playing" | "paused", at: num
 }
 
 /** One ordered stream of player snapshots, with immediate local feedback for island controls. */
-export function useMediaState(enabled: boolean, waveformOnScreen: boolean) {
+export function useMediaState(enabled: boolean, waveformOnScreen: boolean, waveformPlayingOnly = false) {
   const [mediaState, setMediaState] = useState<MediaState>(DEFAULT_MEDIA_STATE);
   const [isMediaTrackChanging, setIsMediaTrackChanging] = useState(false);
   const [mediaCommandError, setMediaCommandError] = useState<string | null>(null);
@@ -45,8 +45,9 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean) {
   const archivedIds = useRef<ReadonlySet<string>>(new Set());
   const { musicSourcePriority, archivedMusicSources, reorderMusicSource, removeMusicSource } =
     useMusicSourcePriority(mediaState.sessions);
-  const showWaveform = enabled && mediaState.available
+  const hasPlayer = mediaState.available
     && !archivedMusicSources.some((source) => source.id === mediaState.activeSessionId);
+  const showWaveform = enabled && (!waveformPlayingOnly || hasPlayer);
   const archivedKey = JSON.stringify(archivedMusicSources.map((source) => source.id));
 
   const refreshing = useRef(false);
@@ -231,7 +232,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean) {
     }
   }, [invalidateReads, refreshAfterCommand]);
 
-  useAudioLevel(setMediaState, showWaveform && waveformOnScreen && mediaState.playbackStatus === "playing");
+  useAudioLevel(setMediaState, enabled && hasPlayer && waveformOnScreen && mediaState.playbackStatus === "playing");
 
   useEffect(() => {
     if (!enabled) {

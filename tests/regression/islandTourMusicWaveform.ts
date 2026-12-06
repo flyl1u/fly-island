@@ -1,6 +1,8 @@
 import { emit } from "@tauri-apps/api/event";
 import { act } from "react";
 import { MEDIA_AUDIO_SPECTRUM_EVENT, MEDIA_SESSION_CHANGED_EVENT } from "../../src/features/media/api";
+import { STORAGE_KEY } from "../../src/features/appearance/storage";
+import { PREVIEW_IDLE_MS } from "../../src/windows/settings/panelPreview";
 import type { TourMedia } from "./islandTourMocks";
 
 export async function checkMusicWaveform({ mount, click, settle, check, setMedia, spectrumActive }: {
@@ -13,8 +15,9 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
 }) {
   const switchByTitle = (title: string) => [...document.querySelectorAll<HTMLLabelElement>(".settings-row label")]
     .find((label) => label.textContent === title)?.control as HTMLInputElement | undefined;
-  const switchForWaveform = () => switchByTitle("仅播放时显示波形");
+  const switchForWaveform = () => switchByTitle("仅有播放器时显示波形");
   const waveform = () => document.querySelector<HTMLElement>(".music-wave-button");
+  const staticWave = () => waveform()?.classList.contains("music-wave-button--paused") && !spectrumActive();
   const kickBar = () => waveform()?.querySelectorAll<HTMLElement>(".music-wave-button__bar")[2];
   const kickScale = () => Number(kickBar()?.style.getPropertyValue("--wave-scale"));
   const setPlayback = async (value: TourMedia) => {
@@ -27,13 +30,18 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
 
   setMedia("none");
   await act(async () => mount());
-  check(!waveform() && !spectrumActive(), "没有媒体会话时隐藏波形并停止频谱采集");
+  check(staticWave(), "开关默认关闭，无播放器时显示静止波形");
   await setPlayback("audioOnly");
-  check(!waveform(), "只有系统提示音时仍不显示音乐波形");
+  check(staticWave(), "没有播放器时，系统提示音不启动波形动效");
   await click(".island__open-button");
   await click(".island-settings-button");
   await click(".settings-sidebar__item[data-category='music']");
-  check(!switchForWaveform(), "设置中已移除「仅播放时显示波形」开关");
+  check(switchForWaveform()?.checked === false, "没有播放器时仍可使用「仅有播放器时显示波形」开关");
+  await act(async () => switchForWaveform()!.click());
+  await settle(400);
+  check(document.querySelector(".island--collapsed") && !waveform(), "打开开关后在收起岛上预览无播放器时的隐藏效果");
+  await settle(PREVIEW_IDLE_MS);
+  check(document.querySelector(".island--expanded") && switchForWaveform()?.checked, "预览后恢复原音乐设置页并保留开关值");
   await click(".island__collapse-target");
   await setPlayback("playing");
   check(waveform()?.classList.contains("music-wave-button--playing") && spectrumActive(), "播放时显示波形并开始采集真实频段");
@@ -46,7 +54,14 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   check(waveform()?.classList.contains("music-wave-button--paused") && !spectrumActive() && kickScale() === 0,
     "暂停后保留静止波形并忽略迟到的频谱帧");
   await setPlayback("none");
-  check(!waveform() && !spectrumActive(), "关闭播放器后移除波形和占位");
+  check(!waveform() && !spectrumActive(), "开关开启时，关闭播放器后移除波形和占位");
+  await act(async () => {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
+    const next = JSON.stringify({ ...stored, musicWaveformPlayingOnly: false });
+    localStorage.setItem(STORAGE_KEY, next);
+    window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY, newValue: next }));
+  });
+  check(staticWave(), "从独立设置窗口关闭开关后，空闲波形随偏好立即恢复");
   await setPlayback("playing");
 
   const translation = () => document.querySelector(".island__text-slot .collapsed-lyric--additional");

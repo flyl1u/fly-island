@@ -10,6 +10,7 @@ import { SettingsChoice } from "../../components/settings/SettingsChoice";
 import { MusicColorSettings } from "./MusicColorSettings";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsRow } from "../../components/settings/SettingsRow";
+import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { MusicShortcutRows } from "../../features/media/MusicShortcutRows";
 import { useMusicShortcuts } from "../../features/media/useMusicShortcuts";
 import { useClipboardSettings } from "../../features/clipboard/useClipboardSettings";
@@ -42,6 +43,15 @@ export function MusicSettingsPage({
         checked={settings.musicEnabled}
         onChange={(musicEnabled) => onSettingsChange({ ...settings, musicEnabled })}
       >
+        {settings.musicEnabled && (
+          <SettingsToggleRow
+            indent
+            title={t.settings.musicSources.waveformPlayingOnly}
+            description={t.settings.musicSources.waveformPlayingOnlyHint}
+            checked={settings.musicWaveformPlayingOnly}
+            onChange={(musicWaveformPlayingOnly) => onSettingsChange({ ...settings, musicWaveformPlayingOnly })}
+          />
+        )}
         {settings.musicEnabled && (
           <SettingsRow
             indent

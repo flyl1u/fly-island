@@ -1570,6 +1570,8 @@ const ja: Translations = {
     musicSources: {
       title: "選手の順番",
       waveColor: "波形の色",
+      waveformPlayingOnly: "プレーヤーが開いているときだけ波形を表示",
+      waveformPlayingOnlyHint: "一時停止中は波形が静止します。",
       pageStyle: "音楽ページのスタイル",
       pageStyles: {
         classic: "クラシック",

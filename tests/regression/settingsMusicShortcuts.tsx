@@ -23,9 +23,6 @@ export async function checkMusicShortcuts(check: (value: unknown, message: strin
     await render(true);
     check(lastCall()?.enabled && Object.values(lastCall()!.shortcuts).every((key) => !key), "Music: main startup sends empty default shortcuts without opening Settings");
     await openPage("music");
-    check(![...document.querySelectorAll<HTMLLabelElement>(".editor-panel .settings-row label")]
-      .some((label) => label.textContent === "仅播放时显示波形"),
-    "Music: playback-only waveform toggle is removed");
     check(buttons().length === 3 && buttons().every((button) => button.textContent === "未设置"), "Music: play/pause, previous and next default to unassigned");
     await record(0, "Y");
     check(document.querySelector(".shortcut-control__error")?.textContent?.includes("Agent 审批") && !stored().playPause, "Music: reserved approval keys are refused before saving");
