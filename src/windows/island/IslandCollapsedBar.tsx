@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Bot, Inbox } from "lucide-react";
 import type { BatteryPowerEstimate } from "../../features/battery/powerEstimate";
 import type { BatterySnapshot } from "../../features/battery/snapshot";
@@ -368,6 +368,13 @@ export function IslandCollapsedBar({
       ) : null,
   };
 
+  const textIndex = collapsedOrder.indexOf("text");
+  const renderStatus = (slot: Exclude<CollapsedSlot, "text">) => (
+    <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth}>
+      {collapsedLayout.includes(slot) && slots[slot]}
+    </CollapsedPresence>
+  );
+
   return <>
     <div
       className={`island__collapsed${centerClock && centeredClockVisible ? " island__collapsed--centered-clock" : ""}`}
@@ -375,16 +382,19 @@ export function IslandCollapsedBar({
       aria-hidden={isExpanded || reader}
       inert={isExpanded || reader}
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
+        if (event.target === event.currentTarget || (event.target instanceof HTMLElement
+          && event.target.classList.contains("island__clock-side"))) {
           onOpenPage(page);
         }
       }}
     >
-      {centerClock && clock}
-      {collapsedOrder.map((slot) => slot === "text" ? <Fragment key={slot}>{slots.text}</Fragment>
-        : <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth}>
-          {collapsedLayout.includes(slot) && slots[slot]}
-        </CollapsedPresence>)}
+      <div className="island__clock-side">
+        {collapsedOrder.slice(0, textIndex).map((slot) => slot !== "text" && renderStatus(slot))}
+      </div>
+      <div className="island__clock-lane">{slots.text}{centerClock && clock}</div>
+      <div className="island__clock-side island__clock-side--end">
+        {collapsedOrder.slice(textIndex + 1).map((slot) => slot !== "text" && renderStatus(slot))}
+      </div>
     </div>
     <CollapsedPresence className="island__collapsed island__collapsed--notice" animate={animateWidth}>
       {reader && preview && noticeReader && <MessageNoticeReader preview={preview} scrolls={noticeReader.scrolls} onOpen={() => openPreview(preview)}

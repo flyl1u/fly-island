@@ -17,6 +17,18 @@ export function checkCenteredClockIsland(check: (condition: unknown, message: st
     check(timeStyle.fontFamily === getComputedStyle(stage).fontFamily
       && timeStyle.fontWeight === "600" && timeStyle.letterSpacing === "normal",
     "居中时钟时间继承岛屿字体、使用统一字重且无负字距");
+    const weatherAndMusic = [...bar.querySelectorAll<HTMLElement>(".island__status-slot:not([inert])")];
+    check(weatherAndMusic.some((slot) => slot.querySelector(".music-wave-button")), "居中时钟保留音量波形入口");
+    bar.style.setProperty("--collapsed-island-width", "200px");
+    try {
+      const narrowClock = clock.getBoundingClientRect();
+      check(narrowClock.width >= time.getBoundingClientRect().width && weatherAndMusic.every((slot) => {
+        const status = slot.getBoundingClientRect();
+        return status.right <= narrowClock.left || status.left >= narrowClock.right;
+      }), "窄岛的时钟仍可读且不覆盖两侧状态位");
+    } finally {
+      bar.style.removeProperty("--collapsed-island-width");
+    }
   }
   check(!bar.querySelector(".collapsed-clock"), "居中时钟不与时间天气的原时间位重叠");
 }

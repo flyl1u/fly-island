@@ -35,12 +35,13 @@ export async function checkIslandAutoWidth({ mount, unmount, settle, check }: {
   const island = () => document.querySelector<HTMLElement>(".island")!;
   const shown = () => island().getBoundingClientRect().width;
   const text = () => document.querySelector<HTMLElement>(".island__summary-layer:last-child .island__active-task");
-  const parts = () => [...document.querySelectorAll<HTMLElement>(".island__collapsed > *")]
+  const slots = () => [...document.querySelectorAll<HTMLElement>(".island__collapsed > .island__clock-side > *, .island__clock-lane > .island__text-slot")];
+  const parts = () => slots()
     .filter((node) => node.dataset.collapsedPresence !== "leaving")
     .map((node) => `${((node.classList.contains("island__status-slot") ? node.firstElementChild : node) as HTMLElement).classList[0]}:${node.offsetWidth}`).join(" ");
   const fits = () => {
     const box = island().getBoundingClientRect();
-    return [...document.querySelectorAll<HTMLElement>(".island__collapsed > *")].every((node) => {
+    return slots().every((node) => {
       const rect = node.getBoundingClientRect();
       return rect.width === 0 || (rect.left >= box.left + 8 && rect.right <= box.right - 8);
     });
