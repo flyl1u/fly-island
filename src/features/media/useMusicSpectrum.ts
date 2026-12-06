@@ -4,8 +4,6 @@ import { clamp } from "../../utils/number";
 import { listenAudioSpectrum, setAudioSpectrumActive } from "./api";
 
 const BARS = ".music-wave-button__bar";
-const WEIGHTS = [1.04, 1.08, 1.16, 1.08, 1.0];
-const SHARED_MOTION = 0.22;
 let activation = Promise.resolve();
 
 function activate(active: boolean) {
@@ -40,13 +38,12 @@ export function useMusicSpectrum(button: RefObject<HTMLButtonElement | null>, en
         reset();
         return;
       }
-      // Let strong beats move the whole waveform while each bar mostly follows its own band.
-      const peak = clamp(Math.max(...spectrum), 0, 1);
-      const sharedLevel = Math.pow(peak, 0.85) * SHARED_MOTION;
+      const beat = Math.sqrt(clamp(Math.max(...spectrum), 0, 1));
       bars.forEach((bar, index) => {
-        const level = clamp(spectrum[index] ?? 0, 0, 1);
-        const motionLevel = Math.pow(level, 0.85) * (1 - SHARED_MOTION) + sharedLevel;
-        const scale = 0.18 + motionLevel * WEIGHTS[index];
+        const band = Math.sqrt(clamp(spectrum[index] ?? 0, 0, 1));
+        // Draw each bar's variation independently and let the signal govern its strength.
+        const pulse = beat * (0.16 + 0.28 * Math.random());
+        const scale = 0.18 + 1.72 * (0.56 * band + pulse);
         bar.style.setProperty("--wave-scale", scale.toFixed(3));
       });
     }).then((dispose) => {

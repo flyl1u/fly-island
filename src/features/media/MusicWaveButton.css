@@ -21,6 +21,7 @@
 }
 
 .music-wave-button__bar {
+  --wave-rest: 0.18;
   --wave-height: var(--wave-scale, var(--wave-fallback));
   width: 3px;
   height: 13px;

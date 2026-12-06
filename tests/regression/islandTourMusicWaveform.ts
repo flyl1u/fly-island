@@ -20,6 +20,16 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   const staticWave = () => waveform()?.classList.contains("music-wave-button--paused") && !spectrumActive();
   const barScales = () => Array.from(waveform()?.querySelectorAll<HTMLElement>(".music-wave-button__bar") ?? [],
     (bar) => Number(bar.style.getPropertyValue("--wave-scale")));
+  const emitFrame = async (spectrum: number[], draws = [0.5]) => {
+    const random = Math.random;
+    let index = 0;
+    Math.random = () => draws[index++ % draws.length];
+    try {
+      await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, spectrum));
+    } finally {
+      Math.random = random;
+    }
+  };
   const setPlayback = async (value: TourMedia) => {
     await act(async () => {
       setMedia(value);
@@ -45,21 +55,27 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   await click(".island__collapse-target");
   await setPlayback("playing");
   check(waveform()?.classList.contains("music-wave-button--playing") && spectrumActive(), "播放时显示波形并开始采集真实频段");
-  await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0.12, 0.2, 1, 0.15, 0.08]));
+  await emitFrame([0.12, 0.2, 1, 0.15, 0.08]);
   const hit = barScales();
-  await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0.12, 0.2, 0.14, 0.15, 0.08]));
+  await emitFrame([0.12, 0.2, 0.14, 0.15, 0.08]);
   const rest = barScales();
-  check(hit[2] > 1.24 && hit[2] < 1.4 && rest[2] < 0.5, "鼓点抬高中心音柱并随信号回落");
-  check(hit.length === 5 && hit.every((scale, index) => scale - rest[index] > 0.15), "五根音柱都随鼓点起伏");
-  await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0.12, 0.2, 1, 0.15, 0.45]));
+  check(hit[2] > 1.6 && hit[2] <= 1.9 && rest[2] < 0.8, "鼓点把中心音柱抬高到 20 像素以上并随信号回落");
+  check(hit.length === 5 && hit.every((scale, index) => scale - rest[index] > 0.25), "五根音柱都随鼓点明显起伏");
+  await emitFrame([0.12, 0.2, 1, 0.15, 0.45]);
   const treble = barScales();
   check(treble[4] - hit[4] > 0.25 && treble[2] === hit[2], "高频单独抬高最右柱");
-  await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0, 0, 0, 0, 0]));
-  check(barScales().every((scale) => scale === 0.18), "静音帧让五根音柱回落到底部");
+  await emitFrame([0.5, 0.5, 0.5, 0.5, 0.5], [0, 0.2, 0.4, 0.6, 0.8]);
+  check(new Set(barScales()).size === 5, "相同频段强度下每根音柱仍有独立起伏");
+  await emitFrame([0, 0, 0, 0, 0]);
+  check(barScales().every((scale) => scale === 0.18), "静音帧让五根音柱回到最低高度");
   await setPlayback("paused");
-  await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0.3, 0.4, 1, 0.5, 0.3]));
+  await emitFrame([0.3, 0.4, 1, 0.5, 0.3]);
   check(waveform()?.classList.contains("music-wave-button--paused") && !spectrumActive() && barScales().every((scale) => scale === 0),
     "暂停后保留静止波形并忽略迟到的频谱帧");
+  const heights = Array.from(waveform()!.querySelectorAll(".music-wave-button__bar"),
+    (bar) => bar.getBoundingClientRect().height);
+  check(heights.length === 5 && heights.every((height) => height > 2 && height < 3 && height === heights[0]),
+    "暂停时五根短柱等高齐平");
   await setPlayback("none");
   check(!waveform() && !spectrumActive(), "开关开启时，关闭播放器后移除波形和占位");
   await act(async () => {
