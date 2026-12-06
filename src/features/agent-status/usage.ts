@@ -1,4 +1,4 @@
-import type { AgentUsage, DshProblem, DshUsage, RelayUsage, UsageWindow, WorkbuddyUsage } from "./api";
+import type { AgentUsage, DshProblem, DshUsage, RelayUsage, UsageWindow, WorkbuddyState, WorkbuddyUsage } from "./api";
 import type { AgentQuotaSource } from "../appearance/types";
 import type { HoverCardLine } from "../../components/IslandHoverCard";
 import type { PluginQuota } from "../plugins";
@@ -72,6 +72,8 @@ export type AgentUsages = {
   /** Why DSH shows no balance though it is set up; shown in place of its ring. */
   dshProblem?: DshProblem | null;
   workbuddy?: WorkbuddyUsage | null;
+  /** The WorkBuddy sign-in state behind a missing balance: an expired or missing sign-in shows a re-login prompt instead of an unknown ring. */
+  workbuddyStatus?: WorkbuddyState["status"] | null;
   /** Plugin-market agents: read only while installed and switched on (nativeAgents.ts). */
   kimi?: AgentUsage | null;
   zcode?: AgentUsage | null;
@@ -92,6 +94,7 @@ export function filterQuotaUsages(usages: AgentUsages, sources: readonly AgentQu
     dsh: sources.includes("dsh") ? usages.dsh : null,
     dshProblem: sources.includes("dsh") ? usages.dshProblem : null,
     workbuddy: sources.includes("workbuddy") ? usages.workbuddy : null,
+    workbuddyStatus: sources.includes("workbuddy") ? usages.workbuddyStatus ?? null : null,
     kimi: sources.includes("kimiCode") ? usages.kimi : null,
     zcode: sources.includes("zcode") ? usages.zcode : null,
     antigravity: sources.includes("antigravity") ? usages.antigravity : null,

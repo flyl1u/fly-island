@@ -453,6 +453,8 @@ const ja: Translations = {
         balance: (remaining, total) => `${remaining} / ${total} クレジットが残っています`,
         percent: (value) => `残り ${value}%`,
         source: "ワークバディのウェブサイト",
+        loginPrompt: "ログインの有効期限が切れました。タップして再度ログインしてください。",
+        signInPrompt: "ログインしていません。タップしてログインしてください。",
       },
       relay: {
         label: (name, adapter) => `${name} · ${({ "新しいAPIアカウント": "New API account", "newapiトークン": "New API token", sub2api: "Sub2API", custom: "カスタム" }                           as Record<string, string>)[adapter] ?? adapter}`,

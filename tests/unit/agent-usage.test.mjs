@@ -16,6 +16,15 @@ test("filtered quota rows keep enabled sources visible even without readable dat
   assert.equal(filterQuotaUsages(usages, ["workbuddy"]).workbuddy, workbuddy);
 });
 
+test("the WorkBuddy sign-in state travels with the quota row so an expired sign-in can prompt re-login", async () => {
+  const { EMPTY_USAGES, filterQuotaUsages } = await import("../../src/features/agent-status/usage.ts");
+  const usages = { ...EMPTY_USAGES, workbuddy: null, workbuddyStatus: "loginRequired", readAt: 100 };
+  assert.equal(filterQuotaUsages(usages, ["workbuddy"]).workbuddyStatus, "loginRequired");
+  assert.equal(filterQuotaUsages({ ...usages, workbuddyStatus: "signedOut" }, ["workbuddy"]).workbuddyStatus, "signedOut");
+  assert.equal(filterQuotaUsages(usages, ["claudeCode"]).workbuddyStatus, null, "hidden with the source");
+  assert.equal(filterQuotaUsages({ ...EMPTY_USAGES, readAt: 100 }, ["workbuddy"]).workbuddyStatus, null);
+});
+
 test("usage levels and the time until a window resets", () => {
   assert.deepEqual([usageLevel(0), usageLevel(49), usageLevel(50), usageLevel(84), usageLevel(85), usageLevel(100)], ["low", "low", "medium", "medium", "high", "high"]);
   const now = 1_000_000_000;

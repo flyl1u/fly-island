@@ -116,6 +116,7 @@
   background: transparent;
   cursor: default;
 }
+.quota-rings__target--action { cursor: pointer; }
 .quota-rings__target:focus-visible { outline: 1px solid var(--quota-color); }
 .agent-quota__agent:has(.quota-rings__target:hover, .quota-rings__target:focus-visible) {
   background: rgba(var(--agent-ink, 241, 240, 246), 0.08);
