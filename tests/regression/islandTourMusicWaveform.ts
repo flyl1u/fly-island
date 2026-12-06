@@ -18,8 +18,8 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   const switchForWaveform = () => switchByTitle("仅有播放器时显示波形");
   const waveform = () => document.querySelector<HTMLElement>(".music-wave-button");
   const staticWave = () => waveform()?.classList.contains("music-wave-button--paused") && !spectrumActive();
-  const kickBar = () => waveform()?.querySelectorAll<HTMLElement>(".music-wave-button__bar")[2];
-  const kickScale = () => Number(kickBar()?.style.getPropertyValue("--wave-scale"));
+  const barScales = () => Array.from(waveform()?.querySelectorAll<HTMLElement>(".music-wave-button__bar") ?? [],
+    (bar) => Number(bar.style.getPropertyValue("--wave-scale")));
   const setPlayback = async (value: TourMedia) => {
     await act(async () => {
       setMedia(value);
@@ -46,12 +46,19 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   await setPlayback("playing");
   check(waveform()?.classList.contains("music-wave-button--playing") && spectrumActive(), "播放时显示波形并开始采集真实频段");
   await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0.12, 0.2, 1, 0.15, 0.08]));
-  const hit = kickScale();
+  const hit = barScales();
   await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0.12, 0.2, 0.14, 0.15, 0.08]));
-  check(hit > 1 && hit < 1.24 && kickScale() < 0.5, "鼓点用实际低频数据抬高中心音柱并随信号回落");
+  const rest = barScales();
+  check(hit[2] > 1.24 && hit[2] < 1.4 && rest[2] < 0.5, "鼓点抬高中心音柱并随信号回落");
+  check(hit.length === 5 && hit.every((scale, index) => scale - rest[index] > 0.15), "五根音柱都随鼓点起伏");
+  await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0.12, 0.2, 1, 0.15, 0.45]));
+  const treble = barScales();
+  check(treble[4] - hit[4] > 0.25 && treble[2] === hit[2], "高频单独抬高最右柱");
+  await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0, 0, 0, 0, 0]));
+  check(barScales().every((scale) => scale === 0.18), "静音帧让五根音柱回落到底部");
   await setPlayback("paused");
   await act(async () => emit(MEDIA_AUDIO_SPECTRUM_EVENT, [0.3, 0.4, 1, 0.5, 0.3]));
-  check(waveform()?.classList.contains("music-wave-button--paused") && !spectrumActive() && kickScale() === 0,
+  check(waveform()?.classList.contains("music-wave-button--paused") && !spectrumActive() && barScales().every((scale) => scale === 0),
     "暂停后保留静止波形并忽略迟到的频谱帧");
   await setPlayback("none");
   check(!waveform() && !spectrumActive(), "开关开启时，关闭播放器后移除波形和占位");

@@ -29,6 +29,8 @@ const BAND_RANGES_HZ: [(f32, f32); BAND_COUNT] = [
     (630.0, 2200.0),
     (2200.0, 8500.0),
 ];
+// Mid and high frequencies in music carry less energy than bass, especially across wider bands.
+const INITIAL_BAND_PEAKS: [f32; BAND_COUNT] = [0.032, 0.054, 0.070, 0.020, 0.012];
 
 #[derive(Default)]
 struct Control {
@@ -182,7 +184,7 @@ impl SpectrumAnalyzer {
             filled: false,
             window,
             band_env: [0.0; BAND_COUNT],
-            agc_peak: [0.08; BAND_COUNT],
+            agc_peak: INITIAL_BAND_PEAKS,
         }
     }
 
@@ -191,7 +193,7 @@ impl SpectrumAnalyzer {
         self.cursor = 0;
         self.filled = false;
         self.band_env.fill(0.0);
-        self.agc_peak.fill(0.08);
+        self.agc_peak = INITIAL_BAND_PEAKS;
     }
 
     fn push(&mut self, samples: &[f32]) {
@@ -267,9 +269,10 @@ impl SpectrumAnalyzer {
             if raw > *agc {
                 *agc = *agc * 0.7 + raw * 0.3;
             } else {
-                *agc = (*agc * 0.99).max(0.028);
+                *agc = (*agc * 0.99).max(INITIAL_BAND_PEAKS[band_idx] * 0.5);
             }
-            let normalized = (raw / (*agc * 1.05)).clamp(0.0, 1.0).powf(0.75);
+            // Leave headroom so a sustained note still has room to pulse on louder hits.
+            let normalized = (raw / (*agc * 1.25)).clamp(0.0, 1.0).powf(0.75);
 
             // Fast beat attack, smooth musical release.
             let prev = self.band_env[band_idx];
@@ -362,6 +365,32 @@ mod tests {
         assert!(
             treble_bands[4] > treble_bands[2] * 3.0,
             "kick band should stay quiet for 4500 Hz: {treble_bands:?}"
+        );
+    }
+
+    #[test]
+    fn quiet_mids_and_treble_respond_alongside_louder_bass() {
+        let sample_rate = 48_000;
+        let mut mix = vec![0.0; FFT_SIZE];
+        for (frequency, amplitude) in [
+            (80.0, 0.15),
+            (160.0, 0.065),
+            (410.0, 0.014),
+            (1000.0, 0.008),
+            (4500.0, 0.0045),
+        ] {
+            let tone = sine_wave(frequency, sample_rate, amplitude);
+            for (sample, tone) in mix.iter_mut().zip(tone) {
+                *sample += tone;
+            }
+        }
+
+        let mut analyzer = SpectrumAnalyzer::new();
+        analyzer.push(&mix);
+        let bands = analyzer.bands(sample_rate);
+        assert!(
+            bands.iter().all(|&band| band > 0.16),
+            "every band should respond immediately to the mix: {bands:?}"
         );
     }
 
