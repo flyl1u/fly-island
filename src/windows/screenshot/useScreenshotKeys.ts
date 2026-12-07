@@ -47,7 +47,12 @@ export function useScreenshotKeys(options: Options) {
       const id = sessionId.current;
       if (id === null) return;
       const target = event.target;
-      if (event.key === "Escape") { event.preventDefault(); if (!event.repeat) escape(); return; }
+      if (event.key === "Escape") {
+        if (document.fullscreenElement) return;
+        event.preventDefault();
+        if (!event.repeat) escape();
+        return;
+      }
       if (saving || scrolling) return;
       const pressed = buildShortcutFromEvent(event);
       if (target instanceof HTMLElement && target.closest(TEXT_TARGET)) {

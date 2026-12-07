@@ -219,7 +219,16 @@ fn hide_overlay(app: &AppHandle, overlay: Option<&WebviewWindow>, id: u64) -> Re
     Ok(())
 }
 
-fn restore_main(app: &AppHandle) {
+pub(super) fn hide_main_for_overlay(app: &AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        if main.is_visible().unwrap_or(false) {
+            RESTORE_MAIN.store(true, Ordering::Release);
+            let _ = main.hide();
+        }
+    }
+}
+
+pub(super) fn restore_main(app: &AppHandle) {
     if RESTORE_MAIN.swap(false, Ordering::AcqRel) {
         if let Some(main) = app.get_webview_window("main") { let _ = main.show(); }
     }
@@ -334,9 +343,7 @@ pub(super) async fn activate(window: WebviewWindow, id: u64) -> Result<(), Strin
             let result = (|| {
             let hwnd = overlay.hwnd().map_err(|error| error.to_string())?;
             if attempt == 0 {
-                if let Some(main) = overlay.app_handle().get_webview_window("main") {
-                    if main.is_visible().unwrap_or(false) { RESTORE_MAIN.store(true, Ordering::Release); let _ = main.hide(); }
-                }
+                hide_main_for_overlay(overlay.app_handle());
                 overlay.show().map_err(|error| error.to_string())?;
                 if activation::is_cloaked(hwnd) { activation::reveal(hwnd)?; }
                 let _ = overlay.set_always_on_top(true);

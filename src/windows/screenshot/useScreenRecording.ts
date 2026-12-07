@@ -54,14 +54,14 @@ export function useScreenRecording() {
     return resizeRecordingPanel(id, [Math.ceil(width * scale), Math.ceil(height * scale)]);
   }, []);
 
-  const start = useCallback(async (panel: HTMLElement, options: RecordingOptions) => {
+  const start = useCallback(async (panel: HTMLElement, options: RecordingOptions, hideIsland = false) => {
     const id = target.current?.id;
     if (id === undefined) return;
     const bounds = panelBounds(panel);
     setStarting(true);
     setFailure("");
     try {
-      await clipRecordingPanel(id, bounds);
+      await clipRecordingPanel(id, bounds, hideIsland);
       if (target.current?.id !== id) return;
       setCompact(true);
       await startRecording(id, options);

@@ -32,12 +32,14 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
   const [delay, setDelay] = useState(0);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [resultPath, setResultPath] = useState<string>();
+  const [hideIsland, setHideIsland] = useState(false);
+  const [videoFullscreen, setVideoFullscreen] = useState(false);
   const [opts, setOpts] = useState<Omit<RecordingOptions, "rect">>({
     fps: 30, codec: "h264", audio: "silent", microphoneId: null, cursor: true, highlight: false,
     maxMinutes: null, quality: "high",
   });
   const panelRef = useRef<HTMLElement>(null);
-  const draft = useRef<{ panel: HTMLElement; options: RecordingOptions } | null>(null);
+  const draft = useRef<{ panel: HTMLElement; options: RecordingOptions; hideIsland: boolean } | null>(null);
   const drag = useToolbarDrag();
   const { starting, compact, status, resize, start, control } = recording;
   const [viewport] = useState(() => ({ width: innerWidth, height: innerHeight }));
@@ -58,10 +60,17 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    const sync = () => setVideoFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!panel) return;
     const observer = new ResizeObserver(() => {
+      if (document.fullscreenElement) return;
       const { width, height } = panel.getBoundingClientRect();
       setSize((previous) => previous.width === width && previous.height === height ? previous : { width, height });
     });
@@ -70,12 +79,15 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
   }, []);
 
   useLayoutEffect(() => {
-    if (!compact) return;
+    if (!compact || videoFullscreen || document.fullscreenElement) return;
     const panel = panelRef.current;
     if (!panel) return;
-    const frame = requestAnimationFrame(() => void resize(panel).catch((error) => setIssue(String(error))));
+    const frame = requestAnimationFrame(() => {
+      if (document.fullscreenElement) return;
+      void resize(panel).catch((error) => setIssue(String(error)));
+    });
     return () => cancelAnimationFrame(frame);
-  }, [compact, size, resize]);
+  }, [compact, size, videoFullscreen, resize]);
 
   useEffect(() => {
     if (countdown === null) return;
@@ -83,7 +95,7 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
       if (countdown > 1) setCountdown(countdown - 1);
       else {
         setCountdown(null);
-        if (draft.current) void start(draft.current.panel, draft.current.options);
+        if (draft.current) void start(draft.current.panel, draft.current.options, draft.current.hideIsland);
       }
     }, 1000);
     return () => window.clearTimeout(task);
@@ -150,6 +162,8 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
           onChange={(e) => patch("cursor", e.target.checked)} />{t.cursor}</label>
         <label className="recording-panel__check"><input type="checkbox" checked={opts.highlight} disabled={countdown !== null}
           onChange={(e) => patch("highlight", e.target.checked)} />{t.highlight}</label>
+        <label className="recording-panel__check"><input type="checkbox" checked={hideIsland} disabled={countdown !== null}
+          onChange={(e) => setHideIsland(e.target.checked)} />{t.hideIsland}</label>
       </div>
       {captureWidth !== pixels[2] || captureHeight !== pixels[3] ? <span className="recording-panel__hint">{t.evenPixels}</span> : null}
       <div className="recording-panel__actions">
@@ -160,8 +174,8 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
             if (!panel) return;
             const [x, y, width, height] = pixels;
             const options = { ...opts, rect: [x, y, x + width, y + height] };
-            if (delay) { draft.current = { panel, options }; setCountdown(delay); }
-            else void start(panel, options);
+            if (delay) { draft.current = { panel, options, hideIsland }; setCountdown(delay); }
+            else void start(panel, options, hideIsland);
           }}><Circle size={15} fill="currentColor" />{countdown === null ? t.start : String(countdown)}</button>
       </div>
     </div>}

@@ -1,6 +1,6 @@
 //! Keep the existing WebView, with a real small HWND while the desktop is live.
 use std::{sync::{mpsc, Mutex}, time::Duration};
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 
 type Display = [i64; 4];
 static COMPACT: Mutex<Option<(u64, Display)>> = Mutex::new(None);
@@ -35,7 +35,9 @@ async fn on_main(
 }
 
 #[tauri::command]
-pub(crate) async fn screenshot_recording_clip(window: WebviewWindow, id: u64, panel: Option<[i32; 4]>) -> Result<(), String> {
+pub(crate) async fn screenshot_recording_clip(
+    window: WebviewWindow, id: u64, panel: Option<[i32; 4]>, hide_island: Option<bool>,
+) -> Result<(), String> {
     on_main(window, id, move |overlay| {
         let hwnd = overlay.hwnd().map_err(|error| error.to_string())?;
         if let Some(panel) = panel {
@@ -53,9 +55,13 @@ pub(crate) async fn screenshot_recording_clip(window: WebviewWindow, id: u64, pa
                 return Err(error);
             }
             *COMPACT.lock().map_err(|error| error.to_string())? = Some((id, bounds));
+            if !hide_island.unwrap_or(false) {
+                crate::screenshot::window::restore_main(overlay.app_handle());
+            }
             crate::screenshot::window::return_recording_focus(overlay);
         } else if let Ok(bounds) = display(id) {
             crate::win32::recording::set_capture_exclusion(hwnd, false)?;
+            crate::screenshot::window::hide_main_for_overlay(overlay.app_handle());
             crate::screenshot::window::restore_recording_selection(overlay, bounds)?;
             forget(id);
             crate::screenshot::hotkey::set_escape(true);
@@ -68,6 +74,10 @@ pub(crate) async fn screenshot_recording_clip(window: WebviewWindow, id: u64, pa
 pub(crate) async fn screenshot_recording_panel_size(window: WebviewWindow, id: u64, size: [u32; 2]) -> Result<(), String> {
     on_main(window, id, move |overlay| {
         display(id)?;
+        // Never shrink the HWND while HTML5 video fullscreen preview is active.
+        if overlay.is_fullscreen().unwrap_or(false) {
+            return Ok(());
+        }
         let [width, height] = size;
         if !(60..=4096).contains(&width) || !(35..=4096).contains(&height) {
             return Err("Invalid recording panel size.".into());

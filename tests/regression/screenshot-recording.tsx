@@ -19,6 +19,7 @@ mockConvertFileSrc("windows");
 const t = recordingText("zh-CN");
 const starts: RecordingOptions[] = [];
 const controls: string[] = [];
+const clipPayloads: Record<string, unknown>[] = [];
 let clips = 0, resizes = 0;
 let selectedPath: string | null = null;
 let saveFails = true;
@@ -29,7 +30,7 @@ mockIPC((command, payload) => {
     case "screenshot_frame": return takeFrame(payload);
     case "screenshot_fonts": return ["Segoe UI"];
     case "screenshot_recording_devices": return { hevc: true, microphones: [], folder: "C:/Videos/Fly Island" };
-    case "screenshot_recording_clip": clips++; return null;
+    case "screenshot_recording_clip": clips++; clipPayloads.push(data); return null;
     case "screenshot_recording_panel_size": resizes++; return null;
     case "screenshot_recording_start": starts.push(data.options as RecordingOptions); return null;
     case "screenshot_recording_control": controls.push(String(data.action)); return null;
@@ -77,8 +78,9 @@ await wait();
 check(starts[0]?.audio === "both" && starts[0]?.codec === "h265" && starts[0]?.rect[0] === -1920 && starts[0]?.quality === "original",
   "selected audio, encoder, and monitor origin reach the native recorder");
 await send(normal.id, "recording");
-check(!!panel()?.hasAttribute("data-compact") && !document.querySelector(".screenshot-selection") && clips === 1 && resizes > 0,
-  "the same panel fits its own small window after the selection is released");
+check(!!panel()?.hasAttribute("data-compact") && !document.querySelector(".screenshot-selection") && clips === 1 && resizes > 0
+  && clipPayloads[0]?.hideIsland === false,
+  "the same panel fits its own small window after the selection is released and keeps the island visible by default");
 await click(t.pause);
 await send(normal.id, "paused");
 await click(t.resume);
@@ -87,7 +89,17 @@ await click(t.stop);
 await send(normal.id, "done", { draft: true, reason: "disk" });
 check(controls.join(",") === "pause,resume,stop" && panel()?.textContent?.includes(t.lowDisk), "pause, resume and stop preserve controls and report a low-disk save");
 await wait();
-check(!!panel()?.querySelector("video") && !!button(t.exportGif) && saves.length === 0, "a finished draft previews without saving anything");
+const previewVideo = panel()?.querySelector("video");
+check(!!previewVideo && !!button(t.exportGif) && saves.length === 0, "a finished draft previews without saving anything");
+const resizesBeforeFullscreen = resizes;
+Object.defineProperty(document, "fullscreenElement", { value: previewVideo, configurable: true });
+await act(async () => { document.dispatchEvent(new Event("fullscreenchange")); });
+await wait();
+check(resizes === resizesBeforeFullscreen, "entering video fullscreen preview does not shrink the window with panel resize");
+Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
+await act(async () => { document.dispatchEvent(new Event("fullscreenchange")); });
+await wait();
+check(resizes > resizesBeforeFullscreen, "exiting video fullscreen preview restores the compact panel size");
 await click(t.saveAs);
 check(saves.length === 0 && !!panel()?.querySelector("video"), "cancelling Save As leaves the preview available");
 selectedPath = "C:/Videos/recording.mp4";
@@ -107,9 +119,13 @@ await fullScreen();
 await wait();
 check(!!panel() && !document.querySelector(".screenshot-toolbar") && direct.id !== normal.id,
   "direct recording opens the control panel for the next independent capture session");
+const hideCheckbox = [...document.querySelectorAll<HTMLLabelElement>(".recording-panel__check")]
+  .find((label) => label.textContent === t.hideIsland)?.querySelector<HTMLInputElement>("input")!;
+await act(async () => { hideCheckbox.click(); });
 await click(t.start);
 await send(direct.id, "done", { draft: true });
 await wait();
+check(clipPayloads[clipPayloads.length - 1]?.hideIsland === true, "checking hide island forwards hideIsland=true to native recording clip");
 await click(t.discard);
 check(!panel() && saves.length === 2, "discard closes the unsaved recording without exporting");
 document.getElementById("results")!.textContent = messages.join("\n");
