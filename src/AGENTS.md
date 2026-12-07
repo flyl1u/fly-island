@@ -139,3 +139,9 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 **硬性规则：岛屿外观设置要预览真实小岛。** 设置提交通过 `windows/settings/storage.ts` 的 `requestPanelPreview` 请求相应状态，首次改动前的展开、收起或贴边状态由 `usePanelPreview` 保存并在预览结束后恢复。验证独立设置窗口的跨窗口更新。内嵌设置使用同窗口请求时，要保留原来的设置页并避免打断拖动。
 
 插件 API v1：`features/plugins/` 保存协议类型与共享快照；额度/会话适配在 agent-status 中，插件消息在 messages 中；新增界面仍复用 SettingsRow 与岛屿原生组件。插件在岛上渲染的所有文字必须继承 `--island-font-family` 并使用 `tokens.css` 中的 `--island-text-*` 排版变量，不得写死字体或偏离字重规范（详见 `docs/plugins/specification.md` 与 `docs/plugins/design.md`）。
+
+插件音频绑定控件位于 features/plugins/PluginAudioOutputSettings.tsx，由目录 settings.audioOutputs 声明启用；动作结果校验在 audioOutputs.ts，副作用在 usePluginAudioOutputs.ts。设置窗口只组合，不添加插件 id 分支。
+
+wireless-battery 的岛内专用页面位于 features/device-battery/WirelessBatteryDashboard，复用同目录 DeviceDashboard.css；读取 plugins 的公开快照与音频动作，不调用 device-battery 的原生命令。IslandPages 和 expandedHeight 接入同样的设备仪表盘高度，通用 PluginPanel 保持独立。
+
+无线设备低电量的待展示通知由 features/messages/useDeferredBatteryNotice 等待可用消息位，pluginNoticeReceipt 识别既有通知动作中的回执约定；usePluginNoticeReceipt 只在可见帧后确认。CollapsedMessageContent、MessageNoticeReader 与 PluginNotificationCard 负责实际展示回执，插件消息卡片还必须满足页面展开和可视区域条件。发现、仲裁、展示确认三者分开，不在快照读取或免打扰过滤时确认。

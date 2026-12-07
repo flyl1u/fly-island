@@ -34,6 +34,14 @@ const baseExpandedInput = (overrides = {}) => ({
   ...overrides,
 });
 
+test("wireless battery uses the device dashboard height within the user's panel limit", () => {
+  for (const maxPanelHeight of [320, 490]) {
+    const height = getExpandedIslandHeight(baseExpandedInput({ page: "plugin:wireless-battery", maxPanelHeight }));
+    assert.equal(height, Math.min(420, maxPanelHeight));
+    assert.equal(height, getExpandedIslandHeight(baseExpandedInput({ page: "plugin:device-battery", maxPanelHeight })));
+  }
+});
+
 test("measureVisibleAgentListHeight sums up to maxRows sessions and only their leading headings", () => {
   const compact = (count) => Array.from({ length: count }, () => ({ isSession: true, height: 36 }));
   assert.equal(measureVisibleAgentListHeight([], 4, 2), 0);

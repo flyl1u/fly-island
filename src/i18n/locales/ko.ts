@@ -890,6 +890,11 @@ const ko: Translations = {
     lowThreshold: "알림 임계값",
     lowThresholdHint: "이 퍼센트 이하일 때 알립니다.",
     reset: "재설정",
+    audioUnavailable: "오디오 출력을 읽을 수 없습니다. 새로 고침하세요.",
+    switchFailed: "전환에 실패하여 이전 출력을 복원했습니다. 다시 시도하세요.",
+    restoreFailed: "이전 출력을 복원하지 못했습니다. Windows 소리 설정을 확인하세요.",
+    chooseOutputs: "스피커와 헤드폰에 서로 다른 장치를 선택하세요.",
+    outputDisconnected: "선택한 출력의 연결이 끊겼습니다. 다른 출력을 선택하세요.",
     lowAlert: (device, percent) => `${percent}%의 ${device} — 충전 시간`,
   },
   forecast: {
@@ -1448,6 +1453,10 @@ const ko: Translations = {
           "doubao-sessions": {
             name: "Doubao 대화",
             description: "Doubao 데스크톱 앱에서 열린 대화를 섬에 표시합니다. 대화를 클릭하면 Doubao로 돌아갑니다.",
+          },
+          "wireless-battery": {
+            name: "무선 장치 배터리",
+            description: "지원하는 무선 장치의 배터리를 확인하고 배터리 부족 알림 기준을 설정하세요.",
           },
           "device-battery": {
             name: "장치 배터리 및 오디오",

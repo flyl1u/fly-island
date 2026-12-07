@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="wireless-battery-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#60bed1"/>
+      <stop offset="1" stop-color="#287fa3"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#wireless-battery-bg)"/>
+  <path fill="#fff" d="M20 17a5 5 0 0 1 5-5h14a5 5 0 0 1 5 5v2H20Z"/>
+  <rect x="15" y="22" width="34" height="30" rx="7" fill="#fff"/>
+  <path fill="#287fa3" d="m34 26-11 14h8l-1 9 11-15h-8Z"/>
+</svg>

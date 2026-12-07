@@ -19,6 +19,7 @@ export type MessagePreview = {
   wechatMessageId?: string;
   telegramId?: string;
   otpCode?: string | null;
+  pluginReceipt?: { pluginId: string; action: string };
 };
 
 export const MESSAGE_SOURCE_LABELS: Record<MessageSource, string> = zhCN.messages.sourceLabels;

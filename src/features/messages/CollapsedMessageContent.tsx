@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { MessageSourceIcon } from "./MessageSourceIcon";
 import { isOfficeSource, messagePreviewText, type MessagePreview } from "./messagePreview";
 import { useTranslation } from "../../i18n";
+import { usePluginNoticeReceipt } from "./usePluginNoticeReceipt";
 import "./CollapsedMessageContent.css";
 
 type ContentTransition = {
@@ -61,6 +62,8 @@ export function CollapsedMessageContent({
 
   const { previous, version } = transition;
   const moving = previous !== undefined;
+  const element = useRef<HTMLSpanElement>(null);
+  usePluginNoticeReceipt(current?.pluginReceipt, enabled && !moving, element);
   const settle = () => setTransition((state) => state.version === version && state.previous !== undefined
     ? { ...state, previous: undefined, previousContent: undefined } : state);
 
@@ -81,7 +84,7 @@ export function CollapsedMessageContent({
   const label = current ? t.messages.qqPreview(t.messages.sourceLabels[current.source], messagePreviewText(current, t.messages)) : undefined;
 
   return (
-    <span className="island__summary" role="status" aria-live="polite" aria-atomic="true" aria-label={label}
+    <span ref={element} className="island__summary" role="status" aria-live="polite" aria-atomic="true" aria-label={label}
       data-direction={current ? "message" : "restore"}>
       {moving && (
         <span key={version - 1} className="island__summary-layer island__summary-layer--outgoing" aria-hidden="true">
