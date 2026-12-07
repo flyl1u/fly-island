@@ -153,6 +153,59 @@ try {
   check(state() === "collapsed/out", "Preview pauses idle and its completion restarts the full delay");
   await wait(1500);
   check(state() === "collapsed/tucked", "Normal auto tuck resumes after a complete fresh delay");
+
+  // Fixed-width lyrics must expand for a newly visible file-shelf badge so lyrics keep their full width.
+  let setShelfVisible!: (visible: boolean) => void;
+  let setAutoWidthMode!: (auto: boolean) => void;
+  function FixedLyricsShelfHarness() {
+    const [shelfVisible, changeShelfVisible] = useState(false);
+    const [autoWidthMode, changeAutoWidthMode] = useState(false);
+    setShelfVisible = changeShelfVisible;
+    setAutoWidthMode = changeAutoWidthMode;
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      collapsedAutoWidth: autoWidthMode,
+      collapsedWidth: 340,
+      collapsedAutoWidthMin: 170,
+      collapsedAutoWidthMax: 350,
+      collapsedLyricsWidth: 350,
+    };
+    const { collapsedIslandWidth } = useCollapsedTodo([], null, settings, false, null, { lyricsPlaying: true });
+    return (
+      <div
+        className="island__collapsed"
+        style={{ display: "flex", alignItems: "center", columnGap: 8, padding: "0 18px", width: collapsedIslandWidth, boxSizing: "border-box" }}
+      >
+        <div className="island__text-slot" style={{ flex: 1, minWidth: 0 }}>♪ Lyric line</div>
+        {shelfVisible && (
+          <div className="island__status-slot" style={{ flex: "none" }}>
+            <button type="button" className="island-shelf-count" style={{ width: 34, height: 22 }}>1</button>
+          </div>
+        )}
+      </div>
+    );
+  }
+  await act(async () => root.render(<StrictMode><FixedLyricsShelfHarness /></StrictMode>));
+  await wait(80);
+  const barWidth = () => document.querySelector<HTMLElement>(".island__collapsed")!.getBoundingClientRect().width;
+  const textWidth = () => document.querySelector<HTMLElement>(".island__text-slot")!.getBoundingClientRect().width;
+  const manualBaseBar = barWidth();
+  const manualBaseText = textWidth();
+  await act(async () => setShelfVisible(true));
+  await wait(80);
+  check(barWidth() >= manualBaseBar + 42 && textWidth() >= manualBaseText - 0.5,
+    "Manual fixed-width lyrics expand for the shelf badge without squeezing lyric space");
+  await act(async () => setShelfVisible(false));
+  await wait(80);
+  check(barWidth() === manualBaseBar, "Removing the last shelf item restores manual fixed width");
+  await act(async () => setAutoWidthMode(true));
+  await wait(80);
+  const preferredBaseBar = barWidth();
+  const preferredBaseText = textWidth();
+  await act(async () => setShelfVisible(true));
+  await wait(80);
+  check(barWidth() >= preferredBaseBar + 42 && textWidth() >= preferredBaseText - 0.5,
+    "Fixed lyrics width in adaptive mode expands for the shelf badge without squeezing lyric space");
   results.textContent = `${messages.join("\n")}\nALL PASS`;
   results.dataset.result = "passed";
 } catch (error) {

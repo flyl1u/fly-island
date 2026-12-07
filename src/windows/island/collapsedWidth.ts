@@ -1,8 +1,20 @@
+import { COLLAPSED_WIDTH } from "../../features/appearance/settingsLimits.ts";
 import { getCollapsedTextUnits } from "../../utils/text.ts";
 import { alignCollapsedIslandWidth } from "./layout.ts";
 
-/** `fixedText` reserves a default amount of room without a drawable label. */
-export type CollapsedWidthContent = { text: string; extraWidth: number; brand?: string | null; fixedText?: boolean; preferredWidth?: number };
+/**
+ * `fixedText` reserves a default amount of room without a drawable label.
+ * `uncountedWidth` is extra status-slot width (such as the file shelf count while lyrics use a
+ * fixed island width) added on top of the fixed target so the lyric area keeps its full width.
+ */
+export type CollapsedWidthContent = {
+  text: string;
+  extraWidth: number;
+  brand?: string | null;
+  fixedText?: boolean;
+  preferredWidth?: number;
+  uncountedWidth?: number;
+};
 /** The drawn width of `text` in the collapsed bar's font, or 0 when it cannot be measured. */
 export type MeasureCollapsedText = (text: string, role: "label" | "brand") => number;
 
@@ -34,9 +46,21 @@ export function collapsedTextWidth({ text, brand, fixedText }: CollapsedWidthCon
   return text ? width(text, "label") : 0;
 }
 
+function alignUncountedWidth(
+  base: number,
+  uncounted: number,
+  stageWidth: number,
+  devicePixelRatio: number,
+) {
+  const target = Math.min(COLLAPSED_WIDTH.max, base + uncounted);
+  const aligned = alignCollapsedIslandWidth(target, stageWidth, devicePixelRatio, target, COLLAPSED_WIDTH.max);
+  return aligned >= target ? aligned : alignCollapsedIslandWidth(target, stageWidth, devicePixelRatio, base, COLLAPSED_WIDTH.max);
+}
+
 /**
- * The collapsed island's width before the island scale. Manual: the user's width. Automatic: what
- * the contents need, kept within `range`, so short contents give exactly the lower limit.
+ * The collapsed island's width before the island scale. Manual: the user's width (plus any
+ * `uncountedWidth` that should not squeeze fixed-width lyrics). Automatic: what the contents need,
+ * kept within `range`, so short contents give exactly the lower limit.
  */
 export function collapsedWidthTarget({ manual, range, content, preview, fontScale, chrome, measure, stageWidth, devicePixelRatio }: {
   manual: number;
@@ -49,11 +73,19 @@ export function collapsedWidthTarget({ manual, range, content, preview, fontScal
   stageWidth: number;
   devicePixelRatio: number;
 }) {
-  if (!range) return manual;
   const shown = preview ?? content;
+  const uncounted = Math.max(0, Math.ceil(shown.uncountedWidth ?? 0));
+  if (!range) {
+    return uncounted > 0
+      ? alignUncountedWidth(manual, uncounted, stageWidth, devicePixelRatio)
+      : manual;
+  }
   if (shown.preferredWidth !== undefined) {
-    const width = Math.min(range.max, Math.max(range.min, shown.preferredWidth));
-    return alignCollapsedIslandWidth(width, stageWidth, devicePixelRatio, range.min, range.max);
+    const base = Math.min(range.max, Math.max(range.min, shown.preferredWidth));
+    if (uncounted > 0) {
+      return alignUncountedWidth(base, uncounted, stageWidth, devicePixelRatio);
+    }
+    return alignCollapsedIslandWidth(base, stageWidth, devicePixelRatio, range.min, range.max);
   }
   const text = Math.max(MIN_TEXT_PX * fontScale, collapsedTextWidth(shown, fontScale, measure));
   const wanted = Math.ceil(chrome + text + Math.max(0, shown.extraWidth) + TEXT_SLACK_PX);

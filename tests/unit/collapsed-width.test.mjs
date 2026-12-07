@@ -111,6 +111,27 @@ test("lyrics use the chosen island width within the adaptive range", () => {
   assert.equal(width({ range: null, content }), 340);
 });
 
+test("uncounted shelf width expands fixed-width lyrics without squeezing the lyric area", () => {
+  // Manual fixed width while playing lyrics: shelf badge adds on top of the fixed width.
+  const lyrics = { text: "♪".repeat(24), extraWidth: 0, fixedText: true, uncountedWidth: 42 };
+  assert.equal(width({ range: null, manual: 340, content: lyrics }), 382);
+  assert.equal(width({ range: null, manual: 700, content: lyrics }), 720);
+  // Message/alert replacement does not inherit the lyric uncounted width.
+  assert.equal(width({ range: null, manual: 340, content: lyrics, preview: { text: "Hi", extraWidth: 30 } }), 340);
+  // Fixed lyrics width inside adaptive mode: shelf adds on top, even past range.max (up to 720).
+  const range = { min: 180, max: 480 };
+  assert.equal(width({ range, content: { ...lyrics, preferredWidth: 320 } }), 362);
+  assert.equal(width({ range, content: { ...lyrics, preferredWidth: 480 } }), 522);
+  assert.equal(width({ range: { min: 180, max: 720 }, content: { ...lyrics, preferredWidth: 700 } }), 720);
+  // Pixel alignment never nudges down into the lyrics space.
+  for (const devicePixelRatio of [1, 1.25, 1.5, 1.75, 2]) {
+    const manualExpanded = width({ range: null, manual: 340, content: lyrics, devicePixelRatio });
+    assert.ok(manualExpanded >= 382 && manualExpanded <= 386, `${devicePixelRatio}: ${manualExpanded}`);
+    const preferredExpanded = width({ range, content: { ...lyrics, preferredWidth: 320 }, devicePixelRatio });
+    assert.ok(preferredExpanded >= 362 && preferredExpanded <= 366, `${devicePixelRatio}: ${preferredExpanded}`);
+  }
+});
+
 test("lyric width is stored as logical pixels and kept when the adaptive range changes", () => {
   assert.equal(normalizeSettings({}).collapsedLyricsWidth, null);
   assert.equal(normalizeSettings({ collapsedLyricsWidth: 399.8, collapsedAutoWidthMax: 300 }).collapsedLyricsWidth, 400);

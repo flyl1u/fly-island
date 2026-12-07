@@ -70,8 +70,9 @@ export function useCollapsedTodo(
     && !settings.collapsedHidden.includes("clock");
   const weather = useCurrentWeather(clockWeather.installed && clockWeather.settings.showWeather && !settings.collapsedHidden.includes("weather"),
     clockWeather.settings.location);
-  // Only the automatic width is measured; a manual width is the whole island.
-  const chrome = useCollapsedChrome(settings.collapsedAutoWidth, settings.islandFontPercent / 100,
+  // Measure chrome for automatic width, and also while lyrics are active so a newly visible
+  // file-shelf badge can expand fixed-width lyrics without squeezing the lyric text.
+  const chrome = useCollapsedChrome(settings.collapsedAutoWidth || lyricsPlaying || lyricsPreview, settings.islandFontPercent / 100,
     `${settings.fontFamily}:${settings.localFontFamily}`);
   const regularTodos = useMemo(() => todos.filter((todo) => !isUpdateTodo(todo)), [todos]);
   const pendingTodoIds = useMemo(() => regularTodos.filter((todo) => !todo.completed).map((todo) => todo.id), [regularTodos]);
@@ -172,12 +173,14 @@ export function useCollapsedTodo(
     : clamp(content.preferredWidth, settings.collapsedAutoWidthMin, settings.collapsedAutoWidthMax);
   const statusFit = fitClockWeather(widthPreview ?? (settings.collapsedAutoWidth ? autoWidth : settings.collapsedWidth),
     clockOn, weather !== null, fontScale);
-  const coverWidth = coverWanted && collapsedItem === "lyrics" && (settings.showCollapsedText || lyricsPreview) ? ARTWORK_WIDTH : 0;
+  const showingLyrics = collapsedItem === "lyrics" && (settings.showCollapsedText || lyricsPreview);
+  const coverWidth = coverWanted && showingLyrics ? ARTWORK_WIDTH : 0;
+  const uncountedWidth = widthPreview === undefined && showingLyrics ? chrome.shelfWidth : 0;
   const replacement = notice ?? (alertText === null ? null : { text: alertText, extraWidth: ALERT_CHROME });
   const collapsedIslandWidth = collapsedWidthTarget({
     manual: widthPreview ?? settings.collapsedWidth,
     range: widthPreview === undefined && settings.collapsedAutoWidth ? { min: settings.collapsedAutoWidthMin, max: settings.collapsedAutoWidthMax } : null,
-    content: { ...content, extraWidth: content.extraWidth + coverWidth },
+    content: { ...content, extraWidth: content.extraWidth + coverWidth, uncountedWidth },
     preview: replacement,
     fontScale, chrome: chrome.width, measure: chrome.measure,
     stageWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio,
