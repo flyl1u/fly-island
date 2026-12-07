@@ -4,7 +4,8 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { loadSettings, STORAGE_KEY } from "../../features/appearance/storage";
 import type { recordingText } from "../../i18n/sections/settings/recording";
 import { copyRecording, exportRecording, openRecordingPreview } from "../../features/screenshot/recording/api";
-import { updateScreenshotSettings, useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
+import { RECORDING_GIF_FPS, RECORDING_GIF_WIDTHS, type RecordingPreferences } from "../../features/screenshot/storage";
+import { updateRecordingPreferences, updateScreenshotSettings, useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
 import { openSettingsWindow } from "../settings/api";
 
 function subscribeShelfEnabled(listener: () => void) {
@@ -22,15 +23,14 @@ export function RecordingEditor({ id, t, elapsedMs, defaultFolder, onSave, disca
   id: number; t: ReturnType<typeof recordingText>; elapsedMs?: number; defaultFolder?: string; onSave: (path: string) => void; discard: () => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
-  const { recordingCopyToShelf } = useScreenshotSettings();
+  const { recordingCopyToShelf, recordingPreferences } = useScreenshotSettings();
+  const { gifWidth: width, gifFps: fps } = recordingPreferences;
   const shelfEnabled = useSyncExternalStore(subscribeShelfEnabled, readShelfEnabled, readShelfEnabled);
   const [preview, setPreview] = useState<{ path: string; suggestedName: string }>();
   const [trim, setTrim] = useState(() => {
     const length = (elapsedMs ?? 0) / 1000;
     return { duration: length, start: 0, end: length, touched: false };
   });
-  const [width, setWidth] = useState(480);
-  const [fps, setFps] = useState(10);
   const [feedback, setFeedback] = useState<{ busy: "copy" | "save" | null; notice: string; error: string }>({
     busy: null, notice: "", error: "",
   });
@@ -93,8 +93,8 @@ export function RecordingEditor({ id, t, elapsedMs, defaultFolder, onSave, disca
         value={trim.start} onChange={(e) => { const at = Number(e.target.value); setTrim((prev) => ({ ...prev, start: at, touched: true })); setFeedback((prev) => prev.notice ? { ...prev, notice: "" } : prev); seek(at); }} /><output>{trim.start.toFixed(2)}</output></label>
       <label>{t.trimEnd}<input aria-label={t.trimEnd} type="range" min={Math.min(trim.duration, trim.start + 0.05)} max={trim.duration} step={0.01}
         value={trim.end} onChange={(e) => { const at = Number(e.target.value); setTrim((prev) => ({ ...prev, end: at, touched: true })); setFeedback((prev) => prev.notice ? { ...prev, notice: "" } : prev); seek(at); }} /><output>{trim.end.toFixed(2)}</output></label>
-      <label>{t.gifWidth}<select value={width} onChange={(e) => { setWidth(Number(e.target.value)); setFeedback((prev) => prev.notice ? { ...prev, notice: "" } : prev); }}>{[320, 480, 640, 960].map((value) => <option key={value}>{value}</option>)}</select></label>
-      <label>{t.gifFps}<select value={fps} onChange={(e) => { setFps(Number(e.target.value)); setFeedback((prev) => prev.notice ? { ...prev, notice: "" } : prev); }}>{[6, 10, 15].map((value) => <option key={value}>{value}</option>)}</select></label>
+      <label>{t.gifWidth}<select value={width} onChange={(e) => { updateRecordingPreferences({ gifWidth: Number(e.target.value) as RecordingPreferences["gifWidth"] }); setFeedback((prev) => prev.notice ? { ...prev, notice: "" } : prev); }}>{RECORDING_GIF_WIDTHS.map((value) => <option key={value}>{value}</option>)}</select></label>
+      <label>{t.gifFps}<select value={fps} onChange={(e) => { updateRecordingPreferences({ gifFps: Number(e.target.value) as RecordingPreferences["gifFps"] }); setFeedback((prev) => prev.notice ? { ...prev, notice: "" } : prev); }}>{RECORDING_GIF_FPS.map((value) => <option key={value}>{value}</option>)}</select></label>
     </div>
     <div className="recording-panel__actions">
       <button type="button" disabled={busy || !preview || invalidRange} onClick={() => void runCopy(false)}>{t.copyMp4}</button>

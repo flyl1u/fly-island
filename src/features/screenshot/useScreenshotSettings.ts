@@ -1,5 +1,12 @@
 import { useSyncExternalStore } from "react";
-import { loadScreenshotSettings, saveScreenshotSettings, SCREENSHOT_SETTINGS_KEY, type ScreenshotSettings } from "./storage";
+import {
+  loadScreenshotSettings,
+  normalizeRecordingPreferences,
+  saveScreenshotSettings,
+  SCREENSHOT_SETTINGS_KEY,
+  type RecordingPreferences,
+  type ScreenshotSettings,
+} from "./storage";
 
 let current: ScreenshotSettings | null = null;
 const listeners = new Set<() => void>();
@@ -22,5 +29,11 @@ export function updateScreenshotSettings(patch: Partial<ScreenshotSettings>): bo
   const saved = saveScreenshotSettings({ ...loadScreenshotSettings(), ...patch });
   if (saved) refresh();
   return saved;
+}
+export function updateRecordingPreferences(patch: Partial<RecordingPreferences>): boolean {
+  const current = loadScreenshotSettings();
+  return updateScreenshotSettings({
+    recordingPreferences: normalizeRecordingPreferences({ ...current.recordingPreferences, ...patch }),
+  });
 }
 export function useScreenshotSettings() { return useSyncExternalStore(subscribe, snapshot, snapshot); }

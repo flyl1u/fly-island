@@ -33,7 +33,7 @@ mockIPC((command, payload) => {
   switch (command) {
     case "screenshot_frame": return takeFrame(payload);
     case "screenshot_fonts": return ["Segoe UI"];
-    case "screenshot_recording_devices": return { hevc: true, microphones: [], folder: "C:/Videos/Fly Island" };
+    case "screenshot_recording_devices": return { hevc: true, microphones: [{ id: "mic-1", name: "USB Mic" }], folder: "C:/Videos/Fly Island" };
     case "screenshot_recording_clip": clips++; clipPayloads.push(data); return null;
     case "screenshot_recording_panel_size": resizes++; return null;
     case "screenshot_recording_start": starts.push(data.options as RecordingOptions); return null;
@@ -63,10 +63,14 @@ const panel = () => document.querySelector(".recording-panel");
 const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")]
   .find((node) => node.getAttribute("aria-label") === label || node.textContent === label)!;
 const click = async (label: string) => act(async () => button(label).click());
+const selectElement = (label: string) => [...document.querySelectorAll<HTMLSelectElement>("select")]
+  .find((node) => node.parentElement?.firstChild?.textContent === label)!;
 const select = async (label: string, value: string) => {
-  const element = [...document.querySelectorAll<HTMLSelectElement>("select")].find((node) => node.parentElement?.firstChild?.textContent === label)!;
+  const element = selectElement(label);
   await act(async () => { element.value = value; element.dispatchEvent(new Event("change", { bubbles: true })); });
 };
+const checkboxElement = (label: string) => [...document.querySelectorAll<HTMLLabelElement>(".recording-panel__check")]
+  .find((node) => node.textContent === label)?.querySelector<HTMLInputElement>("input")!;
 const send = async (id: number, phase: RecordingStatus["phase"], extra = {}) => act(async () => {
   await emit<RecordingStatus>("screenshot-recording-status", { id, phase, elapsedMs: 2000, frames: 60, dropped: 0,
     systemPeak: 100, microphonePeak: 200, ...extra });
@@ -79,14 +83,21 @@ await fullScreen();
 await click(t.name);
 await wait();
 check(!!panel() && document.querySelector(".screenshot-selection") && clips === 0, "the panel opens next to an editable selection before capturing");
-check(document.querySelector<HTMLSelectElement>(".recording-panel select")?.value === "silent", "recording starts from silent audio by default");
+check(selectElement(t.sound).value === "silent" && selectElement(t.quality).value === "original",
+  "recording starts from silent audio and original quality by default");
 await select(t.sound, "both");
+await select(t.mic, "mic-1");
 await select(t.codec, "h265");
-await select(t.quality, "original");
+await select(t.fps, "60");
+await select(t.quality, "standard");
+await select(t.limit, "30");
+await act(async () => { checkboxElement(t.cursor).click(); checkboxElement(t.highlight).click(); });
 await click(t.start);
 await wait();
-check(starts[0]?.audio === "both" && starts[0]?.codec === "h265" && starts[0]?.rect[0] === -1920 && starts[0]?.quality === "original",
-  "selected audio, encoder, and monitor origin reach the native recorder");
+check(starts[0]?.audio === "both" && starts[0]?.microphoneId === "mic-1" && starts[0]?.codec === "h265"
+  && starts[0]?.fps === 60 && starts[0]?.rect[0] === -1920 && starts[0]?.quality === "standard"
+  && starts[0]?.maxMinutes === 30 && starts[0]?.cursor === false && starts[0]?.highlight === true,
+  "selected audio, mic, encoder, fps, quality, limit, cursor, highlight, and monitor origin reach the native recorder");
 await send(normal.id, "recording");
 check(!!panel()?.hasAttribute("data-compact") && !document.querySelector(".screenshot-selection") && clips === 1 && resizes > 0
   && clipPayloads[0]?.hideIsland === false,
@@ -119,10 +130,13 @@ check(copies.length === 1 && copies[0]?.gif === null && copies[0]?.addToShelf ==
   && panel()?.textContent?.includes(t.copiedWithShelf),
   "copying MP4 stages to clipboard and file shelf while keeping the editor open");
 await act(async () => { shelfCheckbox()?.click(); });
+await select(t.gifWidth, "640");
+await select(t.gifFps, "15");
 await click(t.copyGif);
-check(copies.length === 2 && (copies[1]?.gif as { width: number; fps: number })?.width === 480 && copies[1]?.addToShelf === false
+check(copies.length === 2 && (copies[1]?.gif as { width: number; fps: number })?.width === 640
+  && (copies[1]?.gif as { width: number; fps: number })?.fps === 15 && copies[1]?.addToShelf === false
   && !!panel()?.querySelector("video") && panel()?.textContent?.includes(t.copied),
-  "unchecking file shelf copies GIF to clipboard only and keeps the editor open");
+  "unchecking file shelf copies GIF with chosen width/fps to clipboard only and keeps the editor open");
 await act(async () => { shelfCheckbox()?.click(); });
 localStorage.setItem("fly-island-settings", JSON.stringify({ shelfEnabled: false }));
 await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key: "fly-island-settings" })); });
@@ -158,13 +172,23 @@ await fullScreen();
 await wait();
 check(!!panel() && !document.querySelector(".screenshot-toolbar") && direct.id !== normal.id,
   "direct recording opens the control panel for the next independent capture session");
-const hideCheckbox = [...document.querySelectorAll<HTMLLabelElement>(".recording-panel__check")]
-  .find((label) => label.textContent === t.hideIsland)?.querySelector<HTMLInputElement>("input")!;
-await act(async () => { hideCheckbox.click(); });
+check(selectElement(t.sound).value === "both" && selectElement(t.mic).value === "mic-1"
+  && selectElement(t.codec).value === "h265" && selectElement(t.fps).value === "60"
+  && selectElement(t.quality).value === "standard" && selectElement(t.limit).value === "30"
+  && checkboxElement(t.cursor).checked === false && checkboxElement(t.highlight).checked === true
+  && checkboxElement(t.hideIsland).checked === false,
+  "reopening recording remembers all choices from the previous session");
+await select(t.delay, "3");
+check(JSON.parse(localStorage.getItem("fly-island-screenshot-settings") || "{}").recordingPreferences?.delay === 3,
+  "changing countdown delay saves it to recording preferences");
+await select(t.delay, "0");
+await act(async () => { checkboxElement(t.hideIsland).click(); });
 await click(t.start);
 await send(direct.id, "done", { draft: true });
 await wait();
-check(clipPayloads[clipPayloads.length - 1]?.hideIsland === true, "checking hide island forwards hideIsland=true to native recording clip");
+check(clipPayloads[clipPayloads.length - 1]?.hideIsland === true
+  && selectElement(t.gifWidth).value === "640" && selectElement(t.gifFps).value === "15",
+  "checking hide island forwards hideIsland=true and editor remembers previous GIF width and fps");
 await click(t.discard);
 check(!panel() && saves.length === 2, "discard closes the unsaved recording without exporting");
 document.getElementById("results")!.textContent = messages.join("\n");

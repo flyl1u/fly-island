@@ -5,16 +5,20 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useLocale } from "../../i18n";
 import { recordingText } from "../../i18n/sections/settings/recording";
 import { recordingDevices, type RecordingDevices, type RecordingOptions } from "../../features/screenshot/recording/api";
-import { useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
+import {
+  RECORDING_AUDIOS,
+  RECORDING_FPS,
+  RECORDING_MAX_MINUTES,
+  RECORDING_QUALITIES,
+  type RecordingPreferences,
+} from "../../features/screenshot/storage";
+import { updateRecordingPreferences, useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
 import type { ScreenRect } from "../../features/screenshot/api";
 import type { ScreenRecording } from "./useScreenRecording";
 import { useToolbarDrag } from "./useToolbarDrag";
 import { clampToViewport } from "./toolbarPlacement";
 import { RecordingEditor } from "./RecordingEditor";
 import "./RecordingPanel.css";
-
-const SOUND = ["silent", "system", "microphone", "both"] as const;
-const QUALITY = ["original", "high", "standard"] as const;
 
 function timer(ms: number) {
   const total = Math.floor(ms / 1000);
@@ -26,18 +30,12 @@ type Props = { recording: ScreenRecording; rect: ScreenRect; pixels: number[]; c
 
 export function RecordingPanel({ recording, rect, pixels, close, draggingSelection }: Props) {
   const t = recordingText(useLocale().locale);
-  const { recordingFolder } = useScreenshotSettings();
+  const { recordingFolder, recordingPreferences: prefs } = useScreenshotSettings();
   const [devices, setDevices] = useState<RecordingDevices>();
   const [issue, setIssue] = useState("");
-  const [delay, setDelay] = useState(0);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [resultPath, setResultPath] = useState<string>();
-  const [hideIsland, setHideIsland] = useState(false);
   const [videoFullscreen, setVideoFullscreen] = useState(false);
-  const [opts, setOpts] = useState<Omit<RecordingOptions, "rect">>({
-    fps: 30, codec: "h264", audio: "silent", microphoneId: null, cursor: true, highlight: false,
-    maxMinutes: null, quality: "high",
-  });
   const panelRef = useRef<HTMLElement>(null);
   const draft = useRef<{ panel: HTMLElement; options: RecordingOptions; hideIsland: boolean } | null>(null);
   const drag = useToolbarDrag();
@@ -101,12 +99,18 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
     return () => window.clearTimeout(task);
   }, [countdown, start]);
 
-  const patch = <K extends keyof typeof opts>(key: K, value: (typeof opts)[K]) =>
-    setOpts((prev) => ({ ...prev, [key]: value }));
+  const patch = <K extends keyof RecordingPreferences>(key: K, value: RecordingPreferences[K]) => {
+    updateRecordingPreferences({ [key]: value });
+  };
+  const effectiveCodec = devices && !devices.hevc && prefs.codec === "h265" ? "h264" : prefs.codec;
+  const effectiveMicrophoneId = prefs.microphoneId
+    && (!devices || devices.microphones.some(({ id }) => id === prefs.microphoneId))
+    ? prefs.microphoneId
+    : null;
   const hasDraft = Boolean(status?.draft && !resultPath);
   const output = resultPath;
-  const mic = opts.audio === "microphone" || opts.audio === "both";
-  const system = opts.audio === "system" || opts.audio === "both";
+  const mic = prefs.audio === "microphone" || prefs.audio === "both";
+  const system = prefs.audio === "system" || prefs.audio === "both";
   const reveal = (path: string) => void revealItemInDir(path).catch((error) => setIssue(String(error)));
   return <section
     ref={panelRef} className="recording-panel" data-editor={hasDraft || undefined} data-compact={compact || undefined} aria-label={t.name}
@@ -135,35 +139,35 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
     {!clipped && <div className="recording-panel__body">
       <span className="recording-panel__hint">{t.ready}</span>
       <div className="recording-panel__grid" aria-disabled={countdown !== null}>
-        <label>{t.sound}<select disabled={countdown !== null} value={opts.audio} onChange={(e) => patch("audio", e.target.value as typeof opts.audio)}>
-          {SOUND.map((value, i) => <option key={value} value={value}>{t.sounds[i]}</option>)}
+        <label>{t.sound}<select disabled={countdown !== null} value={prefs.audio} onChange={(e) => patch("audio", e.target.value as RecordingPreferences["audio"])}>
+          {RECORDING_AUDIOS.map((value, i) => <option key={value} value={value}>{t.sounds[i]}</option>)}
         </select></label>
-        {mic && <label>{t.mic}<select disabled={countdown !== null} value={opts.microphoneId ?? ""} onChange={(e) => patch("microphoneId", e.target.value || null)}>
+        {mic && <label>{t.mic}<select disabled={countdown !== null} value={effectiveMicrophoneId ?? ""} onChange={(e) => patch("microphoneId", e.target.value || null)}>
           <option value="">{t.defaultMic}</option>
           {devices?.microphones.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </select></label>}
         <label>{t.codec}<select disabled={countdown !== null} title={devices?.hevc ? undefined : t.hevcUnavailable}
-          value={opts.codec} onChange={(e) => patch("codec", e.target.value as typeof opts.codec)}>
+          value={effectiveCodec} onChange={(e) => patch("codec", e.target.value as RecordingPreferences["codec"])}>
           <option value="h264">{t.h264}</option><option value="h265" disabled={!devices?.hevc}>{t.h265}</option>
         </select></label>
-        <label>{t.fps}<select disabled={countdown !== null} value={opts.fps} onChange={(e) => patch("fps", Number(e.target.value) as typeof opts.fps)}>
-          {[15, 30, 60].map((fps) => <option key={fps}>{fps}</option>)}
+        <label>{t.fps}<select disabled={countdown !== null} value={prefs.fps} onChange={(e) => patch("fps", Number(e.target.value) as RecordingPreferences["fps"])}>
+          {RECORDING_FPS.map((fps) => <option key={fps}>{fps}</option>)}
         </select></label>
-        <label>{t.quality}<select disabled={countdown !== null} value={opts.quality} onChange={(e) => patch("quality", e.target.value as typeof opts.quality)}>
-          {QUALITY.map((value, i) => <option key={value} value={value}>{t.qualities[i]}</option>)}
+        <label>{t.quality}<select disabled={countdown !== null} value={prefs.quality} onChange={(e) => patch("quality", e.target.value as RecordingPreferences["quality"])}>
+          {RECORDING_QUALITIES.map((value, i) => <option key={value} value={value}>{t.qualities[i]}</option>)}
         </select></label>
-        <label>{t.delay}<select disabled={countdown !== null} value={delay} onChange={(e) => setDelay(Number(e.target.value))}>
+        <label>{t.delay}<select disabled={countdown !== null} value={prefs.delay} onChange={(e) => patch("delay", Number(e.target.value) as RecordingPreferences["delay"])}>
           <option value="0">0 {t.seconds}</option><option value="3">3 {t.seconds}</option>
         </select></label>
-        <label>{t.limit}<select disabled={countdown !== null} value={opts.maxMinutes ?? ""} onChange={(e) => patch("maxMinutes", Number(e.target.value) || null)}>
-          <option value="">{t.noLimit}</option>{[15, 30, 60, 120].map((value) => <option key={value} value={value}>{value} {t.minutes}</option>)}
+        <label>{t.limit}<select disabled={countdown !== null} value={prefs.maxMinutes ?? ""} onChange={(e) => patch("maxMinutes", (Number(e.target.value) || null) as RecordingPreferences["maxMinutes"])}>
+          <option value="">{t.noLimit}</option>{RECORDING_MAX_MINUTES.map((value) => <option key={value} value={value}>{value} {t.minutes}</option>)}
         </select></label>
-        <label className="recording-panel__check"><input type="checkbox" checked={opts.cursor} disabled={countdown !== null}
+        <label className="recording-panel__check"><input type="checkbox" checked={prefs.cursor} disabled={countdown !== null}
           onChange={(e) => patch("cursor", e.target.checked)} />{t.cursor}</label>
-        <label className="recording-panel__check"><input type="checkbox" checked={opts.highlight} disabled={countdown !== null}
+        <label className="recording-panel__check"><input type="checkbox" checked={prefs.highlight} disabled={countdown !== null}
           onChange={(e) => patch("highlight", e.target.checked)} />{t.highlight}</label>
-        <label className="recording-panel__check"><input type="checkbox" checked={hideIsland} disabled={countdown !== null}
-          onChange={(e) => setHideIsland(e.target.checked)} />{t.hideIsland}</label>
+        <label className="recording-panel__check"><input type="checkbox" checked={prefs.hideIsland} disabled={countdown !== null}
+          onChange={(e) => patch("hideIsland", e.target.checked)} />{t.hideIsland}</label>
       </div>
       {captureWidth !== pixels[2] || captureHeight !== pixels[3] ? <span className="recording-panel__hint">{t.evenPixels}</span> : null}
       <div className="recording-panel__actions">
@@ -173,9 +177,19 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
             const panel = panelRef.current;
             if (!panel) return;
             const [x, y, width, height] = pixels;
-            const options = { ...opts, rect: [x, y, x + width, y + height] };
-            if (delay) { draft.current = { panel, options, hideIsland }; setCountdown(delay); }
-            else void start(panel, options, hideIsland);
+            const options: RecordingOptions = {
+              rect: [x, y, x + width, y + height],
+              fps: prefs.fps,
+              codec: effectiveCodec,
+              audio: prefs.audio,
+              microphoneId: effectiveMicrophoneId,
+              cursor: prefs.cursor,
+              highlight: prefs.highlight,
+              maxMinutes: prefs.maxMinutes,
+              quality: prefs.quality,
+            };
+            if (prefs.delay) { draft.current = { panel, options, hideIsland: prefs.hideIsland }; setCountdown(prefs.delay); }
+            else void start(panel, options, prefs.hideIsland);
           }}><Circle size={15} fill="currentColor" />{countdown === null ? t.start : String(countdown)}</button>
       </div>
     </div>}
