@@ -17,6 +17,8 @@
     <a href="README.en.md">English</a> · 中文
   </p>
 
+  <p><a href="CODE_SIGNING_POLICY.md">代码签名策略 / Code signing policy</a></p>
+
   <p>
     <img alt="Version" src="https://img.shields.io/github/v/release/flyl1u/fly-island?label=version">
     <img alt="Platform" src="https://img.shields.io/badge/platform-Windows-0078D4">

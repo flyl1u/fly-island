@@ -1,0 +1,133 @@
+name: Windows release dry run
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build-unsigned:
+    runs-on: windows-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      # Same version as rust-toolchain.toml and ci.yml.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check frontend
+        run: pnpm check
+
+      - name: Validate version and prepare MSI configuration
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $cargo = Get-Content src-tauri/Cargo.toml -Raw
+          $cargoVersion = [regex]::Match($cargo, '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
+          if ($version -ne $packageVersion -or $version -ne $cargoVersion) {
+            throw "Release versions disagree (Tauri: $version, package: $packageVersion, Cargo: $cargoVersion)."
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "The selected tag must be v$version."
+          }
+
+          $wixVersion = @'
+          import { msiVersion } from "./scripts/release/msi-version.mjs";
+          console.log(msiVersion(process.argv[2]) ?? "");
+          '@ | node --input-type=module - $version
+          if ($LASTEXITCODE -ne 0) { throw 'Could not determine MSI version.' }
+          "value=$version" >> $env:GITHUB_OUTPUT
+          "wix=$wixVersion" >> $env:GITHUB_OUTPUT
+
+      - name: Build unsigned Windows installers
+        shell: pwsh
+        env:
+          MSI_VERSION: ${{ steps.version.outputs.wix }}
+        run: |
+          $config = @{ bundle = @{ createUpdaterArtifacts = $false } }
+          if ($env:MSI_VERSION) {
+            $config.bundle.windows = @{ wix = @{ version = $env:MSI_VERSION } }
+          }
+          $configPath = Join-Path $env:RUNNER_TEMP 'fly-island-unsigned.conf.json'
+          $config | ConvertTo-Json -Depth 8 | Set-Content -Path $configPath
+          pnpm tauri build --ci --no-sign --config $configPath --bundles 'nsis,msi'
+          if ($LASTEXITCODE -ne 0) { throw 'Tauri packaging failed.' }
+
+      - name: Verify and stage unsigned artifacts
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.version.outputs.value }}
+          MSI_VERSION: ${{ steps.version.outputs.wix }}
+        run: |
+          $release = Join-Path $env:CARGO_TARGET_DIR 'release'
+          $app = Join-Path $release 'fly-island.exe'
+          $nsis = Join-Path $release "bundle/nsis/fly-island_${env:APP_VERSION}_x64-setup.exe"
+          $msiNames = @("fly-island_${env:APP_VERSION}_x64_en-US.msi")
+          if ($env:MSI_VERSION) { $msiNames += "fly-island_${env:MSI_VERSION}_x64_en-US.msi" }
+          $msis = @($msiNames | ForEach-Object { Join-Path $release "bundle/msi/$_" } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+          if ($msis.Count -ne 1) { throw "Expected one matching MSI, found $($msis.Count)." }
+
+          $paths = @($app, $nsis, $msis[0])
+          foreach ($path in $paths) {
+            $file = Get-Item -LiteralPath $path
+            if ($file.Length -eq 0) { throw "Empty artifact: $path" }
+            if ((Get-AuthenticodeSignature -LiteralPath $path).Status -ne 'NotSigned') {
+              throw "Expected an unsigned artifact: $path"
+            }
+            if (Test-Path -LiteralPath "$path.sig") { throw "Unexpected updater signature: $path.sig" }
+          }
+
+          $staging = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'fly-island-unsigned')
+          foreach ($path in $paths) {
+            Copy-Item -LiteralPath $path -Destination $staging.FullName
+          }
+
+      - name: Upload unsigned artifacts for testing
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: fly-island-unsigned-windows-x64
+          path: ${{ runner.temp }}/fly-island-unsigned
+          if-no-files-found: error
+
+      # SignPath phase (pending Foundation approval):
+      # Export steps.unsigned.outputs.artifact-id as a build job output and submit it with
+      # signpath/github-action-submit-signing-request@v3 in a protected job with
+      # actions: read, contents: read and SIGNPATH_API_TOKEN. Configure the
+      # organization ID, project, signing policy and artifact configuration slugs.
+      # Exercise test-signing first. Release signing requires manual approval and
+      # the workflow must download the returned files into a separate directory.
+
+      # Draft release phase (pending signing integration):
+      # Verify signatures, publishers and versions on the returned artifacts.
+      # Use the existing Tauri updater key against the final NSIS and MSI bytes
+      # (tauri signer sign), then generate latest.json and SHA256SUMS.txt from
+      # those files. Enable contents: write only in the protected draft-release
+      # job. Inject the matching updater public key when building the release,
+      # with automatic updater artifact generation still disabled. Leave stable
+      # and beta manifests untouched until manual publication.
