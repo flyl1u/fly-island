@@ -11,6 +11,9 @@
   color: var(--text-1);
   font-family: var(--island-font-family);
   font-size: calc(12px * var(--island-font-scale, 1));
+  /* Small type over glass is drawn grey-scale either way; auto keeps Chromium from tightening
+     the spacing the way optimizeLegibility does, which is what made the fine print look jagged. */
+  text-rendering: auto;
 }
 
 /* Only the days move; the reading now and what to wear stay in sight while the two weeks scroll. */
@@ -93,7 +96,8 @@
   flex-wrap: wrap;
   gap: 3px 11px;
   color: var(--text-2);
-  font-size: calc(11.5px * var(--island-font-scale, 1));
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -113,8 +117,9 @@
   align-items: flex-start;
   gap: 5px;
   margin: 0;
-  font-size: calc(11.5px * var(--island-font-scale, 1));
-  line-height: 1.4;
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: 500;
+  line-height: 1.45;
 }
 
 .forecast-panel__advice-icon {
@@ -128,7 +133,7 @@
   margin: 0;
   padding-inline: 2px;
   color: var(--color-warning);
-  font-size: calc(11.5px * var(--island-font-scale, 1));
+  font-size: calc(12px * var(--island-font-scale, 1));
   font-weight: 600;
 }
 
@@ -147,11 +152,12 @@
 
 .forecast-day {
   display: grid;
-  grid-template-columns: 62px 20px minmax(0, 1fr) 32px 64px;
+  grid-template-columns: 56px 20px minmax(0, 1fr) 30px 34px 72px 34px;
   align-items: center;
-  gap: 8px;
-  padding-block: 6px;
+  gap: 7px;
+  padding-block: 7px;
   border-top: 1px solid var(--color-white-a6, rgba(255, 255, 255, 0.06));
+  font-size: calc(12.5px * var(--island-font-scale, 1));
 }
 
 .forecast-day:first-child {
@@ -175,8 +181,9 @@
 }
 
 .forecast-day__month-day {
-  color: var(--text-3);
-  font-size: calc(10.5px * var(--island-font-scale, 1));
+  color: var(--text-2);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -199,15 +206,16 @@
   padding-inline: 5px;
   border-radius: var(--radius-pill);
   background: var(--color-white-a12, rgba(255, 255, 255, 0.12));
-  color: var(--text-2);
-  font-size: calc(10px * var(--island-font-scale, 1));
-  line-height: 15px;
+  color: var(--text-1);
+  font-size: calc(10.5px * var(--island-font-scale, 1));
+  font-weight: 500;
+  line-height: 16px;
   white-space: nowrap;
 }
 
 .forecast-day__precip {
-  color: var(--text-3);
-  font-size: calc(11px * var(--island-font-scale, 1));
+  color: var(--text-2);
+  font-size: calc(11.5px * var(--island-font-scale, 1));
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
@@ -217,17 +225,42 @@
   font-weight: 600;
 }
 
-.forecast-day__temps {
-  display: flex;
-  justify-content: flex-end;
-  gap: 7px;
+/* The low on the left, the high on the right, and the day's stretch drawn between them on the
+   fortnight's shared scale, so a warm week and a cold snap look different at a glance. */
+.forecast-day__low,
+.forecast-day__high {
   font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
-.forecast-day__max {
+.forecast-day__low {
+  color: var(--text-2);
+}
+
+.forecast-day__high {
   font-weight: 600;
 }
 
-.forecast-day__min {
-  color: var(--text-3);
+.forecast-day__bar {
+  position: relative;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.forecast-day__bar-fill {
+  position: absolute;
+  inset-block: 0;
+  border-radius: inherit;
+}
+
+.forecast-day__bar-dot {
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%);
 }
