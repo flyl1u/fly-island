@@ -28,7 +28,8 @@
   justify-content: center;
   gap: 1px;
   color: var(--color-accent);
-  font-size: clamp(7px, calc(8px * var(--island-font-scale, 1)), 9px);
+  /* 8px broke up into jagged stems at 100% and 150% scaling; 10px keeps the small line crisp. */
+  font-size: clamp(9px, calc(10px * var(--island-font-scale, 1)), 11px);
   font-weight: var(--island-text-weight-secondary);
   line-height: 1;
 }
@@ -38,7 +39,7 @@
   max-width: 100%;
   gap: 5px;
   color: var(--text-2);
-  font-size: clamp(7px, calc(8px * var(--island-font-scale, 1)), 9px);
+  font-size: clamp(9px, calc(10px * var(--island-font-scale, 1)), 11px);
   font-weight: var(--island-text-weight-secondary);
   line-height: 1;
 }
