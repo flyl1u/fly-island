@@ -96,6 +96,7 @@
 .media-notice__primary:disabled { opacity: 0.55; cursor: default; }
 
 .media-notice__link,
+.media-notice__secondary,
 .media-notice__inline-action {
   padding: 0;
   color: var(--text-2);
@@ -108,7 +109,9 @@
 }
 
 .media-notice__link:hover,
+.media-notice__secondary:hover:not(:disabled),
 .media-notice__inline-action:hover:not(:disabled) { color: var(--text-1); }
+.media-notice__secondary:disabled { opacity: 0.55; cursor: default; }
 .media-notice__inline-action { color: var(--color-accent); font-weight: 600; text-decoration: none; }
 .media-notice__inline-action:disabled { opacity: 0.55; cursor: default; }
 

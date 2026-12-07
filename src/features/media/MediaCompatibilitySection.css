@@ -28,6 +28,14 @@
   cursor: pointer;
 }
 
+.media-compat__controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
+}
+
 .media-compat__link + .media-compat__link { margin-left: 10px; }
 .media-compat__action:hover:not(:disabled),
 .media-compat__link:hover { text-decoration: underline; }

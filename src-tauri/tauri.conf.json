@@ -98,11 +98,6 @@
     "active": true,
     "targets": "all",
     "resources": {
-      "resources/media-plugins/BetterNCMII.dll": "media-plugins/BetterNCMII.dll",
-      "resources/media-plugins/BetterNCMII86.dll": "media-plugins/BetterNCMII86.dll",
-      "resources/media-plugins/InfLink-rs.plugin": "media-plugins/InfLink-rs.plugin",
-      "resources/media-plugins/LICENSE-GPL-3.0.txt": "media-plugins/LICENSE-GPL-3.0.txt",
-      "resources/media-plugins/README.md": "media-plugins/README.md",
       "../src/assets/fonts/OFL-Fusion-Pixel.txt": "licenses/fusion-pixel/OFL-Fusion-Pixel.txt",
       "../src/assets/fonts/LICENSES/ark-pixel/OFL.txt": "licenses/fusion-pixel/upstream/ark-pixel/OFL.txt",
       "../src/assets/fonts/LICENSES/cubic-11/OFL.txt": "licenses/fusion-pixel/upstream/cubic-11/OFL.txt",

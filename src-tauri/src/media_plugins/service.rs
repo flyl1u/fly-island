@@ -7,17 +7,14 @@ pub(crate) struct OperationResult { pub kept_foreign_loader: bool, pub preserved
 fn ensure_closed() -> Result<(), PluginError> {
     if netease::running() { Err(PluginError::new("NeedsClose", "cloudmusic.exe is running")) } else { Ok(()) }
 }
-/// The verified loader and plugin files, bundled with the installer or downloaded.
+/// The verified loader and plugin files, reused from the local download cache or fetched on demand.
 async fn sources(app: &tauri::AppHandle, data: &Path, loader: &'static manifest::Asset) -> Result<(PathBuf, PathBuf), PluginError> {
     let downloads = data.join("media-plugins/download");
-    let bundled = tauri::Manager::path(app).resource_dir().ok().map(|dir| dir.join("media-plugins"));
-    // 安装包自带的文件校验通过时不联网，界面显示“正在校验”，不再先闪一下“正在下载”让人以为在走 GitHub。
-    let bundled_ready = bundled.as_deref().is_some_and(|dir| {
-        download::verify(&dir.join(loader.name), loader) && download::verify(&dir.join(manifest::PLUGIN.name), &manifest::PLUGIN)
-    });
-    progress(app, if bundled_ready { "verifying" } else { "downloading" });
-    let source = download::fetch(&downloads, bundled.as_deref(), loader).await?;
-    let plugin = download::fetch(&downloads, bundled.as_deref(), &manifest::PLUGIN).await?;
+    let cached_ready = download::verify(&downloads.join(loader.name), loader)
+        && download::verify(&downloads.join(manifest::PLUGIN.name), &manifest::PLUGIN);
+    progress(app, if cached_ready { "verifying" } else { "downloading" });
+    let source = download::fetch(&downloads, loader).await?;
+    let plugin = download::fetch(&downloads, &manifest::PLUGIN).await?;
     progress(app, "verifying");
     if !download::verify(&source, loader) || !download::verify(&plugin, &manifest::PLUGIN) {
         return Err(PluginError::new("HashMismatch", "Cached download changed"));

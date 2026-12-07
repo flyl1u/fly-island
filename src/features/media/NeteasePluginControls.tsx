@@ -17,6 +17,8 @@ export function NeteasePluginActions() {
     <div className="media-notice__actions">
       {!installed && <button type="button" className="media-notice__primary" disabled={plugin.busy || unsupported}
         onClick={() => void plugin.install()}>{pluginBusyLabel(plugin, text) ?? (plugin.error ? text.retry : text.install)}</button>}
+      {!installed && !unsupported && <button type="button" className="media-notice__secondary" disabled={plugin.busy}
+        onClick={() => void plugin.manual()}>{text.manual}</button>}
       <a className="media-notice__link" href={INFLINK_URL} onClick={(event) => {
         event.preventDefault();
         void openUrl(INFLINK_URL).catch(() => setOpenFailed(true));

@@ -24,13 +24,18 @@ function NeteasePluginRow({ title, message }: { title: string; message?: string 
   const removable = plugin.result ? !plugin.removed : state === "installed" || state === "loaderOnly";
   const label = pluginBusyLabel(plugin, text)
     ?? (removable ? (confirm ? text.confirmRemove : text.uninstall) : plugin.error ? text.retry : text.install);
-  const control = <SettingsLinkButton tone={removable && confirm ? "danger" : "accent"}
-    disabled={plugin.busy || (!removable && plugin.status?.supported === false)}
-    onClick={() => {
-      if (!removable) { void plugin.install(); return; }
-      if (!confirm) { setConfirm(true); return; }
-      setConfirm(false); void plugin.uninstall();
-    }}>{label}</SettingsLinkButton>;
+  const control = <div className="media-compat__controls">
+    <SettingsLinkButton tone={removable && confirm ? "danger" : "accent"}
+      disabled={plugin.busy || (!removable && plugin.status?.supported === false)}
+      onClick={() => {
+        if (!removable) { void plugin.install(); return; }
+        if (!confirm) { setConfirm(true); return; }
+        setConfirm(false); void plugin.uninstall();
+      }}>{label}</SettingsLinkButton>
+    {!removable && plugin.status?.supported !== false && <SettingsLinkButton
+      disabled={plugin.busy}
+      onClick={() => void plugin.manual()}>{text.manual}</SettingsLinkButton>}
+  </div>;
   const stateLine = plugin.status ? [text.states[plugin.status.state],
     plugin.status.supported === false ? `${text.unsupported} ${plugin.status.version ?? ""}` : plugin.status.tested === false ? text.untested : null,
   ].filter(Boolean).join(" · ") : null;

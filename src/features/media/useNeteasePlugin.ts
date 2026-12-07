@@ -41,7 +41,7 @@ export function useNeteasePlugin(enabled = true) {
     if (active.current) return;
     active.current = true;
     lastRemove.current = remove;
-    setBusy(true); setError(null); setResult(null); setRemoved(false); setRestarted(false); setManualReady(false); setProgress({ stage: remove ? "copying" : "verifying" });
+    setBusy(true); setError(null); setResult(null); setRemoved(false); setRestarted(false); setManualReady(false); setProgress({ stage: remove ? "copying" : "downloading" });
     try {
       if (closeFirst) await closeNetease(false);
       const value = await (remove ? uninstallNeteasePlugin() : installNeteasePlugin());
@@ -53,11 +53,11 @@ export function useNeteasePlugin(enabled = true) {
       if (mounted.current) { setBusy(false); setProgress(null); }
     }
   }, []);
-  /** 只在用户点了“手动放入”后调用：安全软件拦下了写入，改由用户在资源管理器里拖一个文件。 */
+  /** 只在用户点了“手动放入”后调用：按需下载校验后把文件放到数据目录，打开两个文件夹由用户拖入。 */
   const manual = useCallback(async () => {
     if (active.current) return;
     active.current = true;
-    setBusy(true); setError(null);
+    setBusy(true); setError(null); setProgress({ stage: "downloading" });
     try {
       await prepareNeteaseManualInstall();
       if (mounted.current) setManualReady(true);

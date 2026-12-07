@@ -1,4 +1,3 @@
-mod auto;
 mod download;
 mod elevated;
 mod helper_exit;
@@ -60,11 +59,8 @@ fn operate_blocking(app: &tauri::AppHandle, data: &std::path::Path, remove: bool
 async fn operate(app: tauri::AppHandle, remove: bool) -> Result<service::OperationResult, PluginError> {
     let data = app.path().app_data_dir().map_err(|e| PluginError::new("Io", e.to_string()))?;
     // The whole operation (including file IO and UAC waiting) runs off the IPC thread.
-    tauri::async_runtime::spawn_blocking(move || {
-        let result = operate_blocking(&app, &data, remove);
-        if result.is_ok() { auto::remember_choice(&data, !remove); }
-        result
-    }).await.map_err(|e| PluginError::new("Io", e.to_string()))?
+    tauri::async_runtime::spawn_blocking(move || operate_blocking(&app, &data, remove))
+        .await.map_err(|e| PluginError::new("Io", e.to_string()))?
 }
 #[tauri::command]
 pub(crate) async fn install_netease_plugin(app: tauri::AppHandle) -> Result<service::OperationResult, PluginError> { operate(app, false).await }
@@ -83,7 +79,6 @@ pub(crate) async fn prepare_netease_manual_install(app: tauri::AppHandle) -> Res
         progress(&app, if result.is_ok() { "done" } else { "error" });
         let manual = result?;
         netease::show_manual_folders(&manual.staged, &manual.target_dir)?;
-        auto::remember_choice(&data, true);
         Ok(manual)
     }).await.map_err(|e| PluginError::new("Io", e.to_string()))?
 }
@@ -96,8 +91,6 @@ pub(crate) async fn close_netease(relaunch: bool) -> Result<(), PluginError> {
 }
 
 pub(crate) fn handle_startup() { elevated::handle_startup(); }
-/// Called from `setup`: enables the NetEase plugin in the background when that is safe.
-pub(crate) fn init(app: &tauri::AppHandle) { auto::start(app.clone()); }
 pub(crate) fn diagnostic_state(directory: &std::path::Path) -> &'static str { netease::plugin_state(directory).0 }
 macro_rules! tauri_commands {
     ($next:ident [$($done:tt)*] $($rest:tt)*) => {
