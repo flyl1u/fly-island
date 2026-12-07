@@ -176,12 +176,17 @@ try {
         className="island__collapsed"
         style={{ display: "flex", alignItems: "center", columnGap: 8, padding: "0 18px", width: collapsedIslandWidth, boxSizing: "border-box" }}
       >
-        <div className="island__text-slot" style={{ flex: 1, minWidth: 0 }}>♪ Lyric line</div>
-        {shelfVisible && (
-          <div className="island__status-slot" style={{ flex: "none" }}>
-            <button type="button" className="island-shelf-count" style={{ width: 34, height: 22 }}>1</button>
-          </div>
-        )}
+        <div className="island__clock-side" style={{ display: "contents" }} />
+        <div className="island__clock-lane" style={{ display: "contents" }}>
+          <div className="island__text-slot" style={{ flex: 1, minWidth: 0 }}>♪ Lyric line</div>
+        </div>
+        <div className="island__clock-side island__clock-side--end" style={{ display: "contents" }}>
+          {shelfVisible && (
+            <div className="island__status-slot" style={{ flex: "none" }}>
+              <button type="button" className="island-shelf-count" style={{ width: 34, height: 22 }}>1</button>
+            </div>
+          )}
+        </div>
       </div>
     );
   }
