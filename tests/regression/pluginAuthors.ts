@@ -13,6 +13,7 @@ const CONTRIBUTED: Readonly<Record<string, string>> = {
   screenshot: "Philipfanw",
   offWorkCountdown: "yiumanlenong",
   minimax: "YTC0408",
+  "doubao-sessions": "Xiaoye450",
   "device-battery": "Anobod1119",
   "eye-care": "zloghs",
 };

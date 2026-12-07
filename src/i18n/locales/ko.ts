@@ -1408,6 +1408,10 @@ const ko: Translations = {
             name: "눈 관리",
             description: "섬에서의 화면 시간을 추적하고 각 디스플레이에서 휴식 시간 알림을 받으세요.",
           },
+          "doubao-sessions": {
+            name: "Doubao 대화",
+            description: "Doubao 데스크톱 앱에서 열린 대화를 섬에 표시합니다. 대화를 클릭하면 Doubao로 돌아갑니다.",
+          },
           "device-battery": {
             name: "장치 배터리 및 오디오",
             description: "지원되는 무선 장치의 배터리 잔량을 확인하고 오디오 출력을 전환하세요.",

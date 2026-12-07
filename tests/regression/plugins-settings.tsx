@@ -193,7 +193,9 @@ try {
   }
   if (!PLUGINS_ENABLED) {
     if (PLUGIN_MARKET_ENABLED) {
-      check(MARKET_PACKAGES.length === PACKAGED_MARKET_PLUGINS.length, "三个正式包都已开放安装");
+      const doubaoName = t.market.items["doubao-sessions"].name;
+      const doubaoInstall = document.querySelector<HTMLButtonElement>(`button[aria-label='${t.market.installNamed(doubaoName)}']`);
+      check(doubaoInstall?.disabled === false && MARKET_PACKAGES.length === PACKAGED_MARKET_PLUGINS.length, "所有正式包都已开放安装，豆包会话有安装入口");
       for (const { id } of PACKAGED_MARKET_PLUGINS) {
         if (MARKET_PACKAGES.some((entry) => entry.id === id)) continue;
         const name = t.market.items[id].name;

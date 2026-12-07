@@ -1408,6 +1408,10 @@ const ja: Translations = {
             name: "目のケア",
             description: "島での利用時間を追跡し、各ディスプレイで休憩リマインダーを受け取ります。",
           },
+          "doubao-sessions": {
+            name: "Doubao の会話",
+            description: "Doubao デスクトップアプリで開いている会話を島に表示します。クリックすると Doubao に戻ります。",
+          },
           "device-battery": {
             name: "デバイスのバッテリーとオーディオ",
             description: "サポートされているワイヤレス デバイスのバッテリー レベルを確認し、オーディオ出力を切り替えます。",

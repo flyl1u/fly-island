@@ -1408,6 +1408,10 @@ const es: Translations = {
             name: "Cuidado de los ojos",
             description: "Realice un seguimiento del tiempo de pantalla en la isla y reciba recordatorios de descanso en cada pantalla.",
           },
+          "doubao-sessions": {
+            name: "Conversaciones de Doubao",
+            description: "Consulta la conversación abierta en la aplicación de escritorio de Doubao y haz clic en ella para volver a Doubao.",
+          },
           "device-battery": {
             name: "Batería y audio del dispositivo",
             description: "Verifique los niveles de batería de los dispositivos inalámbricos compatibles y cambie las salidas de audio.",

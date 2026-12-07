@@ -432,7 +432,7 @@ fn built_artifacts_index_installs_and_runs() {
                     host.uninstall(id).unwrap();
                     assert!(host.device_battery().is_err());
                 }
-                "minimax" => {
+                "doubao-sessions" | "minimax" => {
                     host.enable(id, true).unwrap();
                     let until = Instant::now() + Duration::from_secs(8);
                     while !host.snapshot().live.get(id).is_some_and(|entry| entry.status == "running") && Instant::now() < until {
