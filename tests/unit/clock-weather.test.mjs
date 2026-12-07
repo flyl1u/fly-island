@@ -12,9 +12,9 @@ const cache = { ...location, temperature: 23.2, code: 2, observedAt: now - 10000
 
 test("clock and weather default on; malformed preferences and coordinates are tolerated", () => {
   for (const value of [null, [], "bad", undefined]) {
-    assert.deepEqual(normalizeClockWeatherSettings(value), { showClock: true, showWeather: true, location: null });
+    assert.deepEqual(normalizeClockWeatherSettings(value), { showClock: true, showWeather: true, rainAlerts: false, location: null });
   }
-  assert.deepEqual(normalizeClockWeatherSettings({ showClock: false, location }), { showClock: false, showWeather: true, location });
+  assert.deepEqual(normalizeClockWeatherSettings({ showClock: false, location }), { showClock: false, showWeather: true, rainAlerts: false, location });
   for (const value of [{ ...location, latitude: NaN }, { ...location, longitude: 181 }, { ...location, latitude: "39" }, {}]) {
     assert.equal(normalizeWeatherLocation(value), null);
   }
@@ -90,12 +90,12 @@ test("each display toggle keeps a city and other preferences written by another 
   const values = mockClockWeatherStorage(t, { showClock: true, showWeather: true, location });
   const oldSettings = loadClockWeatherSettings();
   const newCity = { name: "深圳市 · 广东省", latitude: 22.54, longitude: 114.06 };
-  values.set(CLOCK_WEATHER_KEY, JSON.stringify({ showClock: true, showWeather: false, location: newCity }));
+  values.set(CLOCK_WEATHER_KEY, JSON.stringify({ showClock: true, showWeather: false, rainAlerts: true, location: newCity }));
 
   assert.equal(saveClockWeatherSettings({ showClock: !oldSettings.showClock }), true);
-  assert.deepEqual(loadClockWeatherSettings(), { showClock: false, showWeather: false, location: newCity });
+  assert.deepEqual(loadClockWeatherSettings(), { showClock: false, showWeather: false, rainAlerts: true, location: newCity });
   assert.equal(saveClockWeatherSettings({ showWeather: true }), true);
-  assert.deepEqual(loadClockWeatherSettings(), { showClock: false, showWeather: true, location: newCity });
+  assert.deepEqual(loadClockWeatherSettings(), { showClock: false, showWeather: true, rainAlerts: true, location: newCity });
 });
 
 test("the install defaults keep a city chosen after the market first read its settings", (t) => {
@@ -104,7 +104,7 @@ test("the install defaults keep a city chosen after the market first read its se
   values.set(CLOCK_WEATHER_KEY, JSON.stringify({ showClock: false, showWeather: false, location }));
 
   assert.equal(saveClockWeatherSettings({ showClock: true, showWeather: true }), true);
-  assert.deepEqual(loadClockWeatherSettings(), { showClock: true, showWeather: true, location });
+  assert.deepEqual(loadClockWeatherSettings(), { showClock: true, showWeather: true, rainAlerts: false, location });
 });
 
 test("a selected or located city keeps new display preferences and accepts long names and signed coordinates", (t) => {
@@ -113,7 +113,7 @@ test("a selected or located city keeps new display preferences and accepts long 
   values.set(CLOCK_WEATHER_KEY, JSON.stringify({ showClock: false, showWeather: false, location }));
 
   assert.equal(saveClockWeatherSettings({ location: city }), true);
-  assert.deepEqual(loadClockWeatherSettings(), { showClock: false, showWeather: false, location: { ...city, name: city.name.slice(0, 200) } });
+  assert.deepEqual(loadClockWeatherSettings(), { showClock: false, showWeather: false, rainAlerts: false, location: { ...city, name: city.name.slice(0, 200) } });
 });
 
 test("invalid location results and failed writes leave the persisted city available on reload", (t) => {
@@ -125,7 +125,7 @@ test("invalid location results and failed writes leave the persisted city availa
   }
   globalThis.window.localStorage.setItem = () => { throw new Error("Quota exceeded"); };
   assert.equal(saveClockWeatherSettings({ location: { name: "Another city", latitude: -10, longitude: -20 } }), false);
-  assert.deepEqual(loadClockWeatherSettings(), { showClock: true, showWeather: false, location });
+  assert.deepEqual(loadClockWeatherSettings(), { showClock: true, showWeather: false, rainAlerts: false, location });
 });
 
 test("a reading saved a hair away from the chosen point still matches the city", async () => {

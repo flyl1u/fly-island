@@ -32,6 +32,19 @@ export function getShelfExpandedHeight(items: number) {
 }
 // Header, direction bar, a few lines of source, the result and the action row.
 const TRANSLATION_EXPANDED_ISLAND_HEIGHT = 420;
+// The weather page (ForecastPanel.css): the island's chrome (86) and panel padding (22) around
+// the now-card (118), the trend line (22) and 33px per listed day; past the panel limit it scrolls.
+const FORECAST_CHROME = 86;
+const FORECAST_PADDING = 22;
+const FORECAST_NOW = 118;
+const FORECAST_TREND = 22;
+const FORECAST_DAY = 33;
+/** The island's height around the weather page listing `days` days; larger text grows every line. */
+export function getForecastExpandedHeight(days: number, fontScale = 1) {
+  const growth = Math.max(0, fontScale - 1);
+  return FORECAST_CHROME + FORECAST_PADDING + FORECAST_NOW + FORECAST_TREND
+    + Math.round(growth * 90) + Math.max(0, days) * (FORECAST_DAY + Math.round(growth * 10));
+}
 // Settings fit their open page (useSettingsPageHeight): the island's padding, header and gap
 // around it, between a floor that keeps short pages from looking cramped and about the tallest
 // island the window allows, past which the page scrolls. The fallback before the first measure.
@@ -105,6 +118,8 @@ type ExpandedHeightInput = {
   showBatteryHistory?: boolean;
   /** The music page shows a song in its vinyl style. */
   vinylMusic?: boolean;
+  /** Days the weather page lists; its page fits them. */
+  forecastDays?: number;
 };
 
 /**
@@ -140,6 +155,7 @@ export function getExpandedIslandHeight({
   pluginPanel,
   showBatteryHistory = false,
   vinylMusic = false,
+  forecastDays = 0,
 }: ExpandedHeightInput) {
   // The upcoming list and calendar each scroll inside their fixed height.
   const isTodoArchivePage =
@@ -177,6 +193,8 @@ export function getExpandedIslandHeight({
       : page === "battery"
         // The summary, bar and stats (104px), plus the chart (120px); text grows with the font size.
         ? (showBatteryHistory ? 312 : 192) + Math.round(Math.max(0, fontScale - 1) * (showBatteryHistory ? 90 : 70))
+      : page === "forecast"
+        ? Math.min(getForecastExpandedHeight(forecastDays, fontScale), maxPanelHeight)
       : page === "translation"
         ? Math.min(TRANSLATION_EXPANDED_ISLAND_HEIGHT, maxPanelHeight)
       : page === "agents"

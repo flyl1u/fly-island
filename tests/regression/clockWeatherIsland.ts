@@ -3,6 +3,7 @@ import { setNativePluginInstalled, NATIVE_PLUGINS_KEY } from "../../src/features
 import { setClockWeatherSettings } from "../../src/features/weather";
 import { CLOCK_WEATHER_KEY, WEATHER_CACHE_KEY } from "../../src/features/weather/storage";
 import { WEATHER_MAX_AGE_MS } from "../../src/features/weather/model";
+import { loadLocale, LOCALE_CODES, LOCALE_STORAGE_KEY, saveLocale, TRANSLATIONS, type LocaleCode } from "../../src/i18n";
 import { checkCenteredClockIsland } from "./centeredClockIsland";
 
 export function collapsedBarOrder() {
@@ -16,11 +17,24 @@ export function collapsedBarSlots(root: ParentNode) {
 }
 
 export const clockWeatherMock = {
-  offline: false, requests: 0,
+  offline: false, requests: 0, forecastRequests: 0,
   current() {
     this.requests++;
     if (this.offline) throw new Error("offline");
     return { temperature: 23, code: 2, observedAt: Date.now(), fetchedAt: Date.now() };
+  },
+  forecast() {
+    this.forecastRequests++;
+    return {
+      utcOffsetSeconds: 28_800,
+      current: { temperature: 23, feelsLike: 22, humidity: 65, windSpeed: 6, code: 2 },
+      hourly: [],
+      daily: Array.from({ length: 15 }, (_, index) => ({
+        date: new Date(Date.UTC(2026, 11, 5 + index)).toISOString().slice(0, 10),
+        code: 2, max: 23, min: 14, feelsMax: 22, feelsMin: 12, precipitationProbability: 0,
+        precipitationSum: 0, windMax: 9, uvMax: 2, sunrise: "", sunset: "",
+      })),
+    };
   },
 };
 
@@ -105,6 +119,30 @@ export async function checkClockWeatherIsland(
   }
   check(weather()?.textContent === "23°" && weather()?.querySelector("svg") && clockWeatherMock.requests === 1,
     "选城市后显示图标温度，同窗口多个订阅与StrictMode共享一次请求");
+  check(clockWeatherMock.forecastRequests === 0, "沿用旧配置收起时只读取当前天气");
+  await act(async () => document.querySelector<HTMLButtonElement>(".island__weather-button")?.click());
+  await settle(500);
+  check(clockWeatherMock.forecastRequests === 1 && document.querySelectorAll(".forecast-day").length === 15,
+    "点天气后共享一次预报请求并显示 15 天");
+  const originalLocale = loadLocale();
+  const changeLocale = (locale: LocaleCode) => act(async () => {
+    saveLocale(locale);
+    window.dispatchEvent(new StorageEvent("storage", { key: LOCALE_STORAGE_KEY }));
+  });
+  for (const locale of LOCALE_CODES) {
+    await changeLocale(locale);
+    const forecastRows = [...document.querySelectorAll<HTMLElement>(".forecast-day")];
+    const firstWeatherIconLeft = forecastRows[0]?.children[1].getBoundingClientRect().left;
+    check(forecastRows[1]?.querySelector(".forecast-day__name")?.textContent === TRANSLATIONS[locale].forecast.tomorrow
+      && forecastRows.every((row) => {
+        const [date, icon] = row.children;
+        const iconLeft = icon.getBoundingClientRect().left;
+        return date.lastElementChild!.getBoundingClientRect().right <= iconLeft && Math.abs(iconLeft - (firstWeatherIconLeft ?? 0)) < 1;
+      }), `${locale} 天气图标列对齐且不会和日期重叠`);
+  }
+  await changeLocale(originalLocale);
+  await act(async () => document.querySelector<HTMLButtonElement>(".island__collapse-target")?.click());
+  await settle(500);
   const bar = document.querySelector<HTMLElement>(".island__collapsed")!;
   const box = island().getBoundingClientRect();
   check(collapsedBarSlots(bar.parentElement!).every(child => {

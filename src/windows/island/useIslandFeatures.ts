@@ -20,6 +20,7 @@ type IslandFeatureOptions = {
   page: IslandPage;
   /** The Battery plugin is installed and this computer has a battery. */
   hasBattery: boolean;
+  forecastEnabled: boolean;
   messageSource: MessageView;
   setPage: (page: IslandPage) => void;
   setMessageSource: (source: MessageView) => void;
@@ -41,6 +42,7 @@ export function useIslandFeatures({
   qqMail,
   page,
   hasBattery,
+  forecastEnabled,
   messageSource,
   setPage,
   setMessageSource,
@@ -85,12 +87,13 @@ export function useIslandFeatures({
     pluginPages,
     battery: hasBattery,
     offWorkCountdown: nativePlugins.offWorkCountdown,
-  }), [clipboardEnabled, qqEnabled, settings.agentStatusEnabled, settings.mailEnabled, settings.musicEnabled, settings.shelfEnabled, settings.todoEnabled, settings.translationEnabled, settings.translationTarget, wechatEnabled, hasBattery, telegramEnabled, hasPluginMessages, pluginPages, office.dingtalk, office.feishu, office.wecom, nativePlugins.offWorkCountdown, captureEnabled]);
+    forecast: forecastEnabled,
+  }), [clipboardEnabled, qqEnabled, settings.agentStatusEnabled, settings.mailEnabled, settings.musicEnabled, settings.shelfEnabled, settings.todoEnabled, settings.translationEnabled, settings.translationTarget, wechatEnabled, hasBattery, telegramEnabled, hasPluginMessages, pluginPages, office.dingtalk, office.feishu, office.wecom, nativePlugins.offWorkCountdown, forecastEnabled, captureEnabled]);
 
   useEffect(() => {
     const next = islandPageFor(page, features, settings.clipboardDetached);
     if (next && next !== page) setPage(next);
-    else if (!next && page === "battery") setPage("settings");
+    else if (!next && (page === "battery" || page === "forecast")) setPage("settings");
   }, [features, page, setPage, settings.clipboardDetached]);
 
   useEffect(() => {

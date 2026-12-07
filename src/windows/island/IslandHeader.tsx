@@ -147,6 +147,7 @@ export function IslandHeader({
     battery: t.island.pageNames.battery,
     offWorkCountdown: t.island.pageNames.offWorkCountdown,
     history: t.island.pageNames.history,
+    forecast: t.island.pageNames.forecast,
   };
   const reorderDots = useCallback(
     (next: PageDot[]) => onPageOrderChange([...next, ...pageOrder.filter((dot) => !next.includes(dot))]),

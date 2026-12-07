@@ -1,4 +1,5 @@
 import { readJson, writeJson } from "../../lib/storage.ts";
+import { normalizeForecastCache, type ForecastCache } from "./forecast.ts";
 import {
   normalizeClockWeatherSettings, normalizeWeatherCache, normalizeWeatherLocation,
   type ClockWeatherSettings, type WeatherCache, type WeatherLocation,
@@ -7,7 +8,7 @@ import {
 export const CLOCK_WEATHER_KEY = "fly-island-clock-weather";
 export const WEATHER_CACHE_KEY = "fly-island-weather-cache";
 export const loadClockWeatherSettings = () => normalizeClockWeatherSettings(readJson(CLOCK_WEATHER_KEY));
-export type ClockWeatherSettingsUpdate = Partial<Pick<ClockWeatherSettings, "showClock" | "showWeather">> & { location?: WeatherLocation };
+export type ClockWeatherSettingsUpdate = Partial<Pick<ClockWeatherSettings, "showClock" | "showWeather" | "rainAlerts">> & { location?: WeatherLocation };
 
 export function saveClockWeatherSettings(update: ClockWeatherSettingsUpdate): boolean {
   // Another window may have saved settings since the caller last rendered.
@@ -21,7 +22,12 @@ export function saveClockWeatherSettings(update: ClockWeatherSettingsUpdate): bo
     ...current,
     showClock: update.showClock ?? current.showClock,
     showWeather: update.showWeather ?? current.showWeather,
+    rainAlerts: update.rainAlerts ?? current.rainAlerts,
   });
 }
 export const loadWeatherCache = () => normalizeWeatherCache(readJson(WEATHER_CACHE_KEY));
 export const saveWeatherCache = (cache: WeatherCache) => writeJson(WEATHER_CACHE_KEY, cache);
+
+export const FORECAST_CACHE_KEY = "fly-island-weather-forecast";
+export const loadForecastCache = () => normalizeForecastCache(readJson(FORECAST_CACHE_KEY));
+export const saveForecastCache = (cache: ForecastCache) => writeJson(FORECAST_CACHE_KEY, cache);

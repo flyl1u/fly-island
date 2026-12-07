@@ -44,7 +44,6 @@ localStorage.setItem(LOCALE_STORAGE_KEY, query.get("lang") === "en" ? "en" : "zh
 localStorage.setItem("fly-island-current-date", date);
 // This tour exercises the embedded settings page even though new users get a separate window.
 localStorage.setItem("fly-island-detached-settings", "false");
-// Exercise the explicitly selected style after the one-time default migration.
 installTourPlugins();
 localStorage.setItem("fly-island-todos", JSON.stringify(empty ? [] : TOUR_TODOS));
 localStorage.setItem("fly-island-qq-notification-access-requested", "true");
@@ -82,6 +81,7 @@ mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
   switch (command) {
     case "get_current_weather": return clockWeatherMock.current();
+    case "get_weather_forecast": return clockWeatherMock.forecast();
     case "get_workbuddy_usage": return { status: "signedOut" };
     case "get_office_im_state": case "set_office_im_enabled": case "clear_office_im": return tourOffice(empty);
     case "plugin:app|version": return "3.0.9";
@@ -256,7 +256,8 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     };
     await drag(".dot-button--todo", ".dot-button--clipboard");
     const savedOrder = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").pageOrder as string[] | undefined;
-    check(dotOrder().join() === "music,clipboard,todo,shelf,translation" && savedOrder?.join() === "music,clipboard,todo,shelf,translation,battery,offWorkCountdown,history" && island().className === pageBefore,
+    const visibleOrder = `music,clipboard,todo,shelf,translation${query.has("clockWeather") ? ",forecast" : ""}`;
+    check(dotOrder().join() === visibleOrder && savedOrder?.slice(0, dotOrder().length).join() === visibleOrder && savedOrder?.length === 9 && island().className === pageBefore,
       `拖动页面圆点可以调整顺序并保存，拖完不切页（${dotOrder().join()}）`);
     await drag(".dot-button--todo", ".dot-button--music");
     check(dotOrder()[0] === "todo", "圆点可以拖回原来的位置");
@@ -272,9 +273,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     check([".island__surface", ".island__expanded", ".island__content"].every((selector) => document.querySelector(selector)!.scrollTop === 0),
       "打开翻译页聚焦输入框时不滚动岛屿，不会往下冲");
 
-    // The shelf's three files make one row of tiles with an open slot, and the page is only as
-    // tall as that row (getShelfExpandedHeight).
-    await act(async () => { document.querySelector<HTMLElement>(".dot-button--shelf")!.click(); });
+    act(() => { document.querySelector<HTMLElement>(".dot-button--shelf")!.click(); });
     check(document.querySelector<HTMLElement>(".island__content")!.getAnimations().some((animation) =>
       animation.effect?.getTiming().duration === 220), "翻页保留 220ms 面板淡入动画");
     await settle(700);
@@ -343,11 +342,12 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     // Appearance → Collapsed island: three items in order, moved with the arrow keys on a handle.
     await click(".settings-sidebar__item[data-category='appearance']");
     const capsule = document.querySelector<HTMLButtonElement>('[aria-label="页面按钮"] button:first-child')!;
-    check(capsule.getAttribute("aria-pressed") === "true" && document.querySelectorAll(".dot-button--capsule").length === 6, "已保存为胶囊的页面按钮保持胶囊（含消息）");
+    const forecastButtonCount = query.has("clockWeather") ? 1 : 0;
+    check(capsule.getAttribute("aria-pressed") === "true" && document.querySelectorAll(".dot-button--capsule").length === 6 + forecastButtonCount, "已保存为胶囊的页面按钮保持胶囊（含消息）");
     await click('[aria-label="页面按钮"] button:nth-child(2)');
     const savedStyle = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").pageButtonStyle;
-    check(document.querySelectorAll(".dot-button--icon svg, .island__agent-button svg.lucide-bot").length === 7 &&
-      document.querySelectorAll(".agent-page-preview__dots svg").length === 7 && savedStyle === "icon", "七个入口切换为图标，外观预览和保存同步");
+    check(document.querySelectorAll(".dot-button--icon svg, .island__agent-button svg.lucide-bot").length === 7 + forecastButtonCount &&
+      document.querySelectorAll(".agent-page-preview__dots svg").length === 7 + forecastButtonCount && savedStyle === "icon", "入口切换为图标，外观预览和保存同步");
     await click('[aria-label="页面按钮"] button:first-child');
     const priority = () => [...document.querySelectorAll<HTMLElement>(".reorder-list__item")].map((item) => item.dataset.reorderId);
     check(priority().join() === (query.has("centeredClock") ? "centeredClock,agent,lyrics,todo" : "agent,lyrics,todo"), `外观页列出优先级（${priority().join()}；安装=${localStorage.getItem("fly-island-native-plugins")}）`);

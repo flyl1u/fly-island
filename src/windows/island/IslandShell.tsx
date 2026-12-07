@@ -5,6 +5,7 @@ import { useRef, type CSSProperties, type ReactNode, type TransitionEvent } from
 import type { AgentSession } from "../../features/agent-status/session";
 import type { BatteryAlert } from "../../features/device-battery/lowBattery";
 import type { QuotaAlert } from "../../features/agent-status/quotaAlerts";
+import type { RainAlert } from "../../features/weather";
 import type { AgentVisualState } from "../../features/agent-status/status";
 import type { CollapsedItem, CollapsedSlot, IslandCornerShape, IslandShape, Material, PageButtonStyle, PageDot, TuckStyle } from "../../features/appearance/types";
 import type { MediaState } from "../../features/media/api";
@@ -110,7 +111,7 @@ type IslandShellProps = {
   shelfCount: number | null;
   /** Claude's or Codex's usage reaching the alert level, or resetting. */
   quotaAlert?: QuotaAlert | null;
-  batteryAlert?: BatteryAlert | null;
+  batteryAlert?: BatteryAlert | null; rainAlert?: RainAlert | null;
   onOpenPage: (page: IslandPage) => void;
   onWindowDragStart: (source?: IslandDragSource) => void;
   onCollapse: () => void;
@@ -193,8 +194,7 @@ export function IslandShell({
   agentStatusLabel,
   features,
   shelfCount,
-  quotaAlert = null,
-  batteryAlert = null,
+  quotaAlert = null, batteryAlert = null, rainAlert = null,
   onOpenPage,
   onWindowDragStart,
   onCollapse,
@@ -345,8 +345,7 @@ export function IslandShell({
             mediaState={mediaState}
             showMusic={features.music}
             shelfCount={shelfCount}
-            quotaAlert={quotaAlert}
-            batteryAlert={batteryAlert}
+            quotaAlert={quotaAlert} batteryAlert={batteryAlert} rainAlert={rainAlert}
             agentVisualState={agentVisualState}
             onOpenPage={onOpenPage}
             onOpenMessages={onOpenMessages}

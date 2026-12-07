@@ -8,14 +8,20 @@
 
 天气在岛上显示 lucide 图标和取整摄氏温度（例如 `23°`），悬停和读屏标签包含城市、天气描述及 ℃。每 30 分钟刷新，失败不弹通知，继续显示有效缓存；观测或获取时间中更早的一项超过三小时即隐藏。切换城市不会混用旧城市的数据。所有文案支持简体中文和英文。
 
+点岛上的天气会展开预报页。顶部显示体感、湿度、风力、紫外线、日出日落和穿衣建议，下面列出最多 15 天的天气、降水概率和高低温。预报页打开时按需读取数据，开启降雨提醒时才在后台共享这份预报。预报每 30 分钟刷新，断网时保留上一份可读数据。
+
+降雨提醒默认关闭。在「时间与天气」打开后，所选城市未来两小时内的预计降水概率达到 60% 且有降水量时，收起岛会显示提醒。点提醒进入预报页，12 秒后自动收起。连续的降水小时只提醒一次。游戏模式、勿扰、贴边、已展开或正在预览消息时不显示提醒。
+
+设置页「时间与天气」在选好城市并开启天气后，会多一行提示指向岛上的天气位，因为那个入口本身很小。
+
 「设置 → 外观 → 岛上的排列」中，安装后增加时间和天气两个可拖动状态位。关闭开关的位变灰且保留顺序；未选城市的天气位也变灰。卸载后编辑器隐藏这两个位，保存的顺序保留。旧用户的排列保持不变，缺少的两个位追加在末尾。实际显示时为时间和有效天气预留宽度，必要时提高窄手动宽度的最小内容空间，上限仍为 480。
 
 ## 网络、存储与接入
 
 - Rust `src-tauri/src/weather/mod.rs` 请求 Open-Meteo 固定 HTTPS 域名：`geocoding-api.open-meteo.com`（城市搜索）、`api.open-meteo.com`（当前温度和 WMO weather_code）。当 Open-Meteo 的结果缺少高质量城市时，会用 Nominatim 搜索补充一项。无需 API key，不跟随重定向，超时 12 秒，响应上限 256 KiB。
 - 定位只在用户点击时发生：同时请求 Windows `Geolocator` 和 `ipwho.is` 的网络位置（精确到城市），Windows 拿到坐标就用它，系统定位关闭、被拒绝或 8 秒内没结果时用已经回来的网络结果，所以不需要用户去开系统定位。网络结果直接用 `ipwho.is` 返回的本地化城市名，开了代理时可能定位到代理所在城市，提示里引导用户直接搜索。Windows 坐标只发送给反向地理编码服务 `nominatim.openstreetmap.org` 和天气服务，不写入 Rust 文件或后台记录。
-- 前端 `src/features/weather/api.ts` 封装 `search_weather_cities` / `locate_weather` / `get_current_weather`。插件安装态沿用 `features/plugins/native` 的跨窗口同步。
-- 设置与一条城市天气缓存写入 WebView2 localStorage：`fly-island-clock-weather` / `fly-island-weather-cache`。无新增 Rust 数据文件、凭据或后台线程。格式见 [对外契约](../architecture/contracts.md)，位置见 [数据存储](../architecture/data-storage.md)。
+- 前端 `src/features/weather/api.ts` 封装 `search_weather_cities` / `locate_weather` / `get_current_weather` / `get_weather_forecast`。插件安装态沿用 `features/plugins/native` 的跨窗口同步。预报页在 `ForecastPanel.tsx`，纯逻辑（校验、穿衣建议、降雨判定、缓存）在 `forecast.ts`，取数与轮询在 `useForecast.ts`。
+- 设置与两条缓存写入 WebView2 localStorage：`fly-island-clock-weather` / `fly-island-weather-cache` / `fly-island-weather-forecast`。无新增 Rust 数据文件、凭据或后台线程。格式见 [对外契约](../architecture/contracts.md)，位置见 [数据存储](../architecture/data-storage.md)。
 - 岛屿接入点为 `IslandCollapsedBar.tsx` 与 `useCollapsedTodo.ts`；预览与排列位在 `features/appearance/`。时间定时器不向窗口提升状态，天气由同一窗口的订阅共享请求和低频定时器。
 
 ## 回归与人工查看

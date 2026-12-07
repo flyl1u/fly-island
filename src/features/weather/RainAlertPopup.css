@@ -1,0 +1,25 @@
+/* A rain warning on the collapsed island, laid out like the usage and battery alert lines. */
+.weather-rain-alert {
+  min-width: 0;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(var(--island-ink-rgb, 241, 240, 246), 0.92);
+}
+
+.weather-rain-alert__icon {
+  flex: none;
+  color: var(--color-sky);
+}
+
+.weather-rain-alert__text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
+  line-height: var(--island-text-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

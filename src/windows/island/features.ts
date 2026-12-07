@@ -49,13 +49,15 @@ export type IslandFeatures = {
   battery?: boolean;
   /** The off-work countdown plugin is installed and switched on. */
   offWorkCountdown?: boolean;
+  /** The time and weather plugin is installed; its page opens from the weather on the collapsed island. */
+  forecast?: boolean;
   /** Notification capture is on; shows the history page. */
   history?: boolean;
   /** Installed, enabled plugins that bring a page of their own. */
   pluginPages?: readonly PluginPageInfo[];
 };
 
-const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "translation", "battery", "offWorkCountdown", "history"];
+const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "translation", "battery", "offWorkCountdown", "forecast", "history"];
 
 /** The page id of a plugin's page; the plugin id is namespaced so it can never meet a built-in. */
 export function pluginPageId(id: string): PluginPage {

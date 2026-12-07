@@ -28,7 +28,7 @@ import { MailOtpCode } from "../../features/messages/mail/MailOtpCode";
 import type { QQNotificationsController } from "../../features/messages/qq-notifications/QQNotifications";
 import type { WeChatRemindersController } from "../../features/messages/wechat/WeChatReminders";
 import type { TelegramNotificationsController } from "../../features/messages/telegram/useTelegramNotifications";
-import { CollapsedClock, CollapsedWeather, useClockWeather, useCurrentWeather } from "../../features/weather";
+import { CollapsedClock, CollapsedWeatherButton, RainAlertPopup, useClockWeather, useCurrentWeather, type RainAlert } from "../../features/weather";
 import { CollapsedCenteredClock, useCenteredClock } from "../../features/centered-clock";
 import { useTranslation } from "../../i18n";
 import { TodoCountdown } from "../../features/todos/TodoCountdown";
@@ -94,7 +94,7 @@ type IslandCollapsedBarProps = {
   shelfCount: number | null;
   /** Claude's or Codex's usage reaching the alert level, or resetting; it takes the place of the text while shown. */
   quotaAlert?: QuotaAlert | null;
-  batteryAlert?: BatteryAlert | null;
+  batteryAlert?: BatteryAlert | null; rainAlert?: RainAlert | null;
   /** A todo round reaching its reminder before the end; it takes the place of the text while shown. */
   agentVisualState: AgentVisualState;
   onOpenPage: (page: IslandPage) => void;
@@ -143,8 +143,7 @@ export function IslandCollapsedBar({
   mediaState,
   showMusic,
   shelfCount,
-  quotaAlert = null,
-  batteryAlert = null,
+  quotaAlert = null, batteryAlert = null, rainAlert = null,
   agentVisualState,
   onOpenPage,
   onOpenMessages,
@@ -206,7 +205,7 @@ export function IslandCollapsedBar({
   };
 
   const reader = Boolean(noticeReader && preview && !isExpanded && !isTucked);
-  const contentKey = quotaAlert || batteryAlert ? "alert" : (showCollapsedText ? collapsedItem : null) ?? "idle";
+  const contentKey = quotaAlert || batteryAlert || rainAlert ? "alert" : (showCollapsedText ? collapsedItem : null) ?? "idle";
 
   // The text and the status icons, placed in the order Settings → Appearance arranged.
   const slots: Record<CollapsedSlot, ReactNode> = {
@@ -236,8 +235,11 @@ export function IslandCollapsedBar({
         <TodoNotebookIcon settings={todoBadge.settings} count={todoBadge.count} />
       </button>
     ),
-    weather: weatherOn && weather && clockWeather.settings.location
-      ? <CollapsedWeather location={clockWeather.settings.location} reading={weather} /> : null,
+    weather: weatherOn && weather && clockWeather.settings.location ? (
+      <CollapsedWeatherButton location={clockWeather.settings.location} reading={weather}
+        drag={{ onPointerDown: prepareWindowDrag, onPointerMove: handleWindowDragMove, onPointerUp: cancelWindowDrag, onPointerCancel: cancelWindowDrag }}
+        wasDragged={() => didDragRef.current} onOpen={() => onOpenPage("forecast")} />
+    ) : null,
     text: (
       <div className="island__text-slot">
         <button
@@ -245,7 +247,7 @@ export function IslandCollapsedBar({
           type="button"
           aria-label={preview
             ? t.messages.openPreview(messagePreviewText(preview, t.messages), t.messages.sourceLabels[preview.source])
-            : t.messages.expand(todoBadge && collapsedTaskTitle && !quotaAlert && !batteryAlert
+            : t.messages.expand(todoBadge && collapsedTaskTitle && !quotaAlert && !batteryAlert && !rainAlert
               ? `${collapsedLabel} · ${t.island.pendingTodos(todoBadge.count)}` : collapsedLabel)}
           aria-expanded={preview ? undefined : isExpanded}
           aria-controls={preview ? undefined : "island-panel"}
@@ -255,7 +257,7 @@ export function IslandCollapsedBar({
               if (preview) {
                 openPreview(preview);
               } else {
-                onOpenPage(batteryAlert ? "plugin:device-battery" : page);
+                onOpenPage(rainAlert ? "forecast" : batteryAlert ? "plugin:device-battery" : page);
               }
             }
           }}
@@ -264,7 +266,7 @@ export function IslandCollapsedBar({
           <CollapsedMessageContent preview={preview} enabled={!isExpanded && !isTucked} contentKey={contentKey}>
             {quotaAlert ? (
               <QuotaAlertPopup alert={quotaAlert} />
-            ) : batteryAlert ? <BatteryAlertPopup alert={batteryAlert} /> : <>
+            ) : batteryAlert ? <BatteryAlertPopup alert={batteryAlert} /> : rainAlert ? <RainAlertPopup alert={rainAlert} /> : <>
             {collapsedCover && showCollapsedText && <img className="collapsed-cover" src={collapsedCover} alt="" draggable={false} />}
             {showCollapsedText && brandText !== null && collapsedItem !== "centeredClock" && (
               <span className="island__brand">{brandText}</span>
