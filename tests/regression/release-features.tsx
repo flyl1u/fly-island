@@ -5,7 +5,6 @@ import { I18nProvider } from "../../src/i18n";
 import { PLUGINS_ENABLED, MAIL_OTP_ENABLED, PLUGIN_MARKET_ENABLED } from "../../src/features/releaseFlags.ts";
 import { NATIVE_PLUGINS_KEY, useNativePlugins } from "../../src/features/plugins/native";
 import { usePlugins, refreshPlugins } from "../../src/features/plugins/usePlugins";
-import { useEffortLabels } from "../../src/features/agent-status/useEffortLabels";
 import { useMailOtp } from "../../src/features/messages/mail/useMailOtp";
 import type { MailEvent } from "../../src/features/messages/mail/api";
 import "../../src/styles/tokens.css";
@@ -19,9 +18,8 @@ let nativeInstalled: ReturnType<typeof useNativePlugins> | null = null;
 function Probe() {
   const plugins = usePlugins();
   nativeInstalled = useNativePlugins();
-  const labels = useEffortLabels();
   otp = useMailOtp(true, (message) => errors.push(message));
-  return <output>{JSON.stringify({ plugins, labels })}</output>;
+  return <output>{JSON.stringify({ plugins })}</output>;
 }
 const messages: string[] = [];
 function check(condition: unknown, label: string) {

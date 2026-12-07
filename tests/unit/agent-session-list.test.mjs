@@ -11,7 +11,6 @@ import {
 } from "../../src/features/agent-status/sessionList.ts";
 import { getAgentVisualState } from "../../src/features/agent-status/status.ts";
 import { resolveIslandPage } from "../../src/windows/island/features.ts";
-import { shownEffort } from "../../src/features/agent-status/effortLabels.ts";
 
 const session = (overrides = {}) => ({
   provider: "claudeCode",
@@ -136,16 +135,6 @@ test("the Agent page fits the session rows set in Settings", async () => {
   // Running time is still not a setting.
   assert.equal(normalizeSettings({ agentShowElapsed: true }).agentShowElapsed, false);
   assert.equal(DEFAULT_SETTINGS.agentSessionHours, 2);
-});
-
-test("plugins rename an agent's effort for display only", () => {
-  const labels = { claudeCode: { medium: "xhigh", high: "max" } };
-  assert.equal(shownEffort("claudeCode", "medium", labels), "xhigh");
-  assert.equal(shownEffort("claudeCode", "High", labels), "max");
-  assert.equal(shownEffort("claudeCode", "low", labels), "low");
-  assert.equal(shownEffort("codex", "medium", labels), "medium");
-  assert.equal(shownEffort("claudeCode", null, labels), null);
-  assert.equal(modelLabel("Opus 5.5", shownEffort("claudeCode", "medium", labels)), "Opus 5.5 · Xhigh");
 });
 
 test("sessions arrange by light or time, under computer, project or no headings", async () => {
