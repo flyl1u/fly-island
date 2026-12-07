@@ -17,7 +17,6 @@ const loginCalls: string[] = [];
 mockIPC((command, payload) => {
   if (command === "focus_agent_window") { focusCalls.push((payload ?? {}) as Record<string, unknown>); return true; }
   if (command === "open_workbuddy_login") { loginCalls.push(command); return true; }
-  if (command === "list_agent_effort_labels") return {};
   return null;
 });
 const sessions: AgentSessionSummary[] = ["dsh", "claudeCode", "codex"].map((provider, index) => ({
