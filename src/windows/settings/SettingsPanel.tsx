@@ -33,7 +33,7 @@ import type { IslandSettings } from "../../features/appearance/types";
 import type { QQNotificationsController } from "../../features/messages/qq-notifications/QQNotifications";
 import type { WeChatRemindersController } from "../../features/messages/wechat/WeChatReminders";
 import { useSaveDirectorySetting } from "../../features/todos/useSaveDirectorySetting";
-import { useLocale } from "../../i18n";
+import { useLocale, useTranslation } from "../../i18n";
 import { useCategoryTitle } from "./useCategoryTitle";
 import { useSettingsSearch, type SettingsSearchTarget } from "./useSettingsSearch";
 
@@ -83,6 +83,7 @@ export function SettingsPanel({
   onContentHeight?: (height: number) => void;
 }) {
   const { locale, setLocale } = useLocale();
+  const t = useTranslation();
   const setSettings = onSettingsChange;
   const onPreview = useSettingsPanelPreview(standalone);
   const updateFeatureSettings: PluginSettingsPageProps["onSettingsChange"] = (next) => {
@@ -181,7 +182,12 @@ export function SettingsPanel({
     if (section === "mail") changeCategory("messages");
     if (section === "updates") changeCategory("about");
     if (section === "plugins") changeCategory("plugins");
-  }, [changeCategory, focusSavePath]);
+    if (section === "shelf") {
+      clearSearch();
+      setSearchTarget({ category: "clipboard", kind: "group", title: t.settings.categories.shelf });
+      setCategory("clipboard");
+    }
+  }, [changeCategory, clearSearch, focusSavePath, t.settings.categories.shelf]);
 
   useEffect(() => {
     focusRequestedSection();

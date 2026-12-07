@@ -579,6 +579,7 @@ macro_rules! tauri_commands {
             crate::screenshot::recording::screenshot_recording_control,
             crate::screenshot::recording::export::screenshot_recording_preview,
             crate::screenshot::recording::export::screenshot_recording_export,
+            crate::screenshot::recording::export::screenshot_recording_copy,
             crate::screenshot::runtime::screenshot_capabilities,
             crate::screenshot::runtime::screenshot_start_task,
             crate::screenshot::window::screenshot_ready,

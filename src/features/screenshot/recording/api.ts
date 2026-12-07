@@ -29,7 +29,12 @@ export const controlRecording = (id: number, action: "pause" | "resume" | "stop"
   invoke<void>("screenshot_recording_control", { id, action });
 export const onRecordingStatus = (handler: (status: RecordingStatus) => void) =>
   listen<RecordingStatus>("screenshot-recording-status", ({ payload }) => handler(payload));
+/** Mirrors `CopyResult` in `src-tauri/src/screenshot/recording/export.rs`. */
+export type RecordingCopyResult = { path: string; shelved: boolean };
+
 export const openRecordingPreview = (id: number) =>
   invoke<{ path: string; suggestedName: string }>("screenshot_recording_preview", { id });
 export const exportRecording = (id: number, fromMs: number, toMs: number, gif: { width: number; fps: number } | null, target: string) =>
   invoke<string>("screenshot_recording_export", { id, fromMs, toMs, gif, target });
+export const copyRecording = (id: number, fromMs: number, toMs: number, gif: { width: number; fps: number } | null, addToShelf: boolean) =>
+  invoke<RecordingCopyResult>("screenshot_recording_copy", { id, fromMs, toMs, gif, addToShelf });

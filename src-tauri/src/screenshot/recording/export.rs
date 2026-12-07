@@ -57,7 +57,11 @@ pub(crate) struct Gif { width: u32, fps: u32 }
 struct Clip { from_ms: u64, to_ms: u64, gif: Option<Gif> }
 
 #[derive(Default)]
-struct ExportState { rendered: Option<Clip>, saved: bool }
+struct ExportState { rendered: Option<Clip>, copied: Option<(Clip, PathBuf)>, saved: bool }
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CopyResult { path: String, shelved: bool }
 
 #[tauri::command]
 pub(crate) async fn screenshot_recording_export(window: WebviewWindow, id: u64, from_ms: u64, to_ms: u64,
@@ -73,7 +77,29 @@ pub(crate) async fn screenshot_recording_export(window: WebviewWindow, id: u64, 
     }).await.map_err(|error| error.to_string())?
 }
 
-fn validate(item: &Finished, clip: Clip, target: &Path) -> Result<(), String> {
+#[tauri::command]
+pub(crate) async fn screenshot_recording_copy(window: WebviewWindow, id: u64, from_ms: u64, to_ms: u64,
+    gif: Option<Gif>, add_to_shelf: bool) -> Result<CopyResult, String>
+{
+    let item = finished(&window, id)?;
+    let app = window.app_handle().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let clip = Clip { from_ms, to_ms, gif };
+        let staged = stage_clip(&app, &item, clip)?;
+        let path_string = staged.to_string_lossy().into_owned();
+        write_clipboard_file(&path_string)?;
+        let shelved = if add_to_shelf {
+            crate::file_shelf::add_paths_and_notify(&app, vec![path_string.clone()])?;
+            true
+        } else {
+            false
+        };
+        cache::prune_unshelved_staged(&app, &staged);
+        Ok(CopyResult { path: path_string, shelved })
+    }).await.map_err(|error| error.to_string())?
+}
+
+fn validate_clip(item: &Finished, clip: Clip) -> Result<(), String> {
     if clip.to_ms <= clip.from_ms || clip.to_ms > item.elapsed_ms.saturating_add(1000) {
         return Err("Choose a valid start and end time.".into());
     }
@@ -82,6 +108,10 @@ fn validate(item: &Finished, clip: Clip, target: &Path) -> Result<(), String> {
             return Err("GIF must be a clip up to 15 seconds at a supported size and frame rate.".into());
         }
     }
+    Ok(())
+}
+
+fn validate_target(item: &Finished, clip: Clip, target: &Path) -> Result<(), String> {
     let extension = if clip.gif.is_some() { "gif" } else { "mp4" };
     if !target.is_absolute() || target.components().any(|part| matches!(part, Component::ParentDir))
         || !target.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
@@ -97,15 +127,10 @@ fn validate(item: &Finished, clip: Clip, target: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn run(item: &Finished, clip: Clip, target: &Path) -> Result<(), String> {
-    let mut state = item.export.try_lock().map_err(|_| "A save is already running.")?;
-    if state.saved { return Err("This recording has already been saved.".into()); }
-    validate(item, clip, target)?;
+fn prepare_source(item: &Finished, state: &mut ExportState, clip: Clip) -> Result<PathBuf, String> {
     let video = item.draft.video();
     if clip.gif.is_none() && clip.from_ms == 0 && clip.to_ms.saturating_add(1) >= item.elapsed_ms {
-        cache::commit_file(&video, target)?;
-        state.saved = true;
-        return Ok(());
+        return Ok(video);
     }
     let prepared = item.draft.clip(clip.gif.is_some());
     if state.rendered != Some(clip) {
@@ -126,7 +151,40 @@ fn run(item: &Finished, clip: Clip, target: &Path) -> Result<(), String> {
         }
         state.rendered = Some(clip);
     }
-    cache::commit_file(&prepared, target)?;
+    Ok(prepared)
+}
+
+fn stage_clip(app: &AppHandle, item: &Finished, clip: Clip) -> Result<PathBuf, String> {
+    let mut state = item.export.try_lock().map_err(|_| "An export is already running.")?;
+    if state.saved { return Err("This recording has already been saved.".into()); }
+    validate_clip(item, clip)?;
+    if let Some((previous, path)) = &state.copied {
+        if *previous == clip && path.is_file() {
+            return Ok(path.clone());
+        }
+    }
+    let source = prepare_source(item, &mut state, clip)?;
+    let extension = if clip.gif.is_some() { "gif" } else { "mp4" };
+    let staged = cache::stage_file(app, &source, &item.suggested_name, extension)?;
+    state.copied = Some((clip, staged.clone()));
+    Ok(staged)
+}
+
+fn write_clipboard_file(path: &str) -> Result<(), String> {
+    let paths = [path];
+    let _clipboard = clipboard_win::Clipboard::new_attempts(10)
+        .map_err(|error| format!("Failed to open the clipboard: {error}"))?;
+    clipboard_win::raw::set_file_list_with(&paths, clipboard_win::options::DoClear)
+        .map_err(|error| format!("Failed to copy the recording: {error}"))
+}
+
+fn run(item: &Finished, clip: Clip, target: &Path) -> Result<(), String> {
+    let mut state = item.export.try_lock().map_err(|_| "A save is already running.")?;
+    if state.saved { return Err("This recording has already been saved.".into()); }
+    validate_clip(item, clip)?;
+    validate_target(item, clip, target)?;
+    let source = prepare_source(item, &mut state, clip)?;
+    cache::commit_file(&source, target)?;
     state.saved = true;
     Ok(())
 }

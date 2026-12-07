@@ -14,16 +14,20 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 Object.defineProperty(window, "devicePixelRatio", { value: 1, configurable: true });
 localStorage.setItem("fly-island-locale", "zh-CN");
 localStorage.removeItem("fly-island-screenshot-settings");
+localStorage.setItem("fly-island-settings", JSON.stringify({ shelfEnabled: true }));
+localStorage.setItem("fly-island-detached-settings", "true");
+localStorage.removeItem("fly-island-settings-focus");
 mockWindows("screenshot");
 mockConvertFileSrc("windows");
 const t = recordingText("zh-CN");
 const starts: RecordingOptions[] = [];
 const controls: string[] = [];
 const clipPayloads: Record<string, unknown>[] = [];
-let clips = 0, resizes = 0;
+let clips = 0, resizes = 0, openedSettings = 0;
 let selectedPath: string | null = null;
 let saveFails = true;
 const saves: Record<string, unknown>[] = [];
+const copies: Record<string, unknown>[] = [];
 mockIPC((command, payload) => {
   const data = payload as Record<string, unknown>;
   switch (command) {
@@ -40,6 +44,12 @@ mockIPC((command, payload) => {
       saves.push(data);
       if (saveFails) throw new Error("Disk error");
       return data.target;
+    case "screenshot_recording_copy":
+      copies.push(data);
+      return { path: `C:/cache/staged/FlyIsland_test.${data.gif ? "gif" : "mp4"}`, shelved: Boolean(data.addToShelf) };
+    case "open_settings_window":
+      openedSettings++;
+      return null;
     default: return null;
   }
 }, { shouldMockEvents: true });
@@ -90,7 +100,8 @@ await send(normal.id, "done", { draft: true, reason: "disk" });
 check(controls.join(",") === "pause,resume,stop" && panel()?.textContent?.includes(t.lowDisk), "pause, resume and stop preserve controls and report a low-disk save");
 await wait();
 const previewVideo = panel()?.querySelector("video");
-check(!!previewVideo && !!button(t.exportGif) && saves.length === 0, "a finished draft previews without saving anything");
+check(!!previewVideo && !!button(t.exportGif) && !!button(t.copyMp4) && !!button(t.copyGif) && saves.length === 0,
+  "a finished draft previews with copy and save actions without saving anything");
 const resizesBeforeFullscreen = resizes;
 Object.defineProperty(document, "fullscreenElement", { value: previewVideo, configurable: true });
 await act(async () => { document.dispatchEvent(new Event("fullscreenchange")); });
@@ -100,6 +111,34 @@ Object.defineProperty(document, "fullscreenElement", { value: null, configurable
 await act(async () => { document.dispatchEvent(new Event("fullscreenchange")); });
 await wait();
 check(resizes > resizesBeforeFullscreen, "exiting video fullscreen preview restores the compact panel size");
+const shelfCheckbox = () => panel()?.querySelector<HTMLInputElement>(".recording-panel__shelf-option input[type='checkbox']");
+check(shelfCheckbox()?.checked === true && shelfCheckbox()?.disabled === false && !panel()?.querySelector(".recording-panel__shelf-hint"),
+  "when file shelf is enabled the checkbox is active without the disabled hint");
+await click(t.copyMp4);
+check(copies.length === 1 && copies[0]?.gif === null && copies[0]?.addToShelf === true && !!panel()?.querySelector("video")
+  && panel()?.textContent?.includes(t.copiedWithShelf),
+  "copying MP4 stages to clipboard and file shelf while keeping the editor open");
+await act(async () => { shelfCheckbox()?.click(); });
+await click(t.copyGif);
+check(copies.length === 2 && (copies[1]?.gif as { width: number; fps: number })?.width === 480 && copies[1]?.addToShelf === false
+  && !!panel()?.querySelector("video") && panel()?.textContent?.includes(t.copied),
+  "unchecking file shelf copies GIF to clipboard only and keeps the editor open");
+await act(async () => { shelfCheckbox()?.click(); });
+localStorage.setItem("fly-island-settings", JSON.stringify({ shelfEnabled: false }));
+await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key: "fly-island-settings" })); });
+check(shelfCheckbox()?.disabled === true && shelfCheckbox()?.checked === false
+  && panel()?.querySelector(".recording-panel__shelf-hint")?.textContent === `${t.shelfDisabledPrefix}${t.shelfDisabledAction}${t.shelfDisabledSuffix}`,
+  "disabling file shelf disables the checkbox and shows the inline jump hint");
+await click(t.shelfDisabledAction);
+check(openedSettings === 1 && localStorage.getItem("fly-island-settings-focus")?.includes('"section":"shelf"'),
+  "clicking the inline link jumps to the file shelf settings");
+await click(t.copyMp4);
+check(copies.length === 3 && copies[2]?.addToShelf === false && panel()?.textContent?.includes(t.copied),
+  "copying while file shelf is off still copies to clipboard without forcing shelf on");
+localStorage.setItem("fly-island-settings", JSON.stringify({ shelfEnabled: true }));
+await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key: "fly-island-settings" })); });
+check(shelfCheckbox()?.disabled === false && shelfCheckbox()?.checked === true && !panel()?.querySelector(".recording-panel__shelf-hint"),
+  "re-enabling file shelf restores the checkbox and hides the disabled hint");
 await click(t.saveAs);
 check(saves.length === 0 && !!panel()?.querySelector("video"), "cancelling Save As leaves the preview available");
 selectedPath = "C:/Videos/recording.mp4";

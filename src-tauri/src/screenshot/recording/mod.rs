@@ -1,7 +1,7 @@
 //! Recording has its own lifetime and stores only fixed-size capture buffers in memory.
 pub(crate) mod options;
 mod worker;
-pub(super) mod cache;
+pub(crate) mod cache;
 pub(crate) mod export;
 pub(crate) mod panel;
 pub(crate) use options::{Codec, Geometry};

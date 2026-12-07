@@ -31,7 +31,25 @@
 .recording-panel__body { padding: 10px; display: grid; gap: 10px; }
 .recording-panel__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .recording-panel__grid label { min-width: 0; display: grid; gap: 3px; }
-.recording-panel__grid label.recording-panel__check { display: flex; align-items: center; gap: 5px; }
+.recording-panel__grid label.recording-panel__check,
+.recording-panel__shelf-option .recording-panel__check { display: inline-flex; align-items: center; gap: 5px; }
+.recording-panel__shelf-option { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 12px; color: #d4d7df; }
+.recording-panel__shelf-option input:disabled + span { color: #9ea3af; }
+.recording-panel__shelf-hint { color: #9ea3af; }
+.recording-panel button.recording-panel__link {
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: #7db4ff;
+  min-height: 0;
+  padding: 0 1px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.recording-panel button.recording-panel__link:hover:not(:disabled) { background: transparent; color: #a8cdff; }
+.recording-panel button:focus-visible,
+.recording-panel select:focus-visible { outline: 2px solid #7db4ff; outline-offset: 1px; }
+.recording-panel__status { color: #b7e4c7; font-size: 12px; }
 .recording-panel select, .recording-panel button {
   border: 1px solid #505560;
   border-radius: 5px;

@@ -67,11 +67,12 @@ impl ClipboardHistoryService {
     ) -> Result<ClipboardHistorySnapshot, String> {
         let mut state = self.state.lock().map_err(|error| error.to_string())?;
         state.settings = settings.normalized();
-        self.enforce_limit_locked(&mut state);
+        let evicted = self.enforce_limit_locked(&mut state);
         self.persist_locked(&state)?;
         let snapshot = Self::snapshot_locked(&state);
         drop(state);
 
+        self.cleanup_staged_files(&evicted);
         self.emit_changed();
         request_hotkey_refresh();
         super::listener::wake_polling();
@@ -188,6 +189,7 @@ impl ClipboardHistoryService {
 
     pub(super) fn delete_item(&self, id: &str) -> Result<ClipboardHistorySnapshot, String> {
         let mut state = self.state.lock().map_err(|error| error.to_string())?;
+        let mut removed_paths = Vec::new();
         if let Some(index) = state.items.iter().position(|item| item.id == id) {
             // Files go only once the history no longer lists the item, as in delete_items.
             let item = state.items.remove(index);
@@ -196,10 +198,14 @@ impl ClipboardHistoryService {
                 return Err(error);
             }
             self.remove_item_files(&item);
+            if let Some(files) = item.files {
+                removed_paths.extend(files);
+            }
         }
         let snapshot = Self::snapshot_locked(&state);
         drop(state);
 
+        self.cleanup_staged_files(&removed_paths);
         self.emit_changed();
         Ok(snapshot)
     }
@@ -214,12 +220,17 @@ impl ClipboardHistoryService {
             state.items = original;
             return Err(error);
         }
+        let mut removed_paths = Vec::new();
         for item in &removed {
             self.remove_item_files(item);
+            if let Some(files) = &item.files {
+                removed_paths.extend(files.iter().cloned());
+            }
         }
         let snapshot = Self::snapshot_locked(&state);
         drop(state);
 
+        self.cleanup_staged_files(&removed_paths);
         self.emit_changed();
         Ok(snapshot)
     }
@@ -236,9 +247,16 @@ impl ClipboardHistoryService {
             state.items.sort_by_key(|item| original_order.iter().position(|id| id == &item.id));
             return Err(error);
         }
-        for item in removed { self.remove_item_files(&item); }
+        let mut removed_paths = Vec::new();
+        for item in removed {
+            self.remove_item_files(&item);
+            if let Some(files) = item.files {
+                removed_paths.extend(files);
+            }
+        }
         let snapshot = Self::snapshot_locked(&state);
         drop(state);
+        self.cleanup_staged_files(&removed_paths);
         self.emit_changed();
         Ok(snapshot)
     }
@@ -382,10 +400,11 @@ impl ClipboardHistoryService {
             }
         };
         state.items.insert(0, item);
-        self.enforce_limit_locked(&mut state);
+        let evicted = self.enforce_limit_locked(&mut state);
         self.persist_locked(&state)?;
         drop(state);
 
+        self.cleanup_staged_files(&evicted);
         self.emit_changed();
         Ok(())
     }
@@ -422,7 +441,8 @@ impl ClipboardHistoryService {
         })
     }
 
-    fn enforce_limit_locked(&self, state: &mut ClipboardHistoryState) {
+    fn enforce_limit_locked(&self, state: &mut ClipboardHistoryState) -> Vec<String> {
+        let mut evicted_paths = Vec::new();
         while state.items.len() > state.settings.max_items {
             let removal_index = state
                 .items
@@ -435,6 +455,21 @@ impl ClipboardHistoryService {
 
             let item = state.items.remove(removal_index);
             self.remove_item_files(&item);
+            if let Some(files) = item.files {
+                evicted_paths.extend(files);
+            }
+        }
+        evicted_paths
+    }
+
+    /// Called after releasing `self.state`: deletes staged screen recordings only if neither the
+    /// file shelf, clipboard history, nor the live Windows clipboard still references them.
+    fn cleanup_staged_files(&self, paths: &[String]) {
+        for path in paths {
+            crate::screenshot::recording::cache::remove_staged_if_unreferenced(
+                &self.app,
+                Path::new(path),
+            );
         }
     }
 

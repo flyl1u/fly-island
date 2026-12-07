@@ -7,8 +7,8 @@ test("missing or corrupted screenshot settings retain safe defaults", () => {
   for (const input of [null, [], 42, "invalid", { shortcut: " ", shortcutEnabled: 0, showHints: "false" }]) {
     assert.deepEqual(normalizeScreenshotSettings(input), DEFAULT_SCREENSHOT_SETTINGS);
   }
-  assert.deepEqual(normalizeScreenshotSettings({ shortcut: " Ctrl+Shift+F9 ", showMagnifier: false, windowSnapping: false, showHints: false, recording: true }),
-    { ...DEFAULT_SCREENSHOT_SETTINGS, shortcut: "Ctrl+Shift+F9", showMagnifier: false, windowSnapping: false, showHints: false });
+  assert.deepEqual(normalizeScreenshotSettings({ shortcut: " Ctrl+Shift+F9 ", showMagnifier: false, windowSnapping: false, showHints: false, recordingCopyToShelf: false, recording: true }),
+    { ...DEFAULT_SCREENSHOT_SETTINGS, shortcut: "Ctrl+Shift+F9", showMagnifier: false, windowSnapping: false, showHints: false, recordingCopyToShelf: false });
 });
 test("old preferences acquire local actions without changing the installed global hotkey", () => {
   const settings = normalizeScreenshotSettings({ shortcut: "Ctrl+Shift+F9", actions: { undo: "Alt+Z", copy: 45, unused: "Ctrl+B" } });

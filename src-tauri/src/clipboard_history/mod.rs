@@ -13,6 +13,7 @@ pub(crate) mod transfer;
 
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashSet,
     fs,
     path::PathBuf,
     sync::{Mutex, OnceLock},
@@ -288,8 +289,25 @@ pub fn init(app: &AppHandle) {
         if CLIPBOARD_HISTORY.set(initialized).is_ok() && ready {
             start_workers();
             notify_clipboard_changed();
+            crate::screenshot::recording::cache::cleanup_staged_orphans(&app);
         }
     });
+}
+
+/// File paths currently referenced by clipboard history items, normalized for Windows comparisons.
+/// Returns `None` until clipboard history has finished loading so cleanup never deletes live files.
+pub(crate) fn referenced_path_keys() -> Option<HashSet<String>> {
+    let service = CLIPBOARD_HISTORY.get()?.as_ref().ok()?;
+    let state = service.state.lock().ok()?;
+    Some(
+        state
+            .items
+            .iter()
+            .filter_map(|item| item.files.as_ref())
+            .flat_map(|files| files.iter())
+            .map(|path| path.replace('/', "\\").to_lowercase())
+            .collect(),
+    )
 }
 
 fn load_service(app: &AppHandle) -> Result<ClipboardHistoryService, String> {

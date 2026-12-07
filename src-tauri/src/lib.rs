@@ -100,10 +100,10 @@ pub fn run() {
             tray::build_tray(app)?;
             clipboard_history::init(app.handle());
             translation::init(app.handle());
-            screenshot::init(app.handle());
             if let Err(error) = file_shelf::init(app.handle()) {
                 eprintln!("failed to initialize the file shelf: {error}");
             }
+            screenshot::init(app.handle());
             if let Err(error) = agent_approval::init(app.handle()) {
                 eprintln!("failed to start the agent approval endpoint: {error}");
             }
