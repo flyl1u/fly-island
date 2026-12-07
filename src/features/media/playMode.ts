@@ -27,10 +27,18 @@ export function isPlayModeAvailable(state: ModeState, mode: PlayMode): boolean {
 /** Send absolute values even when the player's current mode is unknown. */
 export function playModeChange(state: ModeState, mode: PlayMode): PlayModeChange {
   if (!isPlayModeAvailable(state, mode)) return {};
-  const shuffle = mode === "shuffle";
+  if (mode === "shuffle") {
+    // Do not send repeat="list" after shuffle=true: players with 4 mutually-exclusive modes
+    // (such as NetEase Cloud Music and QQ Music) treat AutoRepeatMode=List as leaving shuffle.
+    return state.canShuffle && state.shuffleActive !== true ? { shuffle: true } : {};
+  }
   const repeat = mode === "track" ? "track" : mode === "order" ? "none" : "list";
   const change: PlayModeChange = {};
-  if (state.canShuffle && state.shuffleActive !== shuffle) change.shuffle = shuffle;
-  if (state.canRepeat && state.repeatMode !== repeat) change.repeat = repeat;
+  if (state.canShuffle && state.shuffleActive !== false) change.shuffle = false;
+  // When leaving shuffle (or unknown), always send repeat too: some players reset repeat to
+  // "none" when shuffle turns off even if SMTC previously reported repeatMode="list".
+  if (state.canRepeat && (state.repeatMode !== repeat || change.shuffle !== undefined)) {
+    change.repeat = repeat;
+  }
   return change;
 }

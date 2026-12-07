@@ -11,8 +11,44 @@ export const POSITION_JITTER_MS = 300;
 /** A change of position beyond what the time passed explains, past this, is a jump (a seek). */
 export const POSITION_JUMP_MS = 1500;
 
+/** How long a seek holds its optimistic anchor while the player's SMTC timeline catches up. */
+export const SEEK_SETTLE_MS = 1800;
+
+/** Within this distance of the expected seeked position, an incoming reading counts as caught up. */
+export const SEEK_CATCHUP_MS = 900;
+
+export type SeekIntent = {
+  positionMs: number;
+  setAt: number;
+  expiresAt: number;
+};
+
 type Timed = Pick<MediaState, "positionMs" | "durationMs" | "updatedAt" | "playbackStatus">;
 type Reading = Timed & Pick<MediaState, "title" | "artist" | "sourceApp" | "activeSessionId">;
+
+/**
+ * Decides whether a reading arriving shortly after a seek is still the stale pre-seek timeline.
+ * Keeps the optimistic anchor until the player catches up, the window expires, or the track changes.
+ */
+export function evaluateSeekIntent(
+  current: Reading,
+  incoming: Reading,
+  intent: SeekIntent | null,
+  now: number,
+): { keep: boolean; clear: boolean } {
+  if (!intent) return { keep: false, clear: false };
+  if (now >= intent.expiresAt || !isSameTrack(current, incoming)) {
+    return { keep: false, clear: true };
+  }
+  const moved = incoming.playbackStatus === "playing" ? Math.max(0, now - intent.setAt) : 0;
+  const expected = incoming.durationMs > 0
+    ? Math.min(incoming.durationMs, intent.positionMs + moved)
+    : intent.positionMs + moved;
+  if (Math.abs(incoming.positionMs - expected) <= SEEK_CATCHUP_MS) {
+    return { keep: false, clear: true };
+  }
+  return { keep: true, clear: false };
+}
 
 /**
  * The position and its time to keep after `next` is read: `current`'s when `next` agrees with it

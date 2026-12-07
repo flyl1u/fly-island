@@ -258,8 +258,9 @@ pub(super) fn set_play_mode(
     repeat: Option<RepeatMode>,
 ) -> Result<PlayModeRejections, String> {
     on_media_thread(move || {
-        let manager = request_manager()?;
-        let session = session_by_id(&manager, &target)?
+        let manager = poll_manager()?;
+        let session = session_by_id(&manager, &target)
+            .inspect_err(|_| release_poll_manager())?
             .ok_or_else(|| "The selected media source is no longer available.".to_string())?;
         let controls = session.GetPlaybackInfo().and_then(|info| info.Controls())
             .map_err(|error| media_error("Failed to read media controls", error))?;
@@ -269,6 +270,11 @@ pub(super) fn set_play_mode(
                 || !pollster::block_on(session.TryChangeShuffleActiveAsync(shuffle)
                     .map_err(|error| media_error("Failed to request shuffle", error))?)
                     .map_err(|error| media_error("Failed to change shuffle", error))?;
+            if repeat.is_some() && !rejected.shuffle_rejected {
+                // Give players with mutually-exclusive play modes a moment to apply shuffle=false
+                // before sending the follow-up repeat mode, avoiding dropped back-to-back IPCs.
+                thread::sleep(Duration::from_millis(50));
+            }
         }
         if let Some(repeat) = repeat {
             rejected.repeat_rejected = !controls.IsRepeatEnabled().unwrap_or(false)

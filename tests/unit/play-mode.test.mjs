@@ -32,8 +32,8 @@ test("only changed, available fields are sent and unknown values can be set", ()
     playModeChange({ ...caps, shuffleActive, repeatMode }, mode);
   assert.deepEqual(change(false, "none", "list"), { repeat: "list" });
   assert.deepEqual(change(false, "list", "track"), { repeat: "track" });
-  assert.deepEqual(change(false, "track", "shuffle"), { shuffle: true, repeat: "list" });
-  assert.deepEqual(change(true, "list", "list"), { shuffle: false });
+  assert.deepEqual(change(false, "track", "shuffle"), { shuffle: true });
+  assert.deepEqual(change(true, "list", "list"), { shuffle: false, repeat: "list" });
   assert.deepEqual(change(true, "track", "list"), { shuffle: false, repeat: "list" });
   assert.deepEqual(change(true, "list", "order"), { shuffle: false, repeat: "none" });
   assert.deepEqual(change(false, "none", "shuffle", { canShuffle: true, canRepeat: false }), { shuffle: true });

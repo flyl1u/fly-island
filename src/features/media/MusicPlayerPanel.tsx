@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { type CSSProperties } from "react";
 import { Music2 } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import type { MediaState } from "./api";
@@ -18,19 +18,9 @@ import "./MusicPlayerPanel.css";
 import { hasTimeline } from "./trackClock";
 import { useMediaDiagnostics } from "./useMediaDiagnostics";
 import { MediaNotice, MediaNoticeButton, useMediaNotice } from "./MediaNotice";
-import { useVolumeWheel } from "./useVolumeWheel";
 import type { PlayMode } from "./playMode";
 
 const NO_LYRICS = { lyricsFolder: "", lyricsOnline: false, lyricsOffsetMs: 0 };
-const VOLUME_REVEAL_MS = 1000;
-
-/** The play-mode menu and a scrolling player notice keep the wheel; elsewhere it sets the volume. */
-function keepsOwnWheel(event: WheelEvent): boolean {
-  const target = event.target instanceof Element ? event.target : null;
-  if (target?.closest(".music-mode-menu__popup")) return true;
-  const notice = target?.closest<HTMLElement>(".media-notice");
-  return Boolean(notice && notice.scrollHeight > notice.clientHeight + 1);
-}
 
 type MusicPlayerPanelProps = {
   /** False while the expanded island is closed, pausing hidden progress/lyric timers. */
@@ -81,18 +71,6 @@ export function MusicPlayerPanel({
   onTogglePageStyle,
 }: MusicPlayerPanelProps) {
   const t = useTranslation();
-  const panelRef = useRef<HTMLElement>(null);
-  const [volumeRevealed, setVolumeRevealed] = useState(false);
-  const revealTimerRef = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(revealTimerRef.current), []);
-  const revealVolume = useCallback(() => {
-    setVolumeRevealed(true);
-    window.clearTimeout(revealTimerRef.current);
-    revealTimerRef.current = window.setTimeout(() => setVolumeRevealed(false), VOLUME_REVEAL_MS);
-  }, []);
-  const handleWheelVolume = useCallback((level: number) => {
-    onSetVolume?.(level);
-  }, [onSetVolume]);
   const { diagnostics } = useMediaDiagnostics(mediaState.activeSessionId ?? mediaState.sourceApp);
   const currentId = mediaState.activeSessionId ?? mediaState.sourceApp;
   const diagnostic = diagnostics.players.find((player) => player.sourceAppId === currentId)
@@ -101,14 +79,6 @@ export function MusicPlayerPanel({
   const onLyricPosition = !hasTimeline(mediaState) ? onCalibrate : mediaState.canSeek ? onSeek : undefined;
   const isPlaying = mediaState.playbackStatus === "playing";
   const hasTrack = Boolean(mediaState.title);
-  useVolumeWheel({
-    targetRef: panelRef,
-    enabled: hasTrack && Boolean(onSetVolume) && mediaState.volume >= 0,
-    volume: mediaState.volume,
-    onVolumeChange: handleWheelVolume,
-    onFeedback: revealVolume,
-    shouldIgnore: keepsOwnWheel,
-  });
   const { lines: lyrics, notFound, durationMs: lyricsDurationMs } = useLyrics(mediaState, lyricsSettings);
   const chineseHint = suggestsChineseSources(mediaState, lyricsSettings, notFound);
   const [songOffsetMs, setSongOffsetMs] = useSongOffset(lyrics ? songOffsetKey(mediaState) : null);
@@ -155,7 +125,6 @@ export function MusicPlayerPanel({
       mediaState={mediaState}
       durationMs={mediaState.durationMs > 0 ? mediaState.durationMs : lyricsDurationMs}
       isTrackChanging={isTrackChanging}
-      volumeRevealed={volumeRevealed}
       onPlayPause={onPlayPause}
       onNext={onNext}
       onPrevious={onPrevious}
@@ -169,7 +138,7 @@ export function MusicPlayerPanel({
   );
 
   return (
-    <section ref={panelRef} className={className} style={style} aria-label={t.music.playerLabel}>
+    <section className={className} style={style} aria-label={t.music.playerLabel}>
       {vinyl ? (
         <VinylPlayer mediaState={mediaState} lyrics={lyricsView("list")} aside={noticeButton || undefined} detail={detail} />
       ) : hasTrack ? (

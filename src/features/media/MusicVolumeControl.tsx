@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Volume1, Volume2, VolumeX } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { clamp } from "../../utils/number";
 import type { MediaState } from "./api";
+import { useVolumeWheel } from "./useVolumeWheel";
 import { normalizeVolume } from "./volumeWheel";
 import "./MusicVolumeControl.css";
 
 const KEY_STEP = 0.05;
 const FALLBACK_RESTORE_VOLUME = 0.5;
+const WHEEL_REVEAL_MS = 1000;
 
 export type MusicVolumeControlProps = {
   mediaState: Pick<MediaState, "volume">;
@@ -27,11 +29,14 @@ export function MusicVolumeControl({
   revealed = false,
 }: MusicVolumeControlProps) {
   const t = useTranslation();
+  const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
   const lastNonZeroRef = useRef(FALLBACK_RESTORE_VOLUME);
+  const revealTimerRef = useRef<number | undefined>(undefined);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [wheelRevealed, setWheelRevealed] = useState(false);
   const [dragVolume, setDragVolume] = useState<number | null>(null);
 
   const available = Number.isFinite(mediaState.volume) && mediaState.volume >= 0;
@@ -39,7 +44,28 @@ export function MusicVolumeControl({
   const displayVolume = dragVolume ?? volume;
   const percent = Math.round(displayVolume * 100);
   const canControl = available && Boolean(onSetVolume);
-  const expanded = available && (hovered || focused || dragVolume !== null || revealed);
+  const expanded = available && (hovered || focused || dragVolume !== null || revealed || wheelRevealed);
+
+  useEffect(() => () => window.clearTimeout(revealTimerRef.current), []);
+
+  const revealFromWheel = useCallback(() => {
+    setWheelRevealed(true);
+    window.clearTimeout(revealTimerRef.current);
+    revealTimerRef.current = window.setTimeout(() => setWheelRevealed(false), WHEEL_REVEAL_MS);
+  }, []);
+
+  const handleWheelVolume = useCallback((level: number) => {
+    onSetVolume?.(level);
+  }, [onSetVolume]);
+
+  useVolumeWheel({
+    targetRef: rootRef,
+    enabled: canControl,
+    volume,
+    onVolumeChange: handleWheelVolume,
+    onFeedback: revealFromWheel,
+    stopPropagation: true,
+  });
 
   useEffect(() => {
     if (available && volume > 0 && dragVolume === null) {
@@ -134,6 +160,7 @@ export function MusicVolumeControl({
 
   return (
     <div
+      ref={rootRef}
       className={className}
       style={style}
       onMouseEnter={() => setHovered(true)}

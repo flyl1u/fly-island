@@ -239,27 +239,21 @@ try {
     && Math.abs((playCenter - (modeBox.left + modeBox.width / 2)) - ((volumeBtnBox.left + volumeBtnBox.width / 2) - playCenter)) < 1,
     "控制行为播放模式 · 上一首 · 播放 · 下一首 · 音量，两侧按钮对称");
 
-  // D4: Expanded music page body wheel adjusts volume without switching page or moving play button.
-  const expanded = document.querySelector<HTMLElement>(".test-expanded")!;
-  const musicBody = document.querySelector<HTMLElement>(".music-player")!;
-  const header = document.querySelector<HTMLElement>(".island__header")!;
+  // D4: Expanded music page body wheel does NOT change volume; only scrolling on the volume control does.
+  const expanded = document.querySelector<HTMLElement>(".test-expanded")!, header = document.querySelector<HTMLElement>(".island__header")!;
   const beforeLevel = serverState.volume;
   calls.length = 0;
-  await wheel(musicBody, { deltaY: -100 });
+  const bodyWheelEvent = await wheel(document.querySelector(".music-player")!, { deltaY: -100 });
+  await wait(120);
+  check(volumeCalls().length === 0 && !bodyWheelEvent.defaultPrevented && !document.querySelector(".music-volume--expanded"), "音乐页正文空白处滚轮不再调节音量也不拦截滚轮");
+  await wheel(document.querySelector(".music-volume__button")!, { deltaY: -100 });
   await wait(200);
   const playCenterExpanded = (box(".music-control-button--primary").left + box(".music-control-button--primary").right) / 2;
-  check(volumeCalls().length === 1 && Math.abs(Number(volumeCalls()[0].payload.level) - (beforeLevel + 0.02)) < 0.001
-    && expanded.dataset.page === "music" && Boolean(document.querySelector(".music-volume--expanded")),
-    "音乐页正文滚轮调音量并短暂展开滑条，页面不变");
-  check(Math.abs(playCenterExpanded - playCenter) <= 0.5 && box(".music-volume__tray").left >= volumeBtnBox.right - 0.5
-    && box(".music-volume__tray").right <= controlsBox.right + 0.5,
-    "音量滑条在喇叭右侧展开，不挤动中间播放控制，不出控制行");
-
-  // Header wheel switches page and does NOT change volume.
+  check(volumeCalls().length === 1 && Math.abs(Number(volumeCalls()[0].payload.level) - (beforeLevel + 0.02)) < 0.001 && expanded.dataset.page === "music" && Boolean(document.querySelector(".music-volume--expanded")), "鼠标放在音量图标上滚动滚轮调音量并短暂展开滑条，页面不变");
+  check(Math.abs(playCenterExpanded - playCenter) <= 0.5 && box(".music-volume__tray").left >= volumeBtnBox.right - 0.5 && box(".music-volume__tray").right <= controlsBox.right + 0.5, "音量滑条在喇叭右侧展开，不挤动中间播放控制，不出控制行");
   calls.length = 0;
   await wheel(header, { deltaY: 100 });
-  check(expanded.dataset.page !== "music" && volumeCalls().length === 0,
-    "展开顶栏滚轮仍切页且不触发音量调节");
+  check(expanded.dataset.page !== "music" && volumeCalls().length === 0, "展开顶栏滚轮仍切页且不触发音量调节");
 
   // Remount back on music page to test mute toggle, slider keyboard, shuffle, repeat.
   await mount({}, true);
@@ -319,7 +313,7 @@ try {
   for (const [mode, label, change] of [
     ["list", "列表循环", { repeat: "list" }],
     ["track", "单曲循环", { repeat: "track" }],
-    ["shuffle", "随机播放", { shuffle: true, repeat: "list" }],
+    ["shuffle", "随机播放", { shuffle: true }],
     ["order", "顺序播放", { shuffle: false, repeat: "none" }],
   ] as const) {
     calls.length = 0;

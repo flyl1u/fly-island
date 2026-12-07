@@ -12,8 +12,6 @@ type MusicPlayerFooterProps = {
   /** The track's length; a player that reports none borrows the lyrics source's. */
   durationMs: number;
   isTrackChanging: boolean;
-  /** Shows the volume slider for a moment, after the wheel moved the volume. */
-  volumeRevealed: boolean;
   onPlayPause: () => void;
   onNext: () => void;
   onPrevious: () => void;
@@ -33,7 +31,6 @@ export function MusicPlayerFooter({
   mediaState,
   durationMs,
   isTrackChanging,
-  volumeRevealed,
   onPlayPause,
   onNext,
   onPrevious,
@@ -94,7 +91,7 @@ export function MusicPlayerFooter({
             <SkipForward size={22} strokeWidth={1.5} fill="currentColor" />
           </button>
           <div className="music-transport__end">
-            <MusicVolumeControl mediaState={mediaState} onSetVolume={onSetVolume} revealed={volumeRevealed} />
+            <MusicVolumeControl mediaState={mediaState} onSetVolume={onSetVolume} />
           </div>
         </div>
       </div>
