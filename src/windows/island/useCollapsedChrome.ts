@@ -24,10 +24,10 @@ export function useCollapsedChrome(enabled: boolean, fontScale: number, fontKey:
       const style = getComputedStyle(node);
       return node.offsetWidth + parseFloat(style.marginLeft || "0") + parseFloat(style.marginRight || "0");
     };
+    const statusSlots = () => [...bar.querySelectorAll<HTMLElement>(":scope > .island__clock-side > .island__status-slot")];
     const measure = (fontsChanged = false) => {
       const style = getComputedStyle(bar);
-      const status = [...bar.children].filter((node): node is HTMLElement => node instanceof HTMLElement
-        && node.dataset.collapsedPresence !== "leaving" && !node.classList.contains("island__text-slot"));
+      const status = statusSlots().filter((node) => node.dataset.collapsedPresence !== "leaving");
       const gap = parseFloat(style.columnGap || "0");
       const shelf = status.find((node) => node.querySelector(".island-shelf-count") !== null);
       const shelfWidth = shelf ? Math.ceil(outerWidth(shelf) + gap) : 0;
@@ -49,7 +49,7 @@ export function useCollapsedChrome(enabled: boolean, fontScale: number, fontKey:
     const sizes = new ResizeObserver(schedule);
     const observe = () => {
       sizes.disconnect();
-      for (const child of bar.children) if (!child.classList.contains("island__text-slot")) sizes.observe(child);
+      for (const slot of statusSlots()) sizes.observe(slot);
       schedule();
     };
     const children = new MutationObserver((records) => {
@@ -58,7 +58,7 @@ export function useCollapsedChrome(enabled: boolean, fontScale: number, fontKey:
       for (const { target } of records) {
         const element = target instanceof Element ? target : target.parentElement;
         if (!element) continue;
-        if (target === bar || element.parentElement === bar) {
+        if (target === bar || element.classList.contains("island__clock-side") || element.classList.contains("island__status-slot")) {
           needsObserve = true;
           break;
         }

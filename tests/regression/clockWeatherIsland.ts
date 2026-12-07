@@ -6,9 +6,13 @@ import { WEATHER_MAX_AGE_MS } from "../../src/features/weather/model";
 import { checkCenteredClockIsland } from "./centeredClockIsland";
 
 export function collapsedBarOrder() {
-  return [...document.querySelectorAll<HTMLElement>(".island__collapsed > *")]
+  return collapsedBarSlots(document)
     .filter((element) => element.dataset.collapsedPresence !== "leaving")
     .map((element) => (element.classList.contains("island__status-slot") ? element.firstElementChild : element)?.classList[0]).join();
+}
+
+export function collapsedBarSlots(root: ParentNode) {
+  return [...root.querySelectorAll<HTMLElement>(".island__collapsed > .island__clock-side > *, .island__clock-lane > .island__text-slot")];
 }
 
 export const clockWeatherMock = {
@@ -23,9 +27,10 @@ export const clockWeatherMock = {
 export async function checkClockWeatherIsland(
   check: (condition: unknown, message: string) => void,
   settle: (ms: number) => Promise<void>,
+  drags?: Record<string, unknown>[],
 ) {
   if (new URLSearchParams(location.search).has("centeredClock")) {
-    checkCenteredClockIsland(check);
+    await checkCenteredClockIsland(check, drags);
     return;
   }
   const city = { name: "Beijing · China", latitude: 39.9, longitude: 116.4 };
@@ -91,7 +96,7 @@ export async function checkClockWeatherIsland(
       `手动窄宽度下天气先隐藏、岛屿不变长，仍只发一次请求（${baseWidth} → ${island().getBoundingClientRect().width}）`);
     const narrowBar = document.querySelector<HTMLElement>(".island__collapsed")!;
     const narrowBox = island().getBoundingClientRect();
-    check([...narrowBar.children].every(child => {
+    check(collapsedBarSlots(narrowBar.parentElement!).every(child => {
       const rect = child.getBoundingClientRect();
       return rect.left >= narrowBox.left + 8 && rect.right <= narrowBox.right - 8;
     }) && textKeepsRoom(),
@@ -102,7 +107,7 @@ export async function checkClockWeatherIsland(
     "选城市后显示图标温度，同窗口多个订阅与StrictMode共享一次请求");
   const bar = document.querySelector<HTMLElement>(".island__collapsed")!;
   const box = island().getBoundingClientRect();
-  check([...bar.children].every(child => {
+  check(collapsedBarSlots(bar.parentElement!).every(child => {
     const rect = child.getBoundingClientRect();
     return rect.left >= box.left + 8 && rect.right <= box.right - 8;
   }) && textKeepsRoom(),

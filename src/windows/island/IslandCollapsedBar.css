@@ -322,13 +322,31 @@
   outline-offset: -2px;
   border-radius: var(--radius-pill);
 }
-.island__collapsed--centered-clock { position: relative; }
-.island__centered-clock {
-  position: absolute;
-  z-index: 1;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  max-width: min(220px, calc(100% - 36px));
+.island__clock-side,
+.island__clock-lane { display: contents; }
+
+.island__collapsed.island__collapsed--centered-clock {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content) minmax(min-content, 1fr);
+}
+.island__collapsed--centered-clock .island__clock-side {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  height: 100%;
+  touch-action: none;
+}
+.island__collapsed--centered-clock .island__clock-side--end { justify-content: flex-end; }
+.island__collapsed--centered-clock .island__clock-lane {
+  display: grid;
+  height: 100%;
+  min-width: 0;
+}
+.island__collapsed--centered-clock .island__clock-lane > * {
+  grid-area: 1 / 1;
+}
+.island__clock-lane > .island__centered-clock {
+  place-self: center;
+  max-width: min(220px, 100%);
   pointer-events: none;
 }

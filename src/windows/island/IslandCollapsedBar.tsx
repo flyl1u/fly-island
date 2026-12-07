@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { Bot, Inbox } from "lucide-react";
 import type { BatteryPowerEstimate } from "../../features/battery/powerEstimate";
 import type { BatterySnapshot } from "../../features/battery/snapshot";
@@ -168,6 +168,8 @@ export function IslandCollapsedBar({
   const updatePending = useUpdatePending();
   const { didDragRef, prepareWindowDrag, handleWindowDragMove, cancelWindowDrag } =
     useWindowDragGesture(isTucked || positionLocked, onWindowDragStart);
+  const drag = { onPointerDown: prepareWindowDrag, onPointerMove: handleWindowDragMove, onPointerUp: cancelWindowDrag, onPointerCancel: cancelWindowDrag };
+  const blankDrag = { ...drag, onPointerDown: (event: ReactPointerEvent<HTMLElement>) => { if (event.target === event.currentTarget) prepareWindowDrag(event); } };
   const isMusicPlaying = mediaState.playbackStatus === "playing";
   const pulseClassName = [
     "island__pulse",
@@ -214,10 +216,7 @@ export function IslandCollapsedBar({
         className="island__agent-light"
         type="button"
         aria-label={preview ? t.messages.openPreview(messagePreviewText(preview, t.messages), t.messages.sourceLabels[preview.source]) : t.island.agentPage}
-        onPointerDown={prepareWindowDrag}
-        onPointerMove={handleWindowDragMove}
-        onPointerUp={cancelWindowDrag}
-        onPointerCancel={cancelWindowDrag}
+        {...drag}
         onClick={(event) => {
           if (event.detail !== 0 && didDragRef.current) return;
           event.stopPropagation();
@@ -250,10 +249,7 @@ export function IslandCollapsedBar({
               ? `${collapsedLabel} · ${t.island.pendingTodos(todoBadge.count)}` : collapsedLabel)}
           aria-expanded={preview ? undefined : isExpanded}
           aria-controls={preview ? undefined : "island-panel"}
-          onPointerDown={prepareWindowDrag}
-          onPointerMove={handleWindowDragMove}
-          onPointerUp={cancelWindowDrag}
-          onPointerCancel={cancelWindowDrag}
+          {...drag}
           onClick={(event) => {
             if (event.detail === 0 || !didDragRef.current) {
               if (preview) {
@@ -368,28 +364,32 @@ export function IslandCollapsedBar({
       ) : null,
   };
 
+  const textIndex = collapsedOrder.indexOf("text");
+  const leadingSlots = textIndex < 0 ? collapsedOrder : collapsedOrder.slice(0, textIndex);
+  const trailingSlots = textIndex < 0 ? [] : collapsedOrder.slice(textIndex + 1);
+  const renderStatus = (slot: CollapsedSlot) => slot !== "text" && (
+    <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth}>{collapsedLayout.includes(slot) && slots[slot]}</CollapsedPresence>
+  );
+
   return <>
     <div
       className={`island__collapsed${centerClock && centeredClockVisible ? " island__collapsed--centered-clock" : ""}`}
       data-under-notice={reader || undefined}
       aria-hidden={isExpanded || reader}
       inert={isExpanded || reader}
+      {...blankDrag}
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onOpenPage(page);
-        }
+        if ((event.detail === 0 || !didDragRef.current) && (event.target === event.currentTarget
+          || (event.target instanceof HTMLElement && event.target.classList.contains("island__clock-side")))) onOpenPage(page);
       }}
     >
-      {centerClock && clock}
-      {collapsedOrder.map((slot) => slot === "text" ? <Fragment key={slot}>{slots.text}</Fragment>
-        : <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth}>
-          {collapsedLayout.includes(slot) && slots[slot]}
-        </CollapsedPresence>)}
+      <div className="island__clock-side" {...blankDrag}>{leadingSlots.map(renderStatus)}</div>
+      <div className="island__clock-lane">{slots.text}{centerClock && clock}</div>
+      <div className="island__clock-side island__clock-side--end" {...blankDrag}>{trailingSlots.map(renderStatus)}</div>
     </div>
     <CollapsedPresence className="island__collapsed island__collapsed--notice" animate={animateWidth}>
       {reader && preview && noticeReader && <MessageNoticeReader preview={preview} scrolls={noticeReader.scrolls} onOpen={() => openPreview(preview)}
-        onRetry={qqMail.retryPreviewContent}
-        drag={{ onPointerDown: prepareWindowDrag, onPointerMove: handleWindowDragMove, onPointerUp: cancelWindowDrag, onPointerCancel: cancelWindowDrag }} />}
+        onRetry={qqMail.retryPreviewContent} drag={drag} />}
     </CollapsedPresence>
   </>;
 }

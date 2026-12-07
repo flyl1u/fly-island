@@ -219,7 +219,8 @@ try {
   const completionText = () => document.querySelector(".island__todo-count")?.textContent;
   check(badge().includes(">✓</text>") && completionText() === "All todos complete", "finishing every todo shows a check and an all-complete message");
   await settings({ collapsedLayout: ["pulse", "text", "todoIcon"] });
-  check(document.querySelector(".island__text-slot")?.nextElementSibling?.contains(icon()), "the running island follows the todo icon's new slot position");
+  check(document.querySelector(".island__clock-lane")?.nextElementSibling?.firstElementChild?.contains(icon()),
+    "the running island follows the todo icon's new slot position");
   await settings({ collapsedHidden: ["todoIcon"] });
   await wait(250);
   check(!icon() && completionText() === "All todos complete", "hiding the notebook leaves the completion message visible");
