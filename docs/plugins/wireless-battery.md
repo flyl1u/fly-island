@@ -16,7 +16,7 @@
 
 ## English
 
-A single-EXE API v1 native panel with configurable low-battery alerts. Users install maintainer-built packages and require no build tools. Runtime upstream updating and network permission have been removed; legacy update pointers no longer override the embedded reader. Maintainers refresh upstream, bump versions, build/test and publish through the existing plugin channel after approval. Version 0.2.2 registers standalone settings and an original full-colour icon, adds reader cancellation on shutdown/EOF and ten-second notification throttling, and pages through cached data. The plugin is included in the approved market selection; host releases publish market packages to flyl1u/fly-island before the host. Standalone plugin releases remain available. Real-device, visual, DND and performance acceptance remains required.
+A single-EXE API v1 native panel with configurable low-battery alerts. Users install maintainer-built packages and require no build tools. Runtime upstream updating and network permission have been removed; legacy update pointers no longer override the embedded reader. Maintainers refresh upstream, bump versions, build/test and publish through the existing plugin channel after approval. Version 0.2.2 registers standalone settings and an original full-colour icon, adds reader cancellation on shutdown/EOF and ten-second notification throttling, and pages through cached data. Maintainers publish the approved market packages to flyl1u/fly-island with `pnpm release:plugins`. The host follows its existing independent release process. Real-device, visual, DND and performance acceptance remains required.
 
 ## 0.2.4 音频切换 / Audio switching
 

@@ -36,6 +36,11 @@ impl State {
     fn should_read(&self) -> bool {
         !self.reading && (self.refresh_requested || self.next_read.is_none_or(|next| Instant::now() >= next))
     }
+    fn expire_readings(&mut self, settings: &fly_island_plugin_sdk::Value, instant: Instant) {
+        // All readings from the latest scan share a timestamp. Older, display-only
+        // rows can expire without invalidating a pending alert from that scan.
+        if self.readings.expire(&mut self.devices, instant) { self.alerts.observe(&[], settings); }
+    }
     fn publish(&mut self, settings: &fly_island_plugin_sdk::Value) -> Result<(), String> {
         let snapshot = panel::snapshot(self, settings);
         if self.published.as_ref() != Some(&snapshot) {
@@ -54,8 +59,7 @@ fn main() {
     let stop = Arc::clone(&cancelled);
     let result = run(Duration::from_secs(1), move |settings| {
         let mut value = polling.lock().map_err(|_| "State unavailable")?;
-        let State { readings, devices, .. } = &mut *value;
-        if readings.expire(devices, Instant::now()) { value.alerts.observe(&[], settings); }
+        value.expire_readings(settings, Instant::now());
         if value.next_audio_read.is_none_or(|next| Instant::now() >= next) {
             value.audio = audio::system(None);
             value.next_audio_read = Some(Instant::now() + Duration::from_secs(5));

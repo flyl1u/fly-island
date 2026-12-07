@@ -15,7 +15,7 @@ fn device(key: &str, percent: i32) -> Device {
         assert_eq!(displayed[0].percent, 57);
         assert!(cache.stale("mouse"));
     }
-    assert!(cache.expire(&mut displayed, start + Duration::from_secs(120)));
+    assert!(!cache.expire(&mut displayed, start + Duration::from_secs(120)));
     assert!(displayed.is_empty());
     assert!(cache.seen.is_empty() && cache.stale.is_empty());
 }

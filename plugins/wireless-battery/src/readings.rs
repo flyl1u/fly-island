@@ -19,13 +19,17 @@ impl Readings {
     }
 
     pub fn expire(&mut self, displayed: &mut Vec<Device>, instant: Instant) -> bool {
-        let before = displayed.len();
-        displayed.retain(|device| self.seen.get(&device.key).is_some_and(|last|
-            instant.saturating_duration_since(*last) < Duration::from_secs(120)));
+        let mut scan_expired = false;
+        displayed.retain(|device| {
+            let recent = self.seen.get(&device.key).is_some_and(|last|
+                instant.saturating_duration_since(*last) < Duration::from_secs(120));
+            scan_expired |= !recent && !self.stale.contains(&device.key);
+            recent
+        });
         let keys: BTreeSet<_> = displayed.iter().map(|device| device.key.clone()).collect();
         self.seen.retain(|key, _| keys.contains(key));
         self.stale.retain(|key| keys.contains(key));
-        before != displayed.len()
+        scan_expired
     }
 
     pub fn stale(&self, key: &str) -> bool { self.stale.contains(key) }

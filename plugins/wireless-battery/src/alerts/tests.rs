@@ -31,6 +31,28 @@ fn receipt_settings() -> Value { json!({"_host-wireless-battery-receipts":true})
     assert!(state.alerts.confirmed(&token).is_none());
     assert!(state.alerts.notified.is_empty());
 }
+
+#[test] fn expiring_an_older_reading_keeps_another_devices_pending_alert() {
+    let start = Instant::now();
+    let settings = receipt_settings();
+    let mut state = crate::State::default();
+    state.finish_read(Ok(vec![device(50)]), &settings, start);
+    let headset = Device { key: "headset".into(), name: "Headset".into(), ..device(10) };
+    state.finish_read(Ok(vec![headset]), &settings, start + Duration::from_secs(60));
+    let token = receipt(&state.alerts);
+
+    state.expire_readings(&settings, start + Duration::from_secs(120));
+    assert_eq!(state.devices.len(), 1);
+    assert_eq!(state.devices[0].key, "headset");
+    assert_eq!(receipt(&state.alerts), token);
+    assert!(state.alerts.confirmed(&token).is_some());
+
+    state.expire_readings(&settings, start + Duration::from_secs(180));
+    assert!(state.devices.is_empty());
+    assert!(state.alerts.notifications(&settings).is_empty());
+    assert!(state.alerts.confirmed(&token).is_none());
+}
+
 fn device(percent: i32) -> Device {
     Device { key: "mouse".into(), name: "Mouse".into(), via: String::new(), percent, level: String::new(), detail: String::new(), charging: false, asleep: false, connected: true }
 }
