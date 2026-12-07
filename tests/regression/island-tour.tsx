@@ -203,7 +203,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     if (query.has("cycle")) await checkCollapsedItemSwitch(check, settle);
     const island = () => document.querySelector<HTMLElement>(".island")!;
     const panel = () => document.querySelector<HTMLElement>(".island__expanded")!;
-    if (query.has("clockWeather") || query.has("centeredClock")) await checkClockWeatherIsland(check, settle);
+    if (query.has("clockWeather") || query.has("centeredClock")) await checkClockWeatherIsland(check, settle, windowDrags);
     const collapsed = island().getBoundingClientRect();
     const collapsedRadius = Number.parseFloat(getComputedStyle(island()).borderBottomLeftRadius);
     const expectedHeight = customNotch ? 32 : 38;

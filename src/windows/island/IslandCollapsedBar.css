@@ -334,6 +334,7 @@
   align-items: center;
   gap: inherit;
   height: 100%;
+  touch-action: none;
 }
 .island__collapsed--centered-clock .island__clock-side--end { justify-content: flex-end; }
 .island__collapsed--centered-clock .island__clock-lane {

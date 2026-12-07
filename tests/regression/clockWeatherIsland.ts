@@ -27,9 +27,10 @@ export const clockWeatherMock = {
 export async function checkClockWeatherIsland(
   check: (condition: unknown, message: string) => void,
   settle: (ms: number) => Promise<void>,
+  drags?: Record<string, unknown>[],
 ) {
   if (new URLSearchParams(location.search).has("centeredClock")) {
-    checkCenteredClockIsland(check);
+    await checkCenteredClockIsland(check, drags);
     return;
   }
   const city = { name: "Beijing · China", latitude: 39.9, longitude: 116.4 };

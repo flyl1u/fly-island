@@ -1,4 +1,12 @@
-export function checkCenteredClockIsland(check: (condition: unknown, message: string) => void) {
+import { act } from "react";
+import { emit } from "@tauri-apps/api/event";
+import { ISLAND_POSITION_CLEARED_EVENT } from "../../src/windows/island/api";
+import { dragIslandFrom } from "./islandTourGestures";
+
+export async function checkCenteredClockIsland(
+  check: (condition: unknown, message: string) => void,
+  drags?: Record<string, unknown>[],
+) {
   const bar = document.querySelector<HTMLElement>(".island__collapsed")!;
   const clock = bar.querySelector<HTMLElement>(".island__centered-clock");
   check(Boolean(clock) && bar.querySelectorAll(".collapsed-centered-clock").length === 1,
@@ -19,6 +27,15 @@ export function checkCenteredClockIsland(check: (condition: unknown, message: st
     "居中时钟时间继承岛屿字体、使用统一字重且无负字距");
     const weatherAndMusic = [...bar.querySelectorAll<HTMLElement>(".island__status-slot:not([inert])")];
     check(weatherAndMusic.some((slot) => slot.querySelector(".music-wave-button")), "居中时钟保留音量波形入口");
+    if (drags) {
+      const before = drags.length;
+      await dragIslandFrom(".island__clock-side", false, true);
+      await dragIslandFrom(".island__clock-side--end", false, true);
+      check(drags.length === before + 2 && !bar.closest(".island")?.classList.contains("island--expanded"),
+        "居中时钟两侧空白区支持普通拖动，且拖动松手后不误触展开");
+      drags.length = before;
+      await act(async () => { await emit(ISLAND_POSITION_CLEARED_EVENT, null); });
+    }
     bar.style.setProperty("--collapsed-island-width", "200px");
     try {
       const narrowClock = clock.getBoundingClientRect();
