@@ -1,6 +1,9 @@
 //! Which foreground programs count as a web browser, for "tuck while a browser is in front".
 //!
 //! Matches known executable names and the full paths of registered browsers, not window classes.
+//! A program can register itself as a `StartMenuInternet` client just to handle links — Doubao
+//! does — so a registered path only counts when it is not the app inside an Electron-style
+//! `Application\app\` shell.
 
 use std::{collections::HashSet, path::Path, time::{Duration, Instant}};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
@@ -9,6 +12,8 @@ use crate::win32::registry;
 
 const CLIENTS: &str = r"SOFTWARE\Clients\StartMenuInternet";
 const REFRESH_INTERVAL: Duration = Duration::from_secs(60);
+/// Electron-style shells keep the app itself here; a browser installs under `Application\<version>`.
+const INNER_APP_DIR: &str = r"\application\app\";
 
 const BROWSER_EXECUTABLES: &[&str] = &[
     // International
@@ -84,10 +89,16 @@ fn is_browser_image_path(image_path: Option<&str>, registered: &HashSet<String>)
     let Some(path) = image_path else { return false };
     let normalized = normalize_path(path);
     let name = normalized.rsplit('\\').next().unwrap_or_default();
-    !matches!(name, "msedgewebview2.exe" | "electron.exe" | "slack.exe" | "claude.exe" | "chatgpt.exe")
+    // The whole app of an Electron-style shell is not a browser, whatever its key says.
+    let registered_browser = registered.contains(&normalized) && !normalized.contains(INNER_APP_DIR);
+    let excluded = matches!(
+        name,
+        "msedgewebview2.exe" | "electron.exe" | "slack.exe" | "claude.exe" | "chatgpt.exe" | "doubao.exe"
+    );
+    !excluded
         && (BROWSER_EXECUTABLES.contains(&name)
             || (name == "browser.exe" && normalized.contains(r"\yandex\yandexbrowser\"))
-            || registered.contains(&normalized))
+            || registered_browser)
 }
 
 #[cfg(test)]
@@ -123,6 +134,8 @@ mod tests {
             r"C:\Users\user\AppData\Local\Programs\Slack\slack.exe",
             r"C:\Apps\Claude\Claude.exe",
             r"C:\Apps\ChatGPT\ChatGPT.exe",
+            r"C:\Users\user\AppData\Local\Doubao\Application\app\Doubao.exe",
+            r"C:\Users\user\AppData\Local\Doubao\Application\Doubao.exe",
             r"C:\Tools\browser.exe",
             r"C:\Users\user\chrome.exe.bak",
         ] {
@@ -130,6 +143,21 @@ mod tests {
         }
         assert!(!browsers.contains(None));
         assert!(!browsers.contains(Some("")));
+    }
+
+    #[test]
+    fn a_start_menu_internet_key_for_an_electron_app_is_not_a_browser() {
+        // Doubao registers itself as a StartMenuInternet client to open links; its key points at
+        // the app inside its `Application\app\` shell. That must not make it a browser.
+        let registered = [r"c:\users\user\appdata\local\doubao\application\app\doubao.exe"]
+            .map(str::to_owned).into_iter().collect();
+        assert!(!is_browser_image_path(
+            Some(r"C:\Users\user\AppData\Local\Doubao\Application\app\Doubao.exe"),
+            &registered,
+        ));
+        // A browser registered under the same root still counts through its own path.
+        let browsers = [r"c:\program files\quark\quark.exe"].map(str::to_owned).into_iter().collect();
+        assert!(is_browser_image_path(Some(r"C:\Program Files\Quark\quark.exe"), &browsers));
     }
 
     #[test]
