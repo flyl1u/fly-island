@@ -144,8 +144,9 @@
 
 .forecast-panel__days {
   flex: none;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: max-content 20px minmax(0, 1fr) 30px 34px 72px 34px;
+  column-gap: 7px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -153,9 +154,9 @@
 
 .forecast-day {
   display: grid;
-  grid-template-columns: 56px 20px minmax(0, 1fr) 30px 34px 72px 34px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 7px;
   padding-block: 7px;
   border-top: 1px solid var(--color-white-a6, rgba(255, 255, 255, 0.06));
   font-size: calc(12.5px * var(--island-font-scale, 1));
@@ -190,6 +191,7 @@
 
 .forecast-day__condition {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -203,7 +205,9 @@
 }
 
 .forecast-day__note {
-  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding-inline: 5px;
   border-radius: var(--radius-pill);
   background: var(--color-white-a12, rgba(255, 255, 255, 0.12));
@@ -211,6 +215,7 @@
   font-size: calc(10.5px * var(--island-font-scale, 1));
   font-weight: 500;
   line-height: 16px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
