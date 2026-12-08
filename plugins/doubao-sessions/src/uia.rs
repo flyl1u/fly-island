@@ -44,7 +44,7 @@ pub struct Signature {
 }
 
 pub struct Observed {
-    /// 界面上的按钮名，用来找"停止生成"。
+    /// 界面上的按钮名，用来找"停止生成"和"已处理 X 秒"。
     pub buttons: Vec<String>,
     pub signature: Signature,
 }
@@ -53,6 +53,24 @@ impl Observed {
     /// 现在是不是停在"能停止"的那一帧：有停止键就一定在生成。
     pub fn stopping(&self) -> bool {
         stop_button(&self.buttons)
+    }
+
+    /// 正在跑的工具卡片。豆包把每一个跑着的工具画成 `已处理 4 分 12 秒`，计时**每秒跳一次**；
+    /// 跑完就换成 `共用时 5 分 39 秒`，数字定死不动。
+    ///
+    /// 这是唯一真正好用的"还在写"证据：实测插件跑命令、编译的时候，界面的字整整 34 秒
+    /// 一个都不涨，但那张卡片的计时一直在跳。所以只要它还在变，就不是静默。
+    ///
+    /// 返回的是这一刻所有 `已处理` 标签的合集；两帧一比就知道有没有在跳。没在跳就说明
+    /// 屏幕上的只是残留的旧卡片，不能拿它当"还在写"。
+    pub fn busy(&self) -> Option<String> {
+        let labels: Vec<&str> = self
+            .buttons
+            .iter()
+            .filter(|name| name.trim_start().starts_with("已处理"))
+            .map(|name| name.trim())
+            .collect();
+        (!labels.is_empty()).then(|| labels.join(" | "))
     }
 
     pub fn signature(&self) -> Signature {
@@ -259,6 +277,25 @@ mod tests {
     fn a_stop_button_always_means_still_writing() {
         assert!(verdict(Some(false), true, false, 90_000, 20_000));
         assert!(verdict(None, true, false, 0, 20_000));
+    }
+
+    #[test]
+    fn a_running_tool_card_is_the_busy_marker() {
+        let seen = |items: &[&str]| Observed {
+            buttons: names(items),
+            signature: Signature {
+                nodes: 440,
+                chars: 100,
+            },
+        };
+        // 跑着的工具：`已处理` 带一个还在涨的秒数。
+        assert_eq!(
+            seen(&["已处理 4 分 12 秒", "共用时 5 分 39 秒", "发送"]).busy(),
+            Some("已处理 4 分 12 秒".to_string())
+        );
+        // 跑完了就换成 `共用时`，数字定死——这已经不是"还在写"了。
+        assert_eq!(seen(&["共用时 5 分 39 秒", "朗读", "发送"]).busy(), None);
+        assert_eq!(seen(&[]).busy(), None);
     }
 
     #[test]
