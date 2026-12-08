@@ -33,13 +33,22 @@
 //! - 卡片上的时间戳报的是"这个对话上一次真的变化"（换了对话、豆包重新起来），不是"上一次轮询"。
 //!   宿主把归档点记成这个值，之后只要它变大就当这个会话又开了一轮、把卡片放回列表；每轮刷新都
 //!   报当前时间的话，用户归档的卡片会在 5 秒后自己滑回来。
+//!
+//! 状态为什么不是"窗口开着就算 running"：
+//!
+//! 宿主拿 `running` 做两件事——岛屿贴着不收回、以及"完成"那一声的起点。所以恒报 running 时，
+//! 岛屿会一直贴着不走，一条完成提醒也发不出来；反过来把"一轮写完了"报早了，用户就会多听一声
+//! 假的完成提示。判准只能靠界面：见 [`uia`]，用停止键、文字增长、静默时长三个信号合起来判。
+//!
+//! 省电：界面树只有豆包在前台时才扫（每次约 33ms）。不在前台时唯一的例外是"还在写"——这时候
+//! 必须能让状态自己走完，否则人切去干别的，岛屿就一直贴着不回。后台降到十几秒看一次，够判断。
 
 use fly_island_plugin_sdk::{json, run, session, Value};
 use std::{
     collections::HashMap,
     mem::size_of,
     path::{Path, PathBuf},
-    sync::{Mutex, PoisonError},
+    sync::PoisonError,
     time::Duration,
 };
 use window::{best_window, focus_window, reveal_window, shown_window, window_frame, Frame};
@@ -62,7 +71,13 @@ use windows::{
 };
 
 mod launcher;
+mod uia;
+mod judge;
 mod window;
+pub(crate) use judge::{
+    finished_body, heartbeat, kept_notified, record_trace, scan_due, status_of, watch, Tracked,
+    BACKGROUND_SCAN_MS, SESSION_ID, TRACKED,
+};
 
 const PROCESS: &str = "Doubao.exe";
 const SUFFIX_ZH: &str = " - 豆包";
@@ -83,31 +98,6 @@ const SETTLE_WAKE: Duration = Duration::from_millis(400);
 const MIN_WINDOW: i32 = 200;
 const TITLE_LIMIT: usize = 200;
 
-/// 卡片身份。豆包是单窗口应用，一个应用就只有一张卡：标题跟着当前对话变，重启换个句柄，
-/// 这张卡还是它。身份不掺标题和句柄，所以改名、重启都不会分裂出幽灵卡片。
-const SESSION_ID: &str = "doubao";
-
-#[derive(Clone)]
-struct Tracked {
-    /// 卡片身份，恒为 `SESSION_ID`。
-    id: String,
-    /// 当前绑定的窗口；豆包关掉后是 None，卡片转成"已结束"继续倒计时。
-    hwnd: Option<isize>,
-    /// 展示数据：窗口标题里那个会话名，随时会被新对话覆盖。
-    title: String,
-    /// 进程完整路径，豆包被关掉后用它重新拉起；读不到时为空串。
-    exe: String,
-    /// 最近一次看到这个窗口还开着的时刻，只用来算 `keep` 倒计时。
-    last_seen: i64,
-    /// 这个会话最近一次真的变了（换了对话、窗口重新出现、刚被认出来）的时刻。
-    ///
-    /// 它有两个读者：卡片的"多久之前"，以及宿主判断这张卡是不是"又开始了新一轮"。后者是
-    /// 归档能不能站得住的关键——宿主把归档点记成这个值，之后只要它变大，就把卡片放回列表。
-    /// 所以每轮刷新都不能让它往前走，否则归档完 5 秒卡片又滑回来。
-    changed: i64,
-}
-
-static TRACKED: Mutex<Vec<Tracked>> = Mutex::new(Vec::new());
 
 fn main() {
     if std::env::args().any(|arg| arg == "--probe") {
@@ -117,7 +107,16 @@ fn main() {
         }
         return;
     }
-    if let Err(error) = run(Duration::from_secs(5), poll, action) {
+    // 排查用：把界面树里"可能表示在忙"的控件逐帧倒出来，找真正的生成中标记。
+    // 平时没有任何调用路径会走到这里。
+    if std::env::args().any(|arg| arg == "--dump-tree") {
+        uia::dump(
+            || best_window(&scan(), 0).map(|window| window.hwnd),
+            Duration::from_secs(2),
+        );
+        return;
+    }
+    if let Err(error) = run(Duration::from_secs(3), poll, action) {
         eprintln!("doubao-sessions: {error}");
         std::process::exit(1);
     }
@@ -284,7 +283,11 @@ fn enabled(settings: &Value) -> bool {
     settings["enabled"].as_bool().unwrap_or(true)
 }
 
-/// 设置里的 `keep` 是分钟数；缺省或非法值退回 5 分钟，超范围夹到 0~24 小时。
+/// 写完要在岛上提醒一次。
+fn notify_enabled(settings: &Value) -> bool {
+    settings["notify"].as_bool().unwrap_or(true)
+}
+
 fn keep_minutes(settings: &Value) -> i64 {
     settings["keep"]
         .as_str()
@@ -305,7 +308,18 @@ fn should_keep(alive: bool, age_ms: i64, keep_ms: i64) -> bool {
 ///
 /// 时间戳只在这个会话真的变了的时候才动（见 [`Tracked::changed`]）：最小化、恢复、切前台
 /// 都是"还是这个对话"，不动它，否则宿主刚归档的卡片会被下一轮刷新顶回来。
+/// 测试里只关心窗口怎么接上，用时不参与判定，所以给一个不带设置参数的入口。
+#[cfg(test)]
 fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i64) {
+    sync_with(tracked, windows, foreground, now)
+}
+
+fn sync_with(
+    tracked: &mut Vec<Tracked>,
+    windows: &[Seen],
+    foreground: isize,
+    now: i64,
+) {
     let Some(window) = best_window(windows, foreground) else {
         // 一个豆包窗口都没有了（进程真的退出）：别让卡片继续指着已经销毁的句柄，转成"已结束"。
         // 注意能走到这里只代表"窗口不存在"，最小化 / 收进托盘不算。
@@ -314,6 +328,19 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
         // 由 `keep` 倒计时（读 `last_seen`）决定，和归档互不干扰。
         for entry in tracked.iter_mut() {
             entry.hwnd = None;
+            // 窗口没了就是这一轮结束了；把界面观测一起清掉，避免下次拉起来时
+            // 拿着上一轮的签名去比，白亮一次灯。
+            entry.generating = Some(false);
+            entry.signature = None;
+            entry.busy = None;
+            entry.scanned_at = 0;
+            entry.was_foreground = false;
+            entry.stop_at = 0;
+            entry.gone_at = 0;
+            entry.reported = None;
+            // 这一轮的东西一样都不留：起点、是不是写过字、等确认、完成时刻。
+            // 留着的话，2 分钟内插件重启会把一个早就结束的回合接回来，再报一声"写完了"。
+            forget_round_of(entry);
         }
         return;
     };
@@ -333,17 +360,198 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             if retitled || reappeared {
                 entry.changed = now;
             }
+            if retitled || reappeared {
+                // 换了对话 / 窗口重新出现，上一轮的字数、静默时间、在前台与否全都不作数了。
+                // 不重置的话，新对话开头的字数增长会被当成"接着上一轮还在写"。
+                entry.generating = None;
+                entry.signature = None;
+                entry.busy = None;
+                entry.active_at = now;
+                entry.scanned_at = 0;
+                entry.was_foreground = false;
+                entry.stop_at = 0;
+                entry.gone_at = 0;
+                entry.reported = None;
+                // 换了对话，上一轮留下的东西一个都不能带过去：起点、写过字、等确认、
+                // 完成时刻、岛上那张卡。落盘的起点也要跟着删——那份是旧会话的。
+                forget_round_of(entry);
+            }
             entry.last_seen = now;
         }
-        None => tracked.push(Tracked {
-            id: SESSION_ID.to_string(),
-            hwnd: Some(window.hwnd),
-            title: window.title.clone(),
-            exe: window.exe.clone(),
-            last_seen: now,
-            changed: now,
-        }),
+        None => {
+            let mut entry = Tracked {
+                id: SESSION_ID.to_string(),
+                hwnd: Some(window.hwnd),
+                title: window.title.clone(),
+                exe: window.exe.clone(),
+                last_seen: now,
+                changed: now,
+                generating: None,
+                signature: None,
+                busy: None,
+                active_at: now,
+                scanned_at: 0,
+                was_foreground: false,
+                stop_at: 0,
+                gone_at: 0,
+                reported: None,
+                notified: false,
+                waiting: None,
+                finished_at: 0,
+                logged_at: now,
+                started_at: 0,
+                wrote: false,
+                saved_at: 0,
+                poll_ms: 3_000,
+                why: "start".into(),
+            };
+            // 插件刚起来：上一轮的起点还在盘上就接回来，别把一轮 20 分钟报成 11 分钟。
+            resume_round(&mut entry, now);
+            tracked.push(entry);
+        }
     }
+}
+
+
+/// 这一轮的起点落在盘上的一行字：`<开始毫秒> <写没写过字> <落盘毫秒> <会话指纹>`。
+///
+/// 为什么要落盘：插件跟着岛屿重启过好几回（换版本、岛上点重启），一重启内存里的
+/// `started_at` 就归零，20 分钟的一轮会被报成"用了 11 分钟"——用户一眼就看出来不对。
+/// 重启后两分钟内接回来，还是同一轮就接着算；过了这个窗口就当没接过，宁可不给数字。
+///
+/// 会话指纹是标题的哈希：切过对话之后，盘上那一行属于上一个对话，接回来就会张冠李戴。
+fn round_state_path() -> std::path::PathBuf {
+    std::env::temp_dir().join("doubao-sessions-round.txt")
+}
+
+/// 标题的指纹。只用来认"还是不是同一个对话"，不需要抗碰撞，稳定就行。
+fn title_fingerprint(title: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    title.hash(&mut hasher);
+    hasher.finish()
+}
+
+fn save_round(started_at: i64, wrote: bool, title: &str) {
+    save_round_at(&round_state_path(), started_at, wrote, title);
+}
+
+/// 落盘本体。路径单独传进来，测试才能各用一个文件：正式运行的那个文件会被正在跑的插件
+/// 每轮读删，测试要是共用它，就会互相把对方的记录删掉。
+fn save_round_at(path: &Path, started_at: i64, wrote: bool, title: &str) {
+    let now = fly_island_plugin_sdk::now();
+    let _ = std::fs::write(
+        path,
+        format!(
+            "{started_at} {} {now} {}",
+            if wrote { 1 } else { 0 },
+            title_fingerprint(title)
+        ),
+    );
+}
+
+/// 把盘上这一轮的记录删掉，并把内存里属于这一轮的东西清干净。
+///
+/// 什么时候必须删：回合写完、窗口关掉、换了对话。宿主每次改插件设置都会重启插件进程，
+/// 留下的旧记录会在 2 分钟内被当成"还在写"接回来，然后隔着 25 秒再响一声假的"写完了"。
+fn forget_round_of(entry: &mut Tracked) {
+    forget_round_at(&round_state_path(), entry);
+}
+
+fn forget_round_at(path: &Path, entry: &mut Tracked) {
+    let _ = std::fs::remove_file(path);
+    entry.started_at = 0;
+    entry.wrote = false;
+    entry.saved_at = 0;
+    entry.finished_at = 0;
+    entry.waiting = None;
+    entry.notified = false;
+}
+
+/// 回合刚写完的那一帧：只把盘上的起点记录删掉，内存里这一轮的东西先留着。
+///
+/// 这里要是跟着 [`forget_round_of`] 一样把 `wrote / started_at / finished_at / notified`
+/// 一起清零，紧接着立卡那一段就会把刚立起来的完成提醒当场掐掉。内存里的字段等用户切回
+/// 豆包、关窗、换对话（走 [`forget_round_of`]）或者新一轮开始再清。
+fn drop_round_file(entry: &mut Tracked) {
+    drop_round_file_at(&round_state_path(), entry);
+}
+
+fn drop_round_file_at(path: &Path, entry: &mut Tracked) {
+    let _ = std::fs::remove_file(path);
+    entry.saved_at = 0;
+}
+
+fn resume_round(entry: &mut Tracked, now: i64) {
+    resume_round_at(&round_state_path(), entry, now);
+}
+
+fn resume_round_at(path: &Path, entry: &mut Tracked, now: i64) {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return;
+    };
+    let mut parts = text.split_whitespace();
+    let (Some(started_at), Some(wrote), Some(saved_at), Some(fingerprint)) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return;
+    };
+    let (Ok(started_at), Ok(saved_at), Ok(fingerprint)) = (
+        started_at.parse::<i64>(),
+        saved_at.parse::<i64>(),
+        fingerprint.parse::<u64>(),
+    ) else {
+        return;
+    };
+    // 盘上那一行是别的对话留下的，不接：接回来会把这一轮 20 分钟报成上一轮的时长。
+    if fingerprint != title_fingerprint(&entry.title) {
+        return;
+    }
+    if started_at <= 0 || now - saved_at > RESUME_MS {
+        return;
+    }
+    entry.started_at = started_at;
+    entry.wrote = wrote == "1";
+    // 接回来的时候先把状态当成"还在写"，让下面几帧去纠正：真在写就接着 running，
+    // 已经写完了就按静默收尾——这样它还是会给一次完成提醒，只是晚了几十秒。
+    entry.generating = Some(true);
+    entry.active_at = now;
+    entry.why = "resume".into();
+}
+
+/// 只有刚重启的这几秒里才值得接回上一轮；再久就分不清"这一轮还在写"还是"早就写完了"。
+const RESUME_MS: i64 = 120_000;
+
+/// 落盘的节流：一轮里每 30 秒记一次就够，重启最多丢半分钟。
+const SAVE_MS: i64 = 30_000;
+
+/// 设置里的刷新间隔（3/5/10 秒）换成毫秒。认不出来就按 5 秒。
+fn interval_ms(settings: &Value) -> i64 {
+    settings["interval"]
+        .as_str()
+        .and_then(|value| value.trim().parse::<i64>().ok())
+        .filter(|seconds| (1..=60).contains(seconds))
+        .unwrap_or(5)
+        * 1000
+}
+
+/// 这张"这一轮写完了"的卡。
+///
+/// `receivedAt` 必须是这一轮写完的那一刻，**不能**每一轮都写 `now()`：宿主拿这个时间
+/// 判断"这条消息还新不新"——折叠岛的预览 8 秒过期，过期才肯自己贴回去。5 秒重发一次、
+/// 每次都是新时间，预览就永远不过期，岛被锁在预览态、也不再自动贴边；宿主还会因为
+/// 内容每轮都在变而持续推送全量刷新。
+fn finish_notice(entry: &Tracked) -> Value {
+    json!({
+        "id": format!("finished-{}", entry.id),
+        "sourceId": format!("doubao-sessions-{}", entry.id),
+        "appName": "豆包",
+        "icon": "doubao-sessions",
+        "title": entry.title,
+        "body": finished_body(entry.started_at, entry.finished_at),
+        "receivedAt": entry.finished_at,
+        "action": format!("focus:{}", entry.id),
+    })
 }
 
 fn poll(settings: &Value) -> Result<Value, String> {
@@ -357,7 +565,33 @@ fn poll(settings: &Value) -> Result<Value, String> {
     let now = fly_island_plugin_sdk::now();
     let foreground = unsafe { GetForegroundWindow() }.0 as isize;
     let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
-    sync(&mut tracked, &windows, foreground, now);
+    sync_with(&mut tracked, &windows, foreground, now);
+
+    let gap = interval_ms(settings);
+    for entry in tracked.iter_mut() {
+        if !scan_due(entry, foreground, now) {
+            continue;
+        }
+        // 停止键的记忆按真实扫描间隔放大：后台那次是 9 秒一跳，前台是设置里的值。
+        entry.poll_ms = if entry.hwnd == Some(foreground) {
+            gap
+        } else {
+            gap.max(BACKGROUND_SCAN_MS)
+        };
+        let observed = entry.hwnd.and_then(uia::observe);
+        watch(entry, observed.as_ref(), foreground, now);
+        // 还在写的这一轮把起点记到盘上，重启后接得回来。写完就把盘上那份删掉——留着的话，
+        // 宿主 2 分钟内重启插件（改任何设置都会重启）会把这个回合接回来，再响一声。
+        // 注意这里只删盘上的记录，不清内存：刚写完这一帧还要靠内存里的字段立卡和展示。
+        if entry.generating == Some(true) {
+            if now - entry.saved_at >= SAVE_MS {
+                entry.saved_at = now;
+                save_round(entry.started_at, entry.wrote, &entry.title);
+            }
+        } else {
+            drop_round_file(entry);
+        }
+    }
 
     // 窗口还开着的条目永远留着；已经关掉的按设置的时间过期。keep 设成 0 只是"关掉就消失"，
     // 不能把正在用的卡片也一起清掉。
@@ -365,12 +599,40 @@ fn poll(settings: &Value) -> Result<Value, String> {
     tracked.retain(|entry| should_keep(entry.hwnd.is_some(), now - entry.last_seen, keep_ms));
 
     let mut sessions: Vec<Value> = Vec::new();
-    for entry in tracked.iter() {
-        // 豆包是单窗口应用，窗口还在就等于这个会话还开着；只有窗口没了才算结束。
+    let mut notifications: Vec<Value> = Vec::new();
+    for entry in tracked.iter_mut() {
         let alive = entry.hwnd.is_some();
-        let status = if alive { "running" } else { "completed" };
+        let status = status_of(alive, entry.generating, entry.waiting.is_some());
+        // 完成提醒：这一轮刚写完，而人正在别的地方干活。这时候立一张卡，回到岛上就能看见
+        // 是哪一句话写完了。人本来就守着豆包的时候不立——他看得见，卡片只是噪音。
+        let raised = !entry.notified;
+        entry.notified = kept_notified(
+            entry.notified,
+            entry.reported.as_deref(),
+            status,
+            entry.hwnd == Some(foreground),
+        );
+        // 用完时要在立卡那一瞬间定死。卡片每轮都会重发一次（宿主按最新一条显示），
+        // 要是拿 `now` 去算，那个秒数就会一直往上爬——看起来像这一轮还没写完。
+        if entry.notified && raised {
+            entry.finished_at = now;
+        }
+        // 一次只改节点数的抖动也能凑出一个"回合"。这一轮一个字的没说上，就不许立卡：
+        // 人什么都没做，岛上却自己冒出"这一轮写完了"，比不提醒更糟。
+        if entry.notified && !entry.wrote {
+            entry.notified = false;
+        }
+        if entry.notified && notify_enabled(settings) {
+            notifications.push(finish_notice(entry));
+        }
+        record_trace(entry.reported.as_deref(), status, &entry.why);
+        heartbeat(entry, now);
+        entry.reported = Some(status.to_string());
         // 报 `changed` 而不是 `now`：宿主的归档只记这一个时间点，报 `now` 等于每轮都声明
         // "这个对话又动了一次"，用户归档的卡片 5 秒后就会被放回列表。
+        //
+        // 一轮写完也一样不改它：宿主把"这一轮什么时候开始的"也记成这个值，每写一轮就推进
+        // 一次，等于每轮都宣布"又来了一轮没看的"，结果就是每轮结束都响一声。
         sessions.push(session(
             &entry.id,
             &entry.title,
@@ -382,7 +644,7 @@ fn poll(settings: &Value) -> Result<Value, String> {
     }
     sessions.sort_by_key(|item| std::cmp::Reverse(item["updatedAt"].as_i64().unwrap_or(0)));
 
-    Ok(json!({"quota": [], "sessions": sessions, "notifications": []}))
+    Ok(json!({"quota": [], "sessions": sessions, "notifications": notifications}))
 }
 
 /// 该用哪个程序把豆包拉起来。
