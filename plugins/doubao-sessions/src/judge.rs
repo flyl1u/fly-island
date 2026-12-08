@@ -81,6 +81,8 @@ pub(crate) struct Tracked {
     pub(crate) logged_at: i64,
     /// 这一轮开始写的时刻。完成提醒拿它算"写了多久"，没开始过就是 0。
     pub(crate) started_at: i64,
+    /// 这一帧是不是停在"等你批准"上；是的话，里面是那对按钮的原文（写日志用）。
+    pub(crate) waiting: Option<String>,
     /// 这一帧为什么判成这样（`tick 已处理 18 秒` / `chars +37` / `quiet 26s` / `ended`）。
     ///
     /// 只写进状态日志。没有这一栏的时候，灯亮灯灭只能靠猜是哪条规则触发的——
@@ -94,9 +96,12 @@ pub(crate) static TRACKED: Mutex<Vec<Tracked>> = Mutex::new(Vec::new());
 ///
 /// 不能"窗口开着就 running"：豆包是个常开的窗口，那样卡片永远 running，岛屿永远收不回去，
 /// 宿主也永远认为这一轮没结束——一条完成提醒都发不出来。
-pub(crate) fn status_of(alive: bool, generating: Option<bool>) -> &'static str {
+pub(crate) fn status_of(alive: bool, generating: Option<bool>, waiting: bool) -> &'static str {
     if !alive {
         "completed"
+    } else if waiting {
+        // 停在那里等你点「允许」：既不是写完，也不是在写。宿主对它亮红灯、等你确认。
+        "waiting"
     } else if generating == Some(true) {
         "running"
     } else {
@@ -143,6 +148,7 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
     };
     let signature = seen.signature();
     let stopping = seen.stopping();
+    entry.waiting = seen.awaiting();
 
     if just_returned {
         entry.signature = Some(signature);
@@ -217,7 +223,10 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
     } else {
         now - entry.active_at
     };
-    let writing = uia::verdict(entry.generating, stopping, moved, quiet, QUIET_MS);
+    // 停在"允许 / 拒绝"上：这一轮没结束，只是卡在等你。必须算在写——不然静默满 25 秒就会
+    // 判成写完，响起一声假的完成提醒，而人其实什么都没等到、豆包也在那儿干等着。
+    let writing = uia::verdict(entry.generating, stopping, moved, quiet, QUIET_MS)
+        || entry.waiting.is_some();
     if writing && (stopping || moved) {
         entry.active_at = now;
     }
@@ -225,7 +234,10 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
     if writing && entry.generating != Some(true) {
         entry.started_at = now;
     }
-    entry.why = if ended {
+    entry.why = if let Some(ref pair) = entry.waiting {
+        // 把当时那两个按钮的原文写进日志：豆包将来换了叫法，这里能直接看见。
+        format!("等你确认 {pair}")
+    } else if ended {
         "ended".to_string()
     } else if busy_ticking {
         format!(

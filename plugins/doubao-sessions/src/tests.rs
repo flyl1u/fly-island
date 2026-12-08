@@ -23,6 +23,7 @@ fn stub(id: &str, hwnd: Option<isize>, title: &str, last_seen: i64, changed: i64
         gone_at: 0,
         reported: None,
         notified: false,
+        waiting: None,
         logged_at: last_seen,
         started_at: 0,
         why: String::new(),
@@ -444,12 +445,31 @@ fn a_closed_window_keeps_its_card_for_a_while() {
 /// 窗口开着不等于这一轮还在跑：恒报 running 会让岛屿一直贴着不回、完成提醒也发不出来。
 #[test]
 fn a_window_that_is_not_answering_is_not_a_running_session() {
-    assert_eq!(status_of(true, Some(true)), "running");
-    assert_eq!(status_of(true, Some(false)), "completed");
+    assert_eq!(status_of(true, Some(true), false), "running");
+    assert_eq!(status_of(true, Some(false), false), "completed");
     // 还没观测过界面：按"没在写"报，卡片先亮着，等第一帧观测再改口。
-    assert_eq!(status_of(true, None), "completed");
+    assert_eq!(status_of(true, None, false), "completed");
     // 窗口都没了，界面里说什么都不算数。
-    assert_eq!(status_of(false, Some(true)), "completed");
+    assert_eq!(status_of(false, Some(true), false), "completed");
+    // 停在"允许 / 拒绝"上：单列一个等你确认，别混成在写，也别混成写完。
+    assert_eq!(status_of(true, Some(true), true), "waiting");
+    assert_eq!(status_of(true, Some(false), true), "waiting");
+    assert_eq!(status_of(false, Some(true), true), "completed");
+}
+
+/// 审批弹窗只认"允许"和"拒绝"同时在场。输入框底下那个「全部允许」长年在，
+/// 单看一个"允许"就会永久红灯。
+#[test]
+fn an_approval_prompt_needs_both_buttons() {
+    let names = |items: &[&str]| -> Vec<String> { items.iter().map(|s| s.to_string()).collect() };
+    assert_eq!(
+        uia::awaiting_approval(&names(&["允许", "拒绝", "全部允许", "发送"])),
+        Some("允许 | 拒绝".to_string())
+    );
+    assert_eq!(uia::awaiting_approval(&names(&["全部允许", "发送"])), None);
+    assert_eq!(uia::awaiting_approval(&names(&["允许", "发送"])), None);
+    assert_eq!(uia::awaiting_approval(&names(&["拒绝", "发送"])), None);
+    assert_eq!(uia::awaiting_approval(&names(&[])), None);
 }
 
 /// 一轮写完不能推进 `changed`：宿主把这个值当成"这一轮什么时候开始的"，
@@ -524,7 +544,7 @@ fn timeline(
         if scan_due(entry, foreground, now) {
             watch(entry, Some(observed), foreground, now);
         }
-        out.push((*seconds, status_of(true, entry.generating)));
+        out.push((*seconds, status_of(true, entry.generating, entry.waiting.is_some())));
     }
     out
 }

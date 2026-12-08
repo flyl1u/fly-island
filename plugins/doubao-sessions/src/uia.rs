@@ -70,6 +70,11 @@ impl Observed {
         stop_button(&self.buttons)
     }
 
+    /// 现在是不是停在"等你批准"上：返回那对按钮的原文。
+    pub fn awaiting(&self) -> Option<String> {
+        awaiting_approval(&self.buttons)
+    }
+
     /// 正在跑的工具卡片。豆包把每一个跑着的工具画成 `已处理 4 分 12 秒`，计时**每秒跳一次**；
     /// 跑完就换成 `共用时 5 分 39 秒`，数字定死不动。
     ///
@@ -129,6 +134,23 @@ pub fn stop_button(names: &[String]) -> bool {
             || name.to_ascii_lowercase().starts_with("stop play");
         !talking && (name.starts_with("停止") || name.to_ascii_lowercase().starts_with("stop"))
     })
+}
+
+/// 这一帧是不是停在"等你批准"上。
+///
+/// 只认**一对**按钮：一个正好叫「允许」、一个正好叫「拒绝」。单看一个"允许"不行——输入框
+/// 底下长年挂着一个「全部允许」的模式选择器，把它当审批就是永久红灯，正好是这条功能最怕的
+/// 错误方向。豆包真弹审批时这两个按钮一定同屏出现，缺一个就不算。
+///
+/// 返回值是这一对的原文，用来写日志：万一将来豆包换了叫法，日志里能看见当时到底弹了什么，
+/// 不至于又靠猜。
+pub fn awaiting_approval(names: &[String]) -> Option<String> {
+    let ask = names.iter().find(|name| {
+        let name = name.trim();
+        name == "允许" || (name.starts_with("允许") && !name.contains("全部"))
+    })?;
+    let deny = names.iter().find(|name| name.trim() == "拒绝")?;
+    Some(format!("{} | {}", ask.trim(), deny.trim()))
 }
 
 /// 这一轮判下来的结论：还在写，还是写完了。

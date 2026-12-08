@@ -374,6 +374,7 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             gone_at: 0,
             reported: None,
             notified: false,
+            waiting: None,
             logged_at: now,
             started_at: 0,
             why: "start".into(),
@@ -412,7 +413,7 @@ fn poll(settings: &Value) -> Result<Value, String> {
     let mut notifications: Vec<Value> = Vec::new();
     for entry in tracked.iter_mut() {
         let alive = entry.hwnd.is_some();
-        let status = status_of(alive, entry.generating);
+        let status = status_of(alive, entry.generating, entry.waiting.is_some());
         // 完成提醒：这一轮刚写完，而人正在别的地方干活。这时候立一张卡，回到岛上就能看见
         // 是哪一句话写完了。人本来就守着豆包的时候不立——他看得见，卡片只是噪音。
         entry.notified = kept_notified(
