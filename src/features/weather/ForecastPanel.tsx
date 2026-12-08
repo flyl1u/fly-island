@@ -85,7 +85,7 @@ function ForecastDayRow({ day, index, localeTag, overallMin, overallMax, now }: 
   );
 }
 
-/** The island's weather page: now, what to wear, and the next two weeks in a two-card stack. */
+/** The island's weather page: now, what to wear, and the next two weeks straight on the island. */
 export function ForecastPanel({ forecast }: { forecast: WeatherForecast | null }) {
   const t = useTranslation();
   const text = t.forecast;

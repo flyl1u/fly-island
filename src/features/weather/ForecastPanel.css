@@ -1,13 +1,13 @@
-/* The weather page: a Hero card for now and what to wear, over a quiet 15-day card.
+/* The weather page: now and what to wear open on the island, over a borderless 15-day list.
    Integer type steps (12 / 13 / 36px) and weights 400 / 600 only, so Windows stays crisp. */
 .forecast-panel {
   height: 100%;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
   min-height: 0;
-  padding: 10px 8px 12px 8px;
+  padding: 0 2px;
   color: var(--text-1);
   font-family: var(--island-font-family);
   font-size: calc(12px * var(--island-font-scale, 1));
@@ -23,7 +23,8 @@
   min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding: 0 2px 0 0;
+  border-top: 1px solid var(--color-white-a08);
+  padding: 6px 2px 0 0;
 }
 
 /* The WebView is the only engine here, so the bar is drawn with the pseudo-elements only:
@@ -59,12 +60,8 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--color-white-a08);
-  border-radius: var(--corner-lg);
-  corner-shape: var(--corner-shape);
-  background: var(--color-white-a06);
+  gap: 8px;
+  padding: 2px 6px 10px;
 }
 
 .forecast-panel__hero {
@@ -132,6 +129,7 @@
   max-width: 100%;
   overflow: hidden;
   padding: 4px 10px;
+  border: 0;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--color-warning) 14%, transparent);
   color: var(--color-warning);
@@ -151,9 +149,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
-  padding-top: 8px;
-  border-top: 1px solid var(--color-white-a06);
+  gap: 4px 12px;
   color: var(--text-2);
   font-size: calc(12px * var(--island-font-scale, 1));
   font-weight: 400;
@@ -178,14 +174,13 @@
   align-items: flex-start;
   gap: 6px;
   margin: 0;
-  padding: 7px 10px;
-  border-radius: var(--corner-sm);
-  corner-shape: var(--corner-shape);
-  background: var(--color-white-a04);
-  color: var(--text-1);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-2);
   font-size: calc(12px * var(--island-font-scale, 1));
   font-weight: 400;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .forecast-panel__advice-icon {
@@ -200,11 +195,9 @@
   grid-template-columns: max-content 22px minmax(52px, 1fr) 32px 30px 76px 30px;
   column-gap: 8px;
   margin: 0;
-  padding: 4px 8px;
-  border: 1px solid var(--color-white-a06);
-  border-radius: var(--corner-lg);
-  corner-shape: var(--corner-shape);
-  background: var(--color-white-a04);
+  padding: 0;
+  border: 0;
+  background: transparent;
   list-style: none;
 }
 
@@ -229,7 +222,13 @@
 
 .forecast-day:first-child {
   border-top: 0;
+  border-radius: var(--corner-md);
+  corner-shape: var(--corner-shape);
   background: var(--color-white-a06);
+}
+
+.forecast-day:first-child:hover {
+  background: var(--color-white-a08);
 }
 
 .forecast-day:first-child + .forecast-day {

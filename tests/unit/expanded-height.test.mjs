@@ -211,8 +211,8 @@ test("getExpandedIslandHeight sizes the Agent page from measured or estimated co
   assert.equal(getExpandedIslandHeight(baseExpandedInput({ page: "music" })), 320);
   assert.equal(getExpandedIslandHeight(baseExpandedInput({ page: "qq", messageSource: "qqMail", isReadingMail: true })), 450);
   // Forecast page grows with listed days and font scale, clamped to maxPanelHeight.
-  assert.equal(getForecastExpandedHeight(0), 250);
-  assert.equal(getForecastExpandedHeight(3), 250 + 20 + 3 * 37);
+  assert.equal(getForecastExpandedHeight(0), 186);
+  assert.equal(getForecastExpandedHeight(3), 186 + 7 + 3 * 37);
   assert.ok(getForecastExpandedHeight(3, 1.2) > getForecastExpandedHeight(3, 1));
   assert.equal(getExpandedIslandHeight(baseExpandedInput({ page: "forecast", forecastDays: 15, maxPanelHeight: 490 })), 490);
 });
