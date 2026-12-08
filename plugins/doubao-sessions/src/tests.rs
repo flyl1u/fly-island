@@ -21,6 +21,7 @@ fn stub(id: &str, hwnd: Option<isize>, title: &str, last_seen: i64, changed: i64
         stop_at: 0,
         gone_at: 0,
         reported: None,
+        why: String::new(),
     }
 }
 

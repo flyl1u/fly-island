@@ -160,6 +160,11 @@ struct Tracked {
     gone_at: i64,
     /// 上一次报给宿主的状态，用来只在切换时写一行日志。
     reported: Option<String>,
+    /// 这一帧为什么判成这样（`tick 已处理 18 秒` / `chars +37` / `quiet 26s` / `ended`）。
+    ///
+    /// 只写进状态日志。没有这一栏的时候，灯亮灯灭只能靠猜是哪条规则触发的——
+    /// 猜错一次就是半小时。
+    why: String,
 }
 
 static TRACKED: Mutex<Vec<Tracked>> = Mutex::new(Vec::new());
@@ -438,6 +443,7 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             stop_at: 0,
             gone_at: 0,
             reported: None,
+            why: "start".into(),
         }),
     }
 }
@@ -490,6 +496,7 @@ fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreground: isiz
     entry.was_foreground = frontmost;
     entry.scanned_at = now;
     let Some(seen) = observed else {
+        entry.why = "no-tree".into();
         return;
     };
     let signature = seen.signature();
@@ -497,6 +504,7 @@ fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreground: isiz
 
     if just_returned {
         entry.signature = Some(signature);
+        entry.why = "returned".into();
         if stopping {
             entry.stop_at = now;
             entry.gone_at = 0;
@@ -517,10 +525,11 @@ fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreground: isiz
         (None, Some(_)) => true,
         _ => false,
     };
-    let moved = busy_ticking
-        || entry.signature.is_some_and(|last| {
-            last.nodes != signature.nodes || signature.chars > last.chars + uia::MOVE_CHARS
-        });
+    let grew = entry
+        .signature
+        .map(|last| signature.chars as i64 - last.chars as i64);
+    let reshuffled = entry.signature.is_some_and(|last| last.nodes != signature.nodes);
+    let moved = busy_ticking || reshuffled || grew.is_some_and(|by| by > uia::MOVE_CHARS as i64);
 
     // 上一轮已经结束、这一帧又开始长了：是一个新回合，把上一轮留下的停止键记忆清掉。
     // 不清的话，新回合刚开始、停止键还没挂上来的那几秒，"停止键不见了 + 界面没动"会立刻
@@ -561,6 +570,17 @@ fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreground: isiz
     if writing && (stopping || moved) {
         entry.active_at = now;
     }
+    entry.why = if ended {
+        "ended".to_string()
+    } else if busy_ticking {
+        format!("tick {}", busy.as_deref().unwrap_or("-"))
+    } else if grew.is_some_and(|by| by > uia::MOVE_CHARS as i64) {
+        format!("chars {:+}", grew.unwrap_or(0))
+    } else if reshuffled {
+        format!("nodes {}", signature.nodes)
+    } else {
+        format!("quiet {}s", quiet / 1000)
+    };
     entry.signature = Some(signature);
     entry.busy = busy;
     entry.generating = Some(writing);
@@ -571,12 +591,15 @@ const TRACE_LIMIT: u64 = 512 * 1024;
 
 /// 状态一换就往 `%TEMP%\doubao-sessions-status.log` 记一行：插件的 stderr 不落盘，
 /// 这行是事后判断"灯为什么亮/为什么响"的唯一凭据。只在切换时写，量很小。
-fn record_trace(previous: Option<&str>, next: &str) {
+///
+/// 每行形如 `<毫秒> <状态> <缘由>`。缘由必须是"这一帧到底看到了什么"，
+/// 而不是"我认为它在写"——排查的时候要能用它把假响的每一步倒推出来。
+fn record_trace(previous: Option<&str>, next: &str, why: &str) {
     use std::io::Write;
     if previous == Some(next) {
         return;
     }
-    eprintln!("doubao-sessions: {next}");
+    eprintln!("doubao-sessions: {next} ({why})");
     let path = std::env::temp_dir().join("doubao-sessions-status.log");
     if std::fs::metadata(&path).is_ok_and(|meta| meta.len() > TRACE_LIMIT) {
         let _ = std::fs::remove_file(&path);
@@ -586,7 +609,7 @@ fn record_trace(previous: Option<&str>, next: &str) {
         .append(true)
         .open(path)
     {
-        let _ = writeln!(file, "{} {next}", fly_island_plugin_sdk::now());
+        let _ = writeln!(file, "{} {next} {why}", fly_island_plugin_sdk::now());
     }
 }
 
@@ -620,7 +643,7 @@ fn poll(settings: &Value) -> Result<Value, String> {
     for entry in tracked.iter_mut() {
         let alive = entry.hwnd.is_some();
         let status = status_of(alive, entry.generating);
-        record_trace(entry.reported.as_deref(), status);
+        record_trace(entry.reported.as_deref(), status, &entry.why);
         entry.reported = Some(status.to_string());
         // 报 `changed` 而不是 `now`：宿主的归档只记这一个时间点，报 `now` 等于每轮都声明
         // "这个对话又动了一次"，用户归档的卡片 5 秒后就会被放回列表。
