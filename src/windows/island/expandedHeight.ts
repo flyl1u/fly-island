@@ -33,17 +33,18 @@ export function getShelfExpandedHeight(items: number) {
 // Header, direction bar, a few lines of source, the result and the action row.
 const TRANSLATION_EXPANDED_ISLAND_HEIGHT = 420;
 // The weather page (ForecastPanel.css): the island's chrome (86) and panel padding (22) around
-// the now-card (118), the trend line (22) and 33px per listed day; past the panel limit it scrolls.
+// the Hero card (142, including the inline trend pill), the 10px gap and days card inset (10),
+// plus 37px per listed day; past the panel limit it scrolls.
 const FORECAST_CHROME = 86;
 const FORECAST_PADDING = 22;
-const FORECAST_NOW = 118;
-const FORECAST_TREND = 22;
-const FORECAST_DAY = 33;
+const FORECAST_NOW = 142;
+const FORECAST_LIST_CHROME = 20;
+const FORECAST_DAY = 37;
 /** The island's height around the weather page listing `days` days; larger text grows every line. */
 export function getForecastExpandedHeight(days: number, fontScale = 1) {
   const growth = Math.max(0, fontScale - 1);
-  return FORECAST_CHROME + FORECAST_PADDING + FORECAST_NOW + FORECAST_TREND
-    + Math.round(growth * 90) + Math.max(0, days) * (FORECAST_DAY + Math.round(growth * 10));
+  return FORECAST_CHROME + FORECAST_PADDING + FORECAST_NOW + (days > 0 ? FORECAST_LIST_CHROME : 0)
+    + Math.round(growth * 110) + Math.max(0, days) * (FORECAST_DAY + Math.round(growth * 12));
 }
 // Settings fit their open page (useSettingsPageHeight): the island's padding, header and gap
 // around it, between a floor that keeps short pages from looking cramped and about the tallest
