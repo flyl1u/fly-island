@@ -83,15 +83,16 @@ pub(crate) fn device_id(serial: u32, label: &str, letter: char) -> String {
     }
 }
 
-fn as_device(facts: VolumeFacts) -> Option<ExternalDevice> {
+fn as_device(facts: VolumeFacts, need_media: bool) -> Option<ExternalDevice> {
     if !is_external(facts.drive_type, facts.bus) {
         return None;
     }
     // Zero bytes means no usable media: an empty card slot, a card nobody has
     // formatted, or a volume left behind by an eject that did not remove the
     // device. Offering it would only produce "the device is not ready" (os error
-    // 21) the moment the island opens the folder, so skip it instead.
-    if facts.total_bytes == 0 {
+    // 21) the moment the island opens the folder, so skip it instead. An eject
+    // still has to reach such a volume, which is what `need_media = false` does.
+    if need_media && facts.total_bytes == 0 {
         return None;
     }
     Some(ExternalDevice {
@@ -108,19 +109,27 @@ fn as_device(facts: VolumeFacts) -> Option<ExternalDevice> {
 
 /// Current external volumes, sorted by drive letter.
 pub(crate) fn snapshot() -> ExternalSnapshot {
-    let mut devices: Vec<ExternalDevice> = volume::volumes().into_iter().filter_map(as_device).collect();
+    let mut devices: Vec<ExternalDevice> = volume::volumes()
+        .into_iter()
+        .filter_map(|facts| as_device(facts, true))
+        .collect();
     devices.sort_by(|left, right| left.letter.cmp(&right.letter));
     ExternalSnapshot { devices }
+}
+
+/// The volume a listed id belongs to, even when it currently reports no media.
+fn lookup(device_id: &str) -> Option<ExternalDevice> {
+    volume::volumes()
+        .into_iter()
+        .filter_map(|facts| as_device(facts, false))
+        .find(|item| item.id == device_id)
 }
 
 /// Safe removal for a still-connected volume. A card slot keeps its reader and
 /// only releases the card; anything else leaves the way "Safely Remove Hardware"
 /// makes it leave.
 pub(crate) fn eject(device_id: &str) -> Result<(), String> {
-    let device = snapshot()
-        .devices
-        .into_iter()
-        .find(|item| item.id == device_id)
+    let device = lookup(device_id)
         .ok_or_else(|| "The external storage is no longer connected".to_string())?;
     let letter = device
         .letter
@@ -166,7 +175,8 @@ mod tests {
         assert_eq!(kind_of(3, None, false), DeviceKind::Drive);
     }
 
-    /// A volume with no media left is not offered at all.
+    /// A volume with no media left is not offered at all, but an eject still has
+    /// to be able to reach it.
     #[test]
     fn empty_slots_and_ghost_volumes_are_skipped() {
         let facts = VolumeFacts {
@@ -179,6 +189,7 @@ mod tests {
             bus: Some(BUS_SD),
             removable_media: true,
         };
-        assert!(as_device(facts).is_none());
+        assert!(as_device(facts.clone(), true).is_none());
+        assert_eq!(as_device(facts, false).map(|item| item.letter), Some("E:".into()));
     }
 }
