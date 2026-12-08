@@ -154,6 +154,14 @@ pub(crate) fn post_message_with_wparam(window: HWND, message: u32, value: usize)
     unsafe { PostMessageW(Some(window), message, WPARAM(value), LPARAM(0)) }
 }
 
+/// Ends the message loop of the thread that owns `window`: the window is
+/// destroyed and `WM_QUIT` is posted, so a loop that is already dispatching
+/// stops instead of waiting for a message that will never come.
+pub(crate) fn close_and_quit(window: HWND) {
+    let _ = destroy_window(window);
+    post_quit();
+}
+
 /// Ends this thread's message loop at the next iteration, from any thread.
 pub(crate) fn post_quit() {
     // SAFETY: PostQuitMessage takes no pointers and only marks the calling
