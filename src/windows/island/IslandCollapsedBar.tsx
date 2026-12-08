@@ -275,7 +275,7 @@ export function IslandCollapsedBar({
               <span className="island__agent-session" key={`${shownAgent.label}:${shownAgent.title}`}>
                 {showTitle && <span className="island__agent-session-separator">·</span>}
                 {shownAgent.provider ? (
-                  <AgentProviderIcon provider={shownAgent.provider} size={16} />
+                  <AgentProviderIcon provider={shownAgent.provider} pluginId={shownAgent.pluginId} size={16} />
                 ) : (
                   <Bot className="island__agent-session-bot" size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
                 )}

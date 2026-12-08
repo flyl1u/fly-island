@@ -6,6 +6,11 @@
   border-radius: 4px;
 }
 
+.agent-provider-icon.native-plugin-icon--round {
+  border-radius: var(--radius-circle);
+  corner-shape: round;
+}
+
 /* DeepSeek's mark is a transparent PNG; the light tile keeps it readable on the dark card. */
 .agent-provider-icon--dsh {
   padding: 1px;

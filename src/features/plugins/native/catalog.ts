@@ -76,7 +76,7 @@ export const PACKAGED_MARKET_PLUGINS = [
   // Quota and sessions sit with the other Agents; connecting the approval hooks with the other hooks.
   { id: "minimax", accent: "#0f9ef0", authors: contributed("YTC0408"),
     settings: { placement: "agentSessions", actionsPlacement: "agentConnect" } },
-  { id: "doubao-sessions", accent: "#68be91", authors: contributed("Xiaoye450"), settings: AGENT_SESSIONS },
+  { id: "doubao-sessions", accent: "#64a8ff", authors: contributed("Xiaoye450"), settings: AGENT_SESSIONS },
   { id: "device-battery", accent: "#54bbaf", authors: contributed("Anobod1119"),
     settings: { placement: "standalone", category: "devices" } },
   { id: "eye-care", accent: "#e796a8", authors: contributed("zloghs"),

@@ -6,6 +6,8 @@ import { AGENT_PROVIDER_LABELS } from "./status.ts";
 export type AgentSession = {
   /** Null for a source reported by a plugin or the local API. */
   provider: AgentProvider | null;
+  /** Plugin ID when `provider === "plugin"`, so the island can draw its brand icon. */
+  pluginId?: string;
   /** Who is working, e.g. "Claude Code" or a reported source's name. */
   label: string;
   title: string;
@@ -28,6 +30,7 @@ function candidates(sessions: AgentSessionSummary[], others: ExternalAgentStatus
     startedAt: summary.turnStartedAt ?? summary.updatedAt,
     session: {
       provider: summary.provider,
+      ...(summary.pluginId ? { pluginId: summary.pluginId } : {}),
       label: AGENT_PROVIDER_LABELS[summary.provider],
       title: (summary.title ?? sessionProject(summary.cwd) ?? "").trim(),
     },
