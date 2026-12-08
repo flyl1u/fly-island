@@ -83,6 +83,8 @@ pub(crate) struct Tracked {
     pub(crate) started_at: i64,
     /// 这一帧是不是停在"等你批准"上；是的话，里面是那对按钮的原文（写日志用）。
     pub(crate) waiting: Option<String>,
+    /// 立起完成提醒卡的那一刻。正文里的用时从这里就定死，之后每轮重发都不再变。
+    pub(crate) finished_at: i64,
     /// 这一帧为什么判成这样（`tick 已处理 18 秒` / `chars +37` / `quiet 26s` / `ended`）。
     ///
     /// 只写进状态日志。没有这一栏的时候，灯亮灯灭只能靠猜是哪条规则触发的——
@@ -256,6 +258,18 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
     entry.signature = Some(signature);
     entry.busy = busy;
     entry.generating = Some(writing);
+}
+
+/// 完成提醒的正文：`这一轮写完了，用了 2 分 52 秒`。
+///
+/// `finished_at` 必须是立卡那一刻，不能是每一轮的 `now`——卡片每轮都重发，正文里的秒数
+/// 就会跟着一起爬，看上去像这一轮还在写。缺任一时间点就只说结果，不编一个数字出来。
+pub(crate) fn finished_body(started_at: i64, finished_at: i64) -> String {
+    if started_at > 0 && finished_at > started_at {
+        format!("这一轮写完了，用了 {}", spell(finished_at - started_at))
+    } else {
+        "这一轮写完了".to_string()
+    }
 }
 
 /// 把毫秒说成人话：`12 秒` / `3 分 05 秒` / `1 小时 12 分`。

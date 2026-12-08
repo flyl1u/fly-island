@@ -1,4 +1,5 @@
 use super::*;
+use super::judge::spell;
 use std::sync::Mutex;
 
 /// 几个用例要动全局的 `TRACKED`，测试默认并行跑，串行一下免得互相清掉对方的条目。
@@ -24,6 +25,7 @@ fn stub(id: &str, hwnd: Option<isize>, title: &str, last_seen: i64, changed: i64
         reported: None,
         notified: false,
         waiting: None,
+        finished_at: 0,
         logged_at: last_seen,
         started_at: 0,
         why: String::new(),
@@ -733,6 +735,12 @@ fn the_reminder_says_how_long_the_round_took() {
     assert_eq!(spell(4_325_000), "1 小时 12 分");
     // 负数只可能是时钟被往回拨，说成 0 秒比说成 "-3 秒" 好。
     assert_eq!(spell(-5_000), "0 秒");
+    // 正文里的用时要停在"写完那一刻"：同一张卡每分钟重发一次都必须是同一个数字，
+    // 否则岛上那张卡会一直往上爬，看着像这一轮还没写完。
+    assert_eq!(finished_body(1_000, 173_000), "这一轮写完了，用了 2 分 52 秒");
+    assert_eq!(finished_body(1_000, 173_000), finished_body(1_000, 173_000));
+    // 没记到起点就只说结果，不编一个数字。
+    assert_eq!(finished_body(0, 173_000), "这一轮写完了");
 }
 
 #[test]

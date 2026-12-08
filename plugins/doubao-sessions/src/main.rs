@@ -75,8 +75,8 @@ mod uia;
 mod judge;
 mod window;
 pub(crate) use judge::{
-    heartbeat, kept_notified, record_trace, scan_due, spell, status_of, watch, Tracked, SESSION_ID,
-    TRACKED,
+    finished_body, heartbeat, kept_notified, record_trace, scan_due, status_of, watch, Tracked,
+    SESSION_ID, TRACKED,
 };
 
 const PROCESS: &str = "Doubao.exe";
@@ -375,6 +375,7 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             reported: None,
             notified: false,
             waiting: None,
+            finished_at: 0,
             logged_at: now,
             started_at: 0,
             why: "start".into(),
@@ -416,18 +417,20 @@ fn poll(settings: &Value) -> Result<Value, String> {
         let status = status_of(alive, entry.generating, entry.waiting.is_some());
         // 完成提醒：这一轮刚写完，而人正在别的地方干活。这时候立一张卡，回到岛上就能看见
         // 是哪一句话写完了。人本来就守着豆包的时候不立——他看得见，卡片只是噪音。
+        let raised = !entry.notified;
         entry.notified = kept_notified(
             entry.notified,
             entry.reported.as_deref(),
             status,
             entry.hwnd == Some(foreground),
         );
+        // 用完时要在立卡那一瞬间定死。卡片每轮都会重发一次（宿主按最新一条显示），
+        // 要是拿 `now` 去算，那个秒数就会一直往上爬——看起来像这一轮还没写完。
+        if entry.notified && raised {
+            entry.finished_at = now;
+        }
         if entry.notified {
-            let body = if entry.started_at > 0 && now > entry.started_at {
-                format!("这一轮写完了，用了 {}", spell(now - entry.started_at))
-            } else {
-                "这一轮写完了".to_string()
-            };
+            let body = finished_body(entry.started_at, entry.finished_at);
             notifications.push(fly_island_plugin_sdk::notification(
                 &format!("finished-{}", entry.id),
                 &format!("doubao-sessions-{}", entry.id),
