@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Mutex;
 
 /// 几个用例要动全局的 `TRACKED`，测试默认并行跑，串行一下免得互相清掉对方的条目。
 static TRACKED_GUARD: Mutex<()> = Mutex::new(());
