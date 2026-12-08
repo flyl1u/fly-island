@@ -21,6 +21,7 @@ fn stub(id: &str, hwnd: Option<isize>, title: &str, last_seen: i64, changed: i64
         stop_at: 0,
         gone_at: 0,
         reported: None,
+        notified: false,
         why: String::new(),
     }
 }
@@ -670,5 +671,33 @@ fn the_interface_tree_is_read_on_every_poll_in_front_and_slowly_in_back() {
     assert!(
         !scan_due(&entry, 5_000, 9_000),
         "换成别的窗口、又刚扫过，就不扫"
+    );
+}
+
+#[test]
+fn a_finished_round_only_pops_a_card_when_the_user_is_elsewhere() {
+    assert!(
+        kept_notified(false, Some("running"), "completed", false),
+        "人在别处、这一轮刚写完：立卡"
+    );
+    assert!(
+        !kept_notified(false, Some("running"), "completed", true),
+        "人正守着豆包：不立，卡片只是噪音"
+    );
+    assert!(
+        !kept_notified(false, None, "completed", false),
+        "启动时第一次 completed 是不知道，不是刚写完"
+    );
+    assert!(
+        !kept_notified(false, Some("completed"), "running", false),
+        "还在写的时候不许提前庆祝"
+    );
+    assert!(
+        kept_notified(true, Some("completed"), "completed", false),
+        "已经立起来的卡要留着，下一个人还是不在这边"
+    );
+    assert!(
+        !kept_notified(true, Some("completed"), "completed", true),
+        "人切回来了，卡立刻撤"
     );
 }

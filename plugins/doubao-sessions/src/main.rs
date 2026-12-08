@@ -160,6 +160,8 @@ struct Tracked {
     gone_at: i64,
     /// 上一次报给宿主的状态，用来只在切换时写一行日志。
     reported: Option<String>,
+    /// 岛上是不是还挂着"这一轮写完了"的提醒卡。人一回豆包就清掉。
+    notified: bool,
     /// 这一帧为什么判成这样（`tick 已处理 18 秒` / `chars +37` / `quiet 26s` / `ended`）。
     ///
     /// 只写进状态日志。没有这一栏的时候，灯亮灯灭只能靠猜是哪条规则触发的——
@@ -443,6 +445,7 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             stop_at: 0,
             gone_at: 0,
             reported: None,
+            notified: false,
             why: "start".into(),
         }),
     }
@@ -613,6 +616,25 @@ fn record_trace(previous: Option<&str>, next: &str, why: &str) {
     }
 }
 
+/// 岛上那张"这一轮写完了"的提醒卡，这一帧该不该留着。
+///
+/// 三个条件缺一不可，而且都不许靠猜：
+///
+/// - 人不在豆包这边（`frontmost` 为假）。人在的时候他自己看得见答完了，再立一张卡只是噪音；
+///   他切回来的那一刻也要立刻撤掉，不然卡片会一直挂到天荒地老。
+/// - 这一次是真的从"在写"落到"写完了"（`previous` 是 running）。启动时第一次报 completed
+///   不算，那是"我不知道里面什么情况"，不是"刚刚写完"。
+/// - 宿主只认写完（completed）——running 期间立卡等于提前庆祝。
+fn kept_notified(notified: bool, previous: Option<&str>, status: &str, frontmost: bool) -> bool {
+    if frontmost {
+        return false;
+    }
+    if previous == Some("running") && status == "completed" {
+        return true;
+    }
+    notified
+}
+
 fn poll(settings: &Value) -> Result<Value, String> {
     // 总开关关掉就只停发布，岛上的卡片随之消失；跟踪表不清，重新打开开关时正在运行的豆包
     // 还能接回原来那张卡，而不是从零重建一张。
@@ -640,9 +662,29 @@ fn poll(settings: &Value) -> Result<Value, String> {
     tracked.retain(|entry| should_keep(entry.hwnd.is_some(), now - entry.last_seen, keep_ms));
 
     let mut sessions: Vec<Value> = Vec::new();
+    let mut notifications: Vec<Value> = Vec::new();
     for entry in tracked.iter_mut() {
         let alive = entry.hwnd.is_some();
         let status = status_of(alive, entry.generating);
+        // 完成提醒：这一轮刚写完，而人正在别的地方干活。这时候立一张卡，回到岛上就能看见
+        // 是哪一句话写完了。人本来就守着豆包的时候不立——他看得见，卡片只是噪音。
+        entry.notified = kept_notified(
+            entry.notified,
+            entry.reported.as_deref(),
+            status,
+            entry.hwnd == Some(foreground),
+        );
+        if entry.notified {
+            notifications.push(fly_island_plugin_sdk::notification(
+                &format!("finished-{}", entry.id),
+                &format!("doubao-sessions-{}", entry.id),
+                "豆包",
+                "doubao-sessions",
+                &entry.title,
+                "这一轮写完了",
+                Some(&format!("focus:{}", entry.id)),
+            ));
+        }
         record_trace(entry.reported.as_deref(), status, &entry.why);
         entry.reported = Some(status.to_string());
         // 报 `changed` 而不是 `now`：宿主的归档只记这一个时间点，报 `now` 等于每轮都声明
@@ -661,7 +703,7 @@ fn poll(settings: &Value) -> Result<Value, String> {
     }
     sessions.sort_by_key(|item| std::cmp::Reverse(item["updatedAt"].as_i64().unwrap_or(0)));
 
-    Ok(json!({"quota": [], "sessions": sessions, "notifications": []}))
+    Ok(json!({"quota": [], "sessions": sessions, "notifications": notifications}))
 }
 
 /// 该用哪个程序把豆包拉起来。
