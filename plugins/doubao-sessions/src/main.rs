@@ -468,6 +468,20 @@ fn forget_round_at(path: &Path, entry: &mut Tracked) {
     entry.notified = false;
 }
 
+/// 回合刚写完的那一帧：只把盘上的起点记录删掉，内存里这一轮的东西先留着。
+///
+/// 这里要是跟着 [`forget_round_of`] 一样把 `wrote / started_at / finished_at / notified`
+/// 一起清零，紧接着立卡那一段就会把刚立起来的完成提醒当场掐掉。内存里的字段等用户切回
+/// 豆包、关窗、换对话（走 [`forget_round_of`]）或者新一轮开始再清。
+fn drop_round_file(entry: &mut Tracked) {
+    drop_round_file_at(&round_state_path(), entry);
+}
+
+fn drop_round_file_at(path: &Path, entry: &mut Tracked) {
+    let _ = std::fs::remove_file(path);
+    entry.saved_at = 0;
+}
+
 fn resume_round(entry: &mut Tracked, now: i64) {
     resume_round_at(&round_state_path(), entry, now);
 }
@@ -566,15 +580,16 @@ fn poll(settings: &Value) -> Result<Value, String> {
         };
         let observed = entry.hwnd.and_then(uia::observe);
         watch(entry, observed.as_ref(), foreground, now);
-        // 还在写的这一轮把起点记到盘上，重启后接得回来。写完就删掉——留着的话，
+        // 还在写的这一轮把起点记到盘上，重启后接得回来。写完就把盘上那份删掉——留着的话，
         // 宿主 2 分钟内重启插件（改任何设置都会重启）会把这个回合接回来，再响一声。
+        // 注意这里只删盘上的记录，不清内存：刚写完这一帧还要靠内存里的字段立卡和展示。
         if entry.generating == Some(true) {
             if now - entry.saved_at >= SAVE_MS {
                 entry.saved_at = now;
                 save_round(entry.started_at, entry.wrote, &entry.title);
             }
         } else {
-            forget_round_of(entry);
+            drop_round_file(entry);
         }
     }
 

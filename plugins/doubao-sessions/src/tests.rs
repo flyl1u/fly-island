@@ -851,6 +851,29 @@ fn a_finished_round_forgets_its_start_point() {
     assert!(!entry.notified);
 }
 
+/// 写完那一帧只删盘上记录，内存里的本轮状态先留着：完成提醒要靠它们立卡，
+/// 当场清掉等于把刚立起来的卡掐死。
+#[test]
+fn a_finished_round_keeps_its_memory_for_the_card() {
+    let path = std::env::temp_dir().join("doubao-sessions-round-test-drop.txt");
+    let _ = std::fs::remove_file(&path);
+    let now = fly_island_plugin_sdk::now();
+    let mut entry = stub("doubao", Some(9), "写回答", now, now);
+    entry.started_at = now - 600_000;
+    entry.wrote = true;
+    entry.finished_at = now;
+    entry.notified = true;
+    save_round_at(&path, entry.started_at, true, "写回答");
+
+    drop_round_file_at(&path, &mut entry);
+    assert!(!path.exists(), "盘上那份还是要删掉");
+    assert_eq!(entry.started_at, now - 600_000, "起点留着，立卡还要算用时");
+    assert!(entry.wrote, "写过字留着");
+    assert_eq!(entry.finished_at, now, "完成时刻留着");
+    assert!(entry.notified, "立卡状态留着");
+    assert_eq!(entry.saved_at, 0);
+}
+
 /// 盘上那一行是上一个对话留下的：换个对话之后不能把它接回来，否则时长张冠李戴。
 #[test]
 fn a_start_point_from_another_conversation_is_not_resumed() {
