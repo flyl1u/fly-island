@@ -150,11 +150,17 @@ To-dos, clipboard history and settings stay on your own computer. WeChat and QQ 
 
 ## Community
 
-Scan the QR code with WeChat to join the user group (mostly Chinese-speaking). You can also find it in the app under Settings → About. English feedback is welcome in [Issues](https://github.com/flyl1u/fly-island/issues).
+Scan one of the QR codes with WeChat to join a user group (mostly Chinese-speaking). You can also find a community QR code in the app under Settings → About. English feedback is welcome in [Issues](https://github.com/flyl1u/fly-island/issues).
 
-<p align="center"><img src="docs/assets/wechat-community.jpg" alt="fly-island WeChat community QR code" width="280"></p>
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/assets/wechat-community.jpg" alt="Fly Island WeChat community group 3 QR code" width="240"><br>Community group 3</td>
+    <td align="center"><img src="docs/assets/wechat-community-2.jpg" alt="Fly Island WeChat user group 2 QR code" width="240"><br>User group 2</td>
+    <td align="center"><img src="docs/assets/wechat-community-1.jpg" alt="Fly Island WeChat user group 1 QR code" width="240"><br>User group 1</td>
+  </tr>
+</table>
 
-<p align="center"><sub>The QR code is valid until December 7. If it has expired, please let us know in an <a href="https://github.com/flyl1u/fly-island/issues">Issue</a>.</sub></p>
+<p align="center"><sub>The QR codes are valid until December 15. If they have expired, please let us know in an <a href="https://github.com/flyl1u/fly-island/issues">Issue</a>.</sub></p>
 
 <details>
 <summary><b>Contributing</b></summary>
