@@ -79,6 +79,8 @@ pub(crate) struct Tracked {
     pub(crate) notified: bool,
     /// 上一次补写心跳日志的时刻。只给"一直停在 running"那一分钟一行用。
     pub(crate) logged_at: i64,
+    /// 这一轮开始写的时刻。完成提醒拿它算"写了多久"，没开始过就是 0。
+    pub(crate) started_at: i64,
     /// 这一帧为什么判成这样（`tick 已处理 18 秒` / `chars +37` / `quiet 26s` / `ended`）。
     ///
     /// 只写进状态日志。没有这一栏的时候，灯亮灯灭只能靠猜是哪条规则触发的——
@@ -219,6 +221,10 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
     if writing && (stopping || moved) {
         entry.active_at = now;
     }
+    // 新一轮的第一帧：记下开始时刻，只给完成提醒写"这一轮写了多久"用。
+    if writing && entry.generating != Some(true) {
+        entry.started_at = now;
+    }
     entry.why = if ended {
         "ended".to_string()
     } else if busy_ticking {
@@ -238,6 +244,19 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
     entry.signature = Some(signature);
     entry.busy = busy;
     entry.generating = Some(writing);
+}
+
+/// 把毫秒说成人话：`12 秒` / `3 分 05 秒` / `1 小时 12 分`。
+///
+/// 完成提醒的正文用它。写"13 分 12 秒"和写"这一轮很久"是两件事——前者人一眼就知道
+/// 值得不值得回去看。
+pub(crate) fn spell(ms: i64) -> String {
+    let secs = (ms.max(0) / 1000) as u64;
+    match secs {
+        0..=59 => format!("{secs} 秒"),
+        60..=3599 => format!("{} 分 {:02} 秒", secs / 60, secs % 60),
+        _ => format!("{} 小时 {} 分", secs / 3600, secs % 3600 / 60),
+    }
 }
 
 /// 状态一直停在 running 时，心跳日志的间隔。

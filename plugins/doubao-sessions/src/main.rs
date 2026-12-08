@@ -75,7 +75,7 @@ mod uia;
 mod judge;
 mod window;
 pub(crate) use judge::{
-    heartbeat, kept_notified, record_trace, scan_due, status_of, watch, Tracked, SESSION_ID,
+    heartbeat, kept_notified, record_trace, scan_due, spell, status_of, watch, Tracked, SESSION_ID,
     TRACKED,
 };
 
@@ -375,6 +375,7 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             reported: None,
             notified: false,
             logged_at: now,
+            started_at: 0,
             why: "start".into(),
         }),
     }
@@ -421,13 +422,18 @@ fn poll(settings: &Value) -> Result<Value, String> {
             entry.hwnd == Some(foreground),
         );
         if entry.notified {
+            let body = if entry.started_at > 0 && now > entry.started_at {
+                format!("这一轮写完了，用了 {}", spell(now - entry.started_at))
+            } else {
+                "这一轮写完了".to_string()
+            };
             notifications.push(fly_island_plugin_sdk::notification(
                 &format!("finished-{}", entry.id),
                 &format!("doubao-sessions-{}", entry.id),
                 "豆包",
                 "doubao-sessions",
                 &entry.title,
-                "这一轮写完了",
+                &body,
                 Some(&format!("focus:{}", entry.id)),
             ));
         }

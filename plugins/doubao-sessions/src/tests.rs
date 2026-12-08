@@ -24,6 +24,7 @@ fn stub(id: &str, hwnd: Option<isize>, title: &str, last_seen: i64, changed: i64
         reported: None,
         notified: false,
         logged_at: last_seen,
+        started_at: 0,
         why: String::new(),
     }
 }
@@ -702,4 +703,37 @@ fn a_finished_round_only_pops_a_card_when_the_user_is_elsewhere() {
         !kept_notified(true, Some("completed"), "completed", true),
         "人切回来了，卡立刻撤"
     );
+}
+
+#[test]
+fn the_reminder_says_how_long_the_round_took() {
+    assert_eq!(spell(0), "0 秒");
+    assert_eq!(spell(12_400), "12 秒");
+    assert_eq!(spell(192_000), "3 分 12 秒");
+    assert_eq!(spell(4_325_000), "1 小时 12 分");
+    // 负数只可能是时钟被往回拨，说成 0 秒比说成 "-3 秒" 好。
+    assert_eq!(spell(-5_000), "0 秒");
+}
+
+#[test]
+fn a_round_remembers_when_it_started() {
+    let mut entry = watching();
+    // 已经在写、并且字还在涨的那一帧就是这一轮的开头。
+    timeline(
+        &mut entry,
+        &[(0, live(100, true), true), (3, live(140, true), true)],
+    );
+    assert_eq!(entry.started_at, 0, "已经在写的那一帧就是开头");
+
+    // 一轮写完（界面不再长、静默够久）、隔一会儿又开一轮：起点换成新的那一轮。
+    timeline(
+        &mut entry,
+        &[
+            (40, tool_done(200), true),
+            (70, tool_done(200), true),
+            (80, live(240, true), true),
+        ],
+    );
+    assert_eq!(entry.generating, Some(true));
+    assert_eq!(entry.started_at, 80_000);
 }
