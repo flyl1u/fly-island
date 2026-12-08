@@ -73,6 +73,19 @@
       ]
     },
     {
+      "key": "duration",
+      "label": {
+        "zh-CN": "完成提醒里写上用时",
+        "en": "Say how long the round took"
+      },
+      "description": {
+        "zh-CN": "打开后卡片上会写“这一轮写完了，用了 3 分 12 秒”；关掉只有“这一轮写完了”，卡片更短，也不用跟着重启接续计时。",
+        "en": "On: the card says “这一轮写完了，用了 3 分 12 秒”. Off: just “这一轮写完了”, shorter, and no round clock to carry across restarts."
+      },
+      "type": "toggle",
+      "default": false
+    },
+    {
       "key": "keep",
       "label": {
         "zh-CN": "关闭豆包后卡片保留",

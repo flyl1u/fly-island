@@ -284,6 +284,10 @@ fn enabled(settings: &Value) -> bool {
 }
 
 /// 设置里的 `keep` 是分钟数；缺省或非法值退回 5 分钟，超范围夹到 0~24 小时。
+fn say_duration(settings: &Value) -> bool {
+    settings["duration"].as_bool().unwrap_or(false)
+}
+
 fn keep_minutes(settings: &Value) -> i64 {
     settings["keep"]
         .as_str()
@@ -304,7 +308,19 @@ fn should_keep(alive: bool, age_ms: i64, keep_ms: i64) -> bool {
 ///
 /// 时间戳只在这个会话真的变了的时候才动（见 [`Tracked::changed`]）：最小化、恢复、切前台
 /// 都是"还是这个对话"，不动它，否则宿主刚归档的卡片会被下一轮刷新顶回来。
+/// 测试里只关心窗口怎么接上，用时不参与判定，所以给一个不带开关的入口。
+#[cfg(test)]
 fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i64) {
+    sync_with(tracked, windows, foreground, now, false)
+}
+
+fn sync_with(
+    tracked: &mut Vec<Tracked>,
+    windows: &[Seen],
+    foreground: isize,
+    now: i64,
+    say_duration: bool,
+) {
     let Some(window) = best_window(windows, foreground) else {
         // 一个豆包窗口都没有了（进程真的退出）：别让卡片继续指着已经销毁的句柄，转成"已结束"。
         // 注意能走到这里只代表"窗口不存在"，最小化 / 收进托盘不算。
@@ -384,7 +400,9 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
                 why: "start".into(),
             };
             // 插件刚起来：上一轮的起点还在盘上就接回来，别把一轮 20 分钟报成 11 分钟。
-            resume_round(&mut entry, now);
+            if say_duration {
+                resume_round(&mut entry, now);
+            }
             tracked.push(entry);
         }
     }
@@ -449,7 +467,7 @@ fn poll(settings: &Value) -> Result<Value, String> {
     let now = fly_island_plugin_sdk::now();
     let foreground = unsafe { GetForegroundWindow() }.0 as isize;
     let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
-    sync(&mut tracked, &windows, foreground, now);
+    sync_with(&mut tracked, &windows, foreground, now, say_duration(settings));
 
     for entry in tracked.iter_mut() {
         if !scan_due(entry, foreground, now) {
@@ -459,7 +477,7 @@ fn poll(settings: &Value) -> Result<Value, String> {
         watch(entry, observed.as_ref(), foreground, now);
         // 还在写的这一轮把起点记到盘上，重启后接得回来。写完就不记了，免得下次起来
         // 接住一条早就结束的回合。
-        if entry.generating == Some(true) && now - entry.saved_at >= SAVE_MS {
+        if say_duration(settings) && entry.generating == Some(true) && now - entry.saved_at >= SAVE_MS {
             entry.saved_at = now;
             save_round(entry.started_at, entry.wrote);
         }
@@ -495,7 +513,12 @@ fn poll(settings: &Value) -> Result<Value, String> {
             entry.notified = false;
         }
         if entry.notified {
-            let body = finished_body(entry.started_at, entry.finished_at);
+            let body = if say_duration(settings) {
+                finished_body(entry.started_at, entry.finished_at)
+            } else {
+                // 开关关着：只说写完了，不带那个用处不大的用时。
+                "这一轮写完了".to_string()
+            };
             notifications.push(fly_island_plugin_sdk::notification(
                 &format!("finished-{}", entry.id),
                 &format!("doubao-sessions-{}", entry.id),
