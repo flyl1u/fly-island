@@ -283,19 +283,9 @@ fn enabled(settings: &Value) -> bool {
     settings["enabled"].as_bool().unwrap_or(true)
 }
 
-/// 设置里的 `keep` 是分钟数；缺省或非法值退回 5 分钟，超范围夹到 0~24 小时。
-fn say_duration(settings: &Value) -> bool {
-    settings["duration"].as_bool().unwrap_or(false)
-}
-
 /// 写完要在岛上提醒一次。
 fn notify_enabled(settings: &Value) -> bool {
     settings["notify"].as_bool().unwrap_or(true)
-}
-
-/// 停在「允许 / 拒绝」上时亮红灯。
-fn waiting_enabled(settings: &Value) -> bool {
-    settings["waiting"].as_bool().unwrap_or(true)
 }
 
 fn keep_minutes(settings: &Value) -> i64 {
@@ -318,10 +308,10 @@ fn should_keep(alive: bool, age_ms: i64, keep_ms: i64) -> bool {
 ///
 /// 时间戳只在这个会话真的变了的时候才动（见 [`Tracked::changed`]）：最小化、恢复、切前台
 /// 都是"还是这个对话"，不动它，否则宿主刚归档的卡片会被下一轮刷新顶回来。
-/// 测试里只关心窗口怎么接上，用时不参与判定，所以给一个不带开关的入口。
+/// 测试里只关心窗口怎么接上，用时不参与判定，所以给一个不带设置参数的入口。
 #[cfg(test)]
 fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i64) {
-    sync_with(tracked, windows, foreground, now, false)
+    sync_with(tracked, windows, foreground, now)
 }
 
 fn sync_with(
@@ -329,7 +319,6 @@ fn sync_with(
     windows: &[Seen],
     foreground: isize,
     now: i64,
-    say_duration: bool,
 ) {
     let Some(window) = best_window(windows, foreground) else {
         // 一个豆包窗口都没有了（进程真的退出）：别让卡片继续指着已经销毁的句柄，转成"已结束"。
@@ -410,9 +399,7 @@ fn sync_with(
                 why: "start".into(),
             };
             // 插件刚起来：上一轮的起点还在盘上就接回来，别把一轮 20 分钟报成 11 分钟。
-            if say_duration {
-                resume_round(&mut entry, now);
-            }
+            resume_round(&mut entry, now);
             tracked.push(entry);
         }
     }
@@ -477,7 +464,7 @@ fn poll(settings: &Value) -> Result<Value, String> {
     let now = fly_island_plugin_sdk::now();
     let foreground = unsafe { GetForegroundWindow() }.0 as isize;
     let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
-    sync_with(&mut tracked, &windows, foreground, now, say_duration(settings));
+    sync_with(&mut tracked, &windows, foreground, now);
 
     for entry in tracked.iter_mut() {
         if !scan_due(entry, foreground, now) {
@@ -485,13 +472,9 @@ fn poll(settings: &Value) -> Result<Value, String> {
         }
         let observed = entry.hwnd.and_then(uia::observe);
         watch(entry, observed.as_ref(), foreground, now);
-        // 关掉"等确认时亮红灯"就把这一帧的等待抹掉：状态、灯、卡片都当没这回事。
-        if !waiting_enabled(settings) {
-            entry.waiting = None;
-        }
         // 还在写的这一轮把起点记到盘上，重启后接得回来。写完就不记了，免得下次起来
         // 接住一条早就结束的回合。
-        if say_duration(settings) && entry.generating == Some(true) && now - entry.saved_at >= SAVE_MS {
+        if entry.generating == Some(true) && now - entry.saved_at >= SAVE_MS {
             entry.saved_at = now;
             save_round(entry.started_at, entry.wrote);
         }
@@ -527,12 +510,7 @@ fn poll(settings: &Value) -> Result<Value, String> {
             entry.notified = false;
         }
         if entry.notified && notify_enabled(settings) {
-            let body = if say_duration(settings) {
-                finished_body(entry.started_at, entry.finished_at)
-            } else {
-                // 开关关着：只说写完了，不带那个用处不大的用时。
-                "这一轮写完了".to_string()
-            };
+            let body = finished_body(entry.started_at, entry.finished_at);
             notifications.push(fly_island_plugin_sdk::notification(
                 &format!("finished-{}", entry.id),
                 &format!("doubao-sessions-{}", entry.id),

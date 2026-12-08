@@ -26,12 +26,25 @@
     {
       "key": "enabled",
       "label": {
-        "zh-CN": "启用豆包会话采集",
-        "en": "Enable Doubao session tracking"
+        "zh-CN": "在岛上显示",
+        "en": "Show on the island"
       },
       "description": {
-        "zh-CN": "关掉后不再显示豆包会话卡片，插件本身保持运行，随时可以再打开；重新打开会立刻接回正在用的会话。",
-        "en": "Turn off to hide Doubao session cards. The plugin keeps running; switching it back on brings the open conversation straight back."
+        "zh-CN": "读豆包正在用的会话，显示成一张卡片；豆包等你点「允许 / 拒绝」时亮红灯。",
+        "en": "Show the conversation Doubao is using as a card, and turn red while Doubao waits for you to allow or deny."
+      },
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "notify",
+      "label": {
+        "zh-CN": "写完提醒",
+        "en": "Finish notice"
+      },
+      "description": {
+        "zh-CN": "这一轮写完时提醒一次，并带上用了多久。",
+        "en": "Tell me when a round finishes, with how long it took."
       },
       "type": "toggle",
       "default": true
@@ -71,45 +84,6 @@
           }
         }
       ]
-    },
-    {
-      "key": "notify",
-      "label": {
-        "zh-CN": "写完提醒",
-        "en": "Finish notice"
-      },
-      "description": {
-        "zh-CN": "这一轮写完时在岛上提醒一次。",
-        "en": "Tell me on the island when a round finishes."
-      },
-      "type": "toggle",
-      "default": true
-    },
-    {
-      "key": "waiting",
-      "label": {
-        "zh-CN": "等确认时亮红灯",
-        "en": "Red light while awaiting approval"
-      },
-      "description": {
-        "zh-CN": "豆包弹「允许 / 拒绝」等你点时，岛屿亮红灯。",
-        "en": "Turn the island red when Doubao waits for you to allow or deny."
-      },
-      "type": "toggle",
-      "default": true
-    },
-    {
-      "key": "duration",
-      "label": {
-        "zh-CN": "提醒里带上用时",
-        "en": "Include how long it took"
-      },
-      "description": {
-        "zh-CN": "在提醒后面加一句用了多久。",
-        "en": "Add the round's duration to the notice."
-      },
-      "type": "toggle",
-      "default": false
     },
     {
       "key": "keep",
