@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { TRANSLATIONS } from "../../src/i18n/index.ts";
 import {
-  adviceLevel, adviceNotes, cacheFromAnswer, colderOrWarmer, createRainAlertState, dayLabel, nextRain, normalizeForecast,
+  adviceLevel, adviceNotes, cacheFromAnswer, feelsLikeDiffers, colderOrWarmer, createRainAlertState, dayLabel, nextRain, normalizeForecast,
   normalizeForecastCache, takeRainAlert, uvLevel, FORECAST_REFRESH_MS,
 } from "../../src/features/weather/forecast.ts";
 
@@ -79,6 +80,20 @@ test("what to wear follows how the day feels, with the swing, rain and wind besi
   assert.equal(uvLevel(4), "moderate");
   assert.equal(uvLevel(7), "high");
   assert.equal(uvLevel(9), "veryHigh");
+});
+test("feels-like is shown only when it reads at least two degrees off the temperature", () => {
+  assert.equal(feelsLikeDiffers(21, 21.4), false);
+  assert.equal(feelsLikeDiffers(21.2, 19.6), false);
+  assert.equal(feelsLikeDiffers(-3.4, -9.1), true);
+  assert.equal(feelsLikeDiffers(25, 27), true);
+});
+test("the swing note never repeats the jacket the clothing line already asks for", () => {
+  const garments = { "zh-CN": "外套", en: "jacket", es: "chaqueta", ja: "上着", ko: "겉옷" };
+  for (const [locale, garment] of Object.entries(garments)) {
+    const { clothing, clothingNotes } = TRANSLATIONS[locale].forecast;
+    assert.ok(clothing.mild.toLowerCase().includes(garment), `${locale} mild advice names the jacket`);
+    assert.ok(!clothingNotes.spread.toLowerCase().includes(garment), `${locale} swing note does not repeat it`);
+  }
 });
 test("a real drop or rise tomorrow is called out; a small one is not", () => {
   assert.deepEqual(colderOrWarmer([day("2026-12-05"), day("2026-12-06", { feelsMax: -6, feelsMin: -14 })]), { delta: 6, warmer: false });

@@ -140,6 +140,9 @@ export async function checkClockWeatherIsland(
         return date.lastElementChild!.getBoundingClientRect().right <= iconLeft && Math.abs(iconLeft - (firstWeatherIconLeft ?? 0)) < 1;
       }), `${locale} 天气图标列对齐且不会和日期重叠`);
   }
+  check(!document.querySelector(".forecast-day__note")
+    && document.querySelector<HTMLElement>(".forecast-day__bar-fill")?.style.background.includes("linear-gradient("),
+    "15天列表无行内胶囊且温度条使用双端渐变");
   await changeLocale(originalLocale);
   await act(async () => document.querySelector<HTMLButtonElement>(".island__collapse-target")?.click());
   await settle(500);

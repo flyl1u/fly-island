@@ -9,6 +9,7 @@ import zcodeIcon from "../../assets/brands/zcode.svg";
 import codebuddyIcon from "../../assets/brands/codebuddy.svg";
 import antigravityIcon from "../../assets/brands/antigravity.svg";
 import relayIcon from "../../assets/plugins/relay.svg";
+import { hasPluginAppIcon, NativePluginIcon } from "../plugins";
 import type { AgentProvider } from "./api";
 import { Puzzle } from "lucide-react";
 import "./AgentProviderIcon.css";
@@ -28,8 +29,13 @@ const PROVIDER_ICONS: Record<Exclude<AgentProvider, "plugin">, string> = {
   relay: relayIcon,
 };
 
-export function AgentProviderIcon({ provider, size = 16 }: { provider: AgentProvider; size?: number }) {
-  if (provider === "plugin") return <Puzzle size={size} aria-hidden="true" />;
+export function AgentProviderIcon({ provider, pluginId, size = 16 }: { provider: AgentProvider; pluginId?: string; size?: number }) {
+  if (provider === "plugin") {
+    if (pluginId && hasPluginAppIcon(pluginId)) {
+      return <NativePluginIcon id={pluginId} size={size} className="agent-provider-icon agent-provider-icon--plugin" />;
+    }
+    return <Puzzle size={size} aria-hidden="true" />;
+  }
   return (
     <img
       className={`agent-provider-icon agent-provider-icon--${provider}`}

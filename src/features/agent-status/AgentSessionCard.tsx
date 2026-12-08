@@ -122,7 +122,7 @@ export function AgentSessionCard({
           </span>
         )}
         {session.host && hostDisplay !== "off" && <SessionHostLabel host={session.host} display={hostDisplay} />}
-        <AgentProviderIcon provider={session.provider} size={14} />
+        <AgentProviderIcon provider={session.provider} pluginId={session.pluginId} size={14} />
       </span>
       {!compact && (
         <span className="agent-card__status-line">

@@ -1,16 +1,17 @@
-/* The weather page: one card for now and what to wear, then the two weeks as plain lines.
-   Quiet labels and normal-weight values, like the Battery and Off-work cards. */
+/* The weather page: now and what to wear open on the island, over a borderless 15-day list.
+   Integer type steps (12 / 13 / 14 / 36px) and weights 400 / 600 only, so Windows stays crisp. */
 .forecast-panel {
   height: 100%;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 0;
   min-height: 0;
-  padding: 10px 8px 12px 8px;
+  padding: 0 2px;
   color: var(--text-1);
   font-family: var(--island-font-family);
   font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: 400;
   /* Small type over glass is drawn grey-scale either way; auto keeps Chromium from tightening
      the spacing the way optimizeLegibility does, which is what made the fine print look jagged. */
   text-rendering: auto;
@@ -22,9 +23,8 @@
   min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  /* The rows line up with the card's own text: 14px in from the glass on the left, and the same
-     14px on the right once the scrollbar's 6px is counted, so both columns read as one block. */
-  padding: 0 8px 0 14px;
+  border-top: 1px solid var(--color-white-a08);
+  padding: 6px 2px 0 0;
 }
 
 /* The WebView is the only engine here, so the bar is drawn with the pseudo-elements only:
@@ -60,95 +60,153 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px 13px;
-  border-radius: var(--corner-lg);
-  corner-shape: var(--corner-shape);
-  background: var(--color-white-a6, rgba(255, 255, 255, 0.06));
+  gap: 10px;
+  padding: 2px 6px 10px;
+}
+
+.forecast-panel__hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
 }
 
 .forecast-panel__headline {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
+  flex: 1 1 auto;
+}
+
+.forecast-panel__headline svg {
+  flex: none;
 }
 
 .forecast-panel__temperature {
-  font-size: calc(30px * var(--island-font-scale, 1));
+  flex: none;
+  font-size: calc(36px * var(--island-font-scale, 1));
   font-weight: 600;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+.forecast-panel__summary {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
 .forecast-panel__condition {
   min-width: 0;
   overflow: hidden;
-  color: var(--text-2);
-  font-size: calc(12.5px * var(--island-font-scale, 1));
+  color: var(--text-1);
+  font-size: calc(14px * var(--island-font-scale, 1));
+  font-weight: 600;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.forecast-panel__facts,
-.forecast-panel__sky {
+/* One line of plain facts. It wraps into a clipped second line, so in a longer language the
+   least telling fact at the end drops out whole rather than spilling onto a ragged row. */
+.forecast-panel__facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px 11px;
+  min-width: 0;
+  height: 1.25em;
+  overflow: hidden;
   color: var(--text-2);
   font-size: calc(12px * var(--island-font-scale, 1));
-  font-weight: 500;
+  font-weight: 400;
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
 
-.forecast-panel__sky-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.forecast-panel__fact {
+  white-space: nowrap;
 }
 
-.forecast-panel__sky-item svg {
+.forecast-panel__fact + .forecast-panel__fact::before {
+  content: "·";
+  margin-inline: 0.4em;
+}
+
+.forecast-panel__trend {
   flex: none;
-  color: var(--text-3);
+  max-width: 100%;
+  overflow: hidden;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  color: var(--color-warning);
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.forecast-panel__trend[data-warmer] {
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
+  color: var(--color-success);
+}
+
+/* What to wear on the left, the daylight hours tucked on the right in the quietest grey. */
+.forecast-panel__wear {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: 400;
+  line-height: 1.4;
 }
 
 .forecast-panel__advice {
   display: flex;
   align-items: flex-start;
-  gap: 5px;
+  gap: 6px;
+  min-width: 0;
   margin: 0;
-  font-size: calc(12px * var(--island-font-scale, 1));
-  font-weight: 500;
-  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.forecast-panel__sun {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.forecast-panel__sun svg {
+  flex: none;
 }
 
 .forecast-panel__advice-icon {
   flex: none;
-  margin-block-start: 1px;
+  margin-block-start: 2px;
   color: var(--color-accent);
-}
-
-.forecast-panel__trend {
-  flex: none;
-  margin: 0;
-  padding-inline: 2px;
-  color: var(--color-warning);
-  font-size: calc(12px * var(--island-font-scale, 1));
-  font-weight: 600;
-}
-
-.forecast-panel__trend[data-warmer] {
-  color: var(--color-success);
 }
 
 .forecast-panel__days {
   flex: none;
   display: grid;
-  grid-template-columns: max-content 20px minmax(0, 1fr) 30px 34px 72px 34px;
-  column-gap: 7px;
+  grid-template-columns: max-content 22px minmax(52px, 1fr) 32px 30px 76px 30px;
+  column-gap: 8px;
   margin: 0;
   padding: 0;
+  border: 0;
+  background: transparent;
   list-style: none;
 }
 
@@ -157,71 +215,75 @@
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
-  padding-block: 7px;
-  border-top: 1px solid var(--color-white-a6, rgba(255, 255, 255, 0.06));
-  font-size: calc(12.5px * var(--island-font-scale, 1));
+  padding: 8px 6px;
+  border-top: 1px solid var(--color-white-a06);
+  border-radius: var(--corner-sm);
+  corner-shape: var(--corner-shape);
+  font-size: calc(13px * var(--island-font-scale, 1));
+  font-weight: 400;
+  line-height: 1.3;
+  transition: background-color 120ms ease;
+}
+
+.forecast-day:hover {
+  background: var(--color-white-a04);
 }
 
 .forecast-day:first-child {
   border-top: 0;
+  border-radius: var(--corner-md);
+  corner-shape: var(--corner-shape);
+  background: var(--color-white-a06);
+}
+
+.forecast-day:first-child:hover {
+  background: var(--color-white-a08);
+}
+
+.forecast-day:first-child + .forecast-day {
+  border-top-color: transparent;
 }
 
 .forecast-day svg {
   flex: none;
+  justify-self: center;
 }
 
 .forecast-day__date {
   display: flex;
   align-items: baseline;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
   white-space: nowrap;
 }
 
 .forecast-day__name {
+  color: var(--text-1);
+  font-size: calc(13px * var(--island-font-scale, 1));
   font-weight: 600;
 }
 
 .forecast-day__month-day {
-  color: var(--text-2);
-  font-size: calc(11px * var(--island-font-scale, 1));
-  font-weight: 500;
+  color: var(--text-3);
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
 .forecast-day__condition {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
   min-width: 0;
+  overflow: hidden;
   color: var(--text-2);
-}
-
-.forecast-day__condition-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.forecast-day__note {
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  padding-inline: 5px;
-  border-radius: var(--radius-pill);
-  background: var(--color-white-a12, rgba(255, 255, 255, 0.12));
-  color: var(--text-1);
-  font-size: calc(10.5px * var(--island-font-scale, 1));
-  font-weight: 500;
-  line-height: 16px;
+  font-size: calc(13px * var(--island-font-scale, 1));
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .forecast-day__precip {
   color: var(--text-2);
-  font-size: calc(11.5px * var(--island-font-scale, 1));
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
@@ -235,23 +297,26 @@
    fortnight's shared scale, so a warm week and a cold snap look different at a glance. */
 .forecast-day__low,
 .forecast-day__high {
+  font-size: calc(13px * var(--island-font-scale, 1));
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
 .forecast-day__low {
   color: var(--text-2);
+  font-weight: 400;
 }
 
 .forecast-day__high {
+  color: var(--text-1);
   font-weight: 600;
 }
 
 .forecast-day__bar {
   position: relative;
-  height: 7px;
+  height: 5px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--color-white-a12);
 }
 
 .forecast-day__bar-fill {
@@ -263,10 +328,10 @@
 .forecast-day__bar-dot {
   position: absolute;
   top: 50%;
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35);
+  background: var(--color-white);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.32);
   transform: translate(-50%, -50%);
 }

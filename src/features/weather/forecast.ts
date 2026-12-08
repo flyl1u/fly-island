@@ -151,6 +151,11 @@ export function adviceNotes(day: ForecastDay): ("spread" | "umbrella" | "windy")
   return notes;
 }
 
+/** "Feels like" earns its place only when it reads differently from the temperature shown beside it. */
+export function feelsLikeDiffers(temperature: number, feelsLike: number): boolean {
+  return Math.abs(Math.round(feelsLike) - Math.round(temperature)) >= 2;
+}
+
 export function uvLevel(uvMax: number): "low" | "moderate" | "high" | "veryHigh" {
   if (uvMax < 3) return "low";
   if (uvMax < 6) return "moderate";

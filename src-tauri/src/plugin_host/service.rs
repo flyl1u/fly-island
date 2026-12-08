@@ -181,10 +181,22 @@ impl Host {
     }
 
     pub fn source(&self) -> (String, bool) {
+        let exe_dir = std::env::current_exe().ok().and_then(|path| path.parent().map(Path::to_path_buf));
+        self.source_with(std::env::var("FLY_ISLAND_PLUGINS_INDEX").ok(), exe_dir.as_deref())
+    }
+
+    pub(super) fn source_with(&self, env_index: Option<String>, exe_dir: Option<&Path>) -> (String, bool) {
         if !self.allows_development() { return (DEFAULT_INDEX.into(), false); }
-        let r = self.registry.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Ok(url) = std::env::var("FLY_ISLAND_PLUGINS_INDEX") { return (url, true); }
-        if r.developer_mode && !r.index_url.is_empty() { (r.index_url.clone(), true) } else { (DEFAULT_INDEX.into(), false) }
+        if let Some(url) = env_index.filter(|value| !value.is_empty()) { return (url, true); }
+        let manual = {
+            let r = self.registry.lock().unwrap_or_else(PoisonError::into_inner);
+            (r.developer_mode && !r.index_url.is_empty()).then(|| r.index_url.clone())
+        };
+        if let Some(url) = manual { return (url, true); }
+        if let Some(local) = exe_dir.map(|dir| dir.join("local-plugins").join("plugins-index.json")).filter(|path| path.is_file()) {
+            return (local.to_string_lossy().into_owned(), true);
+        }
+        (DEFAULT_INDEX.into(), false)
     }
 
     fn failure(&self, id: Option<&str>, code: &str, detail: &str) -> String {
