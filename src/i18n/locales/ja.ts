@@ -709,6 +709,10 @@ const ja: Translations = {
       text: "歌詞なし · Kugou と NetEase を試してください",
       label: "この曲の歌詞は見つかりませんでした。設定を開いてKugouとNetEaseも尋ねます",
     },
+    lyricsRetry: {
+      text: "歌詞の読み込みに失敗 · クリックして再試行",
+      label: "歌詞の読み込みに失敗しました。クリックして再検索します",
+    },
     lyricsOffset: {
       label: "この曲の歌詞のタイミング",
       earlier: "歌詞0.5秒前",

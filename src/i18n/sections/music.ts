@@ -33,6 +33,8 @@ export type MusicText = {
   lyricsLabel: string;
   /** No lyrics for a Chinese song while only LRCLIB is asked; opens Settings → Music. */
   lyricsChineseHint: { text: string; label: string };
+  /** Transient lyrics lookup failure after automatic retries; retries in place. */
+  lyricsRetry: { text: string; label: string };
   lyricsOffset: { label: string; earlier: string; later: string; reset: (seconds: number) => string; fast: string };
   unknownArtist: string;
   previous: string;
@@ -98,6 +100,7 @@ export const zhCN: MusicText = {
   resumeHint: "让上次用的播放器接着放",
   lyricsLabel: "歌词",
   lyricsChineseHint: { text: "没找到歌词 · 试试酷狗和网易云", label: "这首歌没找到歌词。打开设置，开启「也查酷狗和网易云」" },
+  lyricsRetry: { text: "歌词加载失败 · 点击重试", label: "歌词加载失败，点击重新查找歌词" },
   lyricsOffset: {
     label: "这首歌的歌词快慢",
     earlier: "歌词提前 0.5 秒",
@@ -169,6 +172,7 @@ export const en: MusicText = {
   resumeHint: "Ask the last player you used to carry on",
   lyricsLabel: "Lyrics",
   lyricsChineseHint: { text: "No lyrics · try Kugou and NetEase", label: "No lyrics found for this song. Open settings to also ask Kugou and NetEase" },
+  lyricsRetry: { text: "Lyrics failed to load · click to retry", label: "Failed to load lyrics. Click to look up lyrics again" },
   lyricsOffset: {
     label: "Lyrics timing for this song",
     earlier: "Lyrics 0.5 s earlier",

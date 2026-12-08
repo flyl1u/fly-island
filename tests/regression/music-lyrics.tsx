@@ -11,6 +11,7 @@ import type { MediaState } from "../../src/features/media/api";
 import { DEFAULT_MEDIA_STATE } from "../../src/features/media/mediaState";
 import { MusicPlayerPanel } from "../../src/features/media/MusicPlayerPanel";
 import { MediaCompatibilitySection } from "../../src/features/media/MediaCompatibilitySection";
+import { setLyricsRetryDelaysForTest } from "../../src/features/media/lyrics/useLyrics";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 localStorage.setItem("fly-island-locale", "zh-CN");
@@ -37,6 +38,8 @@ const diagnosticPlayers = [
 const closes: boolean[] = [];
 let finishInstall: ((value: { keptForeignLoader: boolean; preservedFiles: string[] }) => void) | undefined;
 let failInstall: ((error: unknown) => void) | undefined;
+let retryTrackAttempts = 0;
+setLyricsRetryDelaysForTest([20]);
 mockIPC((command, payload) => {
   if (command === "netease_plugin_status") return { state: "none", supported: true, tested: true, version: "3.1.41", arch: "x64", installDir: "D:\\CloudMusic", running: false, legacyInfLink: false, pluginDir: "C:\\betterncm\\plugins" };
   if (command === "install_netease_plugin") return new Promise((resolve, reject) => { finishInstall = resolve; failInstall = reject; });
@@ -52,6 +55,7 @@ mockIPC((command, payload) => {
   // NetEase Cloud Music reports no length; the lyrics source lists one.
   if (query.title === "玻璃") return { source: "netease", lrc: "[00:01.00]把手机放在耳边", durationMs: 240_000 };
   if (query.title === "Believe") return { source: "kugou", lrc: "[00:01.00]<00:01.00>Oh <00:01.30>I <00:01.70>believe<00:03.00>\n[00:04.00]in yesterday" };
+  if (query.title === "重试测试") return ++retryTrackAttempts <= 2 ? Promise.reject(new Error("transient")) : { source: "qqmusic", lrc: LRC, durationMs: 269_000 };
   return query.title === "晴天" ? { source: "lrclib", lrc: LRC, durationMs: 269_000 } : null;
 });
 
@@ -205,6 +209,16 @@ if (new URLSearchParams(location.search).get("view") === "diagnostic") {
   check(!hint(), "没开在线查找时不提示");
   await render(track("七里香", 6000), { ...ONLINE, lyricsChinese: true } as typeof ONLINE);
   check(!view() && !hint(), "已经开着酷狗和网易云还找不到时不提示");
+  await render(track("重试测试", 6000), { ...ONLINE, lyricsChinese: true } as typeof ONLINE);
+  await settle(120);
+  const retryBtn = document.querySelector<HTMLButtonElement>(".music-player__lyrics-retry");
+  check(retryBtn?.textContent === "歌词加载失败 · 点击重试" && retryBtn.getBoundingClientRect().right <= box(".music-player").right,
+    "自动重试耗尽后在 detail 槽原地显示重试按钮");
+  await act(async () => retryBtn!.click());
+  await settle(80);
+  check(view() && !document.querySelector(".music-player__lyrics-retry") && lines()[1] === "从出生那年就飘着",
+    "点击原地重试按钮立即重查并恢复歌词");
+  setLyricsRetryDelaysForTest();
 
   // A translation shows under its line; this song's own offset sits by the settings button.
   localStorage.removeItem("fly-island-lyrics-offsets");

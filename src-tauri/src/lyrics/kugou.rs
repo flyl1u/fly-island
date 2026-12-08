@@ -14,10 +14,31 @@ const SONG_SEARCH: &str = "http://mobilecdn.kugou.com/api/v3/search/song";
 const LYRICS_SEARCH: &str = "https://lyrics.kugou.com/search";
 const LYRICS_DOWNLOAD: &str = "https://lyrics.kugou.com/download";
 
+fn check_search_status(answer: &Value) -> Result<(), String> {
+    if answer["status"].as_i64() == Some(0) {
+        return Err("Kugou search returned status 0".into());
+    }
+    if let Some(code) = answer["errcode"].as_i64().filter(|&code| code != 0) {
+        return Err(format!("Kugou search returned errcode {code}"));
+    }
+    Ok(())
+}
+
+fn check_lyrics_status(answer: &Value) -> Result<(), String> {
+    if let Some(status) = answer["status"].as_i64().filter(|&status| status == 0 || (status != 1 && status != 200)) {
+        return Err(format!("Kugou lyrics returned status {status}"));
+    }
+    if let Some(code) = answer["errcode"].as_i64().filter(|&code| code != 0 && code != 200) {
+        return Err(format!("Kugou lyrics returned errcode {code}"));
+    }
+    Ok(())
+}
+
 /// The songs a search lists: id is the hash and the length in ms.
-pub(super) fn candidates(search: &Value) -> Vec<Candidate<(String, i64)>> {
-    let Some(songs) = search["data"]["info"].as_array() else { return Vec::new() };
-    songs
+pub(super) fn candidates(search: &Value) -> Result<Vec<Candidate<(String, i64)>>, String> {
+    check_search_status(search)?;
+    let Some(songs) = search["data"]["info"].as_array() else { return Ok(Vec::new()) };
+    Ok(songs
         .iter()
         .filter_map(|song| {
             let length = song["duration"].as_i64().unwrap_or(0) * 1000;
@@ -29,7 +50,7 @@ pub(super) fn candidates(search: &Value) -> Vec<Candidate<(String, i64)>> {
                 duration_ms: length,
             })
         })
-        .collect()
+        .collect())
 }
 
 async fn get_json(client: &reqwest::Client, url: &str, query: &[(&str, String)]) -> Result<Value, String> {
@@ -50,6 +71,7 @@ async fn lyrics_of_hash(client: &reqwest::Client, hash: &str, length: i64, title
         ("duration", length.to_string()),
     ])
     .await?;
+    check_lyrics_status(&candidates)?;
     let Some(candidate) = candidates["candidates"].as_array().and_then(|all| all.first()) else {
         return Ok(None);
     };
@@ -65,6 +87,7 @@ async fn lyrics_of_hash(client: &reqwest::Client, hash: &str, length: i64, title
         ("charset", "utf8".into()),
     ])
     .await?;
+    check_lyrics_status(&download)?;
     let Some(text) = download["content"].as_str().and_then(krc::decrypt) else {
         return Ok(None);
     };
@@ -80,7 +103,7 @@ pub(super) async fn fetch(playing: &Playing<'_>) -> Result<Option<(FoundLyrics, 
         let client = client.clone();
         async move {
             let query = [("format", "json".into()), ("keyword", keyword), ("page", "1".into()), ("pagesize", "20".into())];
-            Ok(candidates(&get_json(&client, SONG_SEARCH, &query).await?))
+            candidates(&get_json(&client, SONG_SEARCH, &query).await?)
         }
     })
     .await?;
@@ -106,10 +129,14 @@ mod tests {
             { "hash": "a", "songname": "余香", "singername": "张小九", "album_name": "专辑", "duration": 246 },
             { "songname": "no hash" },
         ] } });
-        let found = candidates(&search);
+        let found = candidates(&search).unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!((found[0].id.clone(), found[0].duration_ms), (("a".to_string(), 246_000), 246_000));
         assert_eq!(found[0].album, "专辑");
-        assert!(candidates(&json!({})).is_empty());
+        assert!(candidates(&json!({})).unwrap().is_empty());
+        assert!(candidates(&json!({ "status": 0, "errcode": 0 })).is_err());
+        assert!(candidates(&json!({ "status": 1, "errcode": 20010 })).is_err());
+        assert!(check_lyrics_status(&json!({ "status": 200, "errcode": 200 })).is_ok());
+        assert!(check_lyrics_status(&json!({ "status": 0, "errcode": 500 })).is_err());
     }
 }

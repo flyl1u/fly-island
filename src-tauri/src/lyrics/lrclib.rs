@@ -3,7 +3,10 @@
 //! a track by name, artist, album and duration (within 2 s); `/api/search` finds candidates.
 //! Only used when the user turned online lyrics on.
 
-use std::time::Duration;
+use std::{
+    sync::{Mutex, OnceLock, PoisonError},
+    time::Duration,
+};
 
 use serde::Deserialize;
 
@@ -69,14 +72,31 @@ fn is_traditional(lyrics: &str) -> bool {
     traditional_chars(lyrics) > 2
 }
 
+struct CachedClient {
+    proxy: Option<String>,
+    client: reqwest::Client,
+}
+
+static LRCLIB_CLIENT: OnceLock<Mutex<Option<CachedClient>>> = OnceLock::new();
+
 fn client() -> Result<reqwest::Client, String> {
+    let proxy = get_updater_proxy();
+    let cache = LRCLIB_CLIENT.get_or_init(|| Mutex::new(None));
+    let mut guard = cache.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(cached) = guard.as_ref() {
+        if cached.proxy == proxy {
+            return Ok(cached.client.clone());
+        }
+    }
     let mut builder = reqwest::Client::builder().timeout(REQUEST_TIMEOUT).user_agent(USER_AGENT);
     // Same proxy as the updater: env vars first, then the Windows system proxy.
-    if let Some(proxy) = get_updater_proxy() {
-        let proxy = reqwest::Proxy::all(&proxy).map_err(|error| format!("Invalid proxy {proxy}: {error}"))?;
-        builder = builder.proxy(proxy);
+    if let Some(proxy_url) = proxy.as_deref() {
+        let proxy_cfg = reqwest::Proxy::all(proxy_url).map_err(|error| format!("Invalid proxy {proxy_url}: {error}"))?;
+        builder = builder.proxy(proxy_cfg);
     }
-    builder.build().map_err(|error| format!("Could not create the HTTP client: {error}"))
+    let client = builder.build().map_err(|error| format!("Could not create the HTTP client: {error}"))?;
+    *guard = Some(CachedClient { proxy, client: client.clone() });
+    Ok(client)
 }
 
 /// One JSON answer; `None` for 404, which LRCLIB gives when it has no such track.
@@ -114,23 +134,22 @@ pub(super) async fn fetch(playing: &Playing<'_>) -> Result<Option<(FoundLyrics, 
         }
     }
     let mut records: Vec<Record> = Vec::new();
-    let (mut answered, mut last_error) = (false, None);
+    let mut last_error = None;
     for keyword in search_keywords(title, artist, MAX_KEYWORDS) {
         match get_json::<Vec<Record>>(&client, "search", &[("q", keyword)]).await {
-            Ok(found) => {
-                answered = true;
-                records.extend(found.unwrap_or_default());
-            }
+            Ok(found) => records.extend(found.unwrap_or_default()),
             Err(error) => last_error = Some(error),
         }
         if best_match(&records, playing).is_some_and(|(score, ..)| score >= SURE) {
             break;
         }
     }
-    if let (false, Some(error)) = (answered, last_error) {
-        return Err(error);
-    }
     let found = best_match(&records, playing);
+    if found.is_none() && exact.is_none() {
+        if let Some(error) = last_error {
+            return Err(error);
+        }
+    }
     Ok(match (found, exact) {
         (Some((_, found, _)), Some(exact)) if is_traditional(&found) => Some((plain(exact, duration_ms), 100)),
         (Some((score, found, length)), _) => Some((plain(found, length), score)),

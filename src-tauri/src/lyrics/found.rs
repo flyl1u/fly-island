@@ -2,7 +2,10 @@
 //! source has one, turned into the LRC text the island shows. Credit lines ("作词：…") and a
 //! leading "Artist - Title" line are dropped, as they are not sung.
 
-use std::time::Duration;
+use std::{
+    sync::{Mutex, OnceLock, PoisonError},
+    time::Duration,
+};
 
 use super::matching::{clean_title, fold};
 use crate::system::updater::get_updater_proxy;
@@ -107,16 +110,33 @@ pub(super) fn lrc_lines(lrc: &str) -> Vec<(u64, String)> {
         .collect()
 }
 
+struct CachedClient {
+    proxy: Option<String>,
+    client: reqwest::Client,
+}
+
+static BROWSER_CLIENT: OnceLock<Mutex<Option<CachedClient>>> = OnceLock::new();
+
 /// An HTTP client that looks like a browser, as the Chinese music sites expect, through the
-/// updater's proxy.
+/// updater's proxy. Reused across requests while the proxy is unchanged so TCP/TLS connections stay pooled.
 pub(super) fn browser_client() -> Result<reqwest::Client, String> {
+    let proxy = get_updater_proxy();
+    let cache = BROWSER_CLIENT.get_or_init(|| Mutex::new(None));
+    let mut guard = cache.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(cached) = guard.as_ref() {
+        if cached.proxy == proxy {
+            return Ok(cached.client.clone());
+        }
+    }
     let mut builder = reqwest::Client::builder()
         .timeout(Duration::from_secs(8))
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36");
-    if let Some(proxy) = get_updater_proxy() {
-        builder = builder.proxy(reqwest::Proxy::all(&proxy).map_err(|error| format!("Invalid proxy {proxy}: {error}"))?);
+    if let Some(proxy_url) = proxy.as_deref() {
+        builder = builder.proxy(reqwest::Proxy::all(proxy_url).map_err(|error| format!("Invalid proxy {proxy_url}: {error}"))?);
     }
-    builder.build().map_err(|error| format!("Could not create the HTTP client: {error}"))
+    let client = builder.build().map_err(|error| format!("Could not create the HTTP client: {error}"))?;
+    *guard = Some(CachedClient { proxy, client: client.clone() });
+    Ok(client)
 }
 
 #[cfg(test)]

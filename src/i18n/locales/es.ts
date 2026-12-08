@@ -709,6 +709,10 @@ const es: Translations = {
       text: "Sin letras · prueba Kugou y NetEase",
       label: "No se encontraron letras para esta canción. Abra la configuración para preguntar también a Kugou y NetEase",
     },
+    lyricsRetry: {
+      text: "Error al cargar la letra · reintentar",
+      label: "Error al cargar la letra. Haga clic para buscarla de nuevo",
+    },
     lyricsOffset: {
       label: "Tiempo de la letra de esta canción.",
       earlier: "Letra 0,5 s antes",
