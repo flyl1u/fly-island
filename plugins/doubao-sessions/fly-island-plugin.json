@@ -15,10 +15,12 @@
   },
   "permissions": [
     "sessions",
-    "desktop-windows"
+    "desktop-windows",
+    "notifications"
   ],
   "contributes": [
-    "sessions"
+    "sessions",
+    "notifications"
   ],
   "settings": [
     {
