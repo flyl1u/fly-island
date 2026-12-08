@@ -17,19 +17,28 @@
 //! 第 3 条不是将就，是必须的：插件这边在跑命令、编译、读文件的时候，豆包界面是一帧不动的，
 //! 实测有过整整 34 秒字数完全不变。只看"静默就算写完"的话，每个工具阶段都会判一次完成。
 
+use windows::core::Interface;
 use windows::Win32::{
     Foundation::HWND,
     System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED},
+    System::Variant::VARIANT,
     UI::Accessibility::{
-        CUIAutomation, IUIAutomation, IUIAutomationElement, TreeScope_Descendants,
-        UIA_ButtonControlTypeId, UIA_EditControlTypeId, UIA_TextControlTypeId,
+        CUIAutomation, IUIAutomation, IUIAutomation2, IUIAutomationCacheRequest,
+        IUIAutomationElement, TreeScope_Descendants, UIA_ButtonControlTypeId,
+        UIA_ControlTypePropertyId, UIA_EditControlTypeId, UIA_NamePropertyId, UIA_TextControlTypeId,
     },
     UI::WindowsAndMessaging::{IsIconic, IsWindowVisible},
 };
 
 /// 一次观测最多走这么多个节点。实测豆包工作界面 419~491 个节点，留两倍余量；
 /// 再多说明窗口变成了别的东西，这时候的"字数"已经没意义了。
+///
+/// 只截断"数节点/数字数"这一遍：按钮单独查（见 [`button_names`]），不受这个上限影响，
+/// 长对话末尾的停止键、审批按钮不会被切掉。
 const MAX_NODES: i32 = 1200;
+
+/// 按钮单独查的上限。正常一屏几十个按钮，留到几百只是防"窗口变成了别的东西"。
+const MAX_BUTTONS: i32 = 512;
 
 /// 字数涨多少才算"界面又动了一下"。轮询 3 秒一次，慢速流式每轮只吐十来个字，
 /// 阈值定高了会漏，定低了会把光标闪烁之类的重排当成在写。
@@ -207,10 +216,47 @@ fn com() {
     });
 }
 
+// 界面树的 COM 对象复用：每轮新建一个 `CUIAutomation` 要几十毫秒，插件几秒一轮，
+// 这笔开销没必要花。按线程存：COM 的套间是线程的，跨线程共用同一个实例不安全。
+thread_local! {
+    static AUTOMATION: std::cell::RefCell<Option<IUIAutomation>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// 连接超时：豆包卡在重绘或者 UIA 那边挂住时，一次读不要拖着主循环不放。
+/// 调用方拿到错误只会当作"这一帧没看到"，方向上安全（只会判晚，不会假响）。
+const CONNECTION_TIMEOUT_MS: u32 = 2_000;
+
 fn automation() -> Option<IUIAutomation> {
     com();
-    // SAFETY: CUIAutomation 是进程内服务器，返回值交给 COM 引用计数管理。
-    unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }.ok()
+    AUTOMATION.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        if slot.is_none() {
+            // SAFETY: CUIAutomation 是进程内服务器，返回值交给 COM 引用计数管理。
+            let created: Option<IUIAutomation> =
+                unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }.ok();
+            if let Some(instance) = &created {
+                if let Ok(typed) = instance.cast::<IUIAutomation2>() {
+                    // SAFETY: 只调一次，失败就退回默认超时。
+                    let _ = unsafe { typed.SetConnectionTimeout(CONNECTION_TIMEOUT_MS) };
+                }
+            }
+            *slot = created;
+        }
+        slot.clone()
+    })
+}
+
+/// 一次批量读的缓存清单：名字和控件类型，都是判定要用的两样。
+fn tree_cache(automation: &IUIAutomation) -> Option<IUIAutomationCacheRequest> {
+    // SAFETY: 缓存请求只描述"读什么"，由 COM 管理生命周期。
+    let cache = unsafe { automation.CreateCacheRequest() }.ok()?;
+    // SAFETY: 两个属性都是只读的常规属性。
+    unsafe {
+        cache.AddProperty(UIA_NamePropertyId).ok()?;
+        cache.AddProperty(UIA_ControlTypePropertyId).ok()?;
+    }
+    Some(cache)
 }
 
 /// 走一遍豆包窗口的界面树。窗口在换帧、正在销毁、UIA 打不开时返回 `None`，
@@ -227,12 +273,12 @@ pub fn observe(hwnd: isize) -> Option<Observed> {
     let automation = automation()?;
     // SAFETY: hwnd 来自插件的窗口扫描，调用期间窗口由豆包持有。
     let root = unsafe { automation.ElementFromHandle(HWND(hwnd as *mut _)) }.ok()?;
-    // SAFETY: 拿整棵子树，条件恒真。
+    let cache = tree_cache(&automation)?;
+    // SAFETY: 拿整棵子树，条件恒真；属性值由缓存一次带回，不再逐节点跨进程往返。
     let conditions = unsafe { automation.CreateTrueCondition() }.ok()?;
-    let found = unsafe { root.FindAll(TreeScope_Descendants, &conditions) }.ok()?;
+    let found = unsafe { root.FindAllBuildCache(TreeScope_Descendants, &conditions, &cache) }.ok()?;
     let length = unsafe { found.Length() }.unwrap_or(0).clamp(0, MAX_NODES);
 
-    let mut buttons = Vec::new();
     let mut nodes = 0;
     let mut chars = 0;
     for index in 0..length {
@@ -241,37 +287,56 @@ pub fn observe(hwnd: isize) -> Option<Observed> {
             continue;
         };
         nodes += 1;
-        chars += measure(&element);
-        if is_button(&element) {
-            if let Some(name) = name_of(&element) {
-                buttons.push(name);
-            }
-        }
+        chars += cached_name(&element).map_or(0, |name| name.chars().count());
     }
     // 一个节点都读不到：多半是窗口正在重建，这不是"写完了"，当成没看到。
     if nodes == 0 {
         return None;
     }
     Some(Observed {
-        buttons,
+        buttons: button_names(&root, &cache),
         signature: Signature { nodes, chars },
     })
 }
 
-fn measure(element: &IUIAutomationElement) -> usize {
-    name_of(element).map_or(0, |name| name.chars().count())
+/// 只把按钮捞出来。
+///
+/// 单独查一遍而不是从整棵树里挑，是为了绕开 [`MAX_NODES`]：长对话里回答末尾的停止键、
+/// 审批按钮、工具卡都在树的尾部，整棵树截断正好把它们切掉，判定就瞎了。按钮总共几十个，
+/// 单独查一次很便宜。
+fn button_names(root: &IUIAutomationElement, cache: &IUIAutomationCacheRequest) -> Vec<String> {
+    let Some(automation) = automation() else {
+        return Vec::new();
+    };
+    let value = VARIANT::from(UIA_ButtonControlTypeId.0);
+    // SAFETY: 只读条件；VARIANT 由这里持有到调用结束。
+    let Ok(condition) = (unsafe {
+        automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &value)
+    }) else {
+        return Vec::new();
+    };
+    // SAFETY: 条件查询，同样带缓存。
+    let Ok(found) = (unsafe {
+        root.FindAllBuildCache(TreeScope_Descendants, &condition, cache)
+    }) else {
+        return Vec::new();
+    };
+    let length = unsafe { found.Length() }.unwrap_or(0).clamp(0, MAX_BUTTONS);
+    let mut buttons = Vec::new();
+    for index in 0..length {
+        if let Ok(element) = unsafe { found.GetElement(index) } {
+            if let Some(name) = cached_name(&element) {
+                buttons.push(name);
+            }
+        }
+    }
+    buttons
 }
 
-fn name_of(element: &IUIAutomationElement) -> Option<String> {
-    // SAFETY: 只读属性，失败就当这个元素没有名字。
-    let name = unsafe { element.CurrentName() }.ok()?;
-    let name = name.to_string();
+fn cached_name(element: &IUIAutomationElement) -> Option<String> {
+    // SAFETY: 缓存里带的就是这个属性。
+    let name = unsafe { element.CachedName() }.ok()?.to_string();
     (!name.is_empty()).then_some(name)
-}
-
-fn is_button(element: &IUIAutomationElement) -> bool {
-    // SAFETY: 只读属性。
-    unsafe { element.CurrentControlType() }.is_ok_and(|kind| kind == UIA_ButtonControlTypeId)
 }
 
 /// `--dump-tree`：把"可能表示在忙"的控件逐帧倒出来，用来找真正的生成中标记。
@@ -283,6 +348,14 @@ pub fn dump(window: impl Fn() -> Option<isize>, gap: core::time::Duration) {
         let current = window();
         println!("=== {} hwnd={current:?}", fly_island_plugin_sdk::now());
         if let Some(hwnd) = current {
+            // 顺手把"判定真正看到的东西"打出来：节点数、字数、按钮名。缓存读一旦失灵
+            // 会表现成字数为 0，靠这一行能一眼看出来，不必猜。
+            if let Some(seen) = observe(hwnd) {
+                println!(
+                    "-- observe nodes={} chars={} buttons={:?}",
+                    seen.signature.nodes, seen.signature.chars, seen.buttons
+                );
+            }
             if let Some(lines) = candidates(hwnd) {
                 for line in lines {
                     println!("{line}");
@@ -311,7 +384,9 @@ fn candidates(hwnd: isize) -> Option<Vec<String>> {
         let class = unsafe { element.CurrentClassName() }
             .map(|value| value.to_string())
             .unwrap_or_default();
-        let name = name_of(&element).unwrap_or_default();
+        let name = unsafe { element.CurrentName() }
+            .map(|value| value.to_string())
+            .unwrap_or_default();
         let interesting = kind == UIA_ButtonControlTypeId
             || kind == UIA_EditControlTypeId
             || kind == UIA_TextControlTypeId
