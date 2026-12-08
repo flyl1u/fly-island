@@ -24,6 +24,7 @@ use windows::Win32::{
         CUIAutomation, IUIAutomation, IUIAutomationElement, TreeScope_Descendants,
         UIA_ButtonControlTypeId, UIA_EditControlTypeId, UIA_TextControlTypeId,
     },
+    UI::WindowsAndMessaging::{IsIconic, IsWindowVisible},
 };
 
 /// 一次观测最多走这么多个节点。实测豆包工作界面 419~491 个节点，留两倍余量；
@@ -43,6 +44,7 @@ pub struct Signature {
     pub chars: usize,
 }
 
+#[derive(Clone)]
 pub struct Observed {
     /// 界面上的按钮名，用来找"停止生成"和"已处理 X 秒"。
     pub buttons: Vec<String>,
@@ -90,8 +92,19 @@ impl Observed {
         if labels.is_empty() {
             return None;
         }
-        Some(Busy {
-            seconds: labels.iter().filter_map(|label| seconds_in(label)).max().unwrap_or(0),
+        // 秒数取所有卡片的**和**：两张卡并存时，一张停住、另一张在涨，取最大值会盯着
+        // 那个不动的大数，看不出界面还在动。一张都读不出数字就整条不算证据（返回 None），
+        // 而不是当 0 秒——当 0 的话它永远不涨，这个信号就废了。
+        let mut total = 0;
+        let mut readable = 0;
+        for label in &labels {
+            if let Some(seconds) = seconds_in(label) {
+                total += seconds;
+                readable += 1;
+            }
+        }
+        (readable > 0).then(|| Busy {
+            seconds: total,
             cards: labels.len(),
             label: labels.join(" | "),
         })
@@ -104,19 +117,34 @@ impl Observed {
 
 /// 一张 `已处理 4 分 12 秒` 卡片读出来是多少秒。
 ///
-/// 豆包这两种写法都会出现（超过一分钟就换成分秒），所以两种都要认。认不出来返回 None，
-/// 由调用方把"没读到数字"当成本帧没有这项证据，而不是当成 0 秒。
+/// 豆包这三种写法都会出现：`已处理 12 秒`、`已处理 1 分 5 秒`、`已处理 1 小时 2 分 3 秒`，
+/// 其中"秒"经常省掉（`1 分`）。所以按 时 / 分 / 秒 三段各找各的，缺哪段就当 0；
+/// 一个数字都读不出来才返回 None，由调用方把"没读到数字"当成本帧没有这项证据。
 pub fn seconds_in(label: &str) -> Option<i64> {
     seconds_after(label, "已处理")
 }
 
 fn seconds_after(label: &str, prefix: &str) -> Option<i64> {
     let after = label.trim_start().strip_prefix(prefix)?;
-    let (minutes, seconds) = match after.split_once('分') {
-        Some((minutes, rest)) => (number(minutes).unwrap_or(0), number(rest)),
-        None => (0, number(after)),
+    // 一个数字都没有（`已处理`、`已处理 很久`）不算证据，别当成"0 秒"。
+    if !after.contains(|c: char| c.is_ascii_digit()) {
+        return None;
+    }
+    let mut total = 0;
+    let mut rest = after;
+    for (unit, scale) in [('时', 3600), ('分', 60)] {
+        if let Some((head, tail)) = rest.split_once(unit) {
+            total += number(head)? * scale;
+            rest = tail;
+        }
+    }
+    // 剩下的尾巴里还有数字就是秒；`1 分` 这种尾巴只有空白的，秒数按 0。
+    let seconds = match number(rest) {
+        Some(seconds) => seconds,
+        None if rest.trim().is_empty() => 0,
+        None => return None,
     };
-    Some(minutes * 60 + seconds?)
+    Some(total + seconds)
 }
 
 /// 从一段带中文的文字里抠出数字：` 4 ` → 4、` 12 秒` → 12。
@@ -188,6 +216,14 @@ fn automation() -> Option<IUIAutomation> {
 /// 走一遍豆包窗口的界面树。窗口在换帧、正在销毁、UIA 打不开时返回 `None`，
 /// 调用方据此"这一轮没看到东西"，保持上一次的结论，别把在写抖成写完。
 pub fn observe(hwnd: isize) -> Option<Observed> {
+    // 最小化 / 收进托盘时，Chromium 会把无障碍树退化成一两个节点：这时候读到的"字数"
+    // 不是界面真实状态，拿它去判"静默够久"就会误判完成。当成这一帧没看到，保持上一次结论。
+    // SAFETY: 只读窗口状态。
+    if unsafe { IsIconic(HWND(hwnd as *mut _)).as_bool() }
+        || !unsafe { IsWindowVisible(HWND(hwnd as *mut _)).as_bool() }
+    {
+        return None;
+    }
     let automation = automation()?;
     // SAFETY: hwnd 来自插件的窗口扫描，调用期间窗口由豆包持有。
     let root = unsafe { automation.ElementFromHandle(HWND(hwnd as *mut _)) }.ok()?;

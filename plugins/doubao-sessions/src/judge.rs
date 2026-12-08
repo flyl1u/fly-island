@@ -24,16 +24,25 @@ const QUIET_MS: i64 = 25_000;
 /// 单帧没看到停止键不算数。一次轮询就是这个长度。
 const STOP_SETTLE_MS: i64 = 3_000;
 
-/// 停止键的记忆只在这段时间内有效。超过它，这条"刚看过停止键"的证据就过期了——
-/// 不然上一轮留下的记忆会在几分钟后随便哪一帧不动的界面上触发一次假的"写完了"。
-const STOP_MEMORY_MS: i64 = STOP_SETTLE_MS * 2;
+/// 停止键的记忆至少留这么久。实际长度按扫描间隔放大（见 [`stop_memory`]）：
+/// 固定 6 秒时，5 秒一轮的两次扫描就把记忆用完了，"停止键刚消失"这条证据永远来不及
+/// 走完两帧，`ended` 成了死代码。
+const STOP_MEMORY_MIN_MS: i64 = STOP_SETTLE_MS * 2;
+
+/// 停止键的记忆该留多久：要盖住"看到停止键 → 它消失 → 再确认一帧"这三步。
+///
+/// 扫描间隔不是固定的（设置里 3/5/10 秒，后台还要降到 9 秒），所以按当前间隔算，
+/// 再留两秒余量。间隔越小算出来越短，最短还是 6 秒。
+fn stop_memory(scan_gap_ms: i64) -> i64 {
+    (scan_gap_ms * 3 + 2_000).max(STOP_MEMORY_MIN_MS)
+}
 
 /// 豆包不在前台时，看界面树的间隔。注意这不是轮询间隔——轮询照常按设置走，
 /// 只是把那次约 33ms 的界面树遍历匀开：前台每轮都看，后台每 9 秒看一次。
 ///
 /// 后台那一次不能省。省掉之后，任何一次"在后台误判成结束"都会变成永久结束，
 /// 因为不会再有下一次观测把它翻回来。
-const BACKGROUND_SCAN_MS: i64 = 9_000;
+pub(crate) const BACKGROUND_SCAN_MS: i64 = 9_000;
 
 /// 卡片身份。豆包是单窗口应用，一个应用就只有一张卡：标题跟着当前对话变，重启换个句柄，
 /// 这张卡还是它。身份不掺标题和句柄，所以改名、重启都不会分裂出幽灵卡片。
@@ -85,6 +94,11 @@ pub(crate) struct Tracked {
     pub(crate) wrote: bool,
     /// 上次把这一轮的起点落到盘上是什么时候。只用来节流，跟判定无关。
     pub(crate) saved_at: i64,
+    /// 当前这一轮的扫描间隔（毫秒）。前台取设置值，后台取设置与 9 秒里较大的那个。
+    ///
+    /// 停止键的记忆按它放大：5 秒一轮时，"看到停止键、它消失、再确认一帧"要跨三帧，
+    /// 固定 6 秒的记忆在第二帧就过期了，收尾那条路永远走不到。
+    pub(crate) poll_ms: i64,
     /// 这一帧是不是停在"等你批准"上；是的话，里面是那对按钮的原文（写日志用）。
     pub(crate) waiting: Option<String>,
     /// 立起完成提醒卡的那一刻。正文里的用时从这里就定死，之后每轮重发都不再变。
@@ -154,10 +168,15 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
     };
     let signature = seen.signature();
     let stopping = seen.stopping();
+    // 上一帧是不是停在"等你确认"。解除等待的那一帧要单独照顾：按钮刚点掉、工具刚起、
+    // 字还没出来的那一两秒，既没有停止键也没有字数增长，不能算作静默。
+    let was_waiting = entry.waiting.is_some();
     entry.waiting = seen.awaiting();
 
     if just_returned {
         entry.signature = Some(signature);
+        // 这一帧是新基线：工具卡片也跟着换成这一帧看到的，别拿离屏前的旧卡参与下一帧比较。
+        entry.busy = seen.busy();
         entry.why = "returned".into();
         if stopping {
             entry.stop_at = now;
@@ -166,6 +185,12 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
         if entry.generating.is_none() {
             entry.generating = Some(stopping);
             entry.active_at = now;
+            // 切回来第一眼就看到停止键：这一轮是现在才认出来的，起点就记在这里。
+            // 已经判过 running 的（切走前就在写）不能动起点，否则时长会被砍掉一截。
+            if stopping {
+                entry.started_at = now;
+                entry.wrote = false;
+            }
         }
         return;
     }
@@ -215,12 +240,18 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
     // 三个条件同时成立才算"这一下真写完了"：停止键是刚看到的（记忆没过期）、之后连着
     // 两帧都看不到它、界面也不再长。只看"看不到停止键"不行——上一轮的记忆过期之后，
     // 几十分钟后随便哪一帧静止的界面都会被判成又结束一次。
-    let stop_fresh = entry.stop_at > 0 && now - entry.stop_at <= STOP_MEMORY_MS;
+    let stop_fresh = entry.stop_at > 0 && now - entry.stop_at <= stop_memory(entry.poll_ms);
     let ended = stop_fresh && entry.gone_at > 0 && now - entry.gone_at >= STOP_SETTLE_MS && !moved;
 
     // 一张工具卡片刚跑完（`已处理` 换成了 `共用时`）：这一刻模型正要接着说话，静默从这里
     // 重新算。不然刚跑完一个长命令、模型还没来得及开口的那几秒会被算进静默。
     if was_busy && busy.is_none() && entry.generating == Some(true) {
+        entry.active_at = now;
+    }
+    // 停在"允许 / 拒绝"上：这一轮没结束，只是卡在等你。等待期间界面完全静止（按钮不动、
+    // 字不涨、没有停止键），静默必须每帧清零；点完「允许」的那一帧也要清一次——按钮没了、
+    // 工具刚起、字还没出来，那是"刚刚有人在动"，不是"静默了半分钟"。
+    if entry.waiting.is_some() || was_waiting {
         entry.active_at = now;
     }
 
@@ -298,20 +329,17 @@ pub(crate) fn spell(ms: i64) -> String {
 /// 状态一直停在 running 时，心跳日志的间隔。
 const HEARTBEAT_MS: i64 = 60_000;
 
-/// 状态日志的上限。只在切换时写，但插件要常驻好几天，攒下来也不该无界增长。
-const TRACE_LIMIT: u64 = 512 * 1024;
-
-/// 状态一换就往 `%TEMP%\doubao-sessions-status.log` 记一行：插件的 stderr 不落盘，
-/// 这行是事后判断"灯为什么亮/为什么响"的唯一凭据。只在切换时写，量很小。
+/// 状态一换就往 stderr 记一行：宿主管着插件的标准错误，会把它写进
+/// `<appData>/plugin-logs/doubao-sessions.log` 并轮转，插件的诊断包里也带着。
+/// 这里不再自己往 `%TEMP%` 另开一份，免得两处日志对不上。
 ///
-/// 每行形如 `<毫秒> <状态> <缘由>`。缘由必须是"这一帧到底看到了什么"，
+/// 每行形如 `<状态> <缘由>`。缘由必须是"这一帧到底看到了什么"，
 /// 而不是"我认为它在写"——排查的时候要能用它把假响的每一步倒推出来。
 pub(crate) fn record_trace(previous: Option<&str>, next: &str, why: &str) {
     if previous == Some(next) {
         return;
     }
     eprintln!("doubao-sessions: {next} ({why})");
-    append(&format!("{} {next} {why}", fly_island_plugin_sdk::now()));
 }
 
 /// 状态一直停在 running 的时候，每分钟补一行当前证据。
@@ -328,26 +356,10 @@ pub(crate) fn heartbeat(entry: &mut Tracked, now: i64) {
     let busy = entry.busy.as_ref().map_or("none".to_string(), |b| {
         format!("{}s x{}", b.seconds, b.cards)
     });
-    append(&format!(
-        "{} running {} chars={chars} nodes={nodes} busy={busy}",
-        fly_island_plugin_sdk::now(),
+    eprintln!(
+        "doubao-sessions: running {} chars={chars} nodes={nodes} busy={busy}",
         entry.why
-    ));
-}
-
-fn append(line: &str) {
-    use std::io::Write;
-    let path = std::env::temp_dir().join("doubao-sessions-status.log");
-    if std::fs::metadata(&path).is_ok_and(|meta| meta.len() > TRACE_LIMIT) {
-        let _ = std::fs::remove_file(&path);
-    }
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-    {
-        let _ = writeln!(file, "{line}");
-    }
+    );
 }
 
 /// 岛上那张"这一轮写完了"的提醒卡，这一帧该不该留着。

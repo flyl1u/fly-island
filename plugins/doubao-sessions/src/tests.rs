@@ -30,6 +30,7 @@ fn stub(id: &str, hwnd: Option<isize>, title: &str, last_seen: i64, changed: i64
         started_at: 0,
         wrote: false,
         saved_at: 0,
+        poll_ms: 3_000,
         why: String::new(),
     }
 }
@@ -768,6 +769,192 @@ fn node_churn_alone_never_wakes_the_session_up() {
     };
     timeline(&mut entry, &[(73, churn, true)]);
     assert_eq!(entry.generating, Some(false), "节点重排不算一轮开始");
+}
+
+/// 提醒卡的 `receivedAt` 必须是立卡那一刻：每轮都写成 now 的话，宿主的"这条消息还新不新"
+/// 永远为真，折叠岛被锁在预览态、也不再自动贴边。
+#[test]
+fn the_finish_notice_keeps_the_moment_it_was_raised() {
+    let mut entry = watching();
+    entry.title = "写回答".into();
+    entry.started_at = 1_000;
+    entry.finished_at = 173_000;
+    let first = finish_notice(&entry);
+    let later = finish_notice(&entry);
+    assert_eq!(first["receivedAt"], serde_json::json!(173_000));
+    assert_eq!(first["body"], "这一轮写完了，用了 2 分 52 秒");
+    assert_eq!(first, later, "同一条提醒重发多少次，receivedAt 都不许变");
+}
+
+/// 停在「允许 / 拒绝」上超过静默窗口，点完「允许」那一帧不能被当成"静默了半分钟"：
+/// 按钮刚消失、工具刚起、字还没出来，这一轮显然还在写。
+#[test]
+fn approving_after_a_long_wait_does_not_finish_the_round() {
+    let mut entry = watching();
+    timeline(
+        &mut entry,
+        &[(0, live(100, true), true), (3, live(140, true), true)],
+    );
+    assert_eq!(entry.generating, Some(true));
+    let started = entry.started_at;
+
+    let ask = uia::Observed {
+        buttons: vec!["允许".into(), "拒绝".into(), "发送".into()],
+        signature: uia::Signature {
+            nodes: 445,
+            chars: 140,
+        },
+    };
+    let frames: Vec<(i64, uia::Observed, bool)> = (6..=60)
+        .step_by(3)
+        .map(|second| (second, ask.clone(), true))
+        .collect();
+    timeline(&mut entry, &frames);
+    assert!(entry.waiting.is_some(), "一直停在等你确认上");
+
+    let allowed = uia::Observed {
+        buttons: vec!["发送".into()],
+        signature: uia::Signature {
+            nodes: 442,
+            chars: 140,
+        },
+    };
+    timeline(&mut entry, &[(63, allowed, true)]);
+    assert_eq!(
+        entry.generating,
+        Some(true),
+        "点完允许、工具刚起，不能判成写完"
+    );
+    assert_eq!(entry.started_at, started, "起点不能被重置成现在");
+}
+
+/// 这一轮写完了，盘上的起点必须删掉：宿主每次改设置都会重启插件，留下的旧记录
+/// 会让新进程把一个早就结束的回合接回来，隔着 25 秒再响一声假的。
+#[test]
+fn a_finished_round_forgets_its_start_point() {
+    let path = std::env::temp_dir().join("doubao-sessions-round-test-finished.txt");
+    let _ = std::fs::remove_file(&path);
+    let now = fly_island_plugin_sdk::now();
+    let mut entry = stub("doubao", Some(9), "写回答", now, now);
+    entry.started_at = now - 600_000;
+    entry.wrote = true;
+    entry.finished_at = now;
+    entry.notified = true;
+    save_round_at(&path, entry.started_at, true, "写回答");
+    assert!(path.exists(), "写的过程中要留一份");
+
+    forget_round_at(&path, &mut entry);
+    assert!(!path.exists(), "写完就要删掉");
+    assert_eq!(entry.started_at, 0);
+    assert_eq!(entry.finished_at, 0);
+    assert!(!entry.wrote);
+    assert!(!entry.notified);
+}
+
+/// 盘上那一行是上一个对话留下的：换个对话之后不能把它接回来，否则时长张冠李戴。
+#[test]
+fn a_start_point_from_another_conversation_is_not_resumed() {
+    let path = std::env::temp_dir().join("doubao-sessions-round-test-other.txt");
+    let _ = std::fs::remove_file(&path);
+    let now = fly_island_plugin_sdk::now();
+    save_round_at(&path, now - 120_000, true, "旧对话");
+    let mut entry = stub("doubao", Some(9), "新对话", now, now);
+    resume_round_at(&path, &mut entry, now);
+    assert_eq!(entry.started_at, 0, "别的对话的起点不接");
+    assert_eq!(entry.generating, None);
+
+    save_round_at(&path, now - 120_000, true, "新对话");
+    resume_round_at(&path, &mut entry, now);
+    assert_eq!(entry.started_at, now - 120_000, "同一个对话接着算");
+    let _ = std::fs::remove_file(&path);
+}
+
+/// 豆包关掉就是这一轮结束了：起点、写过字、等确认、完成时刻、岛上的卡，一样都不留。
+#[test]
+fn closing_doubao_forgets_the_round() {
+    let _guard = lock_tracked();
+    let now = fly_island_plugin_sdk::now();
+    let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
+    tracked.clear();
+    tracked.push(stub("doubao", Some(7), "写回答", now, now));
+    tracked[0].generating = Some(true);
+    tracked[0].started_at = now - 60_000;
+    tracked[0].wrote = true;
+    tracked[0].notified = true;
+    sync(&mut tracked, &[], 0, now);
+    assert_eq!(tracked[0].started_at, 0);
+    assert!(!tracked[0].wrote);
+    assert!(!tracked[0].notified);
+}
+
+/// 切回前台那一帧是新基线：第一次看到"在写"就把起点记在这里，之后切来切去不许重算。
+#[test]
+fn coming_back_to_the_front_marks_the_start_once() {
+    let mut entry = watching();
+    timeline(&mut entry, &[(1_000, live(100, true), true)]);
+    assert_eq!(entry.generating, Some(true));
+    assert_eq!(entry.started_at, 1_000_000, "第一眼就看到在写，起点就在这一帧");
+
+    entry.was_foreground = false;
+    timeline(&mut entry, &[(1_060, live(400, true), true)]);
+    assert_eq!(
+        entry.started_at, 1_000_000,
+        "已经在这一轮里了，切回前台不能把起点算成新的"
+    );
+    assert!(entry.busy.is_none(), "切回那一帧要换掉离屏前的旧卡片");
+}
+
+/// 10 秒一轮时，"停止键消失"这条收尾路径也得能走到：记忆窗口要按间隔放大。
+#[test]
+fn a_ten_second_gap_still_lets_the_stop_button_finish_the_round() {
+    let mut entry = watching();
+    entry.poll_ms = 10_000;
+    let trace = timeline(
+        &mut entry,
+        &[
+            (0, live(0, false), true),
+            (10, live(60, true), true),
+            (20, live(200, false), true),
+            (30, live(200, false), true),
+        ],
+    );
+    assert_eq!(
+        transitions(&trace),
+        vec![(0, "completed"), (10, "running"), (30, "completed")]
+    );
+}
+
+/// 卡片秒数的三种写法都要认，缺"秒"也算；一个数字都读不出来就当没这项证据。
+#[test]
+fn tool_card_seconds_are_read_in_hours_minutes_and_seconds() {
+    assert_eq!(uia::seconds_in("已处理 12 秒"), Some(12));
+    assert_eq!(uia::seconds_in("已处理 1 分 5 秒"), Some(65));
+    assert_eq!(uia::seconds_in("已处理 1 小时 2 分 3 秒"), Some(3_723));
+    assert_eq!(uia::seconds_in("已处理 2 分"), Some(120));
+    assert_eq!(uia::seconds_in("已处理"), None);
+    assert_eq!(uia::seconds_in("共用时 5 分 39 秒"), None);
+}
+
+/// 两张卡片并存时秒数相加：一张停住、另一张在涨，也能看出界面还在动。
+#[test]
+fn two_running_cards_add_up_and_unreadable_cards_are_no_signal() {
+    let two = uia::Observed {
+        buttons: vec!["已处理 10 秒".into(), "已处理 25 秒".into()],
+        signature: uia::Signature {
+            nodes: 440,
+            chars: 100,
+        },
+    };
+    assert_eq!(two.busy().map(|b| (b.seconds, b.cards)), Some((35, 2)));
+
+    let unreadable = uia::Observed {
+        buttons: vec!["已处理 很久".into()],
+        signature: uia::Signature {
+            nodes: 440,
+            chars: 100,
+        },
+    };
+    assert_eq!(unreadable.busy(), None, "读不出秒数就不算证据");
 }
 
 #[test]
