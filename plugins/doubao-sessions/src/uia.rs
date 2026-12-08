@@ -107,7 +107,11 @@ impl Observed {
 /// 豆包这两种写法都会出现（超过一分钟就换成分秒），所以两种都要认。认不出来返回 None，
 /// 由调用方把"没读到数字"当成本帧没有这项证据，而不是当成 0 秒。
 pub fn seconds_in(label: &str) -> Option<i64> {
-    let after = label.trim_start().strip_prefix("已处理")?;
+    seconds_after(label, "已处理")
+}
+
+fn seconds_after(label: &str, prefix: &str) -> Option<i64> {
+    let after = label.trim_start().strip_prefix(prefix)?;
     let (minutes, seconds) = match after.split_once('分') {
         Some((minutes, rest)) => (number(minutes).unwrap_or(0), number(rest)),
         None => (0, number(after)),

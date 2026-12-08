@@ -357,33 +357,86 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             }
             entry.last_seen = now;
         }
-        None => tracked.push(Tracked {
-            id: SESSION_ID.to_string(),
-            hwnd: Some(window.hwnd),
-            title: window.title.clone(),
-            exe: window.exe.clone(),
-            last_seen: now,
-            changed: now,
-            generating: None,
-            signature: None,
-            busy: None,
-            active_at: now,
-            scanned_at: 0,
-            was_foreground: false,
-            stop_at: 0,
-            gone_at: 0,
-            reported: None,
-            notified: false,
-            waiting: None,
-            finished_at: 0,
-            logged_at: now,
-            started_at: 0,
-            wrote: false,
-            why: "start".into(),
-        }),
+        None => {
+            let mut entry = Tracked {
+                id: SESSION_ID.to_string(),
+                hwnd: Some(window.hwnd),
+                title: window.title.clone(),
+                exe: window.exe.clone(),
+                last_seen: now,
+                changed: now,
+                generating: None,
+                signature: None,
+                busy: None,
+                active_at: now,
+                scanned_at: 0,
+                was_foreground: false,
+                stop_at: 0,
+                gone_at: 0,
+                reported: None,
+                notified: false,
+                waiting: None,
+                finished_at: 0,
+                logged_at: now,
+                started_at: 0,
+                wrote: false,
+                saved_at: 0,
+                why: "start".into(),
+            };
+            // 插件刚起来：上一轮的起点还在盘上就接回来，别把一轮 20 分钟报成 11 分钟。
+            resume_round(&mut entry, now);
+            tracked.push(entry);
+        }
     }
 }
 
+
+/// 这一轮的起点落在盘上的一行字：`<开始毫秒> <写没写过字> <落盘毫秒>`。
+///
+/// 为什么要落盘：插件跟着岛屿重启过好几回（换版本、岛上点重启），一重启内存里的
+/// `started_at` 就归零，20 分钟的一轮会被报成"用了 11 分钟"——用户一眼就看出来不对。
+/// 重启后两分钟内接回来，还是同一轮就接着算；过了这个窗口就当没接过，宁可不给数字。
+fn round_state_path() -> std::path::PathBuf {
+    std::env::temp_dir().join("doubao-sessions-round.txt")
+}
+
+fn save_round(started_at: i64, wrote: bool) {
+    let now = fly_island_plugin_sdk::now();
+    let _ = std::fs::write(
+        round_state_path(),
+        format!("{started_at} {} {now}", if wrote { 1 } else { 0 }),
+    );
+}
+
+fn resume_round(entry: &mut Tracked, now: i64) {
+    let Ok(text) = std::fs::read_to_string(round_state_path()) else {
+        return;
+    };
+    let mut parts = text.split_whitespace();
+    let (Some(started_at), Some(wrote), Some(saved_at)) = (parts.next(), parts.next(), parts.next())
+    else {
+        return;
+    };
+    let (Ok(started_at), Ok(saved_at)) = (started_at.parse::<i64>(), saved_at.parse::<i64>()) else {
+        return;
+    };
+    if started_at <= 0 || now - saved_at > RESUME_MS {
+        return;
+    }
+    entry.started_at = started_at;
+    entry.wrote = wrote == "1";
+    // 接回来的时候先把状态当成"还在写"，让下面几帧去纠正：真在写就接着 running，
+    // 已经写完了就按静默收尾——这样它还是会给一次完成提醒，只是晚了几十秒。
+    entry.generating = Some(true);
+    entry.active_at = now;
+    entry.why = "resume".into();
+}
+
+/// 只有刚重启的这几秒里才值得接回上一轮；再久就分不清"这一轮还在写"还是"早就写完了"。
+const RESUME_MS: i64 = 120_000;
+
+/// 落盘的节流：一轮里每 30 秒记一次就够，重启最多丢半分钟。
+const SAVE_MS: i64 = 30_000;
 
 fn poll(settings: &Value) -> Result<Value, String> {
     // 总开关关掉就只停发布，岛上的卡片随之消失；跟踪表不清，重新打开开关时正在运行的豆包
@@ -404,6 +457,12 @@ fn poll(settings: &Value) -> Result<Value, String> {
         }
         let observed = entry.hwnd.and_then(uia::observe);
         watch(entry, observed.as_ref(), foreground, now);
+        // 还在写的这一轮把起点记到盘上，重启后接得回来。写完就不记了，免得下次起来
+        // 接住一条早就结束的回合。
+        if entry.generating == Some(true) && now - entry.saved_at >= SAVE_MS {
+            entry.saved_at = now;
+            save_round(entry.started_at, entry.wrote);
+        }
     }
 
     // 窗口还开着的条目永远留着；已经关掉的按设置的时间过期。keep 设成 0 只是"关掉就消失"，

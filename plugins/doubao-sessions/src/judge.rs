@@ -83,6 +83,8 @@ pub(crate) struct Tracked {
     pub(crate) started_at: i64,
     /// 这一轮有没有真的吐出过字。没有就不许立"写完了"的卡。
     pub(crate) wrote: bool,
+    /// 上次把这一轮的起点落到盘上是什么时候。只用来节流，跟判定无关。
+    pub(crate) saved_at: i64,
     /// 这一帧是不是停在"等你批准"上；是的话，里面是那对按钮的原文（写日志用）。
     pub(crate) waiting: Option<String>,
     /// 立起完成提醒卡的那一刻。正文里的用时从这里就定死，之后每轮重发都不再变。
