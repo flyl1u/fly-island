@@ -89,6 +89,13 @@ export type ExternalStorageText = {
   deleteCancel: string;
   deleteShiftHint: string;
   purged: string;
+  /** Shared confirm overlay: a plain cancel and the eject question. */
+  cancel: string;
+  ejectTitle: string;
+  /** Opening a program already on the card is a real risk, so it asks first. */
+  openRiskTitle: string;
+  openRiskHint: (name: string) => string;
+  openRiskAction: string;
   settings: {
     title: string;
     defaultSnooze: string;
@@ -191,10 +198,15 @@ export const zhCN: ExternalStorageText = {
   deleteCancel: "取消",
   deleteShiftHint: "按 Shift + Delete 永久删除",
   purged: "已永久删除",
+  cancel: "取消",
+  ejectTitle: "安全弹出设备",
+  openRiskTitle: "打开外部存储中的程序？",
+  openRiskHint: (name) => `“${name}”来自可移动介质，运行前请确认它的来源。`,
+  openRiskAction: "仍然打开",
   settings: {
     title: "外部存储",
     defaultSnooze: "默认稍候时间",
-    defaultSnoozeHint: "点击“稍候提醒”时预选的分钟数。",
+    defaultSnoozeHint: "点击“稍候提醒”时预选的分钟数，取值 1 / 3 / 5 / 10 / 30。",
     autoOpen: "插入时自动展开小岛",
     autoOpenHint: "检测到新的外部存储时自动打开本页。",
     maxRows: "文件列表最多显示行数",
@@ -293,10 +305,15 @@ export const en: ExternalStorageText = {
   deleteCancel: "Cancel",
   deleteShiftHint: "Shift + Delete deletes permanently",
   purged: "Deleted permanently",
+  cancel: "Cancel",
+  ejectTitle: "Eject the device safely",
+  openRiskTitle: "Open a program from external storage?",
+  openRiskHint: (name) => `“${name}” comes from removable media; make sure you trust where it came from.`,
+  openRiskAction: "Open anyway",
   settings: {
     title: "External storage",
     defaultSnooze: "Default snooze",
-    defaultSnoozeHint: "Minutes preselected when you choose “Remind me later”.",
+    defaultSnoozeHint: "Minutes preselected when you choose “Remind me later”; one of 1 / 3 / 5 / 10 / 30.",
     autoOpen: "Expand the island on insert",
     autoOpenHint: "Open this page when a new external volume is detected.",
     maxRows: "Visible file rows",
@@ -396,6 +413,11 @@ export const es: ExternalStorageText = {
   deleteCancel: "Cancelar",
   deleteShiftHint: "Mayús + Supr elimina definitivamente",
   purged: "Eliminado definitivamente",
+  cancel: "Cancelar",
+  ejectTitle: "Expulsar el dispositivo de forma segura",
+  openRiskTitle: "¿Abrir un programa desde el almacenamiento externo?",
+  openRiskHint: (name) => `«${name}» proviene de un medio extraíble; confirme que confía en su origen.`,
+  openRiskAction: "Abrir de todos modos",
   settings: {
     ...en.settings,
     title: "Almacenamiento externo",
@@ -500,6 +522,11 @@ export const ja: ExternalStorageText = {
   deleteCancel: "キャンセル",
   deleteShiftHint: "Shift + Delete で完全削除",
   purged: "完全に削除しました",
+  cancel: "キャンセル",
+  ejectTitle: "デバイスを安全に取り出す",
+  openRiskTitle: "外部ストレージ内のプログラムを開きますか？",
+  openRiskHint: (name) => `「${name}」はリムーバブルメディア内のファイルです。入手元を確認してください。`,
+  openRiskAction: "開く",
   settings: {
     ...en.settings,
     title: "外部ストレージ",
@@ -604,6 +631,11 @@ export const ko: ExternalStorageText = {
   deleteCancel: "취소",
   deleteShiftHint: "Shift + Delete 로 완전 삭제",
   purged: "완전히 삭제했습니다",
+  cancel: "취소",
+  ejectTitle: "장치를 안전하게 제거",
+  openRiskTitle: "외부 저장 장치의 프로그램을 열까요?",
+  openRiskHint: (name) => `“${name}”은(는) 이동식 저장 장치의 파일입니다. 출처를 확인하세요.`,
+  openRiskAction: "그래도 열기",
   settings: {
     ...en.settings,
     title: "외부 저장 장치",

@@ -1,3 +1,4 @@
+import { readJson, writeJson } from "../../lib/storage.ts";
 import {
   DEFAULT_EXTERNAL_PREFERENCES, EXTERNAL_SORT_KEYS, EXTERNAL_VIEWS, SNOOZE_OPTIONS,
   type ExternalPreferences, type ExternalSortKey, type ExternalView,
@@ -7,22 +8,8 @@ import {
 export const IGNORED_KEY = "fly-island-external-storage-ignored";
 export const PREFERENCES_KEY = "fly-island-external-storage-preferences";
 
-function read(key: string): unknown {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw === null ? null : JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: unknown): void {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Private windows and full storage must not break the island.
-  }
-}
+/** The keys this feature owns, for the cross-window `storage` listener. */
+export const STORAGE_KEYS: readonly string[] = [IGNORED_KEY, PREFERENCES_KEY];
 
 export function normalizeIgnored(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -34,20 +21,26 @@ export function normalizeIgnored(value: unknown): string[] {
 }
 
 export function loadIgnored(): string[] {
-  return normalizeIgnored(read(IGNORED_KEY));
+  return normalizeIgnored(readJson(IGNORED_KEY));
 }
 
 export function saveIgnored(ids: readonly string[]): void {
-  write(IGNORED_KEY, normalizeIgnored([...ids]));
+  writeJson(IGNORED_KEY, normalizeIgnored([...ids]));
+}
+
+/** Nearest option in the shared list, so a hand-edited number still means something. */
+export function nearestSnooze(minutes: number): number {
+  return SNOOZE_OPTIONS.reduce(
+    (best, option) => (Math.abs(option - minutes) < Math.abs(best - minutes) ? option : best),
+    SNOOZE_OPTIONS[0],
+  );
 }
 
 export function normalizePreferences(value: unknown): ExternalPreferences {
   if (!value || typeof value !== "object") return { ...DEFAULT_EXTERNAL_PREFERENCES };
   const candidate = value as Partial<ExternalPreferences>;
   const minutes = typeof candidate.snoozeMinutes === "number" && Number.isFinite(candidate.snoozeMinutes)
-    ? SNOOZE_OPTIONS.reduce((best, option) =>
-      Math.abs(option - candidate.snoozeMinutes!) < Math.abs(best - candidate.snoozeMinutes!) ? option : best,
-      SNOOZE_OPTIONS[0])
+    ? nearestSnooze(candidate.snoozeMinutes)
     : DEFAULT_EXTERNAL_PREFERENCES.snoozeMinutes;
   const maxRows = typeof candidate.maxRows === "number" && Number.isFinite(candidate.maxRows)
     ? Math.min(20, Math.max(3, Math.round(candidate.maxRows)))
@@ -69,9 +62,9 @@ export function normalizePreferences(value: unknown): ExternalPreferences {
 }
 
 export function loadPreferences(): ExternalPreferences {
-  return normalizePreferences(read(PREFERENCES_KEY));
+  return normalizePreferences(readJson(PREFERENCES_KEY));
 }
 
 export function savePreferences(preferences: ExternalPreferences): void {
-  write(PREFERENCES_KEY, normalizePreferences(preferences));
+  writeJson(PREFERENCES_KEY, normalizePreferences(preferences));
 }

@@ -50,7 +50,7 @@ const STANDALONE_SETTINGS_PAGES: Partial<Record<SettingsCategory, ComponentType<
   centeredClock: CenteredClockSettingsPage,
   screenshot: ScreenshotPluginSettings,
   "plugin:offWorkCountdown": OffWorkCountdownSettingsPage,
-  "plugin:external-storage": () => <ExternalStorageSettingsGroup />,
+  "plugin:externalStorage": () => <ExternalStorageSettingsGroup />,
   devices: DeviceBatterySettings,
   battery: ({ settings, onSettingsChange, onPreview }) => <BatterySettings preferences={settings}
     onChange={(patch) => {

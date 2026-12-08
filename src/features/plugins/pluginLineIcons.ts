@@ -16,7 +16,7 @@ const PLUGIN_LINE_ICONS: Readonly<Record<string, LucideIcon>> = {
   "device-battery": BatteryMedium,
   // The drive the plugin's own page header draws: without an entry here the page falls back to the
   // puzzle that also stands for the generic "插件" page, so the two are easy to mix up.
-  "external-storage": HardDiskIcon,
+  "externalStorage": HardDiskIcon,
 };
 
 const PANEL_ICONS: Record<PluginPanelIcon, LucideIcon> = {

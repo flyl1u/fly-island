@@ -3,8 +3,9 @@ import {
   ArrowLeft, ArrowUpDown, ArrowUpFromLine, Check, ClipboardPaste, LayoutGrid, List, RefreshCw,
 } from "lucide-react";
 import { useTranslation } from "../../i18n";
-import { ejectDevice, goUp, loadDirectory, pasteIntoCurrent, setPreferences } from "./store";
+import { goUp, loadDirectory, pasteIntoCurrent, setPreferences } from "./store";
 import { pendingConflicts } from "./state";
+import { useEjectConfirm } from "./ExternalConfirm";
 import { useExternalStorage } from "./useExternalStorage";
 import { EXTERNAL_SORT_KEYS, type ExternalSortKey } from "./types";
 import "./ExternalStorageIslandPanel.css";
@@ -23,6 +24,7 @@ export function ExternalStorageToolbar({ selectedCount, padRight }: Props) {
   const t = useTranslation().externalStorage;
   const state = useExternalStorage();
   const [sortOpen, setSortOpen] = useState(false);
+  const ejectConfirm = useEjectConfirm();
   const iconsView = state.preferences.view === "icons";
   const conflict = pendingConflicts(state.pasteConflict) > 0;
   const sortLabels: Record<ExternalSortKey, string> = {
@@ -31,9 +33,7 @@ export function ExternalStorageToolbar({ selectedCount, padRight }: Props) {
 
   const eject = () => {
     const device = state.devices.find((item) => item.id === state.browsingId);
-    if (!device) return;
-    const label = device.label || device.letter;
-    if (window.confirm(t.ejectConfirm(label))) void ejectDevice(device.id);
+    if (device) ejectConfirm.request(device);
   };
 
   return (
@@ -97,6 +97,7 @@ export function ExternalStorageToolbar({ selectedCount, padRight }: Props) {
         onClick={eject}>
         <ArrowUpFromLine size={13} {...ICON} />
       </button>
+      {ejectConfirm.dialog}
     </div>
   );
 }

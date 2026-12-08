@@ -12,7 +12,7 @@ import type { MessageSource, OfficeSource } from "../../features/messages/messag
 import { pluginLineIcon } from "../../features/plugins/pluginLineIcons";
 import { useLocale, useTranslation } from "../../i18n";
 import { useWindowDragGesture } from "./useWindowDragGesture";
-import { isPageEnabled, type IslandFeatures } from "./features";
+import { isPageEnabled, localizedName, type IslandFeatures } from "./features";
 import type { IslandPage } from "./types";
 import "./IslandHeader.css";
 import "./IslandUpdateDot.css";
@@ -240,7 +240,7 @@ export function IslandHeader({
           // Same registry the settings sidebar reads, so a plugin that registered its own mark
           // (External Storage's drive) shows it here instead of the panel icon it named.
           const Icon = pluginLineIcon(info.id, info.icon);
-          const label = info.name[locale === "zh-CN" ? "zh-CN" : "en"];
+          const label = localizedName(info.name, locale);
           return (
             <button
               key={info.page}

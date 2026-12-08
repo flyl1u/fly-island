@@ -12,6 +12,8 @@ export type DeleteMode = "trash" | "forever";
 type Props = {
   names: string[];
   mode: DeleteMode;
+  /** Why the previous attempt did not go through; the dialog stays open to show it. */
+  note?: string | null;
   onMode: (mode: DeleteMode) => void;
   onConfirm: () => void;
   onCancel: () => void;
@@ -21,7 +23,7 @@ type Props = {
  * Asks before deleting. Delete opens it on the Recycle Bin, Shift+Delete on the
  * permanent variant; the other option stays one click away either way.
  */
-export function DeleteConfirmDialog({ names, mode, onMode, onConfirm, onCancel }: Props) {
+export function DeleteConfirmDialog({ names, mode, note = null, onMode, onConfirm, onCancel }: Props) {
   const t = useTranslation().externalStorage;
   const forever = mode === "forever";
 
@@ -67,6 +69,8 @@ export function DeleteConfirmDialog({ names, mode, onMode, onConfirm, onCancel }
         <p className="ext-storage-conflict__hint">
           {forever ? t.deleteForeverHint : t.deleteTrashHint}
         </p>
+
+        {note && <p className="ext-storage-conflict__note">{note}</p>}
 
         <div className="ext-storage-conflict__options">
           <button type="button"

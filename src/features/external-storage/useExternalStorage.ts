@@ -31,24 +31,51 @@ export function useExternalStorageWatcher(enabled: boolean) {
     void startExternalStorageMonitor()
       .then(() => { if (!cancelled) { markConnected(); void refreshDevices(); } })
       .catch(() => {});
-    const timer = window.setInterval(tickNow, 1000);
+
     // Coming back from Explorer is the moment the folder contents and the
     // clipboard may both have changed: files pasted out of the island are gone,
     // and files copied in Explorer are now available to paste here.
+    //
+    // Only a real activation counts. Listening to `pointerenter` made every
+    // mouse pass over the collapsed island enumerate the drives and read the
+    // clipboard, which is both slow and a reason for the clipboard to be busy
+    // when something else needs it.
     const refresh = () => {
+      if (document.visibilityState === "hidden") return;
       void refreshDevices();
       void refreshClipboard();
       refreshBrowsing();
     };
     window.addEventListener("focus", refresh);
-    document.documentElement.addEventListener("pointerenter", refresh);
+    document.addEventListener("visibilitychange", refresh);
+
     return () => {
       cancelled = true;
       unlisten?.();
-      window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
-      document.documentElement.removeEventListener("pointerenter", refresh);
+      document.removeEventListener("visibilitychange", refresh);
       void resetMonitor();
+    };
+  }, [enabled]);
+
+  // The one-second tick only matters while something is snoozed; with nothing
+  // waiting it is a timer that can never change anything.
+  useEffect(() => {
+    if (!enabled) return;
+    let timer: number | null = null;
+    const sync = () => {
+      const wanted = Object.keys(getExternalStorageState().snoozedUntil).length > 0;
+      if (wanted && timer === null) timer = window.setInterval(tickNow, 1000);
+      if (!wanted && timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+    sync();
+    const unsubscribe = subscribe(sync);
+    return () => {
+      unsubscribe();
+      if (timer !== null) window.clearInterval(timer);
     };
   }, [enabled]);
 }

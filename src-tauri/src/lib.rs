@@ -196,6 +196,7 @@ pub fn run() {
                     clipboard_window::remember_bounds(handle);
                     agent_approval::shutdown();
                     wechat_reminders::shutdown();
+                    external_storage::shutdown();
                     plugin_host::shutdown(handle);
                 }
             })

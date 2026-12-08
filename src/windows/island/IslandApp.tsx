@@ -140,7 +140,7 @@ export function IslandApp() {
   );
   // Eye Care's break time opens the island when the screen time is up and keeps it open.
   usePluginAlerts(features, openIslandPage, collapseIsland, game.quiet);
-  useExternalStorageAlerts(features.pluginPages?.some((info) => info.id === "external-storage") === true, openIslandPage);
+  useExternalStorageAlerts(features, game.quiet, page, openIslandPage);
   const collapsed = mode === "collapsed" && !isTucked;
   const previewAllowed = !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert && !rainAlert;
   const lyricsPreview = previewAllowed && navigation.previewMode === "lyrics" && settings.musicEnabled;

@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 // Mirrors plugin_host/{manifest,protocol,storage,service,packages}.rs.
-export type Localized = { "zh-CN": string; en: string };
+export type Localized = { "zh-CN": string; en: string; es?: string; ja?: string; ko?: string };
 export type PluginSetting = { key: string; label: Localized; description?: Localized; type: "toggle" | "text" | "secret" | "select" | "number" | "choice"; default: boolean | string; options: { value: string; label: Localized }[]; min?: number; max?: number; showWhen?: { key: string; value: string } };
 import type { PluginPanelIcon } from "./panelTypes";
 export type { PluginPanelIcon } from "./panelTypes";

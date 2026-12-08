@@ -139,6 +139,18 @@ export function deviceTitle(
   return device.label || kinds[device.kind] || device.letter;
 }
 
+/**
+ * Extensions that run code when opened. A program on a card is a real attack
+ * vector, so opening one asks first.
+ */
+const RISKY_EXTENSIONS = [".exe", ".msi", ".bat", ".cmd", ".com", ".ps1", ".vbs", ".js", ".scr", ".lnk", ".jar", ".reg", ".hta"];
+
+export function isRiskyFile(name: string): boolean {
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0) return false;
+  return RISKY_EXTENSIONS.includes(name.slice(dot).toLowerCase());
+}
+
 /** Cache key for a shell icon: a folder, a bare extension, or the generic file icon. */
 export function iconKeyFor(entry: Pick<ExternalEntry, "name" | "isDir">): string {
   if (entry.isDir) return "__folder__";

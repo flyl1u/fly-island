@@ -7,6 +7,7 @@ import { getCaptureConfig, listenCaptureChanged } from "../../features/notificat
 import { useNativePlugins, usePlugins } from "../../features/plugins";
 import { hasPending, useExternalStorage, useExternalStorageWatcher } from "../../features/external-storage";
 import { PLUGIN_RUNTIME_ENABLED } from "../../features/releaseFlags.ts";
+import { TRANSLATIONS } from "../../i18n";
 import { islandPageFor, pluginPageId, pluginPagesFrom, resolveIslandPage, resolveMessageSource, type IslandFeatures, type PluginPageInfo } from "./features";
 import type { IslandPage } from "./types";
 import type { IslandModeReason } from "./diagnosticMode";
@@ -51,7 +52,7 @@ export function useIslandFeatures({
 }: IslandFeatureOptions) {
   const plugins = usePlugins();
   const nativePlugins = useNativePlugins();
-  const externalEnabled = nativePlugins["external-storage"] === true;
+  const externalEnabled = nativePlugins["externalStorage"] === true;
   useExternalStorageWatcher(externalEnabled);
   const external = useExternalStorage();
   const office = useOfficeSources();
@@ -73,9 +74,17 @@ export function useIslandFeatures({
     const asking = hasPending(external);
     const home = !asking && !external.browsingId && external.devices.length > 0;
     return [{
-      page: pluginPageId("external-storage"),
-      id: "external-storage",
-      name: { "zh-CN": "外部存储", en: "External storage" },
+      page: pluginPageId("externalStorage"),
+      id: "externalStorage",
+      // Straight from the shared translations, so the tab title cannot drift from
+      // the page it opens (it used to be a second, hand-maintained pair of strings).
+      name: {
+        "zh-CN": TRANSLATIONS["zh-CN"].externalStorage.title,
+        en: TRANSLATIONS.en.externalStorage.title,
+        es: TRANSLATIONS.es.externalStorage.title,
+        ja: TRANSLATIONS.ja.externalStorage.title,
+        ko: TRANSLATIONS.ko.externalStorage.title,
+      },
       icon: "puzzle",
       rows: external.browsingId
         ? Math.min(external.preferences.maxRows, external.entries.length)
@@ -84,6 +93,7 @@ export function useIslandFeatures({
       note: asking,
       snooze: external.snoozeOpen,
       home,
+      icons: external.browsingId ? external.preferences.view === "icons" : false,
       attention: asking,
       islandAlert: false,
     }];

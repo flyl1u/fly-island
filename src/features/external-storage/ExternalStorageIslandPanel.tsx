@@ -2,17 +2,19 @@ import {
   useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
-  Check, Copy, Folder, FolderOpen, Pencil, RefreshCw, Scissors, Trash2, X,
+  Check, Copy, Folder, FolderOpen, Pencil, Scissors, Trash2,
 } from "lucide-react";
-import { useLocale, useTranslation } from "../../i18n";
+import { useTranslation } from "../../i18n";
 import {
-  acceptDevice, copySelection, deleteSelection, dragSelection, enterFolder, goUp, ignoreDevice,
+  copySelection, deleteSelection, dragSelection, enterFolder, goUp,
   openSelection, pasteIntoCurrent, renameSelection, revealSelection,
-  setSnoozeOpen, snoozeDevice,
+  setSnoozeOpen,
 } from "./store";
 import { deviceById, hasPending, pendingConflicts, sortEntries } from "./state";
 import { DeleteConfirmDialog, type DeleteMode } from "./DeleteConfirmDialog";
-import { DeviceKindIcon, HardDiskIcon } from "./DeviceIcons";
+import { ExternalConfirmDialog } from "./ExternalConfirm";
+import { DeviceKindIcon } from "./DeviceIcons";
+import { ExternalStorageAsk } from "./ExternalStorageAsk";
 import { ExternalStorageHome } from "./ExternalStorageHome";
 import { ExternalStorageDeviceMenu } from "./ExternalStorageDeviceMenu";
 import { ExternalStorageFileList } from "./ExternalStorageFileList";
@@ -20,7 +22,7 @@ import { ExternalStorageToolbar } from "./ExternalStorageToolbar";
 import { PasteConflictDialog } from "./PasteConflictDialog";
 import { useExternalStorage } from "./useExternalStorage";
 import { useFileIcons } from "./useFileIcons";
-import { formatExternalSize, SNOOZE_OPTIONS, type ExternalEntry } from "./types";
+import { isRiskyFile, type ExternalEntry } from "./types";
 import "./ExternalStorageIslandPanel.css";
 import "./ExternalStorageOverlays.css";
 
@@ -35,7 +37,6 @@ function stemLength(name: string): number {
 
 export function ExternalStorageIslandPanel() {
   const t = useTranslation().externalStorage;
-  const { locale } = useLocale();
   const state = useExternalStorage();
   const [selected, setSelected] = useState<string[]>([]);
   const anchorRef = useRef<string | null>(null);
@@ -49,6 +50,8 @@ export function ExternalStorageIslandPanel() {
   const [gutter, setGutter] = useState(0);
   const [deviceMenu, setDeviceMenu] = useState(false);
   const [deleting, setDeleting] = useState<{ mode: DeleteMode; paths: string[] } | null>(null);
+  /** A program from the card, waiting for the "open anyway" answer. */
+  const [opening, setOpening] = useState<ExternalEntry | null>(null);
   const [snoozeMinutes, setSnoozeMinutes] = useState(state.preferences.snoozeMinutes);
   /** True for clicks on the panel's own background, not on a row, button or menu. */
   const onBlank = (target: EventTarget | null) => {
@@ -218,10 +221,23 @@ export function ExternalStorageIslandPanel() {
 
   const confirmDelete = async () => {
     const request = deleting;
-    setDeleting(null);
     if (!request) return;
     setSelected([]);
-    await deleteSelection(request.paths, request.mode === "forever");
+    const done = await deleteSelection(request.paths, request.mode === "forever");
+    // Keep asking when nothing was deleted: the reason (usually "this drive has
+    // no Recycle Bin") is shown inside the dialog, and the other mode is one click
+    // away instead of a silent permanent delete.
+    setDeleting(done ? null : request);
+  };
+
+  /** Folders open in place; programs on the card ask first; anything else opens. */
+  const activate = (entry: ExternalEntry) => {
+    if (entry.isDir) {
+      enterFolder(entry);
+      return;
+    }
+    if (isRiskyFile(entry.name)) setOpening(entry);
+    else openSelection(entry.path);
   };
 
   // One-line confirmation after a file action; the store clears it again.
@@ -248,55 +264,15 @@ export function ExternalStorageIslandPanel() {
 
   if (asking && pending) {
     return (
-      <section className="ext-storage-panel" aria-label={t.title}>
-        <header className="ext-storage-panel__head">
-          <HardDiskIcon size={14} />
-          <strong>{t.detected}</strong>
-          {state.pendingIds.length > 1 && <span className="ext-storage-count">×{state.pendingIds.length}</span>}
-        </header>
-        <div className="ext-storage-device">
-          <span className="ext-storage-device__letter">{pending.letter}</span>
-          <span className="ext-storage-device__body">
-            <span className="ext-storage-device__name">{pending.label || t.title}</span>
-            <span className="ext-storage-device__meta">
-              {formatExternalSize(pending.totalBytes, locale)} · {formatExternalSize(pending.freeBytes, locale)}
-            </span>
-          </span>
-        </div>
-        <p className="ext-storage-ask">{t.askRead}</p>
-        <div className="ext-storage-actions">
-          <button type="button" className="ext-storage-button ext-storage-button--primary" onClick={() => acceptDevice(pending.id)}>
-            <Check size={12} {...ICON} />{t.yes}
-          </button>
-          <button type="button" className="ext-storage-button" onClick={() => ignoreDevice(pending.id)}>
-            <X size={12} {...ICON} />{t.no}
-          </button>
-          <button type="button" className="ext-storage-button" onClick={() => setSnoozeOpen(!state.snoozeOpen)}>
-            <RefreshCw size={12} {...ICON} />{t.later}
-          </button>
-        </div>
-        {state.snoozeOpen ? (
-          <div className="ext-storage-snooze">
-            <span className="ext-storage-snooze__label">{t.laterPick}</span>
-            <div className="ext-storage-snooze__options">
-              {SNOOZE_OPTIONS.map((minutes) => (
-                <button key={minutes} type="button"
-                  className={`ext-storage-chip${minutes === snoozeMinutes ? " ext-storage-chip--active" : ""}`}
-                  onClick={() => setSnoozeMinutes(minutes)}>
-                  {t.laterDone(minutes)}
-                </button>
-              ))}
-            </div>
-            <button type="button" className="ext-storage-button ext-storage-button--primary"
-              onClick={() => { snoozeDevice(pending.id, snoozeMinutes); setSnoozeOpen(false); }}>
-              {t.laterConfirm}
-            </button>
-          </div>
-        ) : (
-          <p className="ext-storage-hint">{t.noHint}</p>
-        )}
-        {toast}
-      </section>
+      <ExternalStorageAsk
+        device={pending}
+        waiting={state.pendingIds.length}
+        toast={toast}
+        snoozeOpen={state.snoozeOpen}
+        snoozeMinutes={snoozeMinutes}
+        setSnoozeOpen={setSnoozeOpen}
+        setSnoozeMinutes={setSnoozeMinutes}
+      />
     );
   }
 
@@ -332,7 +308,9 @@ export function ExternalStorageIslandPanel() {
         icons={icons}
         selected={selected}
         busy={state.busy}
-        maxHeight={state.preferences.maxRows * 34 + 12}
+        maxHeight={state.preferences.view === "icons"
+          ? Math.ceil(state.preferences.maxRows / 5) * 76 + 8
+          : state.preferences.maxRows * 34 + 12}
         renaming={renaming}
         renameValue={renameValue}
         renameInputRef={renameInputRef}
@@ -341,7 +319,7 @@ export function ExternalStorageIslandPanel() {
         onPress={press}
         onMove={move}
         onRelease={() => { pressRef.current = null; }}
-        onActivate={(entry) => (entry.isDir ? enterFolder(entry) : openSelection(entry.path))}
+        onActivate={activate}
         onRenameChange={setRenameValue}
         onRenameSubmit={() => void submitRename()}
         onRenameCancel={() => setRenaming(null)}
@@ -356,7 +334,10 @@ export function ExternalStorageIslandPanel() {
           <Pencil size={12} {...ICON} />{t.rename}
         </button>
         <button type="button" className="ext-storage-button" disabled={selected.length !== 1}
-          title={t.open} aria-label={t.open} onClick={() => openSelection(selected[0])}>
+          title={t.open} aria-label={t.open} onClick={() => {
+            const entry = entries.find((item) => item.path === selected[0]);
+            if (entry) activate(entry);
+          }}>
           <FolderOpen size={12} {...ICON} />
         </button>
         <button type="button" className="ext-storage-button" disabled={selected.length !== 1}
@@ -374,9 +355,25 @@ export function ExternalStorageIslandPanel() {
         <DeleteConfirmDialog
           names={deleting.paths.map((path) => entries.find((entry) => entry.path === path)?.name ?? path)}
           mode={deleting.mode}
+          note={state.error}
           onMode={(mode) => setDeleting({ ...deleting, mode })}
           onConfirm={() => void confirmDelete()}
           onCancel={() => setDeleting(null)}
+        />
+      )}
+      {opening && (
+        <ExternalConfirmDialog
+          title={t.openRiskTitle}
+          hint={t.openRiskHint(opening.name)}
+          action={t.openRiskAction}
+          cancel={t.cancel}
+          danger
+          onCancel={() => setOpening(null)}
+          onConfirm={() => {
+            const path = opening.path;
+            setOpening(null);
+            openSelection(path);
+          }}
         />
       )}
       {toast}

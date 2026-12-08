@@ -9,8 +9,8 @@
 //! the user, and [`paste_into`] applies the answers. A paste with no clashes goes
 //! straight to the second step.
 
-use super::entries::resolve;
-use crate::win32::ole::shell_path;
+use super::entries::{resolve, valid_name};
+use crate::win32::{drop_files, ole::shell_path};
 use serde::Serialize;
 use std::{
     collections::HashMap,
@@ -18,26 +18,19 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
 };
-use windows::{
-    core::PCWSTR,
-    Win32::{
-        Foundation::HGLOBAL,
-        System::{
-            DataExchange::{
-                CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable,
-                OpenClipboard, RegisterClipboardFormatW,
-            },
-            Memory::{GlobalLock, GlobalUnlock},
-            Ole::CF_HDROP,
-        },
-        UI::Shell::{DragQueryFileW, HDROP},
-    },
-};
 
-const DROPEFFECT_MOVE: u32 = 2;
 /// A paste of more than this many top-level items is refused rather than freezing the host.
 const MAX_ITEMS: usize = 2000;
-/// Used when the UI sends no choice for a source, and for the "keep both" answer.
+/// One folder copy stops after this many nested levels.
+const MAX_DEPTH: usize = 32;
+/// One paste stops after this many entries, links included.
+const MAX_COPIED: usize = 50_000;
+/// How many suffixed names "keep both" tries before giving up.
+const MAX_SUFFIXES: usize = 1000;
+/// Length limit for the suffix, which has to leave room for a name and an extension.
+const MAX_SUFFIX_LEN: usize = 32;
+
+/// Used when the UI sends no choice for a source.
 const ACTION_COPY: &str = "copy";
 const ACTION_REPLACE: &str = "replace";
 const ACTION_SKIP: &str = "skip";
@@ -85,7 +78,7 @@ pub(crate) struct PastePlan {
 
 /// What the clipboard currently offers, for enabling the Paste button.
 pub(crate) fn clipboard_state() -> ClipboardState {
-    match with_clipboard(|| Ok((read_files()?, read_cut()))) {
+    match with_clipboard(|clipboard| Ok((clipboard.file_list()?, clipboard.drop_effect_is_move()))) {
         Ok((files, cut)) => ClipboardState { count: files.len(), cut },
         Err(_) => ClipboardState { count: 0, cut: false },
     }
@@ -99,10 +92,11 @@ pub(crate) fn plan_paste(
 ) -> Result<PastePlan, String> {
     let destination = destination_path(device_id, relative)?;
     let (items, cut) = collect(&destination)?;
+    let suffix = checked_suffix(copy_suffix);
     let mut conflicts = Vec::new();
     for item in &items {
         let target = destination.join(&item.name);
-        if !target.exists() {
+        if fs::symlink_metadata(&target).is_err() {
             continue;
         }
         conflicts.push(PasteConflict {
@@ -111,9 +105,12 @@ pub(crate) fn plan_paste(
             is_dir: item.path.is_dir(),
             size: file_size(&item.path),
             target_size: file_size(&target),
-            copy_name: unique_target(&destination, &item.name, copy_suffix)
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
+            copy_name: unique_target(&destination, &item.name, &suffix)
+                .map(|path| {
+                    path.file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_default()
+                })
                 .unwrap_or_default(),
         });
     }
@@ -132,6 +129,7 @@ pub(crate) fn paste_into(
 ) -> Result<PasteOutcome, String> {
     let destination = destination_path(device_id, relative)?;
     let (items, cut) = collect(&destination)?;
+    let suffix = checked_suffix(copy_suffix);
     let mut outcome = PasteOutcome::default();
     for item in items {
         let action = choices
@@ -143,18 +141,30 @@ pub(crate) fn paste_into(
             continue;
         }
         let plain = destination.join(&item.name);
-        let replace = action == ACTION_REPLACE && plain.exists();
-        let target = if replace { plain } else { unique_target(&destination, &item.name, copy_suffix) };
-        // Overwriting means removing first: a copy would otherwise land inside
-        // an existing folder, and a rename would fail outright.
-        if replace && remove_path(&target).is_err() {
+        let replace = action == ACTION_REPLACE && fs::symlink_metadata(&plain).is_ok();
+        if replace && same_item(&item.path, &plain) {
+            // "Replace" with the very same file would delete the only copy.
             outcome.skipped += 1;
             continue;
         }
-        let result = if cut {
+        let target = if replace {
+            plain
+        } else {
+            match unique_target(&destination, &item.name, &suffix) {
+                Ok(path) => path,
+                Err(_) => {
+                    outcome.skipped += 1;
+                    continue;
+                }
+            }
+        };
+        let result = if replace {
+            replace_with(&item.path, &target, cut)
+                .map(|()| if cut { outcome.moved += 1 } else { outcome.copied += 1 })
+        } else if cut {
             move_path(&item.path, &target).map(|()| outcome.moved += 1)
         } else {
-            copy_path(&item.path, &target).map(|()| outcome.copied += 1)
+            copy_tree(&item.path, &target).map(|()| outcome.copied += 1)
         };
         if result.is_err() {
             outcome.skipped += 1;
@@ -162,7 +172,10 @@ pub(crate) fn paste_into(
     }
 
     if cut && outcome.moved > 0 && outcome.skipped == 0 {
-        clear_clipboard();
+        let _ = with_clipboard(|clipboard| {
+            clipboard.clear();
+            Ok(())
+        });
     }
     Ok(outcome)
 }
@@ -183,24 +196,48 @@ struct ClipboardItem {
     name: OsString,
 }
 
+/// Opens the clipboard, runs `read`, then always closes it again.
+fn with_clipboard<T>(read: impl FnOnce(&drop_files::Clipboard) -> Result<T, String>) -> Result<T, String> {
+    drop_files::with_clipboard(read)
+}
+
 /// The clipboard entries that could actually land in `destination`, plus whether it was a cut.
 fn collect(destination: &Path) -> Result<(Vec<ClipboardItem>, bool), String> {
-    let (sources, cut) = with_clipboard(|| Ok((read_files()?, read_cut())))?;
+    let (sources, cut) = with_clipboard(|clipboard| {
+        Ok((clipboard.file_list()?, clipboard.drop_effect_is_move()))
+    })?;
     if sources.is_empty() {
         return Err("The clipboard does not contain any files".into());
     }
     if sources.len() > MAX_ITEMS {
-        return Err(format!("Too many items to paste at once ({})", sources.len()));
+        // Refusing beats pasting a prefix of the list: a cut would then clear the
+        // clipboard and silently drop the rest.
+        return Err(format!(
+            "Too many items to paste at once ({} of at most {MAX_ITEMS})",
+            sources.len()
+        ));
     }
+    let Some(destination_key) = comparable(destination) else {
+        return Err("The destination folder is not available".into());
+    };
     let mut items = Vec::with_capacity(sources.len());
     for source in sources {
         let path = PathBuf::from(shell_path(&source));
-        // A folder cannot be pasted inside itself, and cutting into the folder a
-        // file already lives in is a no-op rather than an error.
-        if !path.exists() || destination.starts_with(&path) {
+        if fs::symlink_metadata(&path).is_err() {
             continue;
         }
-        if cut && path.parent() == Some(destination) {
+        let Some(source_key) = comparable(&path) else { continue };
+        // A folder cannot be pasted inside itself.
+        if contains(&source_key, &destination_key) {
+            continue;
+        }
+        let parent_matches = path
+            .parent()
+            .and_then(comparable)
+            .map(|parent| parent == destination_key)
+            .unwrap_or(false);
+        // Cutting into the folder a file already lives in is a no-op, not an error.
+        if cut && parent_matches {
             continue;
         }
         let Some(name) = path.file_name().map(OsStr::to_os_string) else { continue };
@@ -209,102 +246,65 @@ fn collect(destination: &Path) -> Result<(Vec<ClipboardItem>, bool), String> {
     Ok((items, cut))
 }
 
-/// Opens the clipboard with a few retries, runs `read`, then always closes it again.
-fn with_clipboard<T>(read: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-    let mut last = String::new();
-    let mut opened = false;
-    for _ in 0..10 {
-        // SAFETY: opening the clipboard with no owner window; a success is
-        // balanced by exactly one CloseClipboard below.
-        match unsafe { OpenClipboard(None) } {
-            Ok(()) => {
-                opened = true;
-                break;
-            }
-            Err(error) => {
-                last = error.to_string();
-                std::thread::sleep(std::time::Duration::from_millis(20));
-            }
-        }
-    }
-    if !opened {
-        return Err(format!("Failed to open the clipboard: {last}"));
-    }
-    let result = read();
-    // SAFETY: pairs the successful OpenClipboard above, on the same thread.
-    let _ = unsafe { CloseClipboard() };
-    result
+/// A path as the comparison below needs it: absolute, resolved, lowercased.
+///
+/// Windows compares names case-insensitively, so `E:\A.txt` and `e:\a.txt` are the
+/// same file; a byte-for-byte comparison would let a self-copy through.
+fn comparable(path: &Path) -> Option<String> {
+    let resolved = fs::canonicalize(path).ok()?;
+    Some(
+        resolved
+            .to_string_lossy()
+            .trim_start_matches(r"\\?\")
+            .replace('/', "\\")
+            .to_lowercase(),
+    )
 }
 
-fn read_files() -> Result<Vec<PathBuf>, String> {
-    // SAFETY: a plain clipboard query; the clipboard is open on this thread.
-    unsafe { IsClipboardFormatAvailable(CF_HDROP.0 as u32) }
-        .map_err(|_| "The clipboard does not contain any files".to_string())?;
-    // SAFETY: CF_HDROP is present, so the returned handle is a live HDROP owned
-    // by the clipboard; it must not be freed here.
-    let handle = unsafe { GetClipboardData(CF_HDROP.0 as u32) }
-        .map_err(|error| format!("Cannot read the clipboard: {error}"))?;
-    let drop = HDROP(handle.0);
-    // SAFETY: u32::MAX asks DragQueryFileW for the item count instead of a name.
-    let count = unsafe { DragQueryFileW(drop, u32::MAX, None) } as usize;
-    let mut paths = Vec::new();
-    for index in 0..count.min(MAX_ITEMS) {
-        // SAFETY: with no buffer this same call returns the required length.
-        let length = unsafe { DragQueryFileW(drop, index as u32, None) } as usize;
-        if length == 0 {
-            continue;
-        }
-        let mut buffer = vec![0u16; length + 1];
-        // SAFETY: `buffer` has room for `length` units plus the trailing NUL.
-        let written = unsafe { DragQueryFileW(drop, index as u32, Some(&mut buffer)) } as usize;
-        buffer.truncate(written);
-        paths.push(PathBuf::from(String::from_utf16_lossy(&buffer)));
+/// Whether `child` is `parent` or sits inside it.
+fn contains(parent: &str, child: &str) -> bool {
+    if child == parent {
+        return true;
     }
-    Ok(paths)
+    child
+        .strip_prefix(parent)
+        .map(|rest| rest.starts_with('\\'))
+        .unwrap_or(false)
 }
 
-/// Explorer stores a DWORD here: 2 means "move on paste", anything else copies.
-fn read_cut() -> bool {
-    let name: Vec<u16> = "Preferred DropEffect\0".encode_utf16().collect();
-    // SAFETY: `name` is a NUL-terminated wide string that outlives the call.
-    let format = unsafe { RegisterClipboardFormatW(PCWSTR(name.as_ptr())) };
-    if format == 0 {
-        return false;
+/// Whether two paths name the same item.
+fn same_item(left: &Path, right: &Path) -> bool {
+    match (comparable(left), comparable(right)) {
+        (Some(left), Some(right)) => left == right,
+        _ => false,
     }
-    // SAFETY: the clipboard is open; the returned handle stays owned by it.
-    let Ok(handle) = (unsafe { GetClipboardData(format) }) else {
-        return false;
-    };
-    let memory = HGLOBAL(handle.0);
-    // SAFETY: locking a live clipboard block returns a readable pointer.
-    let pointer = unsafe { GlobalLock(memory) }.cast::<u32>();
-    if pointer.is_null() {
-        return false;
-    }
-    // SAFETY: the format is a four-byte DWORD; GlobalLock only guarantees byte
-    // alignment, so the read must be unaligned.
-    let value = unsafe { pointer.read_unaligned() };
-    // SAFETY: pairs the successful GlobalLock above.
-    let _ = unsafe { GlobalUnlock(memory) };
-    value & DROPEFFECT_MOVE != 0
 }
 
-/// Best-effort clear, used after a cut so the same files are not pasted twice.
-fn clear_clipboard() {
-    // SAFETY: opening and emptying the clipboard; any failure leaves it as it was.
-    unsafe {
-        if OpenClipboard(None).is_ok() {
-            let _ = EmptyClipboard();
-            let _ = CloseClipboard();
-        }
+/// A suffix that is safe to append to a file name.
+fn checked_suffix(suffix: &str) -> String {
+    let trimmed = suffix.trim();
+    let usable = !trimmed.is_empty()
+        && trimmed.len() <= MAX_SUFFIX_LEN
+        && !trimmed.chars().any(|character| {
+            matches!(character, '<' | '>' | ':' | '"' | '|' | '?' | '*' | '/' | '\\') || character < ' '
+        })
+        && !trimmed.ends_with(' ')
+        && !trimmed.ends_with('.');
+    if usable {
+        trimmed.to_string()
+    } else {
+        FALLBACK_SUFFIX.to_string()
     }
 }
 
 /// `name`, then `stem{suffix}.ext`, `stem{suffix}2.ext`… — the "keep both" names.
-fn unique_target(directory: &Path, name: &OsStr, suffix: &str) -> PathBuf {
+///
+/// Running out of candidate names is an error: returning the original path would
+/// overwrite the very file the user asked to keep.
+fn unique_target(directory: &Path, name: &OsStr, suffix: &str) -> Result<PathBuf, String> {
     let first = directory.join(name);
-    if !first.exists() {
-        return first;
+    if fs::symlink_metadata(&first).is_err() {
+        return Ok(first);
     }
     let original = Path::new(name);
     let stem = original
@@ -313,7 +313,7 @@ fn unique_target(directory: &Path, name: &OsStr, suffix: &str) -> PathBuf {
         .unwrap_or_else(|| name.to_os_string());
     let extension = original.extension().map(OsStr::to_os_string);
     let suffix = if suffix.is_empty() { FALLBACK_SUFFIX } else { suffix };
-    for index in 1..1000 {
+    for index in 1..=MAX_SUFFIXES {
         let mut candidate = stem.clone();
         candidate.push(suffix);
         if index > 1 {
@@ -323,12 +323,15 @@ fn unique_target(directory: &Path, name: &OsStr, suffix: &str) -> PathBuf {
             candidate.push(".");
             candidate.push(extension);
         }
+        if !valid_name(&candidate.to_string_lossy()) {
+            return Err("The copy suffix produces an invalid file name".into());
+        }
         let path = directory.join(candidate);
-        if !path.exists() {
-            return path;
+        if fs::symlink_metadata(&path).is_err() {
+            return Ok(path);
         }
     }
-    first
+    Err("Too many files with the same name".into())
 }
 
 fn file_size(path: &Path) -> u64 {
@@ -337,15 +340,74 @@ fn file_size(path: &Path) -> u64 {
         .unwrap_or(0)
 }
 
-fn copy_path(from: &Path, to: &Path) -> io::Result<()> {
-    // `symlink_metadata` keeps a directory symlink from being walked as a tree,
-    // which could otherwise loop forever on a crafted drive.
+/// Replaces `target` with `source` without ever leaving the target missing.
+///
+/// The old file is moved aside first and only deleted once the new one is in
+/// place, so a failed paste (unplugged drive, full disk) leaves the original.
+fn replace_with(source: &Path, target: &Path, cut: bool) -> io::Result<()> {
+    let backup = sibling(target, "old")?;
+    fs::rename(target, &backup)?;
+    let result = if cut {
+        move_path(source, target)
+    } else {
+        copy_tree(source, target)
+    };
+    match result {
+        Ok(()) => {
+            let _ = remove_any(&backup);
+            Ok(())
+        }
+        Err(error) => {
+            let _ = remove_any(target);
+            let _ = fs::rename(&backup, target);
+            Err(error)
+        }
+    }
+}
+
+/// A sibling path of `target` with a suffix, which must not already exist.
+fn sibling(target: &Path, tag: &str) -> io::Result<PathBuf> {
+    let parent = target.parent().ok_or_else(|| io::Error::other("invalid target"))?;
+    let name = target.file_name().unwrap_or_else(|| OsStr::new("item"));
+    for index in 0..1000 {
+        let mut candidate = OsString::from(".__fly-");
+        candidate.push(tag);
+        candidate.push(index.to_string());
+        candidate.push("-");
+        candidate.push(name);
+        let path = parent.join(candidate);
+        if fs::symlink_metadata(&path).is_err() {
+            return Ok(path);
+        }
+    }
+    Err(io::Error::other("no free temporary name"))
+}
+
+/// Copies a file, or walks a folder. Links are skipped rather than followed: a
+/// link on a crafted card can point at the host's own files.
+fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
+    let mut budget = MAX_COPIED;
+    copy_entry(from, to, 0, &mut budget)
+}
+
+fn copy_entry(from: &Path, to: &Path, depth: usize, budget: &mut usize) -> io::Result<()> {
+    if *budget == 0 {
+        return Err(io::Error::other("too many files to copy"));
+    }
+    *budget -= 1;
     let metadata = fs::symlink_metadata(from)?;
+    if metadata.is_symlink() {
+        // Deliberately not copied: following it would read outside the volume.
+        return Err(io::Error::other("symbolic links are not copied"));
+    }
     if metadata.is_dir() {
+        if depth >= MAX_DEPTH {
+            return Err(io::Error::other("the folder is nested too deeply"));
+        }
         fs::create_dir_all(to)?;
         for entry in fs::read_dir(from)? {
             let entry = entry?;
-            copy_path(&entry.path(), &to.join(entry.file_name()))?;
+            copy_entry(&entry.path(), &to.join(entry.file_name()), depth + 1, budget)?;
         }
         Ok(())
     } else {
@@ -358,14 +420,18 @@ fn move_path(from: &Path, to: &Path) -> io::Result<()> {
         Ok(()) => Ok(()),
         // Renaming across volumes fails; fall back to copy-then-delete.
         Err(_) => {
-            copy_path(from, to)?;
-            remove_path(from)
+            copy_tree(from, to)?;
+            remove_any(from)
         }
     }
 }
 
-fn remove_path(path: &Path) -> io::Result<()> {
-    if fs::symlink_metadata(path)?.is_dir() {
+fn remove_any(path: &Path) -> io::Result<()> {
+    let metadata = fs::symlink_metadata(path)?;
+    if metadata.is_symlink() {
+        return fs::remove_file(path).or_else(|_| fs::remove_dir(path));
+    }
+    if metadata.is_dir() {
         fs::remove_dir_all(path)
     } else {
         fs::remove_file(path)
@@ -376,37 +442,111 @@ fn remove_path(path: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn duplicate_names_gain_the_copy_suffix() {
-        let root = std::env::temp_dir().join("fly-island-paste-names");
+    fn scratch(tag: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("fly-island-paste-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    #[test]
+    fn duplicate_names_gain_the_copy_suffix() {
+        let root = scratch("names");
         fs::write(root.join("report.pdf"), b"x").unwrap();
         fs::write(root.join("report_副本.pdf"), b"x").unwrap();
         fs::create_dir_all(root.join("photos")).unwrap();
 
         let name = OsString::from("report.pdf");
-        assert_eq!(unique_target(&root, &name, "_副本"), root.join("report_副本2.pdf"));
+        assert_eq!(
+            unique_target(&root, &name, "_副本").unwrap(),
+            root.join("report_副本2.pdf")
+        );
         let photos = OsString::from("photos");
-        assert_eq!(unique_target(&root, &photos, "_副本"), root.join("photos_副本"));
+        assert_eq!(unique_target(&root, &photos, "_副本").unwrap(), root.join("photos_副本"));
         let fresh = OsString::from("fresh.txt");
-        assert_eq!(unique_target(&root, &fresh, "_副本"), root.join("fresh.txt"));
+        assert_eq!(unique_target(&root, &fresh, "_副本").unwrap(), root.join("fresh.txt"));
         // An empty suffix still has to produce a different name.
-        assert_eq!(unique_target(&root, &name, ""), root.join("report_copy.pdf"));
+        assert_eq!(unique_target(&root, &name, "").unwrap(), root.join("report_copy.pdf"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A suffix that cannot form a file name must not silently fall back to
+    /// overwriting the original.
+    #[test]
+    fn an_illegal_suffix_is_replaced_and_never_overwrites() {
+        let root = scratch("suffix");
+        fs::write(root.join("a.txt"), b"x").unwrap();
+        assert_eq!(checked_suffix("a/b"), FALLBACK_SUFFIX);
+        assert_eq!(checked_suffix(".."), FALLBACK_SUFFIX);
+        assert_eq!(checked_suffix("副本"), "副本");
+        // An unchecked suffix that cannot form a name is an error, never a
+        // fallback to the original path (which would overwrite it).
+        assert!(unique_target(&root, OsStr::new("a.txt"), "/").is_err());
         let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn folders_are_copied_recursively() {
-        let root = std::env::temp_dir().join("fly-island-paste-copy");
-        let _ = fs::remove_dir_all(&root);
+        let root = scratch("copy");
         fs::create_dir_all(root.join("from/nested")).unwrap();
         fs::write(root.join("from/nested/a.txt"), b"a").unwrap();
         fs::write(root.join("from/b.txt"), b"b").unwrap();
 
-        copy_path(&root.join("from"), &root.join("to")).unwrap();
+        copy_tree(&root.join("from"), &root.join("to")).unwrap();
         assert_eq!(fs::read(root.join("to/nested/a.txt")).unwrap(), b"a");
         assert_eq!(fs::read(root.join("to/b.txt")).unwrap(), b"b");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// Replacing a file next to itself must keep the original content.
+    #[test]
+    fn replacing_a_file_with_itself_is_a_no_op() {
+        let root = scratch("self");
+        let file = root.join("note.txt");
+        fs::write(&file, b"keep me").unwrap();
+        assert!(same_item(&file, &file));
+        assert!(!same_item(&file, &root.join("other.txt")));
+        assert_eq!(fs::read(&file).unwrap(), b"keep me");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// The case-insensitive comparison is what stops a self-copy on Windows.
+    #[test]
+    fn paths_compare_case_insensitively() {
+        let root = scratch("case");
+        fs::write(root.join("Report.TXT"), b"x").unwrap();
+        assert!(same_item(&root.join("Report.TXT"), &root.join("report.txt")));
+        assert!(contains(r"e:\a", r"e:\a"));
+        assert!(contains(r"e:\a", r"e:\a\b"));
+        assert!(!contains(r"e:\a", r"e:\ab"));
+    }
+
+    /// The old file survives a failed replacement.
+    #[test]
+    fn a_failed_replace_restores_the_original() {
+        let root = scratch("replace");
+        let target = root.join("target.txt");
+        fs::write(&target, b"old").unwrap();
+        let missing = root.join("missing.txt");
+        assert!(replace_with(&missing, &target, false).is_err());
+        assert_eq!(fs::read(&target).unwrap(), b"old");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A link must never be walked: it could point anywhere on the host.
+    #[test]
+    fn links_are_not_copied() {
+        let root = scratch("link");
+        fs::create_dir_all(root.join("dir")).unwrap();
+        fs::write(root.join("dir/real.txt"), b"x").unwrap();
+        #[cfg(windows)]
+        {
+            let link = root.join("dir/link.txt");
+            if std::os::windows::fs::symlink_file(root.join("dir/real.txt"), &link).is_ok() {
+                let error = copy_tree(&root.join("dir"), &root.join("copy")).unwrap_err();
+                assert!(error.to_string().contains("symbolic links"));
+            }
+        }
         let _ = fs::remove_dir_all(&root);
     }
 }

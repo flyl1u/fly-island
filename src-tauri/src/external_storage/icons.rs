@@ -4,16 +4,18 @@
 //! source Explorer uses for its "large icons" view, so a handler's artwork
 //! arrives whole instead of being cropped out of a bigger bitmap. Names are
 //! resolved with `SHGFI_USEFILEATTRIBUTES`, which reads the type from the name
-//! alone and never touches the files. Results are cached per extension because
-//! the island asks again for every folder.
+//! alone and never touches the files.
+//!
+//! The cache is the one `file_icons` already keeps for the shelf and the clipboard
+//! window: it is bounded, and sharing it means a PDF costs one shell lookup for the
+//! whole application instead of one per feature.
 
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use std::{
     collections::HashMap,
-    sync::{Mutex, OnceLock},
+    sync::OnceLock,
 };
 
-use crate::win32::icon::{shell_icon, IconPixels, ShellIconSource};
+use crate::file_icons::FileIcons;
 
 /// Key the webview uses for folders.
 pub(crate) const FOLDER_KEY: &str = "__folder__";
@@ -23,9 +25,9 @@ pub(crate) const FILE_KEY: &str = "__file__";
 /// Bound on one request, so a folder full of odd extensions cannot flood the cache.
 const MAX_KEYS: usize = 64;
 
-fn cache() -> &'static Mutex<HashMap<String, String>> {
-    static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+fn icons() -> &'static FileIcons {
+    static ICONS: OnceLock<FileIcons> = OnceLock::new();
+    ICONS.get_or_init(FileIcons::default)
 }
 
 /// Icons for `keys`: `__folder__`, `__file__`, or a bare extension such as `pdf`.
@@ -33,7 +35,7 @@ pub(crate) fn icons_for(keys: &[String]) -> HashMap<String, String> {
     let mut result = HashMap::new();
     for key in keys.iter().take(MAX_KEYS) {
         let key = normalize_key(key);
-        if key.is_empty() || result.contains_key(&key) {
+        if result.contains_key(&key) {
             continue;
         }
         if let Some(data) = icon_for(&key) {
@@ -56,40 +58,16 @@ fn normalize_key(key: &str) -> String {
 }
 
 fn icon_for(key: &str) -> Option<String> {
-    if let Ok(guard) = cache().lock() {
-        if let Some(hit) = guard.get(key) {
-            return Some(hit.clone());
-        }
+    if key == FOLDER_KEY {
+        // A folder's icon does not depend on a path; the shelf ignores the name
+        // when `is_dir` is set.
+        return icons().icon("", true, false);
     }
-    let rendered = render(key)?;
-    if let Ok(mut guard) = cache().lock() {
-        guard.insert(key.to_string(), rendered.clone());
+    if key == FILE_KEY {
+        // A name with no extension keys the generic file icon.
+        return icons().icon("file", false, false);
     }
-    Some(rendered)
-}
-
-/// The shell icon for `key` as a PNG data URL.
-fn render(key: &str) -> Option<String> {
-    let (name, source) = if key == FOLDER_KEY {
-        ("folder".to_string(), ShellIconSource::Folder)
-    } else if key == FILE_KEY {
-        ("file".to_string(), ShellIconSource::FileType)
-    } else {
-        (format!("file.{key}"), ShellIconSource::FileType)
-    };
-    let png = encode_png(&shell_icon(&name, source)?)?;
-    Some(format!("data:image/png;base64,{}", STANDARD.encode(png)))
-}
-
-fn encode_png(icon: &IconPixels) -> Option<Vec<u8>> {
-    let mut out = Vec::new();
-    let mut encoder = png::Encoder::new(&mut out, icon.width, icon.height);
-    encoder.set_color(png::ColorType::Rgba);
-    encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header().ok()?;
-    writer.write_image_data(&icon.rgba).ok()?;
-    writer.finish().ok()?;
-    Some(out)
+    icons().icon(&format!("file.{key}"), false, false)
 }
 
 #[cfg(test)]
@@ -107,15 +85,15 @@ mod tests {
         assert_eq!(normalize_key("verylongextension"), FILE_KEY);
     }
 
+    /// `.txt` is registered on every Windows install, so this never depends on an
+    /// optional handler being present; one request keeps the shell call count at one.
     #[test]
-    fn known_types_render_a_png_data_url() {
-        let map = icons_for(&["pdf".to_string(), FOLDER_KEY.to_string()]);
-        assert_eq!(map.len(), 2);
-        for value in map.values() {
-            assert!(value.starts_with("data:image/png;base64,"), "unexpected icon: {value}");
-            assert!(value.len() > 200);
-        }
-        // The second call comes from the cache but must be identical.
-        assert_eq!(icons_for(&["pdf".to_string()]).get("pdf"), map.get("pdf"));
+    fn a_registered_type_renders_a_png_data_url() {
+        let map = icons_for(&["txt".to_string()]);
+        let value = map.get("txt").expect("txt icon");
+        assert!(value.starts_with("data:image/png;base64,"), "unexpected icon: {value}");
+        assert!(value.len() > 200);
+        // The second call comes from the shared cache but must be identical.
+        assert_eq!(icons_for(&["txt".to_string()]).get("txt"), Some(value));
     }
 }

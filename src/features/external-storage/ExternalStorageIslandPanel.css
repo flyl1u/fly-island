@@ -44,14 +44,14 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 9px;
-  background: rgba(var(--accent-rgb, 124, 156, 255), 0.16);
+  border-radius: var(--corner-lg);
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
   color: var(--text-1);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .ext-storage-device__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ext-storage-device__name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext-storage-device__name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ext-storage-device__meta { color: var(--text-3); font-size: 0.9em; }
 
 .ext-storage-ask,
@@ -82,7 +82,7 @@
   justify-content: center;
   gap: 4px;
   border: 1px solid rgba(var(--ink-rgb), 0.1);
-  border-radius: 8px;
+  border-radius: var(--corner-md);
   background: rgba(var(--ink-rgb), 0.04);
   color: var(--text-2);
   padding: 5px 9px;
@@ -96,10 +96,25 @@
 .ext-storage-chip:hover { background: rgba(var(--ink-rgb), 0.1); color: var(--text-1); }
 .ext-storage-button:disabled,
 .ext-storage-icon-button:disabled { opacity: 0.38; cursor: default; }
+/* Keyboard users need to see where they are; the mouse ring stays off. */
+.ext-storage-button:focus-visible,
+.ext-storage-icon-button:focus-visible,
+.ext-storage-chip:focus-visible,
+.ext-storage-row__main:focus-visible,
+.ext-storage-tile__main:focus-visible,
+.ext-storage-home__main:focus-visible,
+.ext-storage-menu__item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+.ext-storage-rename input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -1px;
+}
 
 .ext-storage-button--primary {
-  background: rgba(var(--accent-rgb, 124, 156, 255), 0.2);
-  border-color: rgba(var(--accent-rgb, 124, 156, 255), 0.3);
+  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
   color: var(--text-1);
 }
 
@@ -112,15 +127,15 @@
   flex-direction: column;
   gap: 6px;
   padding: 8px;
-  border-radius: 10px;
+  border-radius: var(--corner-lg);
   background: rgba(var(--ink-rgb), 0.05);
 }
 .ext-storage-snooze__label { color: var(--text-3); }
 .ext-storage-snooze__options { display: flex; flex-wrap: wrap; gap: 4px; }
 .ext-storage-chip { padding: 3px 7px; font-size: 0.9em; }
 .ext-storage-chip--active {
-  background: rgba(var(--accent-rgb, 124, 156, 255), 0.2);
-  border-color: rgba(var(--accent-rgb, 124, 156, 255), 0.34);
+  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  border-color: color-mix(in srgb, var(--color-accent) 34%, transparent);
   color: var(--text-1);
 }
 
@@ -160,7 +175,7 @@
   min-height: 32px;
   border-radius: 7px;
 }
-.ext-storage-row--selected { background: rgba(var(--accent-rgb, 124, 156, 255), 0.16); }
+.ext-storage-row--selected { background: color-mix(in srgb, var(--color-accent) 16%, transparent); }
 .ext-storage-row__main {
   flex: 1;
   min-width: 0;
@@ -215,10 +230,10 @@
   align-items: center;
   gap: 2px;
   padding: 5px 4px;
-  border-radius: 8px;
+  border-radius: var(--corner-md);
 }
 
-.ext-storage-tile--selected { background: rgba(var(--accent-rgb, 124, 156, 255), 0.16); }
+.ext-storage-tile--selected { background: color-mix(in srgb, var(--color-accent) 16%, transparent); }
 
 .ext-storage-tile__main {
   width: 100%;
@@ -293,13 +308,13 @@
   gap: 8px;
   max-width: calc(100% - 24px);
   padding: 7px 14px 7px 8px;
-  border: 1px solid rgba(var(--accent-rgb, 124, 156, 255), 0.38);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 38%, transparent);
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(var(--accent-rgb, 124, 156, 255), 0.24), rgba(var(--panel-deep-rgb), 0.96));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 24%, transparent), rgba(var(--panel-deep-rgb), 0.96));
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   color: var(--text-1);
   font-size: 0.95em;
-  font-weight: 550;
+  font-weight: 500;
   line-height: 1.2;
   pointer-events: none;
   backdrop-filter: blur(12px);
@@ -316,7 +331,7 @@
   width: 19px;
   height: 19px;
   border-radius: 50%;
-  background: rgba(var(--accent-rgb, 124, 156, 255), 0.32);
+  background: color-mix(in srgb, var(--color-accent) 32%, transparent);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 

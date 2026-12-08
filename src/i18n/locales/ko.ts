@@ -1436,7 +1436,7 @@ const ko: Translations = {
           plugin_install_cancelled: "설치가 취소되었습니다.",
         },
         items: {
-          "external-storage": { name: "외부 저장 장치", description: "USB 드라이브나 외장 디스크를 읽기 전에 확인하고, 섬에서 파일을 탐색·관리한 뒤 탐색기나 채팅으로 끌어다 놓을 수 있습니다." },
+          "externalStorage": { name: "외부 저장 장치", description: "USB 드라이브나 외장 디스크를 읽기 전에 확인하고, 섬에서 파일을 탐색·관리한 뒤 탐색기나 채팅으로 끌어다 놓을 수 있습니다." },
           appleMusicLyrics: {
             name: "애플 뮤직 가사",
             description: "Apple Music의 공식 단어 동기화 가사와 번역을 표시합니다.",

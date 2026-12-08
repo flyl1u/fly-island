@@ -4,7 +4,9 @@ import {
   openExternalEntry, pasteExternalEntries, planExternalPaste, readExternalClipboard, renameExternalEntry,
   revealExternalEntry, startExternalStorageDrag, stopExternalStorageMonitor,
 } from "./api";
-import { loadIgnored, loadPreferences, saveIgnored, savePreferences } from "./storage";
+import {
+  STORAGE_KEYS, loadIgnored, loadPreferences, saveIgnored, savePreferences,
+} from "./storage";
 import {
   answerLater, answerNo, answerYes, beginPasteConflict, cancelPasteConflict, initialState, resolvePasteConflict,
   tick, transitionOnSnapshot, type ExternalState,
@@ -47,6 +49,26 @@ function fail(error: unknown): string {
 export function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
+}
+
+/**
+ * Re-reads the keys this feature owns. `storage` fires in *other* documents only,
+ * which is exactly what is wanted: the settings window and the island show the
+ * same preferences, and neither loops on its own write.
+ */
+function reloadShared(): void {
+  const preferenceText = JSON.stringify(state.preferences);
+  const ignored = loadIgnored();
+  const preferences = loadPreferences();
+  if (ignored.join("\u0000") === state.ignoredIds.join("\u0000")
+    && JSON.stringify(preferences) === preferenceText) return;
+  update({ ...state, ignoredIds: ignored, preferences });
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === null || STORAGE_KEYS.includes(event.key)) reloadShared();
+  });
 }
 
 export function getExternalStorageState(): ExternalState {
@@ -266,10 +288,15 @@ export async function ejectDevice(id: string): Promise<void> {
   }
 }
 
-/** `permanent` is Shift+Delete: the files skip the Recycle Bin. */
-export async function deleteSelection(paths: string[], permanent = false): Promise<void> {
+/**
+ * `permanent` is Shift+Delete: the files skip the Recycle Bin.
+ *
+ * Returns false when nothing was deleted, so the caller can keep its confirmation
+ * open instead of closing it on a failed move to a drive without a Recycle Bin.
+ */
+export async function deleteSelection(paths: string[], permanent = false): Promise<boolean> {
   const id = state.browsingId;
-  if (!id || paths.length === 0) return;
+  if (!id || paths.length === 0) return false;
   try {
     await deleteExternalEntries(id, paths, permanent);
     // Drop the rows straight away; the reload below then confirms it against the disk.
@@ -277,8 +304,10 @@ export async function deleteSelection(paths: string[], permanent = false): Promi
     update({ ...state, entries: state.entries.filter((entry) => !gone.has(entry.path)) });
     await loadDirectory(state.path);
     notify(permanent ? "purge" : "delete", paths.length);
+    return true;
   } catch (error) {
     update({ ...state, error: fail(error), busy: false });
+    return false;
   }
 }
 

@@ -49,8 +49,17 @@ export function ExternalStorageFileList(props: Props) {
       <input ref={props.renameInputRef} value={props.renameValue} aria-label={t.renamePrompt}
         onChange={(event) => props.onRenameChange(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") props.onRenameSubmit();
-          if (event.key === "Escape") props.onRenameCancel();
+          if (event.key === "Enter") {
+            event.preventDefault();
+            props.onRenameSubmit();
+          }
+          if (event.key === "Escape") {
+            // Stop here: otherwise the island's Escape handler sees the same key
+            // and collapses the window out from under the editor.
+            event.stopPropagation();
+            event.preventDefault();
+            props.onRenameCancel();
+          }
         }} />
       {view === "list" && (
         <>

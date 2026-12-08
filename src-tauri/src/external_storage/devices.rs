@@ -1,31 +1,20 @@
-//! Windows volume discovery for the External Storage plugin.
+//! Which volumes count as external storage, and how each one is drawn.
 //!
 //! A volume counts as external when it is removable media, or when its storage
 //! device reports a USB / SD / MMC bus. The latter matters for USB hard drives,
-//! which Windows reports as `DRIVE_FIXED`.
+//! which Windows reports as `DRIVE_FIXED`. All Win32 access lives in
+//! `win32::volume`; this module only classifies what it returns.
 
 use serde::Serialize;
-use std::iter::once;
-use windows::Win32::{
-    Foundation::{CloseHandle, GENERIC_READ, HANDLE},
-    Storage::FileSystem::{
-        BusTypeMmc, BusTypeSd, BusTypeUsb, CreateFileW, GetDiskFreeSpaceExW, GetDriveTypeW,
-        GetLogicalDrives, GetVolumeInformationW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ,
-        FILE_SHARE_WRITE, OPEN_EXISTING,
-    },
-    System::{
-        IO::DeviceIoControl,
-        Ioctl::{
-            PropertyStandardQuery, StorageDeviceProperty, IOCTL_STORAGE_QUERY_PROPERTY, STORAGE_DESCRIPTOR_HEADER, STORAGE_DEVICE_DESCRIPTOR,
-            STORAGE_PROPERTY_QUERY,
-        },
-    },
-};
-use windows::core::PCWSTR;
+
+use crate::win32::volume::{self, VolumeFacts};
 
 // Win32 drive-type values (kept local so no extra `windows` feature is needed).
 const DRIVE_REMOVABLE: u32 = 2;
 const DRIVE_CDROM: u32 = 5;
+const BUS_USB: i32 = 7;
+const BUS_SD: i32 = 12;
+const BUS_MMC: i32 = 13;
 
 /// Which pictogram the webview draws for a volume.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -60,90 +49,7 @@ pub struct ExternalSnapshot {
     pub devices: Vec<ExternalDevice>,
 }
 
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(once(0)).collect()
-}
-
-/// What the storage device behind `letter` reports about itself.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Probe {
-    pub bus: i32,
-    pub removable_media: bool,
-}
-
-/// Queries `letter` for its bus type and its removable-media flag.
-fn probe(letter: char) -> Option<Probe> {
-    let path = wide(&format!(r"\\.\{letter}:"));
-    // SAFETY: `path` is NUL-terminated and lives for the call; no pointer is
-    // retained. Sharing read/write lets the query run while the volume is in use.
-    let handle: HANDLE = unsafe {
-        CreateFileW(
-            PCWSTR(path.as_ptr()),
-            GENERIC_READ.0,
-            FILE_SHARE_READ | FILE_SHARE_WRITE,
-            None,
-            OPEN_EXISTING,
-            FILE_ATTRIBUTE_NORMAL,
-            None,
-        )
-    }
-    .ok()?;
-
-    let result = (|| {
-        let query = STORAGE_PROPERTY_QUERY {
-            PropertyId: StorageDeviceProperty,
-            QueryType: PropertyStandardQuery,
-            AdditionalParameters: [0],
-        };
-        let mut header = STORAGE_DESCRIPTOR_HEADER::default();
-        let mut returned = 0u32;
-        // SAFETY: both buffers are valid for their declared sizes, and the
-        // output pointer receives the descriptor header the kernel fills in.
-        unsafe {
-            DeviceIoControl(
-                handle,
-                IOCTL_STORAGE_QUERY_PROPERTY,
-                Some(&query as *const STORAGE_PROPERTY_QUERY as *const core::ffi::c_void),
-                size_of::<STORAGE_PROPERTY_QUERY>() as u32,
-                Some(&mut header as *mut STORAGE_DESCRIPTOR_HEADER as *mut core::ffi::c_void),
-                size_of::<STORAGE_DESCRIPTOR_HEADER>() as u32,
-                Some(&mut returned),
-                None,
-            )
-            .ok()?;
-        }
-        let size = header.Size as usize;
-        if size < size_of::<STORAGE_DEVICE_DESCRIPTOR>() || returned == 0 {
-            return None;
-        }
-        let mut buffer = vec![0u8; size];
-        // SAFETY: `buffer` is `size` bytes long, matching the size just reported.
-        unsafe {
-            DeviceIoControl(
-                handle,
-                IOCTL_STORAGE_QUERY_PROPERTY,
-                Some(&query as *const STORAGE_PROPERTY_QUERY as *const core::ffi::c_void),
-                size_of::<STORAGE_PROPERTY_QUERY>() as u32,
-                Some(buffer.as_mut_ptr() as *mut core::ffi::c_void),
-                size as u32,
-                Some(&mut returned),
-                None,
-            )
-            .ok()?;
-            let descriptor = &*(buffer.as_ptr() as *const STORAGE_DEVICE_DESCRIPTOR);
-            Some(Probe {
-                bus: descriptor.BusType.0,
-                removable_media: descriptor.RemovableMedia,
-            })
-        }
-    })();
-
-    // SAFETY: `handle` was opened above and is closed exactly once here.
-    let _ = unsafe { CloseHandle(handle) };
-    result
-}
-
-/// Whether a volume of `drive_type` on a `bus` should be offered to the user.
+/// Whether a volume of `drive_type` on `bus` should be offered to the user.
 pub(crate) fn is_external(drive_type: u32, bus: Option<i32>) -> bool {
     if drive_type == DRIVE_CDROM {
         return false;
@@ -151,21 +57,21 @@ pub(crate) fn is_external(drive_type: u32, bus: Option<i32>) -> bool {
     if drive_type == DRIVE_REMOVABLE {
         return true;
     }
-    matches!(bus, Some(value) if value == BusTypeUsb.0 || value == BusTypeSd.0 || value == BusTypeMmc.0)
+    matches!(bus, Some(value) if value == BUS_USB || value == BUS_SD || value == BUS_MMC)
 }
 
 /// Classifies a volume so the island can draw a stick, a card or a disk.
 ///
 /// SD and MMC buses are unambiguous. Everything else falls back on Windows'
 /// removable-media flag: sticks and card readers set it, USB hard drives do not.
-pub(crate) fn kind_of(drive_type: u32, probe: Option<Probe>) -> DeviceKind {
-    match probe {
-        Some(value) if value.bus == BusTypeSd.0 || value.bus == BusTypeMmc.0 => DeviceKind::Card,
-        Some(value) if value.removable_media || drive_type == DRIVE_REMOVABLE => DeviceKind::Flash,
-        Some(_) => DeviceKind::Drive,
-        None if drive_type == DRIVE_REMOVABLE => DeviceKind::Flash,
-        None => DeviceKind::Drive,
+pub(crate) fn kind_of(drive_type: u32, bus: Option<i32>, removable_media: bool) -> DeviceKind {
+    if matches!(bus, Some(value) if value == BUS_SD || value == BUS_MMC) {
+        return DeviceKind::Card;
     }
+    if removable_media || drive_type == DRIVE_REMOVABLE {
+        return DeviceKind::Flash;
+    }
+    DeviceKind::Drive
 }
 
 /// Device identity used by the webview's "don't ask until replug" list.
@@ -177,89 +83,32 @@ pub(crate) fn device_id(serial: u32, label: &str, letter: char) -> String {
     }
 }
 
-fn read_device(letter: char) -> Option<ExternalDevice> {
-    let root = format!("{letter}:\\");
-    let root_wide = wide(&root);
-    // SAFETY: NUL-terminated root path, valid for the call only.
-    let drive_type = unsafe { GetDriveTypeW(PCWSTR(root_wide.as_ptr())) };
-    let probe = if drive_type == DRIVE_CDROM { None } else { probe(letter) };
-    if !is_external(drive_type, probe.map(|item| item.bus)) {
+fn as_device(facts: VolumeFacts) -> Option<ExternalDevice> {
+    if !is_external(facts.drive_type, facts.bus) {
         return None;
     }
-
-    let mut name = [0u16; 256];
-    let mut serial = 0u32;
-    // SAFETY: `name` and `serial` are valid locals; the remaining optional
-    // outputs are not requested.
-    let label = if unsafe {
-        GetVolumeInformationW(
-            PCWSTR(root_wide.as_ptr()),
-            Some(&mut name),
-            Some(&mut serial),
-            None,
-            None,
-            None,
-        )
-    }
-    .is_ok()
-    {
-        let len = name.iter().position(|unit| *unit == 0).unwrap_or(name.len());
-        String::from_utf16_lossy(&name[..len])
-    } else {
-        String::new()
-    };
-
-    let mut free = 0u64;
-    let mut total = 0u64;
-    // SAFETY: both locals are valid u64 outputs for the call.
-    if unsafe {
-        GetDiskFreeSpaceExW(
-            PCWSTR(root_wide.as_ptr()),
-            Some(&mut free),
-            Some(&mut total),
-            None,
-        )
-    }
-    .is_err()
-    {
-        total = 0;
-        free = 0;
-    }
-
     // Zero bytes means no usable media: an empty card slot, a card nobody has
     // formatted, or a volume left behind by an eject that did not remove the
     // device. Offering it would only produce "the device is not ready" (os error
     // 21) the moment the island opens the folder, so skip it instead.
-    if total == 0 {
+    if facts.total_bytes == 0 {
         return None;
     }
-
     Some(ExternalDevice {
-        id: device_id(serial, &label, letter),
-        letter: format!("{letter}:"),
-        root,
-        label,
-        kind: kind_of(drive_type, probe),
-        serial,
-        total_bytes: total,
-        free_bytes: free,
+        id: device_id(facts.serial, &facts.label, facts.letter),
+        letter: format!("{}:", facts.letter),
+        root: format!("{}:\\", facts.letter),
+        label: facts.label,
+        kind: kind_of(facts.drive_type, facts.bus, facts.removable_media),
+        serial: facts.serial,
+        total_bytes: facts.total_bytes,
+        free_bytes: facts.free_bytes,
     })
 }
 
 /// Current external volumes, sorted by drive letter.
 pub(crate) fn snapshot() -> ExternalSnapshot {
-    // SAFETY: GetLogicalDrives takes no arguments.
-    let mask = unsafe { GetLogicalDrives() };
-    let mut devices = Vec::new();
-    for index in 0..26u32 {
-        if mask & (1u32 << index) == 0 {
-            continue;
-        }
-        let letter = char::from(b'A' + index as u8);
-        if let Some(device) = read_device(letter) {
-            devices.push(device);
-        }
-    }
+    let mut devices: Vec<ExternalDevice> = volume::volumes().into_iter().filter_map(as_device).collect();
     devices.sort_by(|left, right| left.letter.cmp(&right.letter));
     ExternalSnapshot { devices }
 }
@@ -273,8 +122,12 @@ pub(crate) fn eject(device_id: &str) -> Result<(), String> {
         .into_iter()
         .find(|item| item.id == device_id)
         .ok_or_else(|| "The external storage is no longer connected".to_string())?;
-    let letter = device.letter.chars().next().ok_or_else(|| "Invalid drive letter".to_string())?;
-    super::eject::eject(letter, device.kind == DeviceKind::Card)
+    let letter = device
+        .letter
+        .chars()
+        .next()
+        .ok_or_else(|| "Invalid drive letter".to_string())?;
+    crate::win32::volume_eject::eject_volume(letter, device.kind == DeviceKind::Card)
 }
 
 #[cfg(test)]
@@ -284,17 +137,17 @@ mod tests {
     #[test]
     fn removable_media_is_external() {
         assert!(is_external(2, None));
-        assert!(is_external(2, Some(BusTypeUsb.0)));
+        assert!(is_external(2, Some(BUS_USB)));
     }
 
     #[test]
     fn usb_fixed_drives_are_external_but_plain_fixed_drives_are_not() {
-        assert!(is_external(3, Some(BusTypeUsb.0)));
-        assert!(is_external(3, Some(BusTypeSd.0)));
-        assert!(is_external(3, Some(BusTypeMmc.0)));
+        assert!(is_external(3, Some(BUS_USB)));
+        assert!(is_external(3, Some(BUS_SD)));
+        assert!(is_external(3, Some(BUS_MMC)));
         assert!(!is_external(3, Some(11))); // SATA
         assert!(!is_external(3, None));
-        assert!(!is_external(5, Some(BusTypeUsb.0))); // CD-ROM
+        assert!(!is_external(5, Some(BUS_USB))); // CD-ROM
     }
 
     #[test]
@@ -306,13 +159,26 @@ mod tests {
 
     #[test]
     fn kinds_separate_sticks_cards_and_disks() {
-        let stick = Probe { bus: BusTypeUsb.0, removable_media: true };
-        let disk = Probe { bus: BusTypeUsb.0, removable_media: false };
-        let card = Probe { bus: BusTypeSd.0, removable_media: true };
-        assert_eq!(kind_of(2, Some(stick)), DeviceKind::Flash);
-        assert_eq!(kind_of(3, Some(disk)), DeviceKind::Drive);
-        assert_eq!(kind_of(3, Some(card)), DeviceKind::Card);
-        assert_eq!(kind_of(2, None), DeviceKind::Flash);
-        assert_eq!(kind_of(3, None), DeviceKind::Drive);
+        assert_eq!(kind_of(2, Some(BUS_USB), true), DeviceKind::Flash);
+        assert_eq!(kind_of(3, Some(BUS_USB), false), DeviceKind::Drive);
+        assert_eq!(kind_of(3, Some(BUS_SD), true), DeviceKind::Card);
+        assert_eq!(kind_of(2, None, false), DeviceKind::Flash);
+        assert_eq!(kind_of(3, None, false), DeviceKind::Drive);
+    }
+
+    /// A volume with no media left is not offered at all.
+    #[test]
+    fn empty_slots_and_ghost_volumes_are_skipped() {
+        let facts = VolumeFacts {
+            letter: 'E',
+            label: "CARD".into(),
+            serial: 1,
+            total_bytes: 0,
+            free_bytes: 0,
+            drive_type: 2,
+            bus: Some(BUS_SD),
+            removable_media: true,
+        };
+        assert!(as_device(facts).is_none());
     }
 }

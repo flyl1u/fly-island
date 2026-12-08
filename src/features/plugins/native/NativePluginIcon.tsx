@@ -50,7 +50,7 @@ const APP_ICONS: Readonly<Record<MarketPluginId, string>> = {
   "eye-care": eyeCareIcon,
   "wireless-battery": wirelessBatteryIcon,
   offWorkCountdown: offWorkCountdownIcon,
-  "external-storage": externalStorageIcon,
+  "externalStorage": externalStorageIcon,
 };
 
 /** Marks that are round themselves: no square shadow behind them on the card. */

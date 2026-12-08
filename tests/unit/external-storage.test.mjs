@@ -169,12 +169,12 @@ test("unplugging the device drops a half-answered clash dialog", () => {
 });
 
 test("the plugin is an unlisted-by-default island plugin with a standalone settings page", () => {
-  const plugin = NATIVE_PLUGINS.find((entry) => entry.id === "external-storage");
+  const plugin = NATIVE_PLUGINS.find((entry) => entry.id === "externalStorage");
   assert.ok(plugin);
   assert.equal(plugin.kind, "island");
   assert.deepEqual(plugin.settings, { placement: "standalone" });
-  const enabled = { "external-storage": true };
+  const enabled = { "externalStorage": true };
   const placed = standalonePages(placedPlugins(enabled, {}));
-  assert.ok(placed.some((entry) => entry.category === "plugin:external-storage"));
-  assert.deepEqual(standalonePages(placedPlugins({ "external-storage": false }, {})), []);
+  assert.ok(placed.some((entry) => entry.category === "plugin:externalStorage"));
+  assert.deepEqual(standalonePages(placedPlugins({ "externalStorage": false }, {})), []);
 });

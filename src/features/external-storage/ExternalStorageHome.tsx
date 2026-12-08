@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { ArrowUpFromLine } from "lucide-react";
 import { useLocale, useTranslation } from "../../i18n";
-import { browseDevice, ejectDevice } from "./store";
+import { browseDevice } from "./store";
 import { useExternalStorage } from "./useExternalStorage";
 import { DeviceKindIcon, HardDiskIcon } from "./DeviceIcons";
+import { useEjectConfirm } from "./ExternalConfirm";
 import { deviceTitle, formatExternalSize, type ExternalDevice, type ExternalDeviceKind } from "./types";
 import "./ExternalStorageIslandPanel.css";
 import "./ExternalStorageOverlays.css";
@@ -19,6 +20,7 @@ export function ExternalStorageHome() {
   const { locale } = useLocale();
   const state = useExternalStorage();
   const [picked, setPicked] = useState<string | null>(null);
+  const ejectConfirm = useEjectConfirm();
   const silent = state.devices.find((device) => state.ignoredIds.includes(device.id));
 
   if (state.devices.length === 0) {
@@ -42,10 +44,7 @@ export function ExternalStorageHome() {
   };
   const chosen = state.devices.find((device) => device.id === picked) ?? null;
 
-  const eject = (device: ExternalDevice) => {
-    const label = deviceTitle(device, kindLabel);
-    if (window.confirm(t.ejectConfirm(label))) void ejectDevice(device.id);
-  };
+  const eject = (device: ExternalDevice) => ejectConfirm.request(device);
 
   return (
     <section className="ext-storage-panel" aria-label={t.title}>
@@ -80,6 +79,7 @@ export function ExternalStorageHome() {
         ))}
       </div>
       <p className="ext-storage-hint">{chosen ? t.homeEjectHint : t.homeHint}</p>
+      {ejectConfirm.dialog}
     </section>
   );
 }

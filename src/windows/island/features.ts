@@ -1,5 +1,6 @@
 import { islandPanelActions } from "../../features/plugins/panelActions.ts";
 import type { InstalledPlugin, Localized, PluginsSnapshot } from "../../features/plugins/api";
+import type { LocaleCode } from "../../i18n/types";
 import { isPluginPanelIcon, type PluginPanelIcon } from "../../features/plugins/panelTypes.ts";
 import type { MessageSource } from "../../features/messages/messagePreview";
 import { DEFAULT_SOURCE_ORDER } from "../../features/messages/sourceOrder.ts";
@@ -21,6 +22,8 @@ export type PluginPageInfo = {
   snooze?: boolean;
   /** External Storage only: the page shows the volume list instead of a folder. */
   home?: boolean;
+  /** External Storage only: the file area is the icon grid, which is five per row. */
+  icons?: boolean;
   /** Something worth a look (a break due, a low battery): a dot on the page's button. */
   attention: boolean;
   /**
@@ -62,6 +65,15 @@ export type IslandFeatures = {
 };
 
 const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "translation", "battery", "offWorkCountdown", "forecast", "history"];
+
+/**
+ * A plugin's name in the reader's language, falling back to English when the
+ * manifest only ships the two required languages.
+ */
+export function localizedName(name: Localized, locale: LocaleCode): string {
+  if (locale === "zh-CN") return name["zh-CN"];
+  return name[locale] ?? name.en;
+}
 
 /** The page id of a plugin's page; the plugin id is namespaced so it can never meet a built-in. */
 export function pluginPageId(id: string): PluginPage {

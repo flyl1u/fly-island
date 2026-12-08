@@ -199,7 +199,7 @@ export function IslandPages({
           ? mode === "expanded" && isPageEnabled(page, features) && <WirelessBatteryDashboard onOpenSettings={() => openSettingsWindow("plugin:wireless-battery")} />
         : page === "plugin:eye-care"
           ? isPageEnabled(page, features) && <EyeCareIslandPanel isOpen={mode === "expanded"} />
-          : page === "plugin:external-storage"
+          : page === "plugin:externalStorage"
             ? isPageEnabled(page, features) && <ExternalStorageIslandPanel />
             : isPluginPage(page) && <PluginPanel key={page} pluginId={pluginIdOfPage(page)} />}
       {page === "offWorkCountdown" && <OffWorkCountdownPanel isOpen={mode === "expanded"} />}

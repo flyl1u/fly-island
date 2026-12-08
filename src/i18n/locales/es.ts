@@ -1436,7 +1436,7 @@ const es: Translations = {
           plugin_install_cancelled: "Instalación cancelada.",
         },
         items: {
-          "external-storage": { name: "Almacenamiento externo", description: "Consulte antes de leer una unidad USB o un disco externo, explore y administre archivos en la isla y arrástrelos al explorador o a un chat." },
+          "externalStorage": { name: "Almacenamiento externo", description: "Consulte antes de leer una unidad USB o un disco externo, explore y administre archivos en la isla y arrástrelos al explorador o a un chat." },
           appleMusicLyrics: {
             name: "Letras de música de Apple",
             description: "Muestra letras y traducciones oficiales sincronizadas con palabras para Apple Music.",
