@@ -2,11 +2,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { join, downloadDir } from "@tauri-apps/api/path";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, ImageDown, LockKeyhole, UnlockKeyhole, RotateCcw, X } from "lucide-react";
+import { FolderOpen, FolderX, ImageDown, LockKeyhole, UnlockKeyhole, RotateCcw, X } from "lucide-react";
 import { saveScreenshotPng, saveScreenshotPngTo } from "../../features/screenshot/api";
 import { useTranslation } from "../../i18n";
 import "./ScreenshotSaveDialog.css";
 import { imageScaleSize } from "../../features/screenshot/imageResize";
+import { updateScreenshotSettings, useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
 import { ScreenshotResizePreview } from "./ScreenshotResizePreview";
 import { ScreenshotTooltips } from "./ScreenshotTooltips";
 
@@ -50,8 +51,13 @@ export function ScreenshotSaveDialog({ png, source, onDone, onClose }: Props) {
   const [height, setHeight] = useState(0);
   const [locked, setLocked] = useState(true);
   const [folder, setFolder] = useState("");
-  // 默认落到用户下载目录（Windows 上通常是 C:\Users\<用户>\Downloads）。
-  useEffect(() => { void downloadDir().then(setFolder).catch(() => {}); }, []);
+  // 保存位置：优先用设置里记住的文件夹；没有记住时才回落到用户下载目录
+  // （Windows 上通常是 C:\Users\<用户>\Downloads）。
+  const rememberedFolder = useScreenshotSettings().saveFolder;
+  useEffect(() => {
+    if (rememberedFolder) { setFolder(rememberedFolder); return; }
+    void downloadDir().then((path) => setFolder((current) => current || path)).catch(() => {});
+  }, [rememberedFolder]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const resizeRef = useRef<HTMLDivElement | null>(null);
@@ -90,7 +96,14 @@ export function ScreenshotSaveDialog({ png, source, onDone, onClose }: Props) {
 
   const pickFolder = async () => {
     const picked = await openDialog({ title: t.saveChooseFolder, directory: true, multiple: false });
-    if (picked) setFolder(String(picked));
+    if (!picked) return;
+    setFolder(String(picked));
+    // 「选择文件夹」即视为改默认位置：写进设置，下次截图不再从下载目录开始。
+    if (!updateScreenshotSettings({ saveFolder: String(picked) })) setError(t.saveFolderRememberFailed);
+  };
+  const forgetFolder = () => {
+    if (!updateScreenshotSettings({ saveFolder: null })) setError(t.saveFolderRememberFailed);
+    void downloadDir().then(setFolder).catch(() => {});
   };
 
   const writeImage = async (path: string, resize = true) => {
@@ -119,8 +132,10 @@ export function ScreenshotSaveDialog({ png, source, onDone, onClose }: Props) {
 
   const onQuickSave = () => void (async () => {
     if (!validName) { setError(t.invalidFileName); return; }
+    // 记住的文件夹直接落盘，不再每次弹系统对话框；只有拿不到目录时才回退到对话框。
+    if (folder) { await writeImage(await join(folder, `${name}.${format}`)); return; }
     const path = await saveDialog({ title: t.saveTitle,
-      defaultPath: await join(folder, `${name}.${format}`),
+      defaultPath: `${name}.${format}`,
       filters: [{ name: format.toUpperCase(), extensions: [format] }],
     });
     if (path) await writeImage(path);
@@ -128,7 +143,7 @@ export function ScreenshotSaveDialog({ png, source, onDone, onClose }: Props) {
   const onSystemDialog = async () => {
     const path = await saveDialog({
       title: t.saveTitle,
-      defaultPath: `${name}.${format}`,
+      defaultPath: folder ? await join(folder, `${name}.${format}`) : `${name}.${format}`,
       filters: [{ name: format.toUpperCase(), extensions: [format] }],
     });
     if (path) void writeImage(String(path));
@@ -156,10 +171,14 @@ export function ScreenshotSaveDialog({ png, source, onDone, onClose }: Props) {
             <label className="screenshot-save-field">
               <span>{t.saveLocation}</span>
               <span className="screenshot-save-folder">
-                <input value={folder} placeholder={t.downloads} readOnly
+                <input value={folder} placeholder={t.downloads} readOnly title={folder}
                   onPointerDown={(event) => event.stopPropagation()} />
-                <button type="button" aria-label={t.saveChooseFolder} onClick={() => void pickFolder().catch((cause) => setError(t.saveFailed(String(cause))))}><FolderOpen size={15} /></button>
+                <button type="button" aria-label={t.saveChooseFolder} title={t.saveFolderRememberHint}
+                  onClick={() => void pickFolder().catch((cause) => setError(t.saveFailed(String(cause))))}><FolderOpen size={15} /></button>
+                {rememberedFolder ? <button type="button" aria-label={t.saveFolderReset} title={t.saveFolderReset}
+                  onClick={forgetFolder}><FolderX size={15} /></button> : null}
               </span>
+              {rememberedFolder ? <small>{t.saveFolderRemembered}</small> : null}
             </label>
             <label className="screenshot-save-field">
               <span>{t.saveFileName}</span>

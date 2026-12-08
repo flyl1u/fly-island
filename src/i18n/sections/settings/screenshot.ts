@@ -6,6 +6,7 @@ export type ScreenshotPluginText = {
   title: string; back: string; enabled: string; disabledHint: string; shortcut: string; shortcutEnabled: string;
   captureNow: string; captureHint: string; tools: string; magnifier: string; snapping: string; hints: string;
   extensions: string; longCapture: string; recording: string; developing: string; performance: string; saveFailed: string;
+  saving: string; saveFolder: string; saveFolderHint: string; saveFolderDefault: string; saveFolderChoose: string; saveFolderReset: string;
 };
 export const zhCN: ScreenshotPluginText = {
   actions: "截图内操作快捷键", actionsHint: "仅在截图界面生效，例如可将撤销改为 Alt+Z；不占用其他软件的全局快捷键。", actionsConflict: "这个组合已被其他截图操作使用，请换一个。",
@@ -21,6 +22,9 @@ export const zhCN: ScreenshotPluginText = {
   extensions: "扩展功能", longCapture: "长截图", recording: "录屏", developing: "开发中",
   performance: "使用时才创建截图窗口；连续截图短暂复用，空闲 30 秒后释放。文字识别模型按需加载，空闲 60 秒后释放。",
   saveFailed: "未能保存截图设置，请重试。",
+  saving: "保存位置", saveFolder: "默认保存位置",
+  saveFolderHint: "截图、长截图、贴图和录屏另存为都默认落在这里。保存弹窗里点「选择文件夹」也会改到这里。",
+  saveFolderDefault: "下载文件夹（系统默认）", saveFolderChoose: "选择文件夹", saveFolderReset: "恢复默认",
 };
 export const en: ScreenshotPluginText = {
   actions: "In-capture shortcuts", actionsHint: "Active only while capturing. For example, use Alt+Z for Undo. These do not reserve system-wide keys.", actionsConflict: "These keys are already used by another capture action. Choose another combination.",
@@ -36,4 +40,7 @@ export const en: ScreenshotPluginText = {
   extensions: "Extensions", longCapture: "Scrolling screenshot", recording: "Screen recording", developing: "In development",
   performance: "Capture windows are created on demand, reused briefly, and released after 30 idle seconds. OCR models load on demand and are released after 60 idle seconds.",
   saveFailed: "Could not save screenshot preferences. Please try again.",
+  saving: "Save location", saveFolder: "Default save location",
+  saveFolderHint: "Screenshots, scrolling screenshots, pinned images and recordings all save here by default. Picking a folder in the save dialog changes it too.",
+  saveFolderDefault: "Downloads folder (system default)", saveFolderChoose: "Choose folder", saveFolderReset: "Use default",
 };

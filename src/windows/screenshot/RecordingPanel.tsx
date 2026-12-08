@@ -30,7 +30,7 @@ type Props = { recording: ScreenRecording; rect: ScreenRect; pixels: number[]; c
 
 export function RecordingPanel({ recording, rect, pixels, close, draggingSelection }: Props) {
   const t = recordingText(useLocale().locale);
-  const { recordingFolder, recordingPreferences: prefs } = useScreenshotSettings();
+  const { recordingFolder, saveFolder, recordingPreferences: prefs } = useScreenshotSettings();
   const [devices, setDevices] = useState<RecordingDevices>();
   const [issue, setIssue] = useState("");
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -210,7 +210,7 @@ export function RecordingPanel({ recording, rect, pixels, close, draggingSelecti
 
     {hasDraft && recording.id !== undefined && <div className="recording-panel__body">
       <span>{status?.reason === "disk" ? t.lowDisk : status?.reason === "time" ? t.timeLimit : t.draftReady}</span>
-      <RecordingEditor id={recording.id} t={t} elapsedMs={status?.elapsedMs} defaultFolder={recordingFolder || devices?.folder}
+      <RecordingEditor id={recording.id} t={t} elapsedMs={status?.elapsedMs} defaultFolder={recordingFolder || saveFolder || devices?.folder}
         onSave={setResultPath} discard={close} />
     </div>}
     {output && <div className="recording-panel__body">
