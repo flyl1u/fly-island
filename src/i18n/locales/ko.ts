@@ -709,6 +709,10 @@ const ko: Translations = {
       text: "가사 없음 · Kugou 및 NetEase를 사용해 보세요",
       label: "이 노래에 대한 가사를 찾을 수 없습니다. 설정을 열어 Kugou 및 NetEase에도 문의하세요.",
     },
+    lyricsRetry: {
+      text: "가사 불러오기 실패 · 클릭하여 재시도",
+      label: "가사를 불러오지 못했습니다. 클릭하여 다시 찾습니다",
+    },
     lyricsOffset: {
       label: "이 노래의 가사 타이밍",
       earlier: "0.5초 전 가사",

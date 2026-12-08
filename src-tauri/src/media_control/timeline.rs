@@ -59,29 +59,63 @@ impl Anchor {
     }
 }
 
+/// Identity of the track reported by SMTC, used to detect a stale timeline left over from
+/// the previous track right after a track switch.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct TimelineTrack {
+    pub(super) title: Option<String>,
+    pub(super) artist: Option<String>,
+    pub(super) track_id: Option<String>,
+}
+
+impl TimelineTrack {
+    fn is_empty(&self) -> bool {
+        self.title.is_none() && self.artist.is_none() && self.track_id.is_none()
+    }
+
+    fn differs_from(&self, other: &Self) -> bool {
+        if self.is_empty() || other.is_empty() {
+            return false;
+        }
+        self.title != other.title
+            || self.artist != other.artist
+            || matches!((&self.track_id, &other.track_id), (Some(a), Some(b)) if a != b)
+    }
+}
+
 /// The last sample seen for one session and the estimate built from it.
 #[derive(Default)]
 pub(super) struct TimelineTracker {
     session: Option<String>,
+    track: Option<TimelineTrack>,
     sample: Option<TimelineSample>,
     anchor: Option<Anchor>,
 }
 
 impl TimelineTracker {
-    /// The elapsed time and the length after a reading at `now_ms`.
+    /// The elapsed time and the length after a reading at `now_ms`, or `None` when the player
+    /// switched tracks but is still reporting the previous track's unchanged timeline sample.
     pub(super) fn observe(
         &mut self,
         session: &str,
+        track: &TimelineTrack,
         sample: TimelineSample,
         playing: bool,
         rate: f64,
         now_ms: i64,
-    ) -> (i64, i64) {
+    ) -> Option<(i64, i64)> {
+        let same_session = self.session.as_deref() == Some(session);
+        let track_changed = same_session
+            && self.track.as_ref().is_some_and(|last| last.differs_from(track));
+        if track_changed && self.sample == Some(sample) {
+            return None;
+        }
+
         let duration = sample.duration();
         let rate = if rate.is_finite() && rate > 0.0 { rate } else { 1.0 };
         let previous = self
             .sample
-            .filter(|_| self.session.as_deref() == Some(session))
+            .filter(|_| same_session && !track_changed)
             .filter(|last| last.start_ms == sample.start_ms && last.end_ms == sample.end_ms);
 
         let anchor = match (previous, self.anchor) {
@@ -106,9 +140,23 @@ impl TimelineTracker {
         };
 
         self.session = Some(session.to_string());
+        if !track.is_empty() {
+            let merged_id = track.track_id.clone().or_else(|| {
+                (!track_changed && same_session)
+                    .then(|| self.track.as_ref().and_then(|last| last.track_id.clone()))
+                    .flatten()
+            });
+            self.track = Some(TimelineTrack {
+                title: track.title.clone(),
+                artist: track.artist.clone(),
+                track_id: merged_id,
+            });
+        } else if !same_session {
+            self.track = None;
+        }
         self.sample = Some(sample);
         self.anchor = Some(anchor);
-        (anchor.position_at(now_ms, duration), duration)
+        Some((anchor.position_at(now_ms, duration), duration))
     }
 
     /// The island asked the player to move to `elapsed_ms`; hold that until the player says otherwise.
@@ -146,8 +194,15 @@ fn with_tracker<T>(operation: impl FnOnce(&mut TimelineTracker) -> T) -> T {
 }
 
 /// [`TimelineTracker::observe`] on the island's one tracker.
-pub(super) fn observe(session: &str, sample: TimelineSample, playing: bool, rate: f64, now_ms: i64) -> (i64, i64) {
-    with_tracker(|tracker| tracker.observe(session, sample, playing, rate, now_ms))
+pub(super) fn observe(
+    session: &str,
+    track: &TimelineTrack,
+    sample: TimelineSample,
+    playing: bool,
+    rate: f64,
+    now_ms: i64,
+) -> Option<(i64, i64)> {
+    with_tracker(|tracker| tracker.observe(session, track, sample, playing, rate, now_ms))
 }
 
 /// [`TimelineTracker::seeked`] on the island's one tracker.
@@ -157,7 +212,7 @@ pub(super) fn seeked(session: &str, elapsed_ms: i64, now_ms: i64) {
 
 #[cfg(test)]
 mod tests {
-    use super::{TimelineSample, TimelineTracker};
+    use super::{TimelineSample, TimelineTrack, TimelineTracker};
 
     const NOW: i64 = 1_700_000_000_000;
     const SONG: &str = "Spotify.exe";
@@ -166,70 +221,99 @@ mod tests {
         TimelineSample { start_ms: 0, end_ms: 200_000, position_ms, updated_ms }
     }
 
+    fn track(title: &str, artist: &str, track_id: Option<&str>) -> TimelineTrack {
+        TimelineTrack {
+            title: Some(title.into()),
+            artist: Some(artist.into()),
+            track_id: track_id.map(Into::into),
+        }
+    }
+
     #[test]
     fn a_playing_sample_moves_on_from_when_the_player_took_it() {
         let mut tracker = TimelineTracker::default();
+        let t = track("A", "Artist", None);
         // Pushed 30 s ago at 10 s: 40 s now, not the 10 s the island just read.
-        assert_eq!(tracker.observe(SONG, sample(10_000, Some(NOW - 30_000)), true, 1.0, NOW), (40_000, 200_000));
-        assert_eq!(tracker.observe(SONG, sample(10_000, Some(NOW - 30_000)), true, 1.0, NOW + 1_500).0, 41_500);
+        assert_eq!(tracker.observe(SONG, &t, sample(10_000, Some(NOW - 30_000)), true, 1.0, NOW), Some((40_000, 200_000)));
+        assert_eq!(tracker.observe(SONG, &t, sample(10_000, Some(NOW - 30_000)), true, 1.0, NOW + 1_500).unwrap().0, 41_500);
         // Faster playback moves faster; past the end it stops at the end.
         let mut fast = TimelineTracker::default();
-        assert_eq!(fast.observe(SONG, sample(10_000, Some(NOW - 10_000)), true, 2.0, NOW).0, 30_000);
-        assert_eq!(fast.observe(SONG, sample(190_000, Some(NOW - 60_000)), true, 1.0, NOW).0, 200_000);
+        assert_eq!(fast.observe(SONG, &t, sample(10_000, Some(NOW - 10_000)), true, 2.0, NOW).unwrap().0, 30_000);
+        assert_eq!(fast.observe(SONG, &t, sample(190_000, Some(NOW - 60_000)), true, 1.0, NOW).unwrap().0, 200_000);
     }
 
     #[test]
     fn a_seek_in_the_player_snaps_to_the_new_sample() {
         let mut tracker = TimelineTracker::default();
-        tracker.observe(SONG, sample(10_000, Some(NOW - 30_000)), true, 1.0, NOW);
-        assert_eq!(tracker.observe(SONG, sample(150_000, Some(NOW + 900)), true, 1.0, NOW + 1_000).0, 150_100);
+        let t = track("A", "Artist", None);
+        tracker.observe(SONG, &t, sample(10_000, Some(NOW - 30_000)), true, 1.0, NOW);
+        assert_eq!(tracker.observe(SONG, &t, sample(150_000, Some(NOW + 900)), true, 1.0, NOW + 1_000).unwrap().0, 150_100);
         // Back to the start of the same track.
-        assert_eq!(tracker.observe(SONG, sample(0, Some(NOW + 2_000)), true, 1.0, NOW + 2_000).0, 0);
+        assert_eq!(tracker.observe(SONG, &t, sample(0, Some(NOW + 2_000)), true, 1.0, NOW + 2_000).unwrap().0, 0);
     }
 
     #[test]
     fn a_pause_without_a_new_sample_holds_where_playback_was() {
         let mut tracker = TimelineTracker::default();
+        let t = track("A", "Artist", None);
         // The player pushed once, when the track began, and never again.
-        tracker.observe(SONG, sample(0, Some(NOW)), true, 1.0, NOW + 60_000);
-        assert_eq!(tracker.observe(SONG, sample(0, Some(NOW)), false, 1.0, NOW + 61_000).0, 61_000);
-        assert_eq!(tracker.observe(SONG, sample(0, Some(NOW)), false, 1.0, NOW + 3_600_000).0, 61_000);
+        tracker.observe(SONG, &t, sample(0, Some(NOW)), true, 1.0, NOW + 60_000);
+        assert_eq!(tracker.observe(SONG, &t, sample(0, Some(NOW)), false, 1.0, NOW + 61_000).unwrap().0, 61_000);
+        assert_eq!(tracker.observe(SONG, &t, sample(0, Some(NOW)), false, 1.0, NOW + 3_600_000).unwrap().0, 61_000);
         // Resumed an hour later: on from 61 s, not 61 s plus the hour.
-        assert_eq!(tracker.observe(SONG, sample(0, Some(NOW)), true, 1.0, NOW + 3_600_000).0, 61_000);
-        assert_eq!(tracker.observe(SONG, sample(0, Some(NOW)), true, 1.0, NOW + 3_605_000).0, 66_000);
+        assert_eq!(tracker.observe(SONG, &t, sample(0, Some(NOW)), true, 1.0, NOW + 3_600_000).unwrap().0, 61_000);
+        assert_eq!(tracker.observe(SONG, &t, sample(0, Some(NOW)), true, 1.0, NOW + 3_605_000).unwrap().0, 66_000);
     }
 
     #[test]
     fn a_pause_the_player_reports_uses_its_position() {
         let mut tracker = TimelineTracker::default();
-        tracker.observe(SONG, sample(10_000, Some(NOW)), true, 1.0, NOW + 5_000);
-        assert_eq!(tracker.observe(SONG, sample(15_200, Some(NOW + 5_200)), false, 1.0, NOW + 6_000).0, 15_200);
-        assert_eq!(tracker.observe(SONG, sample(15_200, Some(NOW + 5_200)), false, 1.0, NOW + 60_000).0, 15_200);
+        let t = track("A", "Artist", None);
+        tracker.observe(SONG, &t, sample(10_000, Some(NOW)), true, 1.0, NOW + 5_000);
+        assert_eq!(tracker.observe(SONG, &t, sample(15_200, Some(NOW + 5_200)), false, 1.0, NOW + 6_000).unwrap().0, 15_200);
+        assert_eq!(tracker.observe(SONG, &t, sample(15_200, Some(NOW + 5_200)), false, 1.0, NOW + 60_000).unwrap().0, 15_200);
     }
 
     #[test]
     fn untrustworthy_stamps_count_from_now() {
+        let t = track("A", "Artist", None);
         // No stamp, a stamp of 0 (1601), one in the future, one older than the track.
         for updated in [None, Some(0), Some(NOW + 60_000), Some(NOW - 600_000)] {
             let mut tracker = TimelineTracker::default();
-            assert_eq!(tracker.observe(SONG, sample(10_000, updated), true, 1.0, NOW).0, 10_000, "{updated:?}");
+            assert_eq!(tracker.observe(SONG, &t, sample(10_000, updated), true, 1.0, NOW).unwrap().0, 10_000, "{updated:?}");
         }
         // A player that moves the position but never the stamp: the position is from now.
         let mut tracker = TimelineTracker::default();
-        tracker.observe(SONG, sample(10_000, Some(NOW - 1_000)), true, 1.0, NOW);
-        assert_eq!(tracker.observe(SONG, sample(12_000, Some(NOW - 1_000)), true, 1.0, NOW + 2_000).0, 12_000);
+        tracker.observe(SONG, &t, sample(10_000, Some(NOW - 1_000)), true, 1.0, NOW);
+        assert_eq!(tracker.observe(SONG, &t, sample(12_000, Some(NOW - 1_000)), true, 1.0, NOW + 2_000).unwrap().0, 12_000);
     }
 
     #[test]
     fn a_seek_from_the_island_holds_until_the_player_pushes() {
         let mut tracker = TimelineTracker::default();
-        tracker.observe(SONG, sample(0, Some(NOW)), true, 1.0, NOW + 10_000);
+        let t = track("A", "Artist", None);
+        tracker.observe(SONG, &t, sample(0, Some(NOW)), true, 1.0, NOW + 10_000);
         tracker.seeked(SONG, 90_000, NOW + 10_000);
-        assert_eq!(tracker.observe(SONG, sample(0, Some(NOW)), true, 1.0, NOW + 11_000).0, 91_000);
-        assert_eq!(tracker.observe(SONG, sample(90_300, Some(NOW + 10_300)), true, 1.0, NOW + 12_000).0, 92_000);
+        assert_eq!(tracker.observe(SONG, &t, sample(0, Some(NOW)), true, 1.0, NOW + 11_000).unwrap().0, 91_000);
+        assert_eq!(tracker.observe(SONG, &t, sample(90_300, Some(NOW + 10_300)), true, 1.0, NOW + 12_000).unwrap().0, 92_000);
         // Another session, or another track, starts over.
         tracker.seeked("chrome.exe", 5_000, NOW + 12_000);
         let other = TimelineSample { start_ms: 0, end_ms: 100_000, position_ms: 0, updated_ms: Some(NOW + 12_000) };
-        assert_eq!(tracker.observe(SONG, other, true, 1.0, NOW + 13_000), (1_000, 100_000));
+        assert_eq!(tracker.observe(SONG, &track("B", "Artist", None), other, true, 1.0, NOW + 13_000), Some((1_000, 100_000)));
+    }
+
+    #[test]
+    fn track_change_ignores_unchanged_previous_timeline_until_player_pushes_new_sample() {
+        let mut tracker = TimelineTracker::default();
+        let first = track("Song A", "Artist A", Some("QQ-1"));
+        let second = track("Song B", "Artist B", Some("QQ-2"));
+        let stale = sample(42_000, Some(NOW));
+        assert_eq!(tracker.observe(SONG, &first, stale, true, 1.0, NOW + 1_000), Some((43_000, 200_000)));
+        // Metadata changed to Song B, but SMTC still reports Song A's exact sample: suppress across polls.
+        assert_eq!(tracker.observe(SONG, &second, stale, true, 1.0, NOW + 1_100), None);
+        assert_eq!(tracker.observe(SONG, &second, stale, true, 1.0, NOW + 1_200), None);
+        // Song B happens to have the same duration (200_000 ms), but updated_ms changed: accepted cleanly.
+        let fresh_same_length = TimelineSample { start_ms: 0, end_ms: 200_000, position_ms: 0, updated_ms: Some(NOW + 1_300) };
+        assert_eq!(tracker.observe(SONG, &second, fresh_same_length, true, 1.0, NOW + 1_500), Some((200, 200_000)));
     }
 }

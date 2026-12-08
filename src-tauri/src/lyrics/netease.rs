@@ -15,10 +15,18 @@ const LYRIC: &str = "https://music.163.com/api/song/lyric";
 const WORD_LYRIC: &str = "https://music.163.com/api/song/lyric/v1";
 const REFERER: &str = "https://music.163.com/";
 
+fn check_code(answer: &Value) -> Result<(), String> {
+    if let Some(code) = answer["code"].as_i64().filter(|&code| code != 200) {
+        return Err(format!("NetEase returned error code {code}"));
+    }
+    Ok(())
+}
+
 /// The songs a search lists: id is the NetEase song id and the length in ms.
-pub(super) fn candidates(search: &Value) -> Vec<Candidate<(u64, i64)>> {
-    let Some(songs) = search["result"]["songs"].as_array() else { return Vec::new() };
-    songs
+pub(super) fn candidates(search: &Value) -> Result<Vec<Candidate<(u64, i64)>>, String> {
+    check_code(search)?;
+    let Some(songs) = search["result"]["songs"].as_array() else { return Ok(Vec::new()) };
+    Ok(songs
         .iter()
         .filter_map(|song| {
             let singers: Vec<&str> = song["artists"].as_array()?.iter().filter_map(|artist| artist["name"].as_str()).collect();
@@ -31,7 +39,7 @@ pub(super) fn candidates(search: &Value) -> Vec<Candidate<(u64, i64)>> {
                 duration_ms: length,
             })
         })
-        .collect()
+        .collect())
 }
 
 /// The song id the player gave (`NCM-<id>`), if any.
@@ -50,7 +58,9 @@ async fn get_json(client: &reqwest::Client, url: &str, query: &[(&str, String)])
     if !response.status().is_success() {
         return Err(format!("NetEase answered {}", response.status()));
     }
-    response.json().await.map_err(|error| format!("NetEase sent something unexpected: {error}"))
+    let answer: Value = response.json().await.map_err(|error| format!("NetEase sent something unexpected: {error}"))?;
+    check_code(&answer)?;
+    Ok(answer)
 }
 
 /// The lyrics of a song id: its LRC with the translation lines matched by time.
@@ -89,7 +99,7 @@ pub(super) async fn fetch(playing: &Playing<'_>, player_id: Option<&str>) -> Res
         let client = client.clone();
         async move {
             let query = [("s", keyword), ("type", "1".into()), ("offset", "0".into()), ("limit", "20".into())];
-            Ok(candidates(&get_json(&client, SEARCH, &query).await?))
+            candidates(&get_json(&client, SEARCH, &query).await?)
         }
     })
     .await?;
@@ -115,9 +125,11 @@ mod tests {
             { "id": 2, "name": "余香", "artists": [{ "name": "张小九" }, { "name": "远Z" }], "album": { "name": "专辑" }, "duration": 228_816 },
             { "name": "no id", "artists": [] },
         ] } });
-        let found = candidates(&search);
+        let found = candidates(&search).unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!((found[0].id, found[0].singer.as_str(), found[0].album.as_str()), ((2, 228_816), "张小九, 远Z", "专辑"));
+        assert!(candidates(&json!({ "code": -460, "msg": "Cheating" })).is_err());
+        assert!(candidates(&json!({ "code": 406 })).is_err());
         assert_eq!(track_id(Some("NCM-487885426")), Some(487_885_426));
         assert_eq!(track_id(Some("QQ-123")), None);
         assert_eq!(track_id(None), None);

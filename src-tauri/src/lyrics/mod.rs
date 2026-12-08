@@ -31,6 +31,7 @@ mod word_formats;
 
 use std::{
     fs,
+    future::Future,
     path::{Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -46,6 +47,9 @@ const CACHE_DIR_NAME: &str = "lyrics-cache";
 const APPLE_TOKEN_CHANGED: &str = "apple-music-token-changed";
 /// A track no source had lyrics for is asked about again after a week.
 const MISSING_TTL: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+/// Cache format version; bumping invalidates older negative (`lrc: None`) entries while keeping
+/// cached lyrics intact.
+const CURRENT_SCHEMA_VERSION: u32 = 5;
 /// Past this many cached tracks, the oldest are removed.
 const MAX_CACHED: usize = 2000;
 
@@ -171,8 +175,58 @@ fn read_cache(dir: &Path, key: &str, now: u64) -> Option<Option<Answer>> {
             let source = source_name(entry.source.as_deref().unwrap_or_default());
             Some(Some((source, FoundLyrics { lrc, translation: entry.translation, duration_ms: entry.duration_ms })))
         }
-        None if now.saturating_sub(entry.fetched_at) < MISSING_TTL.as_secs() => Some(None),
+        None if entry.schema_version >= CURRENT_SCHEMA_VERSION
+            && now.saturating_sub(entry.fetched_at) < MISSING_TTL.as_secs() => Some(None),
         None => None,
+    }
+}
+
+fn is_fresh_cache(dir: &Path, key: &str, now: u64) -> bool {
+    fs::read_to_string(cache_path(dir, key)).ok()
+        .and_then(|text| serde_json::from_str::<CacheEntry>(&text).ok())
+        .is_some_and(|entry| entry.key == key && entry.schema_version >= 3
+            // Negative entries written before schema v5 may have been polluted by partial
+            // failures or stale SMTC durations; re-check them while keeping all positive entries.
+            && (entry.schema_version >= CURRENT_SCHEMA_VERSION || entry.lrc.is_some())
+            && (entry.lrc.as_ref().is_some_and(|text| text.contains('<')) || now.saturating_sub(entry.fetched_at) < MISSING_TTL.as_secs()))
+}
+
+async fn fetch_cached_online<F, Fut>(
+    cache_dir: &Path,
+    key: &str,
+    legacy_key: &str,
+    duration_ms: i64,
+    apple_allowed: bool,
+    now: u64,
+    fetch_online: F,
+) -> Result<Option<Answer>, String>
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Result<Option<Answer>, String>>,
+{
+    let cached = read_cache(cache_dir, key, now).or_else(|| read_cache(cache_dir, legacy_key, now))
+        .filter(|answer| apple_allowed || !matches!(answer, Some(("applemusic", _))));
+    let fresh = is_fresh_cache(cache_dir, key, now);
+    if fresh && cached.is_some() {
+        return Ok(cached.flatten());
+    }
+    match fetch_online().await {
+        Ok(Some(fetched)) => {
+            write_cache(cache_dir, key, Some(&fetched), now);
+            Ok(Some(fetched))
+        }
+        Ok(None) => {
+            let fallback = cached.flatten();
+            // Without a known duration, search/scoring may be incomplete; skip long-term miss cache.
+            if fallback.is_none() && duration_ms > 0 {
+                write_cache(cache_dir, key, None, now);
+            }
+            Ok(fallback)
+        }
+        Err(error) => match cached.flatten() {
+            Some(fallback) => Ok(Some(fallback)),
+            None => Err(error),
+        },
     }
 }
 
@@ -189,7 +243,7 @@ fn write_cache(dir: &Path, key: &str, answer: Option<&Answer>, now: u64) {
         duration_ms: answer.and_then(|(_, found)| found.duration_ms),
         durations: true,
         fetched_at: now,
-        schema_version: 4,
+        schema_version: CURRENT_SCHEMA_VERSION,
     };
     if let Ok(text) = serde_json::to_string(&entry) {
         let _ = fs::write(cache_path(dir, key), text);
@@ -286,25 +340,10 @@ pub async fn get_lyrics(app: AppHandle, query: LyricsQuery) -> Result<Option<Lyr
     key.push_str(&format!("\u{1f}{}\u{1f}{}\u{1f}{}", query.title, query.source_app_id.as_deref().unwrap_or_default(), query.track_id.as_deref().unwrap_or_default()));
     if query.word_fill { key.push_str("\u{1f}words"); }
     let now = now_secs();
-    let cached = read_cache(&cache_dir, &key, now).or_else(|| read_cache(&cache_dir, &legacy_key, now))
-        .filter(|answer| apple_allowed || !matches!(answer, Some(("applemusic", _))));
-    let fresh = fs::read_to_string(cache_path(&cache_dir, &key)).ok()
-        .and_then(|text| serde_json::from_str::<CacheEntry>(&text).ok())
-        .is_some_and(|entry| entry.key == key && entry.schema_version >= 3
-            // Misses from before the scored search are asked again; lyrics found then are kept.
-            && (entry.schema_version >= 4 || entry.lrc.is_some())
-            && (entry.lrc.as_ref().is_some_and(|text| text.contains('<')) || now.saturating_sub(entry.fetched_at) < MISSING_TTL.as_secs()));
-    let answer = if fresh && cached.is_some() { cached.flatten() } else {
-        match online::fetch(&query).await {
-            Ok(Some(fetched)) => { write_cache(&cache_dir, &key, Some(&fetched), now); Some(fetched) },
-            Ok(None) => {
-                let fallback = cached.flatten();
-                if fallback.is_none() { write_cache(&cache_dir, &key, None, now); }
-                fallback
-            },
-            Err(error) => match cached.flatten() { Some(fallback) => Some(fallback), None => return Err(error) },
-        }
-    };
+    let answer = fetch_cached_online(&cache_dir, &key, &legacy_key, query.duration_ms, apple_allowed, now, || {
+        online::fetch(&query)
+    })
+    .await?;
     Ok(answer.map(|(source, found)| for_display(source, found, &query.title, &query.artist)))
 }
 
@@ -410,6 +449,44 @@ mod tests {
         let mut left: Vec<String> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into()).collect();
         left.sort();
         assert_eq!(left, ["2", "3"]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn schema_v5_invalidates_old_negative_cache_keeps_positive_and_skips_zero_duration_or_err() {
+        let dir = std::env::temp_dir().join(format!("fly-island-lyrics-v5-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let now = 1_800_000_000;
+        // v4 negative cache is invalidated and re-fetched.
+        fs::write(
+            cache_path(&dir, "neg-v4"),
+            format!(r#"{{"key":"neg-v4","lrc":null,"source":null,"wordTimes":true,"durations":true,"fetchedAt":{now},"schemaVersion":4}}"#),
+        ).unwrap();
+        assert!(!is_fresh_cache(&dir, "neg-v4", now));
+        assert_eq!(read_cache(&dir, "neg-v4", now), None);
+        // v4 positive cache is preserved and reused without re-fetching.
+        fs::write(
+            cache_path(&dir, "pos-v4"),
+            format!(r#"{{"key":"pos-v4","lrc":"[00:01.00]ok","source":"qqmusic","wordTimes":true,"durations":true,"fetchedAt":{now},"schemaVersion":4}}"#),
+        ).unwrap();
+        assert!(is_fresh_cache(&dir, "pos-v4", now));
+        let reused = tauri::async_runtime::block_on(fetch_cached_online(&dir, "pos-v4", "pos-v4", 200_000, false, now, || async {
+            panic!("positive v4 cache must be reused without fetching online")
+        })).unwrap();
+        assert!(reused.is_some());
+        // duration_ms == 0 miss is NOT persisted to disk negative cache.
+        let zero_miss = tauri::async_runtime::block_on(fetch_cached_online(&dir, "zero-dur", "zero-dur", 0, false, now, || async {
+            Ok(None)
+        })).unwrap();
+        assert!(zero_miss.is_none());
+        assert!(!cache_path(&dir, "zero-dur").exists());
+        // Err is NEVER persisted to disk cache.
+        let errored = tauri::async_runtime::block_on(fetch_cached_online(&dir, "err-key", "err-key", 200_000, false, now, || async {
+            Err("upstream timeout".into())
+        }));
+        assert!(errored.is_err());
+        assert!(!cache_path(&dir, "err-key").exists());
         fs::remove_dir_all(&dir).unwrap();
     }
 }
