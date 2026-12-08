@@ -14,6 +14,7 @@ fn stub(id: &str, hwnd: Option<isize>, title: &str, last_seen: i64, changed: i64
         changed,
         generating: None,
         signature: None,
+        busy: None,
         active_at: last_seen,
         scanned_at: 0,
         was_foreground: false,
@@ -479,6 +480,27 @@ fn live(chars: usize, stop: bool) -> uia::Observed {
     }
 }
 
+/// 一帧里挂着一张还在跑的工具卡片：`已处理` 后面的秒数就是时间线上那一刻的秒数，
+/// 所以每帧都在变——这正是真实界面上那张卡片的计时。
+fn tool_running(chars: usize, seconds: i64) -> uia::Observed {
+    uia::Observed {
+        buttons: vec![
+            format!("已处理 {seconds} 秒"),
+            "共用时 5 分 39 秒".into(),
+            "发送".into(),
+        ],
+        signature: uia::Signature { nodes: 440, chars },
+    }
+}
+
+/// 工具跑完了：卡片换成 `共用时`，秒数定死不动。
+fn tool_done(chars: usize) -> uia::Observed {
+    uia::Observed {
+        buttons: vec!["共用时 5 分 39 秒".into(), "朗读".into(), "发送".into()],
+        signature: uia::Signature { nodes: 440, chars },
+    }
+}
+
 fn watching() -> Tracked {
     let mut entry = stub("doubao", Some(9), "对话", 0, 0);
     entry.generating = None;
@@ -550,20 +572,28 @@ fn a_long_tool_pause_with_a_stop_button_is_still_running() {
     );
 }
 
-/// 同样 34 秒静止、但看不到停止键：只能靠静默兜底，40 秒窗口要能盖住它。
+/// 工具阶段界面静止 34 秒、也没有停止键，但挂着那张计时一直在跳的工具卡片。
+/// 这就是实测里最坑的那段：字一个都不涨，卡片在跳。15 秒窗口能压到这么短，全靠这条信号。
 #[test]
-fn a_long_tool_pause_without_a_stop_button_stays_quiet() {
+fn a_long_tool_pause_with_a_ticking_card_stays_running() {
     let mut entry = watching();
     let mut frames = vec![(0, live(0, false), true)];
     for (step, second) in (3..=30).step_by(3).enumerate() {
         frames.push((second, live(20 + step * 40, false), true));
     }
-    for second in (33..=72).step_by(3) {
-        frames.push((second, live(300, false), true));
+    // 30→66 秒：界面的字停在 300 一动不动，只有工具卡片的秒数在跳。
+    for second in (33..=66).step_by(3) {
+        frames.push((second, tool_running(300, second), true));
     }
+    // 卡片跑完换成 `共用时`，之后的静默才真的开始算。
+    for second in (69..=99).step_by(3) {
+        frames.push((second, tool_done(300), true));
+    }
+    // 卡片 66 秒还是"已处理"、69 秒换成"共用时"，静默从 69 秒重新算，25 秒窗口到 94 秒，
+    // 落在下一个采样点 96 秒上报完成。
     assert_eq!(
         transitions(&timeline(&mut entry, &frames)),
-        vec![(0, "completed"), (3, "running"), (72, "completed")]
+        vec![(0, "completed"), (3, "running"), (96, "completed")]
     );
 }
 
@@ -586,10 +616,12 @@ fn a_second_round_starts_again() {
     }
     assert_eq!(
         transitions(&timeline(&mut entry, &frames)),
+        // 第一轮 15 秒还在写、18 秒停止键就没了、21 秒（消失后又看了一整帧）报完成；
+        // 48 秒新回合一开始长就算 running，不必等停止键挂上来。
         vec![
             (0, "completed"),
             (3, "running"),
-            (24, "completed"),
+            (21, "completed"),
             (48, "running"),
             (72, "completed")
         ]
@@ -613,21 +645,26 @@ fn leaving_the_foreground_keeps_checking_until_the_round_ends() {
     let trace = transitions(&timeline(&mut entry, &frames));
     assert_eq!(trace.len(), 3, "只该有一次收尾：{trace:?}");
     assert_eq!(trace[2].1, "completed", "{trace:?}");
-    assert!(trace[2].0 >= 90, "不能在静默窗口之前就收尾：{trace:?}");
+    assert!(
+        (60..=92).contains(&trace[2].0),
+        "后台每 9 秒才看一次，收尾应该落在静默窗口之后、但不会拖到很久：{trace:?}"
+    );
 }
 
 /// 只有值得的时候才读界面树：前台一律读，后台只有"还在写"才隔 9 秒补一次。
 #[test]
-fn the_interface_tree_is_only_read_when_it_is_worth_it() {
+fn the_interface_tree_is_read_on_every_poll_in_front_and_slowly_in_back() {
     let mut entry = watching();
     entry.generating = Some(false);
     assert!(scan_due(&entry, 9, 0), "前台一律要扫");
-    assert!(!scan_due(&entry, 0, 3_000), "静着的时候不在前台就不扫");
+    assert!(!scan_due(&entry, 0, 3_000), "后台两帧之间不必重复扫");
 
-    entry.generating = Some(true);
-    entry.scanned_at = 0;
-    assert!(!scan_due(&entry, 0, 5_000), "刚扫过，不到后台间隔");
-    assert!(scan_due(&entry, 0, 9_000), "后台到点补一次");
+    // 关键：后台即使判成了"没在写"，到点也必须再看一眼。否则一次在后台的误判会把状态
+    // 永久钉在 completed 上——灯一直灰、岛也不贴回来。
+    assert!(
+        scan_due(&entry, 0, 9_000),
+        "后台到点必须补扫，不管上一次判的是什么"
+    );
     entry.scanned_at = 8_000;
     assert!(
         !scan_due(&entry, 5_000, 9_000),

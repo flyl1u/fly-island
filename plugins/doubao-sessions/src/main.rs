@@ -93,12 +93,17 @@ const SETTLE_WAKE: Duration = Duration::from_millis(400);
 const MIN_WINDOW: i32 = 200;
 const TITLE_LIMIT: usize = 200;
 
-/// 界面不动多久才算这一轮写完了（兜底用，有停止键的时候用不到它）。
+/// 界面不动多久才算这一轮写完了。
 ///
-/// 实测插件在跑工具的那段时间，豆包界面可以整整 34 秒一个字都不变，所以这个值至少要被
-/// 34 秒盖住，否则每个长工具都会被判一次"写完了"——用户听到的就是多一声假的完成提醒。
-/// 定成 40 秒是"宁可晚、不能假"：真有停止键的时候，收尾 6 秒内就会报，轮不到这个兜底。
-const QUIET_MS: i64 = 40_000;
+/// 这个窗口能压到 25 秒，是因为「还在写」不再靠猜：豆包把每一个跑着的工具画成
+/// `已处理 4 分 12 秒`，计时每秒跳一次（见 [`uia::Observed::busy`]）。插件跑命令、编译
+/// 那段时间界面的字一个都不涨，那张卡片的计时却一直在跳，所以长工具不会被算成静默——
+/// 以前正是这一点逼着窗口开到 40 秒。
+///
+/// 剩下要留的余量是"工具跑完了、模型在想下一句话"这一段：那几秒里既没有卡片在跳，也还没
+/// 有字出来，全靠这个窗口兜住。宿主那边还有 6 秒确认期，翻回来就不会响，所以窗口短一点
+/// 顶多让人晚听几秒；窗口过长则会实实在在拖着完成提醒。
+const QUIET_MS: i64 = 25_000;
 
 /// 停止键消失之后再观察这么久才认"写完了"：生成结束时界面会连着重排好几帧，
 /// 单帧没看到停止键不算数。一次轮询就是这个长度。
@@ -109,7 +114,10 @@ const STOP_SETTLE_MS: i64 = 3_000;
 const STOP_MEMORY_MS: i64 = STOP_SETTLE_MS * 2;
 
 /// 豆包不在前台时，看界面树的间隔。注意这不是轮询间隔——轮询照常按设置走，
-/// 只是这一项省掉了那次约 33ms 的界面树遍历。
+/// 只是把那次约 33ms 的界面树遍历匀开：前台每轮都看，后台每 9 秒看一次。
+///
+/// 后台那一次不能省。省掉之后，任何一次"在后台误判成结束"都会变成永久结束，
+/// 因为不会再有下一次观测把它翻回来。
 const BACKGROUND_SCAN_MS: i64 = 9_000;
 
 /// 卡片身份。豆包是单窗口应用，一个应用就只有一张卡：标题跟着当前对话变，重启换个句柄，
@@ -144,6 +152,8 @@ struct Tracked {
     scanned_at: i64,
     /// 上一轮豆包是不是在前台，用来认出"刚切回前台"的那一帧。
     was_foreground: bool,
+    /// 这一帧屏幕上那些还在跑的 已处理 X 秒 卡片。两帧一比就知道计时有没有在跳。
+    busy: Option<String>,
     /// 最近一次看到停止键的时刻（0 表示这一轮没看见过）。
     stop_at: i64,
     /// 停止键消失之后，从什么时候开始一直在消失（0 表示此刻还看得见）。
@@ -372,6 +382,7 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             // 拿着上一轮的签名去比，白亮一次灯。
             entry.generating = Some(false);
             entry.signature = None;
+            entry.busy = None;
             entry.scanned_at = 0;
             entry.was_foreground = false;
             entry.stop_at = 0;
@@ -401,6 +412,7 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
                 // 不重置的话，新对话开头的字数增长会被当成"接着上一轮还在写"。
                 entry.generating = None;
                 entry.signature = None;
+                entry.busy = None;
                 entry.active_at = now;
                 entry.scanned_at = 0;
                 entry.was_foreground = false;
@@ -419,6 +431,7 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             changed: now,
             generating: None,
             signature: None,
+            busy: None,
             active_at: now,
             scanned_at: 0,
             was_foreground: false,
@@ -445,15 +458,15 @@ fn status_of(alive: bool, generating: Option<bool>) -> &'static str {
 
 /// 这一帧要不要去读界面树。
 ///
-/// 豆包不在前台时省掉这次遍历；唯一的例外是"还在写"——这时候状态必须能自己走完，
-/// 否则人切走去干别的，岛屿会一直贴着不回。
+/// 豆包在前台就每轮都读，这是省电之外的正事：状态要跟得上。不在前台就降到十几秒一次，
+/// 但**一定要读**——只要"看"这个动作本身可以被省掉，就一定会出现下面这种卡死：
+/// 人在终端里敲命令，豆包在后台，某一次降频扫描撞上模型正在想事的十几秒，判了 completed，
+/// 然后因为"已经不在写"连降频扫描都停了，于是它的窗口再亮起来也没人看，灯一直灰着、
+/// 岛也不贴回来。状态是可以回头的，扫描不能只做单程。
 fn scan_due(entry: &Tracked, foreground: isize, now: i64) -> bool {
     match entry.hwnd {
         None => false,
-        Some(hwnd) => {
-            hwnd == foreground
-                || (entry.generating == Some(true) && now - entry.scanned_at >= BACKGROUND_SCAN_MS)
-        }
+        Some(hwnd) => hwnd == foreground || now - entry.scanned_at >= BACKGROUND_SCAN_MS,
     }
 }
 
@@ -495,10 +508,19 @@ fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreground: isiz
         return;
     }
 
-    // 界面比上一帧往前走了一点：节点重排，或者字数涨了几个。
-    let moved = entry.signature.is_some_and(|last| {
-        last.nodes != signature.nodes || signature.chars > last.chars + uia::MOVE_CHARS
-    });
+    // 界面比上一帧往前走了一点：节点重排、字数涨了几个，或者正在跑的工具卡片计时又跳了。
+    let busy = seen.busy();
+    let was_busy = entry.busy.is_some();
+    let busy_ticking = match (&entry.busy, &busy) {
+        (Some(last), Some(current)) => last != current,
+        // 刚冒出来一张正在跑的卡片：新一轮的操作开始了。
+        (None, Some(_)) => true,
+        _ => false,
+    };
+    let moved = busy_ticking
+        || entry.signature.is_some_and(|last| {
+            last.nodes != signature.nodes || signature.chars > last.chars + uia::MOVE_CHARS
+        });
 
     // 上一轮已经结束、这一帧又开始长了：是一个新回合，把上一轮留下的停止键记忆清掉。
     // 不清的话，新回合刚开始、停止键还没挂上来的那几秒，"停止键不见了 + 界面没动"会立刻
@@ -524,6 +546,12 @@ fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreground: isiz
     let stop_fresh = entry.stop_at > 0 && now - entry.stop_at <= STOP_MEMORY_MS;
     let ended = stop_fresh && entry.gone_at > 0 && now - entry.gone_at >= STOP_SETTLE_MS && !moved;
 
+    // 一张工具卡片刚跑完（`已处理` 换成了 `共用时`）：这一刻模型正要接着说话，静默从这里
+    // 重新算。不然刚跑完一个长命令、模型还没来得及开口的那几秒会被算进静默。
+    if was_busy && busy.is_none() && entry.generating == Some(true) {
+        entry.active_at = now;
+    }
+
     let quiet = if ended {
         QUIET_MS
     } else {
@@ -534,6 +562,7 @@ fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreground: isiz
         entry.active_at = now;
     }
     entry.signature = Some(signature);
+    entry.busy = busy;
     entry.generating = Some(writing);
 }
 
