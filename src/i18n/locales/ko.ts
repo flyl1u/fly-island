@@ -1399,6 +1399,7 @@ const ko: Translations = {
         uninstall: "제거",
         installed: "설치됨",
         inDevelopment: "개발 중",
+        comingSoon: "출시 예정",
         installNamed: (name) => `${name} 설치`,
         uninstallNamed: (name) => `${name} 제거`,
         enableNamed: (name) => `${name} 활성화`,

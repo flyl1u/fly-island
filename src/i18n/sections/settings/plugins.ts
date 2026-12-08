@@ -18,7 +18,7 @@ export type SettingsPluginsText = {
 
 export type SettingsPluginMarketText = {
   title: string; hint: string; officeHint: (name: string) => string; install: string; uninstall: string; installed: string;
-  inDevelopment: string;
+  inDevelopment: string; comingSoon: string;
   installNamed: (name: string) => string; uninstallNamed: (name: string) => string; enableNamed: (name: string) => string;
   cancel: string; cancelNamed: (name: string) => string;
   authors: string; operationFailed: (name: string) => string;
@@ -43,7 +43,7 @@ export const zhCN: SettingsPluginsText = {
   market: {
     title: "插件市场", officeHint: (name) => `${name}的任务栏图标闪动时在岛上提醒，看不到消息内容；点提醒回到${name}。`,
     hint: "装上后，插件会出现在对应的小岛功能里。卡片上的开关可随时停用插件并保留设置。",
-    install: "安装", uninstall: "卸载", installed: "已安装", inDevelopment: "开发中",
+    install: "安装", uninstall: "卸载", installed: "已安装", inDevelopment: "开发中", comingSoon: "即将上线",
     installNamed: (name) => `安装 ${name}`, uninstallNamed: (name) => `卸载 ${name}`, enableNamed: (name) => `启用 ${name}`,
     cancel: "取消", cancelNamed: (name) => `取消安装 ${name}`,
     authors: "作者", operationFailed: (name) => `未能完成 ${name} 的操作，请重试。`,
@@ -110,7 +110,7 @@ export const en: SettingsPluginsText = {
   market: {
     title: "Plugin market", officeHint: (name) => `Get a heads-up when ${name} flashes in the taskbar; message text is not read. Click the reminder to switch to the app.`,
     hint: "Installed plugins appear where you use them on the island. Use the switch on a card to turn its plugin off and keep its settings.",
-    install: "Get", uninstall: "Remove", installed: "Installed", inDevelopment: "In development",
+    install: "Get", uninstall: "Remove", installed: "Installed", inDevelopment: "In development", comingSoon: "Coming soon",
     installNamed: (name) => `Install ${name}`, uninstallNamed: (name) => `Remove ${name}`, enableNamed: (name) => `Enable ${name}`,
     cancel: "Cancel", cancelNamed: (name) => `Cancel installing ${name}`,
     authors: "Authors", operationFailed: (name) => `Could not complete the action for ${name}. Please try again.`,

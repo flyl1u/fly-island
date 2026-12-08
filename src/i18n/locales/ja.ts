@@ -1399,6 +1399,7 @@ const ja: Translations = {
         uninstall: "削除",
         installed: "インストール済み",
         inDevelopment: "開発中",
+        comingSoon: "近日公開",
         installNamed: (name) => `${name}をインストールする`,
         uninstallNamed: (name) => `${name}を削除`,
         enableNamed: (name) => `${name}を有効にする`,

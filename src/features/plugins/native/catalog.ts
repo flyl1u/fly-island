@@ -88,6 +88,9 @@ export const PACKAGED_MARKET_PLUGINS = [
 export type PackagedMarketId = (typeof PACKAGED_MARKET_PLUGINS)[number]["id"];
 export type MarketPluginId = NativePluginId | PackagedMarketId;
 
+// Temporarily keep these listed without offering new installations in v3.6.8.
+export const COMING_SOON_MARKET_IDS: readonly PackagedMarketId[] = ["doubao-sessions", "wireless-battery"];
+
 const approvedPackages = new Set(marketPackageIds);
 export const MARKET_PACKAGES = PACKAGED_MARKET_PLUGINS.filter(({ id }) => approvedPackages.has(id));
 
