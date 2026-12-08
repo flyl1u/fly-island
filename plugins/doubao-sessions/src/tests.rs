@@ -3,6 +3,26 @@ use super::*;
 /// 几个用例要动全局的 `TRACKED`，测试默认并行跑，串行一下免得互相清掉对方的条目。
 static TRACKED_GUARD: Mutex<()> = Mutex::new(());
 
+/// 只带展示字段的跟踪条目；界面观测那几项在用例里不关心，统一按"还没看过"起步。
+fn stub(id: &str, hwnd: Option<isize>, title: &str, last_seen: i64, changed: i64) -> Tracked {
+    Tracked {
+        id: id.into(),
+        hwnd,
+        title: title.into(),
+        exe: "Doubao.exe".into(),
+        last_seen,
+        changed,
+        generating: None,
+        signature: None,
+        active_at: last_seen,
+        scanned_at: 0,
+        was_foreground: false,
+        stop_at: 0,
+        gone_at: 0,
+        reported: None,
+    }
+}
+
 fn lock_tracked() -> std::sync::MutexGuard<'static, ()> {
     TRACKED_GUARD.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -283,14 +303,7 @@ fn a_disabled_plugin_stops_publishing_but_keeps_its_tracking() {
     {
         let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
         tracked.clear();
-        tracked.push(Tracked {
-            id: "ds-kept".into(),
-            hwnd: Some(1),
-            title: "关掉开关前的对话".into(),
-            exe: "Doubao.exe".into(),
-            last_seen: now,
-            changed: now,
-        });
+        tracked.push(stub("ds-kept", Some(1), "关掉开关前的对话", now, now));
     }
     let snapshot = poll(&json!({"enabled": false})).unwrap();
     assert_eq!(snapshot["sessions"].as_array().map(Vec::len), Some(0));
@@ -413,18 +426,211 @@ fn a_closed_window_keeps_its_card_for_a_while() {
         ("ds-recent", "刚关掉的对话", now - 1_000),
         ("ds-stale", "六分钟前关掉的对话", now - keep_ms - 1_000),
     ] {
-        tracked.push(Tracked {
-            id: id.into(),
-            hwnd: None,
-            title: title.into(),
-            exe: "Doubao.exe".into(),
-            last_seen,
-            changed: last_seen,
-        });
+        tracked.push(stub(id, None, title, last_seen, last_seen));
     }
     tracked.retain(|entry| now - entry.last_seen < keep_ms);
     let stale_gone = tracked.iter().all(|entry| entry.id != "ds-stale");
     let recent_kept = tracked.iter().any(|entry| entry.id == "ds-recent");
     assert!(stale_gone, "超时的条目应该被清掉");
     assert!(recent_kept, "刚关掉的条目应该留着");
+}
+
+/// 窗口开着不等于这一轮还在跑：恒报 running 会让岛屿一直贴着不回、完成提醒也发不出来。
+#[test]
+fn a_window_that_is_not_answering_is_not_a_running_session() {
+    assert_eq!(status_of(true, Some(true)), "running");
+    assert_eq!(status_of(true, Some(false)), "completed");
+    // 还没观测过界面：按"没在写"报，卡片先亮着，等第一帧观测再改口。
+    assert_eq!(status_of(true, None), "completed");
+    // 窗口都没了，界面里说什么都不算数。
+    assert_eq!(status_of(false, Some(true)), "completed");
+}
+
+/// 一轮写完不能推进 `changed`：宿主把这个值当成"这一轮什么时候开始的"，
+/// 每推进一次就等于宣布"又来了一轮没看的"，用户每轮结束都会多听一声。
+#[test]
+fn finishing_a_round_does_not_move_the_timestamp() {
+    let _guard = lock_tracked();
+    let now = fly_island_plugin_sdk::now();
+    let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
+    tracked.clear();
+    tracked.push(stub("ds-1", Some(7), "写回答", now - 60_000, now - 60_000));
+    drop(tracked);
+
+    let before = now - 60_000;
+    // 同一个窗口、同一个标题：sync 不该动 changed，poll 也不该因为"写完了"去动它。
+    let windows = [seen(7, "写回答", "C:\\Doubao.exe")];
+    let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
+    sync(&mut tracked, &windows, 0, now);
+    assert_eq!(tracked[0].changed, before);
+}
+
+// ---- 整轮判定的时间线用例：喂一串"每次轮询看到了什么"，看状态什么时候翻 ----
+
+fn live(chars: usize, stop: bool) -> uia::Observed {
+    let buttons: Vec<String> = if stop {
+        vec!["停止生成".into()]
+    } else {
+        vec!["发送".into(), "朗读".into()]
+    };
+    uia::Observed {
+        buttons,
+        signature: uia::Signature { nodes: 440, chars },
+    }
+}
+
+fn watching() -> Tracked {
+    let mut entry = stub("doubao", Some(9), "对话", 0, 0);
+    entry.generating = None;
+    entry
+}
+
+/// 时间线按秒写，代码里的常量是毫秒。前台恒为豆包窗口（句柄 9）。
+fn timeline(
+    entry: &mut Tracked,
+    frames: &[(i64, uia::Observed, bool)],
+) -> Vec<(i64, &'static str)> {
+    let mut out = Vec::new();
+    for (seconds, observed, focused) in frames {
+        let now = seconds * 1000;
+        let foreground = if *focused { 9 } else { 0 };
+        if scan_due(entry, foreground, now) {
+            watch(entry, Some(observed), foreground, now);
+        }
+        out.push((*seconds, status_of(true, entry.generating)));
+    }
+    out
+}
+
+/// 只留下状态真正翻过的那些时刻，方便断言"翻了哪几次、在什么时候"。
+fn transitions(trace: &[(i64, &'static str)]) -> Vec<(i64, &'static str)> {
+    let mut out: Vec<(i64, &'static str)> = Vec::new();
+    for (seconds, state) in trace {
+        if out.last().map(|(_, last)| last) != Some(state) {
+            out.push((*seconds, *state));
+        }
+    }
+    out
+}
+
+/// 一次普通回合：一边长一边写，写完停下。只该有一次 running、一次 completed。
+#[test]
+fn one_answer_one_start_one_finish() {
+    let mut entry = watching();
+    let mut frames = vec![(0, live(0, false), true)];
+    for (step, second) in (3..=30).step_by(3).enumerate() {
+        frames.push((second, live(20 + step * 40, true), true));
+    }
+    for second in (33..=60).step_by(3) {
+        frames.push((second, live(300, false), true));
+    }
+    assert_eq!(
+        transitions(&timeline(&mut entry, &frames)),
+        vec![(0, "completed"), (3, "running"), (36, "completed")]
+    );
+}
+
+/// 工具阶段界面静止 34 秒、但停止键一直在（请求还没回来）：这 34 秒不能判成写完。
+#[test]
+fn a_long_tool_pause_with_a_stop_button_is_still_running() {
+    let mut entry = watching();
+    let mut frames = vec![(0, live(0, false), true)];
+    for (step, second) in (3..=30).step_by(3).enumerate() {
+        frames.push((second, live(20 + step * 40, true), true));
+    }
+    for second in (33..=66).step_by(3) {
+        frames.push((second, live(300, true), true));
+    }
+    for second in (69..=90).step_by(3) {
+        frames.push((second, live(300, false), true));
+    }
+    assert_eq!(
+        transitions(&timeline(&mut entry, &frames)),
+        vec![(0, "completed"), (3, "running"), (72, "completed")]
+    );
+}
+
+/// 同样 34 秒静止、但看不到停止键：只能靠静默兜底，40 秒窗口要能盖住它。
+#[test]
+fn a_long_tool_pause_without_a_stop_button_stays_quiet() {
+    let mut entry = watching();
+    let mut frames = vec![(0, live(0, false), true)];
+    for (step, second) in (3..=30).step_by(3).enumerate() {
+        frames.push((second, live(20 + step * 40, false), true));
+    }
+    for second in (33..=72).step_by(3) {
+        frames.push((second, live(300, false), true));
+    }
+    assert_eq!(
+        transitions(&timeline(&mut entry, &frames)),
+        vec![(0, "completed"), (3, "running"), (72, "completed")]
+    );
+}
+
+/// 答完接着又问一句：第二次必须重新亮一次 running，不能一直停在 completed。
+#[test]
+fn a_second_round_starts_again() {
+    let mut entry = watching();
+    let mut frames = vec![(0, live(0, false), true)];
+    for (step, second) in (3..=15).step_by(3).enumerate() {
+        frames.push((second, live(20 + step * 40, true), true));
+    }
+    for second in (18..=45).step_by(3) {
+        frames.push((second, live(140, false), true));
+    }
+    for (step, second) in (48..=66).step_by(3).enumerate() {
+        frames.push((second, live(200 + step * 40, true), true));
+    }
+    for second in (69..=96).step_by(3) {
+        frames.push((second, live(400, false), true));
+    }
+    assert_eq!(
+        transitions(&timeline(&mut entry, &frames)),
+        vec![
+            (0, "completed"),
+            (3, "running"),
+            (24, "completed"),
+            (48, "running"),
+            (72, "completed")
+        ]
+    );
+}
+
+/// 豆包切到后台：省掉扫描成本，但"还在写"必须能自己走完，不能卡在 running。
+#[test]
+fn leaving_the_foreground_keeps_checking_until_the_round_ends() {
+    let mut entry = watching();
+    let mut frames = vec![(0, live(0, false), true)];
+    for (step, second) in (3..=15).step_by(3).enumerate() {
+        frames.push((second, live(20 + step * 40, true), true));
+    }
+    for (step, second) in (18..=60).step_by(3).enumerate() {
+        frames.push((second, live(160 + step * 40, false), false));
+    }
+    for second in (63..=150).step_by(3) {
+        frames.push((second, live(720, false), false));
+    }
+    let trace = transitions(&timeline(&mut entry, &frames));
+    assert_eq!(trace.len(), 3, "只该有一次收尾：{trace:?}");
+    assert_eq!(trace[2].1, "completed", "{trace:?}");
+    assert!(trace[2].0 >= 90, "不能在静默窗口之前就收尾：{trace:?}");
+}
+
+/// 只有值得的时候才读界面树：前台一律读，后台只有"还在写"才隔 9 秒补一次。
+#[test]
+fn the_interface_tree_is_only_read_when_it_is_worth_it() {
+    let mut entry = watching();
+    entry.generating = Some(false);
+    assert!(scan_due(&entry, 9, 0), "前台一律要扫");
+    assert!(!scan_due(&entry, 0, 3_000), "静着的时候不在前台就不扫");
+
+    entry.generating = Some(true);
+    entry.scanned_at = 0;
+    assert!(!scan_due(&entry, 0, 5_000), "刚扫过，不到后台间隔");
+    assert!(scan_due(&entry, 0, 9_000), "后台到点补一次");
+    entry.scanned_at = 8_000;
+    assert!(
+        !scan_due(&entry, 5_000, 9_000),
+        "换成别的窗口、又刚扫过，就不扫"
+    );
 }

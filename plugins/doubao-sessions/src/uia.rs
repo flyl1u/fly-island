@@ -1,0 +1,285 @@
+//! 豆包窗口的界面树观测：这个对话现在到底在不在写回答。
+//!
+//! 卡片要报的其实只有一件事——这一轮是不是还在写。宿主拿它决定岛屿继续贴着屏幕还是收回去，
+//! 以及"完成"那一声什么时候响。所以这里的错误要有方向：**宁可判成在写，也不能把还在写判成
+//! 写完**。判早了就是一次假的完成提醒（用户听到的就是莫名其妙多了一声），判晚了只是岛屿多
+//! 贴边几十秒。
+//!
+//! 为什么只剩这条路：豆包的 Electron 壳没开远程调试端口，DevTools 协议用不上；它的本地库加密、
+//! 版本一升就变、还装着用户的聊天内容，不值得读。剩下的就是无障碍树——豆包是 Chromium 界面，
+//! 回答的文字和按钮都在树里。
+//!
+//! 三个信号，从可信到不可信：
+//! 1. **停止按钮**：生成中发送键会变成"停止生成"，它还在就是一定在写；
+//! 2. **文字增长**：可访问文本的总字数或节点数变了，说明界面刚重排过；
+//! 3. **静默时长**：前两条都没有时，只有"刚才还在写、并且还没静够久"才继续算在写。
+//!
+//! 第 3 条不是将就，是必须的：插件这边在跑命令、编译、读文件的时候，豆包界面是一帧不动的，
+//! 实测有过整整 34 秒字数完全不变。只看"静默就算写完"的话，每个工具阶段都会判一次完成。
+
+use windows::Win32::{
+    Foundation::HWND,
+    System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED},
+    UI::Accessibility::{
+        CUIAutomation, IUIAutomation, IUIAutomationElement, TreeScope_Descendants,
+        UIA_ButtonControlTypeId, UIA_EditControlTypeId, UIA_TextControlTypeId,
+    },
+};
+
+/// 一次观测最多走这么多个节点。实测豆包工作界面 419~491 个节点，留两倍余量；
+/// 再多说明窗口变成了别的东西，这时候的"字数"已经没意义了。
+const MAX_NODES: i32 = 1200;
+
+/// 字数涨多少才算"界面又动了一下"。轮询 3 秒一次，慢速流式每轮只吐十来个字，
+/// 阈值定高了会漏，定低了会把光标闪烁之类的重排当成在写。
+pub const MOVE_CHARS: usize = 4;
+
+/// 这一轮看到的界面摘要。两次摘要一比，就知道界面有没有往前走。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Signature {
+    /// 可访问节点数。生成时会反复插入/删除（打字光标、思考中的折叠块）。
+    pub nodes: i32,
+    /// 可访问文本的总字数。回答是一个字一个字长出来的。
+    pub chars: usize,
+}
+
+pub struct Observed {
+    /// 界面上的按钮名，用来找"停止生成"。
+    pub buttons: Vec<String>,
+    pub signature: Signature,
+}
+
+impl Observed {
+    /// 现在是不是停在"能停止"的那一帧：有停止键就一定在生成。
+    pub fn stopping(&self) -> bool {
+        stop_button(&self.buttons)
+    }
+
+    pub fn signature(&self) -> Signature {
+        self.signature
+    }
+}
+
+/// 按钮名里哪些算"停止生成"。
+///
+/// 只认停生成的动词搭配，不认单独的"停止"：豆包回答底下还挂着一个"停止朗读"，
+/// 那个是语音播放在跑，和这一轮写完没有关系。
+pub fn stop_button(names: &[String]) -> bool {
+    names.iter().any(|name| {
+        let name = name.trim();
+        let talking = name.starts_with("停止播放")
+            || name.starts_with("停止朗读")
+            || name.to_ascii_lowercase().starts_with("stop read")
+            || name.to_ascii_lowercase().starts_with("stop play");
+        !talking && (name.starts_with("停止") || name.to_ascii_lowercase().starts_with("stop"))
+    })
+}
+
+/// 这一轮判下来的结论：还在写，还是写完了。
+///
+/// - `previous` 是上一次的结论，`None` 表示刚换过对话、还没观测过；
+/// - `stop` 是这一次有没有停止键；
+/// - `moved` 是这一次界面比上一次有没有往前走；
+/// - `quiet` 是距上一次真的动过多久（毫秒）。
+pub fn verdict(previous: Option<bool>, stop: bool, moved: bool, quiet: i64, quiet_ms: i64) -> bool {
+    stop || moved || (previous == Some(true) && quiet < quiet_ms)
+}
+
+/// COM 只要初始化一次，插件进程退出时由系统收拾。
+///
+/// 不能"用完就 `CoUninitialize`"：宿主可能在同一线程上还用着别的 COM 对象，退掉别人的套间
+/// 会让后面的调用直接失败。这里用多线程套间，正是为了不跟界面的单线程套间抢。
+fn com() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        // SAFETY: 每个进程只调一次；失败也无所谓，后面 CoCreateInstance 会自己报错。
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    });
+}
+
+fn automation() -> Option<IUIAutomation> {
+    com();
+    // SAFETY: CUIAutomation 是进程内服务器，返回值交给 COM 引用计数管理。
+    unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }.ok()
+}
+
+/// 走一遍豆包窗口的界面树。窗口在换帧、正在销毁、UIA 打不开时返回 `None`，
+/// 调用方据此"这一轮没看到东西"，保持上一次的结论，别把在写抖成写完。
+pub fn observe(hwnd: isize) -> Option<Observed> {
+    let automation = automation()?;
+    // SAFETY: hwnd 来自插件的窗口扫描，调用期间窗口由豆包持有。
+    let root = unsafe { automation.ElementFromHandle(HWND(hwnd as *mut _)) }.ok()?;
+    // SAFETY: 拿整棵子树，条件恒真。
+    let conditions = unsafe { automation.CreateTrueCondition() }.ok()?;
+    let found = unsafe { root.FindAll(TreeScope_Descendants, &conditions) }.ok()?;
+    let length = unsafe { found.Length() }.unwrap_or(0).clamp(0, MAX_NODES);
+
+    let mut buttons = Vec::new();
+    let mut nodes = 0;
+    let mut chars = 0;
+    for index in 0..length {
+        // SAFETY: index 在上面的长度之内。
+        let Ok(element) = (unsafe { found.GetElement(index) }) else {
+            continue;
+        };
+        nodes += 1;
+        chars += measure(&element);
+        if is_button(&element) {
+            if let Some(name) = name_of(&element) {
+                buttons.push(name);
+            }
+        }
+    }
+    // 一个节点都读不到：多半是窗口正在重建，这不是"写完了"，当成没看到。
+    if nodes == 0 {
+        return None;
+    }
+    Some(Observed {
+        buttons,
+        signature: Signature { nodes, chars },
+    })
+}
+
+fn measure(element: &IUIAutomationElement) -> usize {
+    name_of(element).map_or(0, |name| name.chars().count())
+}
+
+fn name_of(element: &IUIAutomationElement) -> Option<String> {
+    // SAFETY: 只读属性，失败就当这个元素没有名字。
+    let name = unsafe { element.CurrentName() }.ok()?;
+    let name = name.to_string();
+    (!name.is_empty()).then_some(name)
+}
+
+fn is_button(element: &IUIAutomationElement) -> bool {
+    // SAFETY: 只读属性。
+    unsafe { element.CurrentControlType() }.is_ok_and(|kind| kind == UIA_ButtonControlTypeId)
+}
+
+/// `--dump-tree`：把"可能表示在忙"的控件逐帧倒出来，用来找真正的生成中标记。
+///
+/// 只在排查时手动跑（`doubao-sessions.exe --dump-tree`），平时不碰。ClassName 要先压成
+/// 单行：豆包用的是 tailwind，一个类名就是一长串带换行的样式，不压会淹掉整个文件。
+pub fn dump(window: impl Fn() -> Option<isize>, gap: core::time::Duration) {
+    loop {
+        let current = window();
+        println!("=== {} hwnd={current:?}", fly_island_plugin_sdk::now());
+        if let Some(hwnd) = current {
+            if let Some(lines) = candidates(hwnd) {
+                for line in lines {
+                    println!("{line}");
+                }
+            }
+        }
+        std::thread::sleep(gap);
+    }
+}
+
+fn candidates(hwnd: isize) -> Option<Vec<String>> {
+    let automation = automation()?;
+    // SAFETY: 同 observe。
+    let root = unsafe { automation.ElementFromHandle(HWND(hwnd as *mut _)) }.ok()?;
+    let conditions = unsafe { automation.CreateTrueCondition() }.ok()?;
+    let found = unsafe { root.FindAll(TreeScope_Descendants, &conditions) }.ok()?;
+    let length = unsafe { found.Length() }.unwrap_or(0).clamp(0, MAX_NODES);
+    let mut lines = Vec::new();
+    for index in 0..length {
+        let Ok(element) = (unsafe { found.GetElement(index) }) else {
+            continue;
+        };
+        let Ok(kind) = (unsafe { element.CurrentControlType() }) else {
+            continue;
+        };
+        let class = unsafe { element.CurrentClassName() }
+            .map(|value| value.to_string())
+            .unwrap_or_default();
+        let name = name_of(&element).unwrap_or_default();
+        let interesting = kind == UIA_ButtonControlTypeId
+            || kind == UIA_EditControlTypeId
+            || kind == UIA_TextControlTypeId
+            || busy_class(&class)
+            || busy_name(&name);
+        if !interesting {
+            continue;
+        }
+        lines.push(format!(
+            "t{}|{}|{}",
+            kind.0,
+            class.split_whitespace().collect::<Vec<_>>().join(" "),
+            name.chars().take(24).collect::<String>()
+        ));
+    }
+    Some(lines)
+}
+
+fn busy_class(class: &str) -> bool {
+    let class = class.to_ascii_lowercase();
+    [
+        "spin", "anim", "loading", "progress", "stop", "send", "busy",
+    ]
+    .iter()
+    .any(|word| class.contains(word))
+}
+
+fn busy_name(name: &str) -> bool {
+    [
+        "生成",
+        "思考",
+        "停止",
+        "发送",
+        "回答中",
+        "loading",
+        "thinking",
+    ]
+    .iter()
+    .any(|word| name.contains(word))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(items: &[&str]) -> Vec<String> {
+        items.iter().map(|item| (*item).to_string()).collect()
+    }
+
+    #[test]
+    fn only_a_generation_stop_button_counts() {
+        assert!(stop_button(&names(&["停止生成"])));
+        assert!(stop_button(&names(&["发送", "停止回答"])));
+        assert!(stop_button(&names(&["Stop generating"])));
+        // 回答底下的朗读键：语音在放，这一轮早写完了。
+        assert!(!stop_button(&names(&["停止朗读"])));
+        assert!(!stop_button(&names(&["停止播放"])));
+        assert!(!stop_button(&names(&["发送"])));
+        assert!(!stop_button(&names(&[])));
+    }
+
+    #[test]
+    fn a_stop_button_always_means_still_writing() {
+        assert!(verdict(Some(false), true, false, 90_000, 20_000));
+        assert!(verdict(None, true, false, 0, 20_000));
+    }
+
+    #[test]
+    fn growing_text_means_still_writing() {
+        assert!(verdict(Some(false), false, true, 3_000, 20_000));
+    }
+
+    #[test]
+    fn a_gap_shorter_than_the_quiet_window_keeps_the_session_running() {
+        // 工具阶段界面不动，但还没静够久，这仍然是在写。
+        assert!(verdict(Some(true), false, false, 12_000, 20_000));
+    }
+
+    #[test]
+    fn silence_long_enough_ends_the_round() {
+        assert!(!verdict(Some(true), false, false, 20_000, 20_000));
+        assert!(!verdict(Some(true), false, false, 34_000, 20_000));
+    }
+
+    #[test]
+    fn a_session_nobody_has_watched_is_not_writing() {
+        assert!(!verdict(None, false, false, 0, 20_000));
+    }
+}

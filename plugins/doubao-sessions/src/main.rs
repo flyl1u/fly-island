@@ -33,6 +33,15 @@
 //! - 卡片上的时间戳报的是"这个对话上一次真的变化"（换了对话、豆包重新起来），不是"上一次轮询"。
 //!   宿主把归档点记成这个值，之后只要它变大就当这个会话又开了一轮、把卡片放回列表；每轮刷新都
 //!   报当前时间的话，用户归档的卡片会在 5 秒后自己滑回来。
+//!
+//! 状态为什么不是"窗口开着就算 running"：
+//!
+//! 宿主拿 `running` 做两件事——岛屿贴着不收回、以及"完成"那一声的起点。所以恒报 running 时，
+//! 岛屿会一直贴着不走，一条完成提醒也发不出来；反过来把"一轮写完了"报早了，用户就会多听一声
+//! 假的完成提示。判准只能靠界面：见 [`uia`]，用停止键、文字增长、静默时长三个信号合起来判。
+//!
+//! 省电：界面树只有豆包在前台时才扫（每次约 33ms）。不在前台时唯一的例外是"还在写"——这时候
+//! 必须能让状态自己走完，否则人切去干别的，岛屿就一直贴着不回。后台降到十几秒看一次，够判断。
 
 use fly_island_plugin_sdk::{json, run, session, Value};
 use std::{
@@ -62,6 +71,7 @@ use windows::{
 };
 
 mod launcher;
+mod uia;
 mod window;
 
 const PROCESS: &str = "Doubao.exe";
@@ -82,6 +92,25 @@ const SETTLE_WAKE: Duration = Duration::from_millis(400);
 /// （实测有个 52×52 的置顶窗），那个不能当成主窗口去动。
 const MIN_WINDOW: i32 = 200;
 const TITLE_LIMIT: usize = 200;
+
+/// 界面不动多久才算这一轮写完了（兜底用，有停止键的时候用不到它）。
+///
+/// 实测插件在跑工具的那段时间，豆包界面可以整整 34 秒一个字都不变，所以这个值至少要被
+/// 34 秒盖住，否则每个长工具都会被判一次"写完了"——用户听到的就是多一声假的完成提醒。
+/// 定成 40 秒是"宁可晚、不能假"：真有停止键的时候，收尾 6 秒内就会报，轮不到这个兜底。
+const QUIET_MS: i64 = 40_000;
+
+/// 停止键消失之后再观察这么久才认"写完了"：生成结束时界面会连着重排好几帧，
+/// 单帧没看到停止键不算数。一次轮询就是这个长度。
+const STOP_SETTLE_MS: i64 = 3_000;
+
+/// 停止键的记忆只在这段时间内有效。超过它，这条"刚看过停止键"的证据就过期了——
+/// 不然上一轮留下的记忆会在几分钟后随便哪一帧不动的界面上触发一次假的"写完了"。
+const STOP_MEMORY_MS: i64 = STOP_SETTLE_MS * 2;
+
+/// 豆包不在前台时，看界面树的间隔。注意这不是轮询间隔——轮询照常按设置走，
+/// 只是这一项省掉了那次约 33ms 的界面树遍历。
+const BACKGROUND_SCAN_MS: i64 = 9_000;
 
 /// 卡片身份。豆包是单窗口应用，一个应用就只有一张卡：标题跟着当前对话变，重启换个句柄，
 /// 这张卡还是它。身份不掺标题和句柄，所以改名、重启都不会分裂出幽灵卡片。
@@ -105,6 +134,22 @@ struct Tracked {
     /// 归档能不能站得住的关键——宿主把归档点记成这个值，之后只要它变大，就把卡片放回列表。
     /// 所以每轮刷新都不能让它往前走，否则归档完 5 秒卡片又滑回来。
     changed: i64,
+    /// 这一轮判下来的结论：`None` 是还没观测过，`Some(true)` 是还在写。
+    generating: Option<bool>,
+    /// 上一轮看到的界面摘要（节点数 + 字数），用来判断界面有没有往前走。
+    signature: Option<uia::Signature>,
+    /// 上一次真的看到界面往前走的时刻；"静默多久"从这里算起。
+    active_at: i64,
+    /// 上一次遍历界面树的时刻，用来给后台降频。
+    scanned_at: i64,
+    /// 上一轮豆包是不是在前台，用来认出"刚切回前台"的那一帧。
+    was_foreground: bool,
+    /// 最近一次看到停止键的时刻（0 表示这一轮没看见过）。
+    stop_at: i64,
+    /// 停止键消失之后，从什么时候开始一直在消失（0 表示此刻还看得见）。
+    gone_at: i64,
+    /// 上一次报给宿主的状态，用来只在切换时写一行日志。
+    reported: Option<String>,
 }
 
 static TRACKED: Mutex<Vec<Tracked>> = Mutex::new(Vec::new());
@@ -117,7 +162,16 @@ fn main() {
         }
         return;
     }
-    if let Err(error) = run(Duration::from_secs(5), poll, action) {
+    // 排查用：把界面树里"可能表示在忙"的控件逐帧倒出来，找真正的生成中标记。
+    // 平时没有任何调用路径会走到这里。
+    if std::env::args().any(|arg| arg == "--dump-tree") {
+        uia::dump(
+            || best_window(&scan(), 0).map(|window| window.hwnd),
+            Duration::from_secs(2),
+        );
+        return;
+    }
+    if let Err(error) = run(Duration::from_secs(3), poll, action) {
         eprintln!("doubao-sessions: {error}");
         std::process::exit(1);
     }
@@ -314,6 +368,15 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
         // 由 `keep` 倒计时（读 `last_seen`）决定，和归档互不干扰。
         for entry in tracked.iter_mut() {
             entry.hwnd = None;
+            // 窗口没了就是这一轮结束了；把界面观测一起清掉，避免下次拉起来时
+            // 拿着上一轮的签名去比，白亮一次灯。
+            entry.generating = Some(false);
+            entry.signature = None;
+            entry.scanned_at = 0;
+            entry.was_foreground = false;
+            entry.stop_at = 0;
+            entry.gone_at = 0;
+            entry.reported = None;
         }
         return;
     };
@@ -333,6 +396,18 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             if retitled || reappeared {
                 entry.changed = now;
             }
+            if retitled || reappeared {
+                // 换了对话 / 窗口重新出现，上一轮的字数、静默时间、在前台与否全都不作数了。
+                // 不重置的话，新对话开头的字数增长会被当成"接着上一轮还在写"。
+                entry.generating = None;
+                entry.signature = None;
+                entry.active_at = now;
+                entry.scanned_at = 0;
+                entry.was_foreground = false;
+                entry.stop_at = 0;
+                entry.gone_at = 0;
+                entry.reported = None;
+            }
             entry.last_seen = now;
         }
         None => tracked.push(Tracked {
@@ -342,7 +417,147 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             exe: window.exe.clone(),
             last_seen: now,
             changed: now,
+            generating: None,
+            signature: None,
+            active_at: now,
+            scanned_at: 0,
+            was_foreground: false,
+            stop_at: 0,
+            gone_at: 0,
+            reported: None,
         }),
+    }
+}
+
+/// 这一轮判完了：窗口开着、并且界面还在写，才算 running。
+///
+/// 不能"窗口开着就 running"：豆包是个常开的窗口，那样卡片永远 running，岛屿永远收不回去，
+/// 宿主也永远认为这一轮没结束——一条完成提醒都发不出来。
+fn status_of(alive: bool, generating: Option<bool>) -> &'static str {
+    if !alive {
+        "completed"
+    } else if generating == Some(true) {
+        "running"
+    } else {
+        "completed"
+    }
+}
+
+/// 这一帧要不要去读界面树。
+///
+/// 豆包不在前台时省掉这次遍历；唯一的例外是"还在写"——这时候状态必须能自己走完，
+/// 否则人切走去干别的，岛屿会一直贴着不回。
+fn scan_due(entry: &Tracked, foreground: isize, now: i64) -> bool {
+    match entry.hwnd {
+        None => false,
+        Some(hwnd) => {
+            hwnd == foreground
+                || (entry.generating == Some(true) && now - entry.scanned_at >= BACKGROUND_SCAN_MS)
+        }
+    }
+}
+
+/// 看一眼界面，更新"这一轮还在不在写"。
+///
+/// 两个刻意的取舍：
+///
+/// - 刚切回前台的那一帧只当新基线，不参与判定。否则离开这段时间攒下的字数增长会被当成
+///   "刚刚在写"，白亮一次灯、还多响一声。
+/// - 界面读不出来（窗口正在重排、UIA 打不开）时保持上一次的结论。一帧都看不到就改口，
+///   等于把一次正常生成判成写完。
+///
+/// 界面这一帧看到了什么由调用方读好传进来，这里只管"这一帧怎么判"——这样这段判定逻辑
+/// 不依赖 Windows，可以在任何机器上拿一串时间线喂它跑。
+fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreground: isize, now: i64) {
+    let Some(hwnd) = entry.hwnd else {
+        return;
+    };
+    let frontmost = hwnd == foreground;
+    let just_returned = frontmost && !entry.was_foreground;
+    entry.was_foreground = frontmost;
+    entry.scanned_at = now;
+    let Some(seen) = observed else {
+        return;
+    };
+    let signature = seen.signature();
+    let stopping = seen.stopping();
+
+    if just_returned {
+        entry.signature = Some(signature);
+        if stopping {
+            entry.stop_at = now;
+            entry.gone_at = 0;
+        }
+        if entry.generating.is_none() {
+            entry.generating = Some(stopping);
+            entry.active_at = now;
+        }
+        return;
+    }
+
+    // 界面比上一帧往前走了一点：节点重排，或者字数涨了几个。
+    let moved = entry.signature.is_some_and(|last| {
+        last.nodes != signature.nodes || signature.chars > last.chars + uia::MOVE_CHARS
+    });
+
+    // 上一轮已经结束、这一帧又开始长了：是一个新回合，把上一轮留下的停止键记忆清掉。
+    // 不清的话，新回合刚开始、停止键还没挂上来的那几秒，"停止键不见了 + 界面没动"会立刻
+    // 判成又结束了一次——卡片会先亮一下灰。
+    if moved && entry.generating == Some(false) {
+        entry.stop_at = 0;
+        entry.gone_at = 0;
+        entry.active_at = now;
+    }
+
+    // 停止键"看过、然后不见了、并且界面也不再长"——比"静默够久"硬得多，这一下就是写完了。
+    // 关键在停止键在工具阶段其实一直在（请求还没回来），所以它消失多半是真的收尾了；
+    // 万一看不到这个键（豆包换了控件），下面还有静默兜底。
+    if stopping {
+        entry.stop_at = now;
+        entry.gone_at = 0;
+    } else if entry.stop_at > 0 && entry.gone_at == 0 {
+        entry.gone_at = now;
+    }
+    // 三个条件同时成立才算"这一下真写完了"：停止键是刚看到的（记忆没过期）、之后连着
+    // 两帧都看不到它、界面也不再长。只看"看不到停止键"不行——上一轮的记忆过期之后，
+    // 几十分钟后随便哪一帧静止的界面都会被判成又结束一次。
+    let stop_fresh = entry.stop_at > 0 && now - entry.stop_at <= STOP_MEMORY_MS;
+    let ended = stop_fresh && entry.gone_at > 0 && now - entry.gone_at >= STOP_SETTLE_MS && !moved;
+
+    let quiet = if ended {
+        QUIET_MS
+    } else {
+        now - entry.active_at
+    };
+    let writing = uia::verdict(entry.generating, stopping, moved, quiet, QUIET_MS);
+    if writing && (stopping || moved) {
+        entry.active_at = now;
+    }
+    entry.signature = Some(signature);
+    entry.generating = Some(writing);
+}
+
+/// 状态日志的上限。只在切换时写，但插件要常驻好几天，攒下来也不该无界增长。
+const TRACE_LIMIT: u64 = 512 * 1024;
+
+/// 状态一换就往 `%TEMP%\doubao-sessions-status.log` 记一行：插件的 stderr 不落盘，
+/// 这行是事后判断"灯为什么亮/为什么响"的唯一凭据。只在切换时写，量很小。
+fn record_trace(previous: Option<&str>, next: &str) {
+    use std::io::Write;
+    if previous == Some(next) {
+        return;
+    }
+    eprintln!("doubao-sessions: {next}");
+    let path = std::env::temp_dir().join("doubao-sessions-status.log");
+    if std::fs::metadata(&path).is_ok_and(|meta| meta.len() > TRACE_LIMIT) {
+        let _ = std::fs::remove_file(&path);
+    }
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = writeln!(file, "{} {next}", fly_island_plugin_sdk::now());
     }
 }
 
@@ -359,18 +574,30 @@ fn poll(settings: &Value) -> Result<Value, String> {
     let mut tracked = TRACKED.lock().unwrap_or_else(PoisonError::into_inner);
     sync(&mut tracked, &windows, foreground, now);
 
+    for entry in tracked.iter_mut() {
+        if !scan_due(entry, foreground, now) {
+            continue;
+        }
+        let observed = entry.hwnd.and_then(uia::observe);
+        watch(entry, observed.as_ref(), foreground, now);
+    }
+
     // 窗口还开着的条目永远留着；已经关掉的按设置的时间过期。keep 设成 0 只是"关掉就消失"，
     // 不能把正在用的卡片也一起清掉。
     let keep_ms = keep_minutes(settings) * 60_000;
     tracked.retain(|entry| should_keep(entry.hwnd.is_some(), now - entry.last_seen, keep_ms));
 
     let mut sessions: Vec<Value> = Vec::new();
-    for entry in tracked.iter() {
-        // 豆包是单窗口应用，窗口还在就等于这个会话还开着；只有窗口没了才算结束。
+    for entry in tracked.iter_mut() {
         let alive = entry.hwnd.is_some();
-        let status = if alive { "running" } else { "completed" };
+        let status = status_of(alive, entry.generating);
+        record_trace(entry.reported.as_deref(), status);
+        entry.reported = Some(status.to_string());
         // 报 `changed` 而不是 `now`：宿主的归档只记这一个时间点，报 `now` 等于每轮都声明
         // "这个对话又动了一次"，用户归档的卡片 5 秒后就会被放回列表。
+        //
+        // 一轮写完也一样不改它：宿主把"这一轮什么时候开始的"也记成这个值，每写一轮就推进
+        // 一次，等于每轮都宣布"又来了一轮没看的"，结果就是每轮结束都响一声。
         sessions.push(session(
             &entry.id,
             &entry.title,
