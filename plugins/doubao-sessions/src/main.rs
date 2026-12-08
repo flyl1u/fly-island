@@ -378,6 +378,7 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             finished_at: 0,
             logged_at: now,
             started_at: 0,
+            wrote: false,
             why: "start".into(),
         }),
     }
@@ -428,6 +429,11 @@ fn poll(settings: &Value) -> Result<Value, String> {
         // 要是拿 `now` 去算，那个秒数就会一直往上爬——看起来像这一轮还没写完。
         if entry.notified && raised {
             entry.finished_at = now;
+        }
+        // 一次只改节点数的抖动也能凑出一个"回合"。这一轮一个字的没说上，就不许立卡：
+        // 人什么都没做，岛上却自己冒出"这一轮写完了"，比不提醒更糟。
+        if entry.notified && !entry.wrote {
+            entry.notified = false;
         }
         if entry.notified {
             let body = finished_body(entry.started_at, entry.finished_at);

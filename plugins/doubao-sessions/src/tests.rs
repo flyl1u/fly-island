@@ -28,6 +28,7 @@ fn stub(id: &str, hwnd: Option<isize>, title: &str, last_seen: i64, changed: i64
         finished_at: 0,
         logged_at: last_seen,
         started_at: 0,
+        wrote: false,
         why: String::new(),
     }
 }
@@ -741,6 +742,31 @@ fn the_reminder_says_how_long_the_round_took() {
     assert_eq!(finished_body(1_000, 173_000), finished_body(1_000, 173_000));
     // 没记到起点就只说结果，不编一个数字。
     assert_eq!(finished_body(0, 173_000), "这一轮写完了");
+}
+
+#[test]
+fn node_churn_alone_never_wakes_the_session_up() {
+    let mut entry = watching();
+    // 一轮写完、安静下来。
+    timeline(
+        &mut entry,
+        &[
+            (0, live(100, true), true),
+            (40, tool_done(100), true),
+            (70, tool_done(100), true),
+        ],
+    );
+    assert_eq!(entry.generating, Some(false));
+    // 只有节点数变、字一个没涨：这不是新一轮，别把灯顶回运行中。
+    let churn = uia::Observed {
+        buttons: vec!["发送".into()],
+        signature: uia::Signature {
+            nodes: 463,
+            chars: 100,
+        },
+    };
+    timeline(&mut entry, &[(73, churn, true)]);
+    assert_eq!(entry.generating, Some(false), "节点重排不算一轮开始");
 }
 
 #[test]

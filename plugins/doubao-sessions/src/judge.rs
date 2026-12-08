@@ -81,6 +81,8 @@ pub(crate) struct Tracked {
     pub(crate) logged_at: i64,
     /// 这一轮开始写的时刻。完成提醒拿它算"写了多久"，没开始过就是 0。
     pub(crate) started_at: i64,
+    /// 这一轮有没有真的吐出过字。没有就不许立"写完了"的卡。
+    pub(crate) wrote: bool,
     /// 这一帧是不是停在"等你批准"上；是的话，里面是那对按钮的原文（写日志用）。
     pub(crate) waiting: Option<String>,
     /// 立起完成提醒卡的那一刻。正文里的用时从这里就定死，之后每轮重发都不再变。
@@ -182,13 +184,13 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
         .signature
         .map(|last| signature.chars as i64 - last.chars as i64);
     let reshuffled = entry.signature.is_some_and(|last| last.nodes != signature.nodes);
-    // 节点数只用来发现"新的一轮开始了"，不用来维持"还在写"。
+    // 只有两样东西算"界面在动"：字在涨、工具卡片秒数在涨。
     //
-    // 这是踩出来的：生成过程中界面会反复插入/删除节点（打字光标、思考中的折叠块、卡片重排），
-    // 拿它当"界面在动"就等于每一帧都在动，状态会被永久钉在 running 上——灯一直绿、岛一直
-    // 贴着不回，完成提醒永远发不出来。维持"还在写"的只认两样硬证据：字在涨、工具卡片秒数在涨。
-    let started = reshuffled && entry.generating == Some(false);
-    let moved = busy_ticking || started || grew.is_some_and(|by| by > uia::MOVE_CHARS as i64);
+    // 节点数一个都不算，连"新的一轮开始了"也不算——这条是踩了两遍才定下来的。生成时界面
+    // 一直在增删节点（光标、折叠块、卡片重排），拿它当在动，状态就永久钉在 running 上；
+    // 拿它当"新一轮开始"，又会在真安静下来的时候每隔几秒把状态顶回 running，灯一闪一闪，
+    // 看着像豆包自己在跑。一轮真的开始，一定是字开始涨，或者新挂出一张在跑的工具卡。
+    let moved = busy_ticking || grew.is_some_and(|by| by > uia::MOVE_CHARS as i64);
 
     // 上一轮已经结束、这一帧又开始长了：是一个新回合，把上一轮留下的停止键记忆清掉。
     // 不清的话，新回合刚开始、停止键还没挂上来的那几秒，"停止键不见了 + 界面没动"会立刻
@@ -235,6 +237,12 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
     // 新一轮的第一帧：记下开始时刻，只给完成提醒写"这一轮写了多久"用。
     if writing && entry.generating != Some(true) {
         entry.started_at = now;
+        entry.wrote = false;
+    }
+    // 这一轮真的吐出过字没有。没有的话，结尾不许立"写完了"的卡——一次只会改节点数的抖动
+    // 也能凑出一个"回合"，卡片就会在用户什么都没做的时候自己冒出来。
+    if grew.is_some_and(|by| by > 0) {
+        entry.wrote = true;
     }
     entry.why = if let Some(ref pair) = entry.waiting {
         // 把当时那两个按钮的原文写进日志：豆包将来换了叫法，这里能直接看见。
