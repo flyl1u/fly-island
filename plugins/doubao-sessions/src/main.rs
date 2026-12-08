@@ -288,6 +288,16 @@ fn say_duration(settings: &Value) -> bool {
     settings["duration"].as_bool().unwrap_or(false)
 }
 
+/// 写完要在岛上提醒一次。
+fn notify_enabled(settings: &Value) -> bool {
+    settings["notify"].as_bool().unwrap_or(true)
+}
+
+/// 停在「允许 / 拒绝」上时亮红灯。
+fn waiting_enabled(settings: &Value) -> bool {
+    settings["waiting"].as_bool().unwrap_or(true)
+}
+
 fn keep_minutes(settings: &Value) -> i64 {
     settings["keep"]
         .as_str()
@@ -475,6 +485,10 @@ fn poll(settings: &Value) -> Result<Value, String> {
         }
         let observed = entry.hwnd.and_then(uia::observe);
         watch(entry, observed.as_ref(), foreground, now);
+        // 关掉"等确认时亮红灯"就把这一帧的等待抹掉：状态、灯、卡片都当没这回事。
+        if !waiting_enabled(settings) {
+            entry.waiting = None;
+        }
         // 还在写的这一轮把起点记到盘上，重启后接得回来。写完就不记了，免得下次起来
         // 接住一条早就结束的回合。
         if say_duration(settings) && entry.generating == Some(true) && now - entry.saved_at >= SAVE_MS {
@@ -512,7 +526,7 @@ fn poll(settings: &Value) -> Result<Value, String> {
         if entry.notified && !entry.wrote {
             entry.notified = false;
         }
-        if entry.notified {
+        if entry.notified && notify_enabled(settings) {
             let body = if say_duration(settings) {
                 finished_body(entry.started_at, entry.finished_at)
             } else {

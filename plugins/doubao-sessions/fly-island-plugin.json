@@ -73,14 +73,40 @@
       ]
     },
     {
-      "key": "duration",
+      "key": "notify",
       "label": {
-        "zh-CN": "完成提醒里写上用时",
-        "en": "Say how long the round took"
+        "zh-CN": "写完提醒",
+        "en": "Finish notice"
       },
       "description": {
-        "zh-CN": "打开后卡片上会写“这一轮写完了，用了 3 分 12 秒”；关掉只有“这一轮写完了”，卡片更短，也不用跟着重启接续计时。",
-        "en": "On: the card says “这一轮写完了，用了 3 分 12 秒”. Off: just “这一轮写完了”, shorter, and no round clock to carry across restarts."
+        "zh-CN": "这一轮写完时在岛上提醒一次。",
+        "en": "Tell me on the island when a round finishes."
+      },
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "waiting",
+      "label": {
+        "zh-CN": "等确认时亮红灯",
+        "en": "Red light while awaiting approval"
+      },
+      "description": {
+        "zh-CN": "豆包弹「允许 / 拒绝」等你点时，岛屿亮红灯。",
+        "en": "Turn the island red when Doubao waits for you to allow or deny."
+      },
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "duration",
+      "label": {
+        "zh-CN": "提醒里带上用时",
+        "en": "Include how long it took"
+      },
+      "description": {
+        "zh-CN": "在提醒后面加一句用了多久。",
+        "en": "Add the round's duration to the notice."
       },
       "type": "toggle",
       "default": false
