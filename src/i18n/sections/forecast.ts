@@ -10,7 +10,6 @@ export type ForecastText = {
   uvLevels: { low: string; moderate: string; high: string; veryHigh: string };
   sunrise: (time: string) => string;
   sunset: (time: string) => string;
-  precipitation: (percent: number) => string;
   clothing: { hot: string; warm: string; mild: string; cool: string; cold: string; freezing: string; arctic: string };
   clothingNotes: { spread: string; umbrella: string; windy: string };
   noteChips: { spread: string; umbrella: string; windy: string };
@@ -36,7 +35,6 @@ export const zhCN: ForecastText = {
   uvLevels: { low: "弱", moderate: "中等", high: "强", veryHigh: "很强" },
   sunrise: (time) => `日出 ${time}`,
   sunset: (time) => `日落 ${time}`,
-  precipitation: (percent) => `降水 ${percent}%`,
   clothing: {
     hot: "短袖短裤，注意防晒补水",
     warm: "短袖或薄长袖",
@@ -47,13 +45,13 @@ export const zhCN: ForecastText = {
     arctic: "厚羽绒服，帽子和手套都带上",
   },
   clothingNotes: {
-    spread: "早晚温差大，带件外套",
+    spread: "早晚温差大",
     umbrella: "有雨，记得带伞",
     windy: "风大，注意防风",
   },
   noteChips: { spread: "温差大", umbrella: "带伞", windy: "风大" },
-  trendColder: (delta) => `明天降温 ${delta}°，记得添衣`,
-  trendWarmer: (delta) => `明天升温 ${delta}°，可以减一件`,
+  trendColder: (delta) => `明天降温 ${delta}°`,
+  trendWarmer: (delta) => `明天升温 ${delta}°`,
   unavailable: "暂时拿不到预报，稍后会自动重试。",
   rainAlert: (minutes, condition) => `约 ${minutes} 分钟后有${condition}，记得带伞`,
   rainNow: (condition) => `正在下${condition}，出门记得带伞`,
@@ -73,7 +71,6 @@ export const en: ForecastText = {
   uvLevels: { low: "low", moderate: "moderate", high: "high", veryHigh: "very high" },
   sunrise: (time) => `Sunrise ${time}`,
   sunset: (time) => `Sunset ${time}`,
-  precipitation: (percent) => `${percent}% rain`,
   clothing: {
     hot: "T-shirt and shorts, shade and water",
     warm: "T-shirt or a light long sleeve",
@@ -84,13 +81,13 @@ export const en: ForecastText = {
     arctic: "Heavy down jacket, hat and gloves",
   },
   clothingNotes: {
-    spread: "Big swing between day and night, take a jacket",
+    spread: "Big swing between day and night",
     umbrella: "Rain expected, take an umbrella",
     windy: "Windy, dress for it",
   },
   noteChips: { spread: "Big swing", umbrella: "Umbrella", windy: "Windy" },
-  trendColder: (delta) => `Colder tomorrow by ${delta}°, dress warmer`,
-  trendWarmer: (delta) => `Warmer tomorrow by ${delta}°, one layer less`,
+  trendColder: (delta) => `${delta}° colder tomorrow`,
+  trendWarmer: (delta) => `${delta}° warmer tomorrow`,
   unavailable: "The forecast is unavailable; the island retries shortly.",
   rainAlert: (minutes, condition) => `${condition} in about ${minutes} min, take an umbrella`,
   rainNow: (condition) => `${condition} now, take an umbrella if you go out`,

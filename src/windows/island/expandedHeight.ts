@@ -33,10 +33,11 @@ export function getShelfExpandedHeight(items: number) {
 // Header, direction bar, a few lines of source, the result and the action row.
 const TRANSLATION_EXPANDED_ISLAND_HEIGHT = 420;
 // The weather page (ForecastPanel.css): the island's chrome (86) around the borderless current
-// block (100, including the inline trend pill), the hairline + 6px scroll inset (7), plus 37px
-// per listed day; past the panel limit it scrolls.
+// block (77: the 38px headline with its trend pill, a 10px gap, the 17px what-to-wear line and
+// 12px of padding), the hairline + 6px scroll inset (7), plus 37px per listed day; past the panel
+// limit it scrolls.
 const FORECAST_CHROME = 86;
-const FORECAST_NOW = 100;
+const FORECAST_NOW = 77;
 const FORECAST_LIST_CHROME = 7;
 const FORECAST_DAY = 37;
 /** The island's height around the weather page listing `days` days; larger text grows every line. */

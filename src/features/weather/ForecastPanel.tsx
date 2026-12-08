@@ -1,7 +1,7 @@
-import { Droplets, Shirt, Sun, Sunrise, Umbrella, Wind } from "lucide-react";
+import { Shirt, Sunrise } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import {
-  FORECAST_DAYS, RAIN_PROBABILITY, adviceLevel, adviceNotes, clockTime, colderOrWarmer, dayLabel, uvLevel,
+  FORECAST_DAYS, RAIN_PROBABILITY, adviceLevel, adviceNotes, clockTime, colderOrWarmer, dayLabel, feelsLikeDiffers, uvLevel,
   type ForecastDay, type WeatherForecast,
 } from "./forecast";
 import { formatTemperature, weatherCondition } from "./model";
@@ -102,14 +102,18 @@ export function ForecastPanel({ forecast }: { forecast: WeatherForecast | null }
   const level = today ? adviceLevel(today) : "mild";
   const notes = today ? adviceNotes(today) : [];
   const advice = joinAdvice([text.clothing[level], ...notes.map((note) => text.clothingNotes[note])], t.localeTag);
-  const uv = today ? today.uvMax : 0;
   const sunrise = today?.sunrise ? clockTime(today.sunrise) : "—";
   const sunset = today?.sunset ? clockTime(today.sunset) : "—";
   const sunWindowLabel = `${text.sunrise(sunrise)} · ${text.sunset(sunset)}`;
-  const todayPrecip = today ? Math.round(today.precipitationProbability) : 0;
-  const feelsLine = today
-    ? `${degrees(today.min)}° / ${degrees(today.max)}° · ${text.feelsLike(degrees(current.feelsLike))}`
-    : text.feelsLike(degrees(current.feelsLike));
+  // Today's low, high and rain already lead the list below, so the line here carries only what it lacks,
+  // most telling first: the line drops whatever no longer fits from its end instead of wrapping.
+  const uv = today && uvLevel(today.uvMax) !== "low" ? text.uv(String(Math.round(today.uvMax)), text.uvLevels[uvLevel(today.uvMax)]) : null;
+  const facts = [
+    feelsLikeDiffers(current.temperature, current.feelsLike) ? text.feelsLike(degrees(current.feelsLike)) : null,
+    text.humidity(Math.round(current.humidity)),
+    text.wind(Math.round(current.windSpeed)),
+    uv,
+  ].filter((fact): fact is string => fact !== null);
   // One scale for every row, so the bars can be compared down the list instead of each one filling its own width.
   const overallMin = shown.length ? Math.min(...shown.map((day) => day.min)) : 0;
   const overallMax = shown.length ? Math.max(...shown.map((day) => day.max)) : 0;
@@ -123,7 +127,9 @@ export function ForecastPanel({ forecast }: { forecast: WeatherForecast | null }
             <span className="forecast-panel__temperature">{formatTemperature(current.temperature)}</span>
             <div className="forecast-panel__summary">
               <span className="forecast-panel__condition">{conditions[weatherCondition(current.code)]}</span>
-              <span className="forecast-panel__subline">{feelsLine}</span>
+              <span className="forecast-panel__facts" title={facts.join(" · ")}>
+                {facts.map((fact) => <span key={fact} className="forecast-panel__fact">{fact}</span>)}
+              </span>
             </div>
           </div>
           {trend && (
@@ -132,34 +138,16 @@ export function ForecastPanel({ forecast }: { forecast: WeatherForecast | null }
             </span>
           )}
         </div>
-        <div className="forecast-panel__metrics">
-          <span className="forecast-panel__metric">
-            <Droplets size={13} strokeWidth={1.8} aria-hidden="true" />
-            {text.humidity(Math.round(current.humidity))}
-          </span>
-          <span className="forecast-panel__metric">
-            <Wind size={13} strokeWidth={1.8} aria-hidden="true" />
-            {text.wind(Math.round(current.windSpeed))}
-          </span>
-          <span className="forecast-panel__metric">
-            <Sun size={13} strokeWidth={1.8} aria-hidden="true" />
-            {text.uv(today ? today.uvMax.toFixed(1) : "—", text.uvLevels[uvLevel(uv)])}
-          </span>
-          <span className="forecast-panel__metric" title={sunWindowLabel} aria-label={sunWindowLabel}>
+        <div className="forecast-panel__wear">
+          <p className="forecast-panel__advice">
+            <Shirt className="forecast-panel__advice-icon" size={13} strokeWidth={1.8} aria-hidden="true" />
+            <span>{advice}</span>
+          </p>
+          <span className="forecast-panel__sun" title={sunWindowLabel} aria-label={sunWindowLabel}>
             <Sunrise size={13} strokeWidth={1.8} aria-hidden="true" />
             {`${sunrise} – ${sunset}`}
           </span>
-          {todayPrecip > 0 && (
-            <span className="forecast-panel__metric">
-              <Umbrella size={13} strokeWidth={1.8} aria-hidden="true" />
-              {text.precipitation(todayPrecip)}
-            </span>
-          )}
         </div>
-        <p className="forecast-panel__advice">
-          <Shirt className="forecast-panel__advice-icon" size={13} strokeWidth={1.8} aria-hidden="true" />
-          <span>{advice}</span>
-        </p>
       </section>
       <div className="forecast-panel__scroll">
         <ul className="forecast-panel__days">
