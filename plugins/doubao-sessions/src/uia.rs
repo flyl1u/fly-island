@@ -49,6 +49,21 @@ pub struct Observed {
     pub signature: Signature,
 }
 
+/// 界面上的 `已处理 X 秒` 卡片。正在跑的工具都有一张，跑完换成 `共用时`。
+///
+/// 计时**每秒跳一次**，所以它是"还在写"最硬的证据：插件跑命令、编译的时候，界面的字
+/// 整整几十秒一个都不涨，只有这些卡片的秒数在动。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Busy {
+    /// 所有卡片名的合集，只用来写日志。
+    pub label: String,
+    /// 这些卡片里最大的那个秒数。比大小而不是比字符串：界面重排时标签顺序会变，
+    /// 字符串一比就"变了"，秒数不会。
+    pub seconds: i64,
+    /// 当前有几张卡片。
+    pub cards: usize,
+}
+
 impl Observed {
     /// 现在是不是停在"能停止"的那一帧：有停止键就一定在生成。
     pub fn stopping(&self) -> bool {
@@ -58,24 +73,47 @@ impl Observed {
     /// 正在跑的工具卡片。豆包把每一个跑着的工具画成 `已处理 4 分 12 秒`，计时**每秒跳一次**；
     /// 跑完就换成 `共用时 5 分 39 秒`，数字定死不动。
     ///
-    /// 这是唯一真正好用的"还在写"证据：实测插件跑命令、编译的时候，界面的字整整 34 秒
-    /// 一个都不涨，但那张卡片的计时一直在跳。所以只要它还在变，就不是静默。
-    ///
     /// 返回的是这一刻所有 `已处理` 标签的合集；两帧一比就知道有没有在跳。没在跳就说明
     /// 屏幕上的只是残留的旧卡片，不能拿它当"还在写"。
-    pub fn busy(&self) -> Option<String> {
+    pub fn busy(&self) -> Option<Busy> {
         let labels: Vec<&str> = self
             .buttons
             .iter()
             .filter(|name| name.trim_start().starts_with("已处理"))
             .map(|name| name.trim())
             .collect();
-        (!labels.is_empty()).then(|| labels.join(" | "))
+        if labels.is_empty() {
+            return None;
+        }
+        Some(Busy {
+            seconds: labels.iter().filter_map(|label| seconds_in(label)).max().unwrap_or(0),
+            cards: labels.len(),
+            label: labels.join(" | "),
+        })
     }
 
     pub fn signature(&self) -> Signature {
         self.signature
     }
+}
+
+/// 一张 `已处理 4 分 12 秒` 卡片读出来是多少秒。
+///
+/// 豆包这两种写法都会出现（超过一分钟就换成分秒），所以两种都要认。认不出来返回 None，
+/// 由调用方把"没读到数字"当成本帧没有这项证据，而不是当成 0 秒。
+pub fn seconds_in(label: &str) -> Option<i64> {
+    let after = label.trim_start().strip_prefix("已处理")?;
+    let (minutes, seconds) = match after.split_once('分') {
+        Some((minutes, rest)) => (number(minutes).unwrap_or(0), number(rest)),
+        None => (0, number(after)),
+    };
+    Some(minutes * 60 + seconds?)
+}
+
+/// 从一段带中文的文字里抠出数字：` 4 ` → 4、` 12 秒` → 12。
+fn number(text: &str) -> Option<i64> {
+    let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+    digits.parse().ok()
 }
 
 /// 按钮名里哪些算"停止生成"。
@@ -291,11 +329,20 @@ mod tests {
         // 跑着的工具：`已处理` 带一个还在涨的秒数。
         assert_eq!(
             seen(&["已处理 4 分 12 秒", "共用时 5 分 39 秒", "发送"]).busy(),
-            Some("已处理 4 分 12 秒".to_string())
+            Some(Busy {
+                label: "已处理 4 分 12 秒".to_string(),
+                seconds: 252,
+                cards: 1,
+            })
         );
         // 跑完了就换成 `共用时`，数字定死——这已经不是"还在写"了。
         assert_eq!(seen(&["共用时 5 分 39 秒", "朗读", "发送"]).busy(), None);
         assert_eq!(seen(&[]).busy(), None);
+        // 不到一分钟的写法也要认，不然刚起步的工具卡片全被当成没有。
+        assert_eq!(seconds_in("已处理 18 秒"), Some(18));
+        assert_eq!(seconds_in("已处理 4 分 12 秒"), Some(252));
+        assert_eq!(seconds_in("已处理 --"), None);
+        assert_eq!(seconds_in("共用时 5 分 39 秒"), None);
     }
 
     #[test]

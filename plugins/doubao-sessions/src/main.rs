@@ -74,7 +74,10 @@ mod launcher;
 mod uia;
 mod judge;
 mod window;
-pub(crate) use judge::{kept_notified, record_trace, scan_due, status_of, watch, Tracked, SESSION_ID, TRACKED};
+pub(crate) use judge::{
+    heartbeat, kept_notified, record_trace, scan_due, status_of, watch, Tracked, SESSION_ID,
+    TRACKED,
+};
 
 const PROCESS: &str = "Doubao.exe";
 const SUFFIX_ZH: &str = " - 豆包";
@@ -371,6 +374,7 @@ fn sync(tracked: &mut Vec<Tracked>, windows: &[Seen], foreground: isize, now: i6
             gone_at: 0,
             reported: None,
             notified: false,
+            logged_at: now,
             why: "start".into(),
         }),
     }
@@ -428,6 +432,7 @@ fn poll(settings: &Value) -> Result<Value, String> {
             ));
         }
         record_trace(entry.reported.as_deref(), status, &entry.why);
+        heartbeat(entry, now);
         entry.reported = Some(status.to_string());
         // 报 `changed` 而不是 `now`：宿主的归档只记这一个时间点，报 `now` 等于每轮都声明
         // "这个对话又动了一次"，用户归档的卡片 5 秒后就会被放回列表。

@@ -68,7 +68,7 @@ pub(crate) struct Tracked {
     /// 上一轮豆包是不是在前台，用来认出"刚切回前台"的那一帧。
     pub(crate) was_foreground: bool,
     /// 这一帧屏幕上那些还在跑的 已处理 X 秒 卡片。两帧一比就知道计时有没有在跳。
-    pub(crate) busy: Option<String>,
+    pub(crate) busy: Option<uia::Busy>,
     /// 最近一次看到停止键的时刻（0 表示这一轮没看见过）。
     pub(crate) stop_at: i64,
     /// 停止键消失之后，从什么时候开始一直在消失（0 表示此刻还看得见）。
@@ -77,6 +77,8 @@ pub(crate) struct Tracked {
     pub(crate) reported: Option<String>,
     /// 岛上是不是还挂着"这一轮写完了"的提醒卡。人一回豆包就清掉。
     pub(crate) notified: bool,
+    /// 上一次补写心跳日志的时刻。只给"一直停在 running"那一分钟一行用。
+    pub(crate) logged_at: i64,
     /// 这一帧为什么判成这样（`tick 已处理 18 秒` / `chars +37` / `quiet 26s` / `ended`）。
     ///
     /// 只写进状态日志。没有这一栏的时候，灯亮灯灭只能靠猜是哪条规则触发的——
@@ -157,9 +159,12 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
     // 界面比上一帧往前走了一点：节点重排、字数涨了几个，或者正在跑的工具卡片计时又跳了。
     let busy = seen.busy();
     let was_busy = entry.busy.is_some();
+    // 比"最大秒数有没有变大"，不比字符串：界面重排时标签顺序会变，字符串一比就"变了"，
+    // 秒数不会。多出一张卡片也是真动静——那是新起的工具。
     let busy_ticking = match (&entry.busy, &busy) {
-        (Some(last), Some(current)) => last != current,
-        // 刚冒出来一张正在跑的卡片：新一轮的操作开始了。
+        (Some(last), Some(current)) => {
+            current.seconds > last.seconds || current.cards > last.cards
+        }
         (None, Some(_)) => true,
         _ => false,
     };
@@ -167,7 +172,13 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
         .signature
         .map(|last| signature.chars as i64 - last.chars as i64);
     let reshuffled = entry.signature.is_some_and(|last| last.nodes != signature.nodes);
-    let moved = busy_ticking || reshuffled || grew.is_some_and(|by| by > uia::MOVE_CHARS as i64);
+    // 节点数只用来发现"新的一轮开始了"，不用来维持"还在写"。
+    //
+    // 这是踩出来的：生成过程中界面会反复插入/删除节点（打字光标、思考中的折叠块、卡片重排），
+    // 拿它当"界面在动"就等于每一帧都在动，状态会被永久钉在 running 上——灯一直绿、岛一直
+    // 贴着不回，完成提醒永远发不出来。维持"还在写"的只认两样硬证据：字在涨、工具卡片秒数在涨。
+    let started = reshuffled && entry.generating == Some(false);
+    let moved = busy_ticking || started || grew.is_some_and(|by| by > uia::MOVE_CHARS as i64);
 
     // 上一轮已经结束、这一帧又开始长了：是一个新回合，把上一轮留下的停止键记忆清掉。
     // 不清的话，新回合刚开始、停止键还没挂上来的那几秒，"停止键不见了 + 界面没动"会立刻
@@ -211,7 +222,12 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
     entry.why = if ended {
         "ended".to_string()
     } else if busy_ticking {
-        format!("tick {}", busy.as_deref().unwrap_or("-"))
+        format!(
+            "tick {} ({}s x{})",
+            busy.as_ref().map_or("-", |b| b.label.as_str()),
+            busy.as_ref().map_or(0, |b| b.seconds),
+            busy.as_ref().map_or(0, |b| b.cards)
+        )
     } else if grew.is_some_and(|by| by > uia::MOVE_CHARS as i64) {
         format!("chars {:+}", grew.unwrap_or(0))
     } else if reshuffled {
@@ -224,6 +240,9 @@ pub(crate) fn watch(entry: &mut Tracked, observed: Option<&uia::Observed>, foreg
     entry.generating = Some(writing);
 }
 
+/// 状态一直停在 running 时，心跳日志的间隔。
+const HEARTBEAT_MS: i64 = 60_000;
+
 /// 状态日志的上限。只在切换时写，但插件要常驻好几天，攒下来也不该无界增长。
 const TRACE_LIMIT: u64 = 512 * 1024;
 
@@ -233,11 +252,36 @@ const TRACE_LIMIT: u64 = 512 * 1024;
 /// 每行形如 `<毫秒> <状态> <缘由>`。缘由必须是"这一帧到底看到了什么"，
 /// 而不是"我认为它在写"——排查的时候要能用它把假响的每一步倒推出来。
 pub(crate) fn record_trace(previous: Option<&str>, next: &str, why: &str) {
-    use std::io::Write;
     if previous == Some(next) {
         return;
     }
     eprintln!("doubao-sessions: {next} ({why})");
+    append(&format!("{} {next} {why}", fly_island_plugin_sdk::now()));
+}
+
+/// 状态一直停在 running 的时候，每分钟补一行当前证据。
+///
+/// 切换日志只能回答"什么时候变的"，回答不了"为什么一直不变"。而"一直绿着"恰恰是最难查的
+/// 那种：人看到的是灯，插件看到的是某一帧的某个数字。这行把那一帧摊开——卡片秒数几张、
+/// 多少秒，界面多少字、多少节点——下次再卡住，翻这一行就知道是哪条规则在撑。
+pub(crate) fn heartbeat(entry: &mut Tracked, now: i64) {
+    if entry.generating != Some(true) || now - entry.logged_at < HEARTBEAT_MS {
+        return;
+    }
+    entry.logged_at = now;
+    let (chars, nodes) = entry.signature.map_or((0, 0), |s| (s.chars, s.nodes));
+    let busy = entry.busy.as_ref().map_or("none".to_string(), |b| {
+        format!("{}s x{}", b.seconds, b.cards)
+    });
+    append(&format!(
+        "{} running {} chars={chars} nodes={nodes} busy={busy}",
+        fly_island_plugin_sdk::now(),
+        entry.why
+    ));
+}
+
+fn append(line: &str) {
+    use std::io::Write;
     let path = std::env::temp_dir().join("doubao-sessions-status.log");
     if std::fs::metadata(&path).is_ok_and(|meta| meta.len() > TRACE_LIMIT) {
         let _ = std::fs::remove_file(&path);
@@ -247,7 +291,7 @@ pub(crate) fn record_trace(previous: Option<&str>, next: &str, why: &str) {
         .append(true)
         .open(path)
     {
-        let _ = writeln!(file, "{} {next} {why}", fly_island_plugin_sdk::now());
+        let _ = writeln!(file, "{line}");
     }
 }
 
