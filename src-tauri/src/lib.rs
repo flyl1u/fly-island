@@ -28,6 +28,7 @@ mod translation;
 mod tray;
 mod office_im;
 mod screenshot;
+mod window_topmost;
 mod weather;
 mod wechat_reminders;
 mod win32;
@@ -185,6 +186,7 @@ pub fn run() {
             ; screenshot
             ; holidays
             ; notification_capture
+            ; window_topmost
         ))
         .build(context)
         .map(|app| {
@@ -193,6 +195,7 @@ pub fn run() {
                 if let tauri::RunEvent::Exit = event {
                     clipboard_window::remember_bounds(handle);
                     agent_approval::shutdown();
+                    window_topmost::shutdown();
                     wechat_reminders::shutdown();
                     plugin_host::shutdown(handle);
                 }

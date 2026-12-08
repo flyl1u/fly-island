@@ -1441,6 +1441,7 @@ const ja: Translations = {
             name: "Apple Musicの歌詞",
             description: "Apple Music の公式の単語同期歌詞と翻訳を表示します。",
           },
+          "window-topmost": { name: "常に最前面", description: "ショートカットで操作中のウィンドウを最前面に固定します。閉じると固定が解除されます。" },
           screenshot: {
             name: "スクリーンショット",
             description: "カスタマイズ可能なショートカットを使用して、画像のキャプチャ、注釈付け、認識、翻訳、固定を行います。",

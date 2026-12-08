@@ -3,7 +3,7 @@
 
 import marketPackageIds from "../../../../plugins/market-packages.json" with { type: "json" };
 
-export type NativePluginId = "dingtalk" | "feishu" | "wecom" | "telegram" | "cursor" | "kimiCode" | "codebuddy" | "antigravity" | "zcode" | "hermes" | "clockWeather" | "calendarMarks" | "battery" | "centeredClock" | "relay" | "appleMusicLyrics" | "screenshot" | "offWorkCountdown";
+export type NativePluginId = "dingtalk" | "feishu" | "wecom" | "telegram" | "cursor" | "kimiCode" | "codebuddy" | "antigravity" | "zcode" | "hermes" | "clockWeather" | "calendarMarks" | "battery" | "centeredClock" | "relay" | "appleMusicLyrics" | "screenshot" | "offWorkCountdown" | "window-topmost";
 
 /** Where an installed plugin shows up: the Messages page, the Agent page or the collapsed island. */
 export type NativePluginKind = "messages" | "agent" | "island";
@@ -55,6 +55,7 @@ export const NATIVE_PLUGINS: readonly NativePlugin[] = [
   { id: "centeredClock", kind: "island", accent: "#b8a5ff", authors: contributed("SeanWang114514"), settings: { placement: "standalone", category: "centeredClock" }, delisted: true },
   { id: "relay", kind: "agent", accent: "#82b7b4", authors: contributed("yiumanlenong"), settings: { placement: "agentSessions" } },
   { id: "appleMusicLyrics", kind: "island", accent: "#f36a87", authors: contributed("YTC0408"), settings: { placement: "music" } },
+  { id: "window-topmost", kind: "island", accent: "#69a6e5", authors: contributed("Philipfanw"), settings: { placement: "standalone" } },
   { id: "screenshot", kind: "island", accent: "#7c9cff", authors: contributed("Philipfanw"), settings: { placement: "standalone", category: "screenshot" } },
   { id: "dingtalk", kind: "messages", accent: "#0089ff", authors: OWN, settings: MESSAGES },
   { id: "feishu", kind: "messages", accent: "#3370ff", authors: OWN, settings: MESSAGES },

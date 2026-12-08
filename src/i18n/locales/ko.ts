@@ -1441,6 +1441,7 @@ const ko: Translations = {
             name: "애플 뮤직 가사",
             description: "Apple Music의 공식 단어 동기화 가사와 번역을 표시합니다.",
           },
+          "window-topmost": { name: "항상 위에 표시", description: "단축키로 활성 창을 고정합니다. 창을 닫으면 고정이 해제됩니다." },
           screenshot: {
             name: "스크린샷",
             description: "사용자 정의 가능한 바로가기를 사용하여 이미지를 캡처하고, 주석을 달고, 인식하고, 번역하고 고정하세요.",
