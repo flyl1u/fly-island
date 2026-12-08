@@ -1,4 +1,5 @@
 import { zhCN as deviceBattery } from "../sections/deviceBattery.ts";
+import * as externalStorage from "../sections/externalStorage.ts";
 import type { Translations } from "../types";
 import * as common from "../sections/common.ts";
 import * as messages from "../sections/messages.ts";
@@ -57,6 +58,7 @@ const zhCN: Translations = {
   eyeCare: eyeCare.zhCN,
   deviceBattery,
   forecast: forecast.zhCN,
+  externalStorage: externalStorage.zhCN,
   offWorkCountdown: offWorkCountdown.zhCN,
 
   screenshot: screenshot.zhCN,

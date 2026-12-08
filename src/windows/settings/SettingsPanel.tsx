@@ -18,6 +18,7 @@ import { ClockWeatherSettingsPage } from "./ClockWeatherSettingsPage";
 import { CenteredClockSettingsPage } from "./CenteredClockSettingsPage";
 import { ScreenshotPluginSettings } from "./ScreenshotPluginSettings";
 import { OffWorkCountdownSettingsPage } from "./OffWorkCountdownSettingsPage";
+import { ExternalStorageSettingsGroup } from "../../features/external-storage";
 import { BatterySettings } from "../../features/battery/BatterySettings";
 import { isPluginSettingsFocus, SETTINGS_FOCUS_STORAGE_KEY, takeFocusRequest } from "./storage";
 import { useSettingsPanelPreview } from "./useSettingsPanelPreview";
@@ -49,6 +50,7 @@ const STANDALONE_SETTINGS_PAGES: Partial<Record<SettingsCategory, ComponentType<
   centeredClock: CenteredClockSettingsPage,
   screenshot: ScreenshotPluginSettings,
   "plugin:offWorkCountdown": OffWorkCountdownSettingsPage,
+  "plugin:external-storage": () => <ExternalStorageSettingsGroup />,
   devices: DeviceBatterySettings,
   battery: ({ settings, onSettingsChange, onPreview }) => <BatterySettings preferences={settings}
     onChange={(patch) => {

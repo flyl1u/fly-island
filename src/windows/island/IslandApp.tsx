@@ -53,6 +53,7 @@ import { useIslandMemoryPressure } from "./useIslandMemoryPressure";
 import { useIslandPickerOpen } from "../../lib/islandPicker";
 import { usePluginAlerts } from "./usePluginAlerts";
 import { useClockWeather, useForecast, useRainAlert, rainAlertText } from "../../features/weather";
+import { useExternalStorageAlerts } from "./useExternalStorageAlerts";
 import { TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT } from "./layout";
 // Must stay the last import: IslandApp.css overrides the feature styles above.
 import "./IslandApp.css";
@@ -139,6 +140,7 @@ export function IslandApp() {
   );
   // Eye Care's break time opens the island when the screen time is up and keeps it open.
   usePluginAlerts(features, openIslandPage, collapseIsland, game.quiet);
+  useExternalStorageAlerts(features.pluginPages?.some((info) => info.id === "external-storage") === true, openIslandPage);
   const collapsed = mode === "collapsed" && !isTucked;
   const previewAllowed = !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert && !rainAlert;
   const lyricsPreview = previewAllowed && navigation.previewMode === "lyrics" && settings.musicEnabled;
@@ -216,7 +218,9 @@ export function IslandApp() {
     agentAlertRowHeight: agentCardHeight,
     settingsContentHeight,
     shelfItems: fileShelf.items.length,
-    pluginPanel: pluginPage ? { rows: pluginPage.rows, actions: pluginPage.actions, note: pluginPage.note } : undefined,
+    pluginPanel: pluginPage
+      ? { rows: pluginPage.rows, actions: pluginPage.actions, note: pluginPage.note, snooze: pluginPage.snooze, home: pluginPage.home }
+      : undefined,
     showBatteryHistory: settings.batteryHistoryEnabled,
     vinylMusic: settings.musicPageStyle === "vinyl" && Boolean(media.mediaState.title),
     forecastDays: page === "forecast" ? forecast?.daily.length ?? 0 : 0,

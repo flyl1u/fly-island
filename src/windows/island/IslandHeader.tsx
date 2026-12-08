@@ -9,7 +9,7 @@ import type { AgentVisualState } from "../../features/agent-status/status";
 import { useCommunityInvite } from "../../features/updater/useCommunityInvite";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import type { MessageSource, OfficeSource } from "../../features/messages/messagePreview";
-import { PLUGIN_PANEL_ICONS } from "../../features/plugins/panel";
+import { pluginLineIcon } from "../../features/plugins/pluginLineIcons";
 import { useLocale, useTranslation } from "../../i18n";
 import { useWindowDragGesture } from "./useWindowDragGesture";
 import { isPageEnabled, type IslandFeatures } from "./features";
@@ -237,7 +237,9 @@ export function IslandHeader({
         {/* A plugin's page sits after the built-in ones: it is not reordered by dragging,
             since the plugin list itself is the order. */}
         {(features.pluginPages ?? []).map((info) => {
-          const Icon = PLUGIN_PANEL_ICONS[info.icon];
+          // Same registry the settings sidebar reads, so a plugin that registered its own mark
+          // (External Storage's drive) shows it here instead of the panel icon it named.
+          const Icon = pluginLineIcon(info.id, info.icon);
           const label = info.name[locale === "zh-CN" ? "zh-CN" : "en"];
           return (
             <button

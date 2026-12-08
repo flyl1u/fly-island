@@ -5,8 +5,9 @@ import type { MailController } from "../../features/messages/mail/MailPanel";
 import { useOfficeSources } from "../../features/messages/office-im/useOfficeIm";
 import { getCaptureConfig, listenCaptureChanged } from "../../features/notification-capture/api";
 import { useNativePlugins, usePlugins } from "../../features/plugins";
+import { hasPending, useExternalStorage, useExternalStorageWatcher } from "../../features/external-storage";
 import { PLUGIN_RUNTIME_ENABLED } from "../../features/releaseFlags.ts";
-import { islandPageFor, pluginPagesFrom, resolveIslandPage, resolveMessageSource, type IslandFeatures } from "./features";
+import { islandPageFor, pluginPageId, pluginPagesFrom, resolveIslandPage, resolveMessageSource, type IslandFeatures, type PluginPageInfo } from "./features";
 import type { IslandPage } from "./types";
 import type { IslandModeReason } from "./diagnosticMode";
 
@@ -50,6 +51,9 @@ export function useIslandFeatures({
 }: IslandFeatureOptions) {
   const plugins = usePlugins();
   const nativePlugins = useNativePlugins();
+  const externalEnabled = nativePlugins["external-storage"] === true;
+  useExternalStorageWatcher(externalEnabled);
+  const external = useExternalStorage();
   const office = useOfficeSources();
   const [captureEnabled, setCaptureEnabled] = useState(false);
   useEffect(() => {
@@ -64,9 +68,32 @@ export function useIslandFeatures({
     return () => { cancelled = true; off?.(); };
   }, []);
   const hasPluginMessages = Object.values(plugins.registry.installed).some((p) => p.enabled && p.manifest.contributes.includes("notifications"));
+  const nativePluginPages = useMemo<PluginPageInfo[]>(() => {
+    if (!externalEnabled) return [];
+    const asking = hasPending(external);
+    const home = !asking && !external.browsingId && external.devices.length > 0;
+    return [{
+      page: pluginPageId("external-storage"),
+      id: "external-storage",
+      name: { "zh-CN": "外部存储", en: "External storage" },
+      icon: "puzzle",
+      rows: external.browsingId
+        ? Math.min(external.preferences.maxRows, external.entries.length)
+        : asking ? 3 : external.devices.length,
+      actions: external.browsingId ? 2 : 0,
+      note: asking,
+      snooze: external.snoozeOpen,
+      home,
+      attention: asking,
+      islandAlert: false,
+    }];
+  }, [external, externalEnabled]);
   const pluginPages = useMemo(
-    () => (PLUGIN_RUNTIME_ENABLED ? pluginPagesFrom(plugins.registry.installed, plugins.live) : []),
-    [plugins],
+    () => [
+      ...(PLUGIN_RUNTIME_ENABLED ? pluginPagesFrom(plugins.registry.installed, plugins.live) : []),
+      ...nativePluginPages,
+    ],
+    [plugins, nativePluginPages],
   );
   const features = useMemo<IslandFeatures>(() => ({
     history: captureEnabled,

@@ -1,4 +1,5 @@
 import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
+import * as externalStorage from "../sections/externalStorage.ts";
 import type { Translations } from "../types";
 
 const ja: Translations = {
@@ -933,6 +934,7 @@ const ja: Translations = {
     settingsHint: "アイランドの天気をクリックすると、15日間の予報と服装の目安が見られます。",
     rainAlerts: "アイランドに降雨の通知を表示",
   },
+  externalStorage: externalStorage.ja,
   offWorkCountdown: {
     title: "ちょっと待ってください、仕事はお休みしてください",
     collapsed: "勤務はお休みです",
@@ -1434,6 +1436,7 @@ const ja: Translations = {
           plugin_install_cancelled: "インストールがキャンセルされました。",
         },
         items: {
+          "external-storage": { name: "外部ストレージ", description: "USB メモリや外付けディスクの読み取り前に確認し、島上でファイルを閲覧・管理してエクスプローラーやチャットへドラッグできます。" },
           appleMusicLyrics: {
             name: "Apple Musicの歌詞",
             description: "Apple Music の公式の単語同期歌詞と翻訳を表示します。",

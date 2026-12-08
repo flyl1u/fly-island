@@ -17,6 +17,10 @@ export type PluginPageInfo = {
   actions: number;
   /** Whether the panel carries a note line under its headline, which takes a line of height. */
   note: boolean;
+  /** External Storage only: the snooze delay picker is expanded and needs extra height. */
+  snooze?: boolean;
+  /** External Storage only: the page shows the volume list instead of a folder. */
+  home?: boolean;
   /** Something worth a look (a break due, a low battery): a dot on the page's button. */
   attention: boolean;
   /**
