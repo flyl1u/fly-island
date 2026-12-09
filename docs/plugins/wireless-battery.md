@@ -10,13 +10,13 @@
 - 0.2.1 起无插件内更新按钮、无运行时编译或联网。普通用户不需要任何构建工具；维护者更新上游、提高版本号、编译测试，再发布新 ZIP/索引。
 - 用户目录为 %LOCALAPPDATA%/FlyIslandWirelessBattery/，仅用于释放内嵌内容和保存提醒标记。旧 active.txt/versions 不再参与读取器选择，不自动删除。
 - build.rs、build.ps1、Update-Upstream.ps1 都是维护者工具。构建使用 upstream-release.json 中记录的 BatteryHub 提交。需要更新时显式运行 `pnpm release:prepare --refresh`，验证新提交后再提交版本和来源记录。
-- 已加入市场批准列表，通过 `pnpm release:plugins` 单独发布到 flyl1u/fly-island。宿主版本沿用现有发布流程。
+- 已加入市场批准列表，按[发布门槛](../updater.md#可下载功能插件)从最新、干净且 CI 全绿的 `main` 通过 `pnpm release:plugins` 单独发布到 flyl1u/fly-island。宿主版本沿用现有发布流程。
 - 0.2.2 起按功能类插件归入侧栏独立栏目，复用原创全彩 SVG 图标；翻页不重新扫描，只发布变化；通知至少间隔 10 秒，停用主动取消并回收读取器。中英文动态文案可选。
 - 真实设备、主题/语言/窄窗口/免打扰/停用场景、录屏和进程树 CPU/内存测量仍需实机验收。
 
 ## English
 
-A single-EXE API v1 native panel with configurable low-battery alerts. Users install maintainer-built packages and require no build tools. Runtime upstream updating and network permission have been removed; legacy update pointers no longer override the embedded reader. Maintainers refresh upstream, bump versions, build/test and publish through the existing plugin channel after approval. Version 0.2.2 registers standalone settings and an original full-colour icon, adds reader cancellation on shutdown/EOF and ten-second notification throttling, and pages through cached data. Maintainers publish the approved market packages to flyl1u/fly-island with `pnpm release:plugins`. The host follows its existing independent release process. Real-device, visual, DND and performance acceptance remains required.
+A single-EXE API v1 native panel with configurable low-battery alerts. Users install maintainer-built packages and require no build tools. Runtime upstream updating and network permission have been removed; legacy update pointers no longer override the embedded reader. Maintainers refresh upstream, bump versions, build/test and publish through the existing plugin channel after approval. Version 0.2.2 registers standalone settings and an original full-colour icon, adds reader cancellation on shutdown/EOF and ten-second notification throttling, and pages through cached data. Maintainers publish the approved market packages to flyl1u/fly-island with `pnpm release:plugins` on clean, up-to-date main with green CI (see [release gate](../updater.md#可下载功能插件)). The host follows its existing independent release process. Real-device, visual, DND and performance acceptance remains required.
 
 ## 0.2.4 音频切换 / Audio switching
 
