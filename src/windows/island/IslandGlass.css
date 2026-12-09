@@ -6,7 +6,7 @@
  * Without frames (paused, unsupported) the pane is a tint over a clear window.
  *
  * Nothing that costs to paint resizes with the island's spring (2026-11, docs/investigations/
- * glass-material-backdrop.md): the drop shadow is a fixed-size layer scaled with a transform in
+ * docs/archive/investigations/glass-material-backdrop.md): the drop shadow is a fixed-size layer scaled with a transform in
  * step with the shape (.island__glass-shadow), the backdrop and its grain sit on the still layer,
  * and the lens edge is a gradient instead of a blurred inset glow.
  * Each glass works in both tones ([data-tone], from the island colour): the lit edges stay white,

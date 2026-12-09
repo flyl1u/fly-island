@@ -4,7 +4,7 @@
 
 - 修改 `src/` 时还须遵守 [src/AGENTS.md](src/AGENTS.md)（前端规则）。
 - 修改 `src-tauri/` 时还须遵守 [src-tauri/AGENTS.md](src-tauri/AGENTS.md)（Rust / Tauri 规则）。
-- 目标架构见 [docs/architecture/overview.md](docs/architecture/overview.md)，结构重构的分步记录、验证结果与待人工验收项见 [docs/architecture/refactor-plan.md](docs/architecture/refactor-plan.md)。
+- 目标架构见 [docs/architecture/overview.md](docs/architecture/overview.md)，结构重构的分步记录、验证结果与待人工验收项见 [docs/archive/architecture/refactor-plan.md](docs/archive/architecture/refactor-plan.md)。
 
 子目录规则比本文件更具体，两者冲突时以子目录规则为准。
 
@@ -16,7 +16,7 @@
 
 **配图**：写 README、文章、发布说明时，只用 README 当前引用的图片；仓库外或 git 历史里的旧截图、旧宣传素材都已过时，不要拿来参考。
 
-应用有四个窗口，前端通过同一入口的 `?window=` 参数分发：
+应用有四个常规窗口，前端通过同一入口的 `?window=` 参数分发：
 
 | 窗口 label | 前端入口 | 说明 |
 |---|---|---|
@@ -25,7 +25,9 @@
 | `clipboard` | `?window=clipboard` | 剪贴板历史独立窗口，`create: false`，设置里开启后按需创建，默认置顶 |
 | `settings` | `?window=settings` | 设置窗口，`create: false`，按需创建 |
 
-**结构重构已完成（Phase 0–6，收尾与待人工验收项见 [refactor-plan.md](docs/architecture/refactor-plan.md)）。** 代码已按 [overview.md](docs/architecture/overview.md) 的目标结构组织：Rust 侧的 `unsafe` 只在 `src-tauri/src/win32/` 中，生产代码不用 `unwrap` / `expect`，clippy 与 ESLint 均为 0 告警。新代码沿用这套结构与子目录规则。
+截图/长截图、贴图、OCR 结果、护眼休息等插件窗口按需创建，录屏复用截图覆盖层；具体标签与命令见 [contracts.md](docs/architecture/contracts.md)。
+
+**结构重构已完成（Phase 0–6，收尾与待人工验收项见 [refactor-plan.md](docs/archive/architecture/refactor-plan.md)）。** 代码已按 [overview.md](docs/architecture/overview.md) 的目标结构组织：Rust 侧的 `unsafe` 只在 `src-tauri/src/win32/` 中，生产代码不用 `unwrap` / `expect`，clippy 与 ESLint 均为 0 告警。新代码沿用这套结构与子目录规则。
 
 ## 技术栈
 
@@ -48,7 +50,7 @@
 ├── web-demo/            # 官网的小岛实时演示：真实 IslandApp + 演示数据 mock + 模拟鼠标；`pnpm build:web-demo` 构建，官网仓库的 scripts/sync-island-demo.mjs 同步过去。shots.html 是同一套演示数据上的 README 截图页
 ├── tests/               # unit/ 前端单元测试、scripts/ 脚本测试（node:test，*.test.mjs）；regression/ 浏览器回归页（*.html + *.tsx）
 ├── scripts/             # release/ 发布、签名与 latest.json 生成；根目录放开发流程脚本：行数检查、浏览器回归页运行器（run-regression.mjs）、dev 前停止运行中的岛屿
-├── docs/                # 专题文档（功能说明放在根目录）；architecture/ 架构，investigations/ 排查记录，releases/ 发布说明（v3 起），assets/ README 配图
+├── docs/                # 专题文档（功能说明放在根目录）；architecture/ 架构，investigations/ 活动排查与手册，archive/ 历史资料，releases/ 发布说明（v3 起），assets/ README 配图
 ├── DESIGN.md            # 已确认的界面设计约定：全局方向；各区域的约定在 docs/design/
 └── README*.md           # 中英文项目说明
 ```
@@ -69,6 +71,7 @@
 | 前端静态检查 | `pnpm lint`（ESLint，配置见 `eslint.config.js`） |
 | 文件行数检查 | `pnpm check:size` |
 | 回归页类型检查 | `pnpm check:tests-types`（`tsconfig.tests.json`，检查 `tests/regression/*.tsx`） |
+| 手动专项检查 | 见 [scripts/README.md](scripts/README.md)，包括截图连续 DPI/缩放检查 |
 | 浏览器回归页 | `pnpm test:regression [页面名中的词]`（自带 Vite，用无头 Chrome / Edge 跑 `tests/regression/` 下全部回归页并汇总结果。按每 4 个逻辑核心 1 路、每 6 GB 内存 1 路取较小值并行（最多 6 路，见 `scripts/machine-budget.mjs`）；`--workers=N` 或 `REGRESSION_WORKERS` 可改，并行时失败的页面会单独重跑一次并在结尾列出。带页面名过滤时几十秒内完成） |
 | 提交前总检查 | `pnpm check`（类型检查 + 回归页类型检查 + lint + 行数检查 + 单元测试） |
 | 并行验证 | `pnpm verify`（并行跑前端检查、浏览器回归、Rust 测试和桌面构建；可指定 `frontend`、`regression`、`native`、`desktop` 中的一项或多项。整套以低于正常的优先级运行；内存不足 32 GB 时几个 Cargo 构建改为依次进行，每个构建的编译进程数按核数和内存取较小值，`CARGO_BUILD_JOBS` 可覆盖） |
@@ -110,14 +113,14 @@
 
 ## 重构约定
 
-适用于所有结构性重构（移动、拆分、改名模块）。Phase 0–6 这一轮已经完成，其记录见 [refactor-plan.md](docs/architecture/refactor-plan.md)。
+适用于所有结构性重构（移动、拆分、改名模块）。Phase 0–6 这一轮已经完成，其记录见 [refactor-plan.md](docs/archive/architecture/refactor-plan.md)。
 
 - **搬迁和改写分开提交。** 一个提交要么只移动或拆分代码（零行为变化），要么只修改行为，不能混在一起。
 - 搬迁时不顺手改名、改格式、改逻辑；CSS class 名保持不变，避免视觉回归。
 - 每个提交都能独立验证，提交信息使用 `refactor(<范围>): ...` 前缀。"分开提交"约束的是一个提交里不能混杂两类改动，不是要求提交越小越好：同一类改动若属于同一个步骤，放在一个提交里。
 - 跨多个提交的大型重构，先在 `docs/architecture/` 写分步计划，按计划顺序推进，完成一步后勾选并更新基线数据。
 - 重构提交中不升级依赖、不整仓格式化。引入格式化工具的那个专门提交除外。
-- 目录或模块结构变化后，同步更新对应 `AGENTS.md` 中的目录地图和 `docs/architecture/overview.md`（迁移对照在 `migration-map.md`）。
+- 目录或模块结构变化后，同步更新对应 `AGENTS.md` 中的目录地图和 `docs/architecture/overview.md`（历史迁移对照见 [migration-map.md](docs/archive/architecture/migration-map.md)）。
 
 ## 通用开发约定
 
@@ -128,7 +131,7 @@
 - 新增 Tauri 命令时，同步更新 Rust handler、前端类型化封装和必要的权限配置（细则见子目录规则）。
 - 修改窗口大小、定位、透明度、置顶、托盘或注册表逻辑时，要同时考虑折叠态、展开态、贴边收起和托盘隐藏。
 - 注释只写在能降低理解成本的地方，用于解释"为什么"，不复述代码。
-- 用户可见文案必须支持中英文，并注意窄窗口下按钮、标签和标题不溢出。
+- 宿主用户可见文案必须支持简中、英文、西班牙文、日文、韩文五语；独立插件 manifest 中英双语，其他语言回英文（见 [i18n.md](docs/i18n.md)）。注意窄窗口下按钮、标签和标题不溢出。
 - 避免与任务无关的改动和对生成产物的改动。
 
 ## 验证

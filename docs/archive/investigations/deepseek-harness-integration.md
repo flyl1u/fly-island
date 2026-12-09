@@ -1,5 +1,7 @@
 # DSH 社区桌面端接入核查
 
+> **历史档案**：保留当时的方案、测量、任务和未验收记录；不作为当前操作手册。现行入口见 [档案索引](../README.md)。
+
 调研日期：2026-11-13。工作区 D:/Fly Island-wt-dsh，分支 feat/dsh-community。不创建提交，不修改 DSH 自身数据，不升级依赖。
 
 ## 结论与上一版纠正
@@ -72,7 +74,7 @@ Stars 是本次 API 快照。均基于 Electron，Chrome_WidgetWin_1 是框架�
 - docs/architecture/overview.md
 - docs/deepseek-harness.md
 - docs/design/agent.md
-- docs/investigations/deepseek-harness-integration.md
+- docs/archive/investigations/deepseek-harness-integration.md
 - src-tauri/AGENTS.md
 - src-tauri/src/agent_status/dsh_desktop.rs
 - src-tauri/src/agent_status/dsh_sessions.rs

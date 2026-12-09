@@ -1,6 +1,6 @@
 # Antigravity 会话与额度 / Antigravity sessions and quota
 
-在「设置 → 插件」安装 Antigravity（作者 [lilipeng0615-cyber](https://github.com/lilipeng0615-cyber)、[flyliu](https://github.com/flyl1u)），在「AI Agent → 会话来源」控制是否显示，在「额度环」勾选是否显示按模型的剩余额度。
+Antigravity 是内置原生插件（作者 [lilipeng0615-cyber](https://github.com/lilipeng0615-cyber)、[flyliu](https://github.com/flyl1u)），新用户首启预装。未安装的用户可到「设置 → 插件」安装并启用；在「AI 工具 → Antigravity」卡头控制来源，展开卡的「额度」开关选择是否显示 5 小时／每周的剩余额度。额度环关闭不等于插件停用。
 
 仅当此来源安装且启用时才会读取：
 - `~/.gemini/antigravity`、`antigravity-cli`、`antigravity-ide` 下的 `conversation_summaries.db` 和各会话 `transcript.jsonl` 的末尾部分（读法见下一节）。
@@ -15,9 +15,9 @@
 - 增量：主库和 WAL 的大小、修改时间都没变时不复制、不查询；`transcript.jsonl` 大小和修改时间没变时不重新解析。
 - 延迟预期：岛每秒读一次会话（此来源不再另加 2 秒缓存），复制并读出一次约十几毫秒，所以 Antigravity 写下新状态后约 1–2 秒内反映到岛上。Antigravity 自己何时写下状态不在岛的控制之内。
 
-不会写 Antigravity 的文件、安装钩子，会话标题与回复也不会写入诊断日志。点击会话会切到已打开的 Antigravity 窗口；没有打开时不启动它。
+不会写 Antigravity 的文件、安装钩子，会话标题与回复也不会写入诊断日志。桌面 App/IDE 会话点击切到已打开的窗口，缺少窗口时不启动桌面 App；CLI 会话通过已安装的 CLI 恢复对应对话（`focus.rs`、`antigravity.rs`）。不支持用旧模型余额冒充双窗口额度。
 
-In **Settings → Plugins**, install Antigravity by [lilipeng0615-cyber](https://github.com/lilipeng0615-cyber). Fly Island reads Antigravity's local conversation store read-only and, for quota, asks its language server on `127.0.0.1` only after confirming that the port belongs to an Antigravity process (no proxy, no redirects, 3-second limit, silent on failure). Nothing is read or requested while the plugin is not installed and enabled.
+Antigravity is preinstalled for new profiles and can be installed under **Settings → Plugins**. Use **AI Tools → Antigravity** for the source and quota switches. Fly Island reads the local conversation store read-only and asks its local language server for quota, with bounded verified local requests. Desktop clicks focus the running app; CLI clicks restore the corresponding conversation when its CLI is available. The source must be installed and enabled.
 
 The quota indicator stays visible while installed, enabled and selected. The last successful model snapshot is cached in Fly Island’s own cache directory and survives restarts; it contains no credentials. Fresh numbers still require Antigravity’s language server. Unknown or expired windows show dim arcs instead of old percentages. Disk snapshots older than seven days are ignored.
 

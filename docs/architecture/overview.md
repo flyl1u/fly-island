@@ -1,12 +1,13 @@
 # 架构总览
 
-本文描述 Fly Island 的运行时架构、目标代码结构、从现有文件到目标位置的迁移映射，以及对外契约清单。编码规则见 [AGENTS.md](../../AGENTS.md)、[src/AGENTS.md](../../src/AGENTS.md) 和 [src-tauri/AGENTS.md](../../src-tauri/AGENTS.md)，迁移步骤见 [refactor-plan.md](refactor-plan.md)，插件 API v1 架构见 [plugins.md](plugins.md)（进程树清理由 `win32/process_job.rs` 封装）。
+本文描述 Fly Island 的运行时架构、目标代码结构、从现有文件到目标位置的迁移映射，以及对外契约清单。编码规则见 [AGENTS.md](../../AGENTS.md)、[src/AGENTS.md](../../src/AGENTS.md) 和 [src-tauri/AGENTS.md](../../src-tauri/AGENTS.md)，历史迁移步骤见 [refactor-plan.md](../archive/architecture/refactor-plan.md)，插件 API v1 架构见 [plugins.md](plugins.md)（进程树清理由 `win32/process_job.rs` 封装）。
 
 ## 运行时架构
 
 ```text
 ┌──────────────────────── WebView2（同一前端包，按 ?window= 分发）────────────────────────┐
-│  main：悬浮岛            translation：快捷翻译            settings：设置（按需创建）       │
+│  main：悬浮岛 · translation：快捷翻译 · clipboard：独立剪贴板 · settings：独立设置     │
+│  按需插件窗口：截图/长图编辑、贴图、OCR、护眼休息（录屏复用截图覆盖层）                 │
 └────────────┬─────────────────────────────────────────────────────────────────────────┘
              │ invoke（命令，请求/响应）        ▲ emit / emit_to（事件，后端主动推送）
              ▼                                │
@@ -34,13 +35,13 @@
 
 产品更名兼容由原生 `legacy_migration/` 与前端 `shared/storage/legacyMigration.ts` 负责。原生迁移在 `tauri::Builder` 前迁移应用数据目录、凭据、自启、Hook 配置和回复标记；前端入口同步迁移 WebView localStorage。普通业务模块只使用新名字。
 
-根目录 `release-features.json` 是前端与 Rust 的发布功能开关单一来源：`plugins`、`mailOtp` 当前关闭；`pluginMarket` 自 3.2.8 起在正式版打开（用户要求 2026-11-19）。`pluginMarket` 只在前端生效：关闭时插件页不显示内置插件市场（钉钉 / 飞书 / 企业微信、Cursor / Kimi Code / Hermes / Z Code、时间与天气），`useNativePlugins` 一律报告未安装，测试版存下的安装记录保留不读；3.2.8-beta 先在测试版开放，3.2.8 起正式版也开放。前端通过 `features/releaseFlags.ts` 读取，`src-tauri/build.rs` 将同一配置转为编译期 cfg，由 `release_flags.rs` 导出常量。关闭时保留旧数据与 IPC 契约，插件宿主不启动进程、请求索引或修改配置，邮箱同步不提取验证码或为此请求正文，复制入口也不运行。每项仅改 JSON 中对应的一个值并重新构建即可恢复。回归运行器分别启动正式配置和开启保留功能的 Vite 测试实例；测试覆盖不通过生产运行时开关实现。
+根目录 `release-features.json` 是前端与 Rust 的发布功能开关单一来源：`plugins`、`mailOtp` 当前关闭；`pluginMarket` 自 3.2.8 起在正式版打开（用户要求 2026-11-19）。`pluginMarket` 控制内置市场与正式批准独立包宿主；`plugins` 控制开发模式、本地目录与索引覆盖。正式配置 `plugins:false, pluginMarket:true` 可以运行批准的市场包。关闭市场时原生安装记录保留而不读取；开发宿主与正式宿主的区别见 [插件规范 v2](../plugins/specification.md)。前端通过 `features/releaseFlags.ts` 读取，`src-tauri/build.rs` 将同一配置转为编译期 cfg，由 `release_flags.rs` 导出常量。两项插件能力均关闭时保留旧数据与 IPC 契约，独立宿主不启动进程、请求索引或修改配置；关闭邮箱验证码时邮箱同步不提取验证码或为此请求正文，复制入口也不运行。每项仅改 JSON 中对应的一个值并重新构建即可恢复。回归运行器分别启动正式配置和开启保留功能的 Vite 测试实例；测试覆盖不通过生产运行时开关实现。
 
-Codex 的会话展示仍由 `agent_status/session_scan.rs` 读取 rollout 尾部；`codex_activity.rs` 在内存中增量保存完整文件的 turn 边界、用户提示时间和最后完成时间，避免长上下文把开始记录挤出尾部。按文件修改时间扫描所有日期目录，兼容旧目录中恢复的会话。前端 `features/agent-status/completion.ts` 统一判定显式完成时间变化，供弹出与声音使用。无新增持久化文件。实测与限制见 [Codex 会话排查记录](../investigations/codex-thinking-sessions-2026-11-15.md)。
+Codex 的会话展示仍由 `agent_status/session_scan.rs` 读取 rollout 尾部；`codex_activity.rs` 在内存中增量保存完整文件的 turn 边界、用户提示时间和最后完成时间，避免长上下文把开始记录挤出尾部。按文件修改时间扫描所有日期目录，兼容旧目录中恢复的会话。前端 `features/agent-status/completion.ts` 统一判定显式完成时间变化，供弹出与声音使用。无新增持久化文件。实测与限制见 [Codex 会话排查记录](../archive/investigations/codex-thinking-sessions-2026-11-15.md)。
 
 Agent 的 DSH 桌面端来源由 `agent_status/dsh_sessions.rs`（只读本地检查点、合并去重、宿主聚焦）、dsh_desktop.rs（官方与社区宿主识别、目录发现）、`dsh_credentials.rs`（受限凭据读取）和 `dsh_usage.rs`（官方余额只读查询与内存缓存）承担；从现有会话命令和聚焦命令接入，余额有独立的 `get_dsh_usage` 命令。前端仍在 `features/agent-status/`，余额展示在 `DshQuotaRing.tsx`，纯逻辑在 `dshUsage.ts`。详见 [DSH 接入说明](../deepseek-harness.md)。
 
-WorkBuddy 桌面端会话由 `agent_status/workbuddy_sessions.rs` 只读解析（本地会话记录与打开中的会话登记，聚焦主窗口），从现有会话命令和聚焦命令接入。WorkBuddy 的 `agent_status/workbuddy_connection.rs` 管理专用 WebView2 官网登录和后台续期，`workbuddy_auth.rs` 决定续期时间与失败退避，`workbuddy_cookie_vault.rs` 保存并恢复凭据副本，`workbuddy_usage.rs` 读取积分汇总。远程登录窗口 `workbuddy-sign-in` 使用独立浏览器配置，由本地设置页启动；`workbuddy_profile.rs` 决定它何时需要：5 分钟内的有效读数直接回缓存，读完一次就关掉窗口（独立配置意味着一整套独立的 WebView2 进程，常驻约 250 MB），只有登录进行中时保留。岛屿和设置页共享原生余额缓存，额度环按 `agentQuotaSources` 选择。
+WorkBuddy 桌面端会话由 `agent_status/workbuddy_sessions.rs` 只读解析（本地会话记录与打开中的会话登记，聚焦主窗口），从现有会话命令和聚焦命令接入。WorkBuddy 的 `agent_status/workbuddy_connection.rs` 管理专用 WebView2 官网登录和后台续期，`workbuddy_auth.rs` 决定续期时间与失败退避，`workbuddy_cookie_vault.rs` 保存并恢复凭据副本，`workbuddy_usage.rs` 读取积分汇总。远程登录窗口 `workbuddy-sign-in` 使用独立浏览器配置，由本地设置页启动；`workbuddy_profile.rs` 决定它何时需要：5 分钟内的有效读数直接回缓存，读完一次就关掉窗口（独立配置意味着一整套独立的 WebView2 进程，常驻约 250 MB），只有登录进行中时保留。岛屿和设置页共享原生余额缓存，额度环按 `agentQuotaSources` 选择；AI 工具卡统一宿主连接设置，MiniMax 使用新增 `agentShowMinimaxQuota` 选择，包 API 1 不变。
 
 WorkBuddy 官方授权与账单解析在 `workbuddy_official.rs`，登录任务、缓存与凭据轮换由 `workbuddy_official_flow.rs` 协调；`workbuddy_curl.rs` 只用系统 curl 向固定账单域请求，凭据走 stdin。旧网页登录兼容，不要求迁移现有 Cookie。
 
@@ -54,11 +55,11 @@ Telegram Desktop 使用 Windows 通知时，`telegram_notifications` 通过 WinR
 
 ## 目标结构
 
-前端和 Rust 的目标目录树，以及各目录的职责，分别见 [src/AGENTS.md](../../src/AGENTS.md#目标结构) 和 [src-tauri/AGENTS.md](../../src-tauri/AGENTS.md#目标结构)。本文只记录迁移映射。
+前端和 Rust 的目标目录树，以及各目录的职责，分别见 [src/AGENTS.md](../../src/AGENTS.md#目标结构) 和 [src-tauri/AGENTS.md](../../src-tauri/AGENTS.md#目标结构)。本文记录现行模块职责；历史迁移映射已归档。
 
 外观颜色逻辑位于 `features/appearance/`：`HexColorInput` / `hexColor.ts` 处理输入，`colorPalette.ts` 校验三色，`colorRefresh.ts` 编排一次性刷新，`colorPresets.ts` 处理预设去重与上限，`ColorPresetRow` 呈现芯片；所有备份、迁移标记和预设读写仍收口在同目录 `storage.ts`，复用 `lib/storage.ts` 的安全读写。
 
-笔记本电池是插件市场里的内置插件（`features/plugins/native/catalog.ts` 的 `battery`），偏好、快照观察和读数规则位于 `features/battery/`。`windows/island/useIslandBattery.ts` 按安装状态读取，并提供窗口可见性和 Tauri 读取适配器；收起岛为电池位加宽（`slotWidth.ts`）。`BatteryReadout` 画收起态的电池，也用在「岛上的排列」预览里。原生命令在 `system/battery.rs`，通过 `win32/battery.rs` 读取系统电源状态和 WinRT 容量报告。在「设置 → 插件」安装，装上后侧栏多一个「电池」设置栏目（`catalog.ts` 里声明 `settings: { category: "battery", standalone: true }`）。启用曲线时复用系统电源快照，以至少 30 秒的间隔记录电量与充电状态，长时间运行后降低采样密度以保留完整时间跨度。
+笔记本电池是插件市场里的内置插件（`features/plugins/native/catalog.ts` 的 `battery`），偏好、快照观察和读数规则位于 `features/battery/`。`windows/island/useIslandBattery.ts` 按安装状态读取，并提供窗口可见性和 Tauri 读取适配器；收起岛为电池位加宽（`slotWidth.ts`）。`BatteryReadout` 画收起态的电池，也用在「岛上的排列」预览里。原生命令在 `system/battery.rs`，通过 `win32/battery.rs` 读取系统电源状态和 WinRT 容量报告。在「设置 → 插件」安装，装上后侧栏多一个「电池」设置栏目（`catalog.ts` 里声明 `settings: { placement: "standalone", category: "battery" }`）。启用曲线时复用系统电源快照，以至少 30 秒的间隔记录电量与充电状态，长时间运行后降低采样密度以保留完整时间跨度。
 
 ### 前端依赖方向
 
@@ -70,7 +71,7 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 截图插件的 `features/screenshot/` 提供标注算法、类型化 IPC、坐标换算、统一 OCR 拼接规则、原位翻译配色与排版、普通截图和长截图共用的有界批量翻译队列及 OCR 自然行模型；`windows/screenshot/` 组合覆盖层（含选区内原位译文层）并提供自适应文字行，`windows/pinned-image/` 组合桌面贴图，`windows/screenshot-ocr/` 提供对标微信的浅色提取文字结果窗口（左侧原图按比例完整显示与行悬停高亮，右侧 280px 可编辑纯文本与单项复制）。Rust 的 `screenshot/` 持有抓屏、OCR、快捷键与窗口生命周期，Windows API 仍位于 `win32/`。翻译通过 `features/translation/index.ts` 复用现有设置；Rust `translation/batch.rs` 校验批量应答的编号或标记，并使用和单条翻译共用的客户端。见 [截图插件](../plugins/screenshot.md)。
 
-截图以 `native/screenshot` 安装状态独立门控，插件卡片打开 `ScreenshotPluginSettings`；`useIslandScreenshot` 将安装开关和快捷键偏好同步到 Rust `screenshot/runtime.rs`，关闭和卸载保留偏好。截图相关窗口前端通过动态导入按需加载；启用后预建并常驻隐藏的截图覆盖层（首次创建使用就绪握手），快捷键线程先用 GDI 冻结屏幕（`screenshot/frame.rs`）再显示覆盖层。OCR 模型空闲后释放，未安装不预建窗口。`screenshot_capabilities` 与 `screenshot_start_task` 提供长截图与录屏的能力版本、统一入口和各自的开关。见 [资源与扩展规划](../plugins/screenshot-roadmap.md)。
+截图以 `native/screenshot` 安装状态独立门控，插件卡片打开 `ScreenshotPluginSettings`；`useIslandScreenshot` 将安装开关和快捷键偏好同步到 Rust `screenshot/runtime.rs`，关闭和卸载保留偏好。截图相关窗口前端通过动态导入按需加载；启用后预建并常驻隐藏的截图覆盖层（首次创建使用就绪握手），快捷键线程先用 GDI 冻结屏幕（`screenshot/frame.rs`）再显示覆盖层。OCR 模型空闲后释放，未安装不预建窗口。`screenshot_capabilities` 与 `screenshot_start_task` 提供长截图与录屏的能力版本、统一入口和各自的开关。使用与生命周期见 [截图插件](../plugins/screenshot.md)。
 
 长截图由原截图覆盖层直接开始。`win32/screenshot_region.rs` 从窗口区域减去物理选区，结束后还原；覆盖层保持全屏和置顶，不为滚动切换焦点或移动鼠标。`win32/scroll_input.rs` 观察选区滚轮（不转发或注入）并处理洞内右键取消。`windows/screenshot/ScreenshotScrollOverlay.tsx` 在洞外绘制指引、预览和四按钮。`screenshot/scroll_capture.rs` 采样选区像素并通过 `scroll_match` 双向配准；`document_*` 管理分块、导出和条带 OCR。完成直接复制到剪贴板，编辑或保存才打开 `screenshot-document`，复用按视口绘制的长图编辑器。`features/screenshot/scroll/` 收口长图 IPC、分块绘制和条带导出；翻译沿用既有配置、凭据和队列。
 
@@ -78,7 +79,7 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 - [data-storage.md](data-storage.md)：每项数据存在哪里、由哪个模块负责
 - [contracts.md](contracts.md)：对外契约清单（localStorage key、事件、命令与文件格式）
-- [migration-map.md](migration-map.md)：结构重构时旧文件到新位置的对照
+- [migration-map.md](../archive/architecture/migration-map.md)：历史结构重构时旧文件到新位置的对照
 
 ## 媒体诊断与本地校准
 
@@ -93,7 +94,7 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 ## 时间与天气及排列预览（2026-11-19）
 
-插件设置放在哪一页由插件目录（`features/plugins/native/catalog.ts` 的 `settings`）声明，`features/plugins/placement.ts` 算出已启用插件的栏目与分组，设置面板、侧栏和插件卡片只读这份结果。内置插件 `clockWeather` 通过 `features/plugins/native` 的安装态启用，并声明独立的时间与天气设置页。`features/weather/` 收口城市与缓存存储、IPC、WMO 纯映射及时间/天气叶子组件；`src-tauri/src/weather/` 封装 Open-Meteo 请求。主窗口 `useCollapsedTodo` 低频预留状态位宽度，自动长度时 `useCollapsedChrome` 测量收起栏里文字以外的部分（状态位、留白、间距），`collapsedTextMeasure` 用画布按收起栏字体量文字，宽度本身由纯函数 `collapsedWidth.ts` 计算。时间的分钟状态留在叶子中，不驱动窗口重渲染。数据与契约见对应文档。
+插件设置放在哪一页由插件目录（`features/plugins/native/catalog.ts` 的 `settings`）声明，`features/plugins/placement.ts` 算出已启用插件的栏目与分组（已安装停用的 AI 工具仍留卡），设置面板、侧栏和插件卡片只读这份结果。内置插件 `clockWeather` 通过 `features/plugins/native` 的安装态启用，并声明独立的时间与天气设置页。`features/weather/` 收口城市与缓存存储、IPC、WMO 纯映射及时间/天气叶子组件；`src-tauri/src/weather/` 封装 Open-Meteo 请求。主窗口 `useCollapsedTodo` 低频预留状态位宽度，自动长度时 `useCollapsedChrome` 测量收起栏里文字以外的部分（状态位、留白、间距），`collapsedTextMeasure` 用画布按收起栏字体量文字，宽度本身由纯函数 `collapsedWidth.ts` 计算。时间的分钟状态留在叶子中，不驱动窗口重渲染。数据与契约见对应文档。
 
 内置 `centeredClock` 插件由 `features/centered-clock/` 提供本地格式化、设置和折叠态叶子；`useCollapsedTodo` 负责展示优先级与尺寸估算，`IslandCollapsedBar` 负责居中组合。分钟/秒更新仅留在时钟叶子，不驱动主窗口重渲染。
 

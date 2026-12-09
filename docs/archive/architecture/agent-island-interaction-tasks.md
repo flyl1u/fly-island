@@ -1,5 +1,7 @@
 # Agent 岛上交互：实测记录
 
+> **历史档案**：保留当时的方案、测量、任务和未验收记录；不作为当前操作手册。现行入口见 [档案索引](../README.md)。
+
 方案见 [agent-island-interaction.md](agent-island-interaction.md)。实测得出的结论写进下面的「实测记录」，并同步修改方案文档里受影响的部分。
 
 ## 音效

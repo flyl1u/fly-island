@@ -3,7 +3,7 @@
 //!
 //! Chromium's GPU process uses the adapter DXGI lists first and keeps it for its whole life.
 //! On hybrid laptops that order can change shortly after sign-in, so a WebView created then
-//! stays on the weaker adapter (docs/investigations/startup-load-and-hangs.md).
+//! stays on the weaker adapter (docs/archive/investigations/startup-load-and-hangs.md).
 
 use tauri::WebviewWindow;
 use webview2_com::Microsoft::Web::WebView2::Win32::{

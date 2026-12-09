@@ -116,7 +116,7 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 前端 `features/weather/storage.ts` 通过安全读写保存 WebView2 localStorage。`fly-island-clock-weather` 存显示与降雨提醒开关和用户选择的城市名、经纬度。`fly-island-weather-cache` 存当前观测，超过三小时不显示。`fly-island-weather-forecast` 存所选城市最近一份预报和获取时间。安装记录沿用 `fly-island-native-plugins` 的 `clockWeather` id。卸载保留城市、偏好和缓存。重装打开两个显示开关，降雨提醒沿用用户选择。
 
 Rust `weather/` 只按显式城市搜索或已保存坐标请求 Open-Meteo；城市搜索结果质量不足时会向 `nominatim.openstreetmap.org` 补充一项。用户点击定位时才同时请求 Windows Geolocator 和 `ipwho.is` 的网络大致位置；Windows 坐标用 Nominatim 反向解析城市。坐标只发给这些地理编码/天气服务，不写应用数据文件、凭据或独立位置记录，也不在后台自动定位。前端订阅在关闭天气、关闭插件或卸载后停止刷新；同窗口共享请求和缓存。说明见 [时间与天气](../plugins/clock-weather.md)。
-护眼插件 `eye-care` 的非秘密配置复用 `plugins-state.json` 中对应插件的 settings（`period`、`rest-minutes`、`idle`、`allow-skip`、`pause-fullscreen`、`language`）。周期、剩余时间和本轮推迟标记仅在插件内存；重启 / 保存设置后从完整用眼周期开始。不保存输入记录，不新增文件或 localStorage key。
+护眼插件 `eye-care` 的非秘密配置复用 `plugins-state.json` 中对应插件的 settings（`mode`、`period`、`rest-minutes`、`idle`、`allow-skip`、`pause-fullscreen`、`language`）。周期、剩余时间和本轮推迟标记仅在插件内存；重启 / 保存设置后从完整用眼周期开始。不保存输入记录，不新增文件或 localStorage key。
 
 护眼宿主休息窗口的显示器列表、首帧状态、重试和会话令牌只在内存；不新增持久化文件或 localStorage key。`_host-eye-care-windows` 是初始化时临时注入的能力标记，不持久化。
 
@@ -131,7 +131,7 @@ MiniMax 可选密钥走宿主凭据管理器，额度和会话只读 MiniMax 本
 
 ## Antigravity 额度缓存（2026-11-26）
 
-- Tauri `app_cache_dir()` 下 `antigravity-quota.json`（原子写入用 `.tmp`）保存 Antigravity 最后成功的模型额度：`version: 1`、`updatedAt`、`plan`、`models: [{ name, used, resetsAt }]`。只保存额度与时间，不保存 CSRF token、账号或对话。读取上限 64 KiB，超过 7 天不恢复；保留原始时间，前端过滤已重置窗口。属于可丢弃缓存，不进入配置备份。
+- Tauri `app_cache_dir()` 下 `antigravity-quota.json`（原子写入用 `.tmp`）保存 Antigravity 最后成功的额度；历史 `version: 1` 格式含 `updatedAt`、`plan`、`models: [{ name, used, resetsAt }]`。只保存额度与时间，不保存 CSRF token、账号或对话。读取上限 64 KiB，超过 7 天不恢复；保留原始时间，前端过滤已重置窗口。属于可丢弃缓存，不进入配置备份。
 
 ## 无线设备电量外部插件
 
@@ -141,7 +141,7 @@ MiniMax 可选密钥走宿主凭据管理器，额度和会话只读 MiniMax 本
 
 插件市场作者头像从 GitHub 头像 CDN 加载，每个 URL 的并发请求合并，解码后保存为当前 WebView 内存中的 blob URL；离开、重新进入市场时直接复用。初次请求使用 HTTP 缓存且不发送凭据或 referrer，失败显示姓名首字母，下次进入可重试。不新增 localStorage key。
 
-Antigravity 额度缓存升级为版本 2，在原字段外增加 `fiveHour`、`sevenDay`（窗口对象或 null）。兼容读取版本 1 的模型数据，但不将它们转换成 5 小时／每周；成功查询后原子写入版本 2，损坏或过期缓存仍忽略。
+现行 Antigravity 额度缓存为版本 2，在原字段外增加 `fiveHour`、`sevenDay`（窗口对象或 null）。兼容读取版本 1 的模型数据，但不将它们转换成 5 小时／每周；成功查询后原子写入版本 2，损坏或过期缓存仍忽略。
 
 ## 居中时钟、中转站与 Apple Music 歌词
 

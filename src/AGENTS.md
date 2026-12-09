@@ -1,6 +1,6 @@
 # 前端规则（src/）
 
-适用于 `src/` 下的所有文件，在根目录 [AGENTS.md](../AGENTS.md) 的基础上补充前端细则。各文件从旧位置迁到新位置的映射见 [docs/architecture/migration-map.md](../docs/architecture/migration-map.md)。
+适用于 `src/` 下的所有文件，在根目录 [AGENTS.md](../AGENTS.md) 的基础上补充前端细则。各文件从旧位置迁到新位置的映射见 [docs/archive/architecture/migration-map.md](../docs/archive/architecture/migration-map.md)。
 
 ## 目标结构
 
@@ -94,7 +94,7 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 - 一个 `useEffect` 只做一件事。订阅、定时器、监听器必须返回清理函数。
 - 能由现有状态计算出来的值，直接计算或用 `useMemo`，不要用 effect 把一个 state 同步到另一个 state。
 - 状态共享按以下顺序选择：props 下传 → 提升到共同父级的 hook → React Context。Context 只用于语言、主题这类全局低频数据。不引入第三方状态管理库。
-- 主窗口在展开时有性能约束（见 `docs/investigations/expansion-performance-investigation.md`）。高频更新的状态（音频电平、计时器等）应放在叶子组件或独立 hook 中，避免带动整个窗口重渲染。
+- 主窗口在展开时有性能约束（见 `docs/archive/investigations/expansion-performance-investigation.md`）。高频更新的状态（音频电平、计时器等）应放在叶子组件或独立 hook 中，避免带动整个窗口重渲染。
 - 类型禁止使用 `any`；外部数据先当作 `unknown`，经过校验或 normalize 后再使用。
 
 ## 样式
@@ -105,7 +105,7 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 - 颜色、圆角、间距优先使用 CSS 变量，不新增散落的硬编码值。
 - 保持现有视觉语言：悬浮岛、紧凑面板、透明背景、清晰的控件状态。界面方向以 `DESIGN.md` 为准。
 - 图标使用 lucide-react，不手写图标库已有的 SVG。
-- 无障碍：能用键盘到达的控件要有 `:focus-visible` 样式（鼠标操作时 `base.css` 会隐藏按钮的焦点框）；只有图标的按钮写 `aria-label`。新的 `animation` 要在同一个文件里加 `@media (prefers-reduced-motion: reduce)` 停掉或改成不动的形式（`tests/unit/reduced-motion.test.mjs` 会检查）；`transition` 已由 `base.css` 统一处理。岛屿形状的展开、收起及配套的面板进出、翻页淡入和贴边收起、滑出是例外，始终完整播放，只在岛屿局部覆盖（2026-11-13 产品决定，见 `docs/investigations/accessibility.md`）。
+- 无障碍：能用键盘到达的控件要有 `:focus-visible` 样式（鼠标操作时 `base.css` 会隐藏按钮的焦点框）；只有图标的按钮写 `aria-label`。新的 `animation` 要在同一个文件里加 `@media (prefers-reduced-motion: reduce)` 停掉或改成不动的形式（`tests/unit/reduced-motion.test.mjs` 会检查）；`transition` 已由 `base.css` 统一处理。岛屿形状的展开、收起及配套的面板进出、翻页淡入和贴边收起、滑出是例外，始终完整播放，只在岛屿局部覆盖（2026-11-13 产品决定，见 `docs/archive/investigations/accessibility.md`）。
 
 ## 多语言
 

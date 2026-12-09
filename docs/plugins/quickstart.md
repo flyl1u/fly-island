@@ -1,31 +1,33 @@
 # 快速开始 / Quickstart
 
-> **先看[插件开发规范](README.md)。** 本文是小岛内部已有的「外部数据接入」机制（把其他 AI 工具的额度、会话、消息接进 Agent 页，外部进程 + JSON-RPC）的技术说明，**不是插件的定义**。插件是对小岛源码的改造，只有当你的插件需要接入外部数据源时才需要参考本文。
->
-> **Read the [plugin guide](README.md) first.** This page documents the island's existing external data adapter mechanism (an external process over JSON-RPC that feeds quota, sessions and messages into the Agent page). It is **not the definition of a plugin**: plugins change the island's source. Refer to it only if your plugin needs an external data source.
+先看[唯一总规范](specification.md)，特别是两类插件、版号、权限及正式发布规则。本篇只讲本地开发和验证；正式市场已经支持批准的独立包，下面的本地索引、目录加载**仅适用于显式开启开发宿主的构建**。
 
-[总览 / Overview](README.md) · [开发规范 / Specification](specification.md) · [API](api.md) · [设计 / Design](design.md) · [提交 / Contributing](contributing.md)
-
-以下命令在 Windows PowerShell、仓库根目录执行。先 Fork/克隆自己的仓库、创建分支，安装 pnpm、Rust（按根目录 rust-toolchain.toml 固定版本）、MSVC C++ 构建工具与 Tauri 开发环境，再运行 `pnpm install --frozen-lockfile`。插件与主程序是独立 Cargo workspace。当前正式版只开放规范入口，以下安装/加载步骤**仅适用于本地启用插件的开发构建**。
-
-Run these commands in Windows PowerShell from the repository root. Fork/clone your repository, create a branch, install pnpm, the Rust version pinned in rust-toolchain.toml, MSVC C++ build tools and the Tauri development prerequisites, then run `pnpm install --frozen-lockfile`. Plugins use a separate Cargo workspace. Production only exposes this guide; installation/loading below **requires a locally plugin-enabled development build**.
-
-## 1. 构建并探测示例 / Build and probe the example
-
-先不改示例，确认工具链与协议工作。显式设定同一个绝对编译缓存路径；普通克隆可使用本 worktree 的 `node_modules/.cache/cargo-target`，本文任务环境使用下列共享路径：
-
-Start with the unmodified example. Set one absolute target directory consistently. An ordinary clone can use `node_modules/.cache/cargo-target` inside its worktree; this project's task environment uses the shared path below:
+Windows PowerShell 中操作，Fork/克隆自己的分支，准备 Node、pnpm、根目录 `rust-toolchain.toml` 固定的 Rust、MSVC C++ / Tauri 2 环境。
 
 ```powershell
-$env:CARGO_TARGET_DIR = (Join-Path $PWD '.worktrees/.cargo-target')
-cargo build --manifest-path plugins/example-hello/Cargo.toml
-cargo test --manifest-path plugins/example-hello/Cargo.toml
-cargo clippy --manifest-path plugins/example-hello/Cargo.toml --all-targets -- -D warnings
+pnpm install --frozen-lockfile
 ```
 
-无需启动小岛即可探测 stdio；全部为单行 ASCII JSON，不包含凭据。预期依次看到 initialize result、publish（75% 额度、Hello 会话/消息）以及 action result；shutdown 后退出。它验证协议，不代替嵌入小岛的录屏。
+## A. 内置原生插件 / Built-in native plugin
 
-Probe stdio without starting the island. These are single-line ASCII JSON messages without secrets. Expect an initialize result, publish (75% quota and Hello session/message), and an action result, followed by exit on shutdown. This checks protocol only and does not replace the required in-island recording.
+1. 阅读 [AGENTS.md](../../AGENTS.md)、[前端规则](../../src/AGENTS.md)、[原生规则](../../src-tauri/AGENTS.md) 和 [设计](design.md)。改造已有功能时改原位置；新逻辑收拢到 `src/features/<领域>/` 及对应 Rust 模块。
+2. 在 [catalog.ts](../../src/features/plugins/native/catalog.ts) 登记可选插件及设置归属，使用现有安装/启用门控、组件和状态存储；AI 接入按总规范第 3 节。不要再造一套应用、插件安装器或设置页。
+3. 本地 `pnpm dev` 和相应回归页可检查界面；真实原生能力须在隔离测试账户/数据的 Windows 应用中验证。**`pnpm tauri dev` 会停止正在运行的小岛，并可能使用现有数据目录**，不可在正在使用的正式环境直接做隔离验收。
+4. 运行第 C 节检查，提交源码与真实小岛录屏。不需要独立市场 ZIP 或修改应用版本号。
+
+## B. 独立下载插件 / Downloadable plugin
+
+### 1. 编译示例并检查协议
+
+普通独立包加入 [plugins/Cargo.toml](../../plugins/Cargo.toml) 的 workspace members，共享 `plugins/Cargo.lock`，不加入宿主 Cargo 依赖。先按原样构建 [example-hello](../../plugins/example-hello/fly-island-plugin.json)：
+
+```powershell
+$env:CARGO_TARGET_DIR = Join-Path $PWD 'node_modules/.cache/cargo-target'
+cargo build --locked --manifest-path plugins/example-hello/Cargo.toml
+cargo test --locked --manifest-path plugins/example-hello/Cargo.toml
+```
+
+不启动小岛即可验证 stdin/stdout（无凭据、每行一个 JSON 对象）。预期收到初始化响应、示例数据及动作响应，shutdown 后退出。
 
 ```powershell
 $rpc = @(
@@ -36,117 +38,60 @@ $rpc = @(
 $rpc | & (Join-Path $env:CARGO_TARGET_DIR 'debug/example-hello.exe')
 ```
 
-## 2. 仅本地启用宿主 / Enable the host locally
+复制示例源码到 `plugins/<id>/`，同步 Cargo 包名、manifest 的 id/name/description/runtime.command/version，保留 SDK 的相对依赖 `../sdk`。按[完整清单](specification.md#2-manifest独立下载插件的完整清单) 和 [API 1](api.md) 接入真实数据。测试缺字段、坏数据、过期凭据、有限历史与停用退出；脱敏夹具不包含账号数据。
 
-`release-features.json` 的 `plugins` 同时控制前端与 Rust。开发者模式、环境变量、浏览器回归用的 `FLY_ISLAND_REGRESSION_FEATURES` 都不能单独开启 Rust 宿主。**不要在插件 PR 或发行包中提交打开的发布开关**，也不要修改应用版本号；独立插件源码或影响其构建的共享依赖有改动时，按[发布规范](specification.md#版本打包与分发--versioning-packaging-and-distribution)提升插件自身版本。
+### 2. 构建可信本地 ZIP
 
-The `plugins` flag controls both frontend and Rust. Developer mode, index environment overrides and browser-only `FLY_ISLAND_REGRESSION_FEATURES` cannot independently enable the Rust host. **Do not commit an enabled release flag or ship it in your plugin PR**, and do not change app versions; bump the independent plugin version for source or shared build-dependency changes as specified in the [release rules](specification.md#版本打包与分发--versioning-packaging-and-distribution).
-
-先备份当前文件，再只改本地 plugins 值（不改其他发布开关）。以下在同一个 PowerShell 会话中运行，避免覆盖自己的备份：
-
-Back up the current file, then change only plugins locally, preserving other flags. Run in the same PowerShell session and do not overwrite your backup:
+用通用打包脚本按 ID 构建；不传 BaseUrl，索引指向实际本地 ZIP 的 file URI（最小宿主来自 `min-app-version.txt`，没有时使用当前应用版本）。设备电量和无线电量的额外准备见各自源码目录 README。
 
 ```powershell
-$pluginFlagOriginal = [IO.File]::ReadAllText((Join-Path $PWD 'release-features.json'))
-$pluginFlags = $pluginFlagOriginal | ConvertFrom-Json
-$pluginFlags.plugins = $true
-[IO.File]::WriteAllText((Join-Path $PWD 'release-features.json'), ($pluginFlags | ConvertTo-Json) + "`n", [Text.UTF8Encoding]::new($false))
-pnpm tauri dev
-```
-
-完整退出后重启开发应用，前端与原生端都需重新构建读取开关。此命令会执行仓库现有的停止旧岛脚本；它使用当前用户的应用数据，不是隔离账号环境，请使用测试账号，不加载不信任代码。退出后立刻恢复发布开关；下一次调试需要重新临时开启：
-
-Restart the development app fully so both frontend and native code read the flag. This command runs the repository's existing old-island stop script and uses your current user's app data, not an isolated account environment. Use test accounts and trusted code. Restore the flag immediately after exiting; temporarily enable it again for later debugging:
-
-```powershell
-[IO.File]::WriteAllText((Join-Path $PWD 'release-features.json'), $pluginFlagOriginal, [Text.UTF8Encoding]::new($false))
-git diff -- release-features.json
-```
-
-预期 diff 为空；若忘记恢复，提交前从自己的备份恢复，不覆盖其他人的改动。
-
-Expect an empty diff. If you forgot to restore, recover your own backup before committing; do not overwrite others' changes.
-
-## 3. 目录加载 / Load a development directory
-
-先构建示例，将清单和 exe 放到同一目录；这一步不需要发布或下载包：
-
-Stage the built example's manifest and executable together; no publishing or download is needed:
-
-```powershell
-$pluginDevDirectory = Join-Path $PWD 'node_modules/.cache/plugin-dev/example-hello'
-New-Item -ItemType Directory -Force -Path $pluginDevDirectory | Out-Null
-Copy-Item -LiteralPath 'plugins/example-hello/fly-island-plugin.json' -Destination $pluginDevDirectory
-Copy-Item -LiteralPath (Join-Path $env:CARGO_TARGET_DIR 'debug/example-hello.exe') -Destination $pluginDevDirectory
-$pluginDevDirectory
-```
-
-在已启用插件的开发应用中：
-
-In the plugin-enabled development app:
-
-1. 齿轮或托盘 → 设置 → 插件，展开「开发者」，打开「开发者模式」。/ Open Settings from the gear/tray → Plugins → expand Developer → enable Developer mode.
-2. 把上面输出的绝对路径填入「本地插件目录」，点「加载」。不会复制目录，注册后默认停用。/ Enter the absolute staged path in Local plugin folder and click Load. It registers in place, disabled by default.
-3. 在「已安装」中启用示例。Agent 顶部应有 75% 额度、列表出现 Hello Island，消息区插件页有 Hello 消息；启用 AI Agent 模块才能查看 Agent 页。点击会话验证 action（示例只返回成功，不真的打开外部窗口）。/ Enable the example under Installed. With the AI Agent module on, expect 75% quota and Hello Island in the agent list, plus Hello in the plugin message tab. Clicking the example session tests action; it returns success without opening an external window.
-4. 停用后额度/会话/消息消失、进程退出。目录插件卸载只解除注册，保留 staged 文件；关闭开发者模式会停用目录插件。/ Disable: contributions disappear and the process exits. Unregistering preserves staged files; turning developer mode off disables directory plugins.
-5. 修改代码后先停用，再构建、复制新 exe 并重新启用。修改 manifest 后先卸载注册，再复制清单/重新加载。不支持热重载；运行中覆盖 exe 可能被 Windows 拒绝。/ For code changes disable, rebuild, copy the executable and re-enable. For manifest changes unregister first, replace the manifest and reload. There is no hot reload; Windows may reject overwriting a running executable.
-
-## 4. 本地索引与包 / Local index and packages
-
-在同一 CARGO_TARGET_DIR 下，仅构建示例包（脚本会执行 release 构建）：
-
-Build only the example package using the same CARGO_TARGET_DIR; the script performs a release build:
-
-```powershell
-powershell -NoProfile -File scripts/release/build-plugins.ps1 -Ids example-hello
+powershell -NoProfile -File scripts/release/build-plugins.ps1 -Ids example-hello -OutputDirectory artifacts/plugins
 Join-Path $PWD 'artifacts/plugins/plugins-index.json'
 ```
 
-输出为 ZIP 和 JSON 索引，url 默认为各 ZIP 的绝对 file URL，size/sha256 自动计算，minAppVersion 来自本地 package.json。用于官方发布的 BaseUrl 由维护者提供，本地测试不要上传。
+这是开发分支的本地构建，不用发布命令、私钥，也不上载。正式 `pnpm release:plugins --no-upload` 同样受 [main/CI 发版门槛](../updater.md#发布前门槛) 约束，不能拿它代替开发打包。
 
-Output includes ZIP and index JSON with absolute file URLs, computed size/sha256, and minAppVersion from local package.json. The maintainer supplies BaseUrl for publishing; do not upload local artifacts.
+### 3. 仅在隔离开发宿主加载
 
-1. 如果之前已目录加载同 id，先卸载注册。/ Unregister a previously loaded directory with the same ID.
-2. 保持开发构建的发布开关开启，设置 → 插件 → 开发者模式，将上面绝对索引路径填入「插件索引」并保存（也接受 file URL）。保存会重新读取索引，也可点「刷新」。/ Keep plugins enabled in the development build. Under Developer mode, enter/save the absolute index path (or file URL); saving reloads the index, and Refresh retries it.
-3. 安装 example-hello，再启用；首次安装默认关闭。重复检查岛上显示、停用、卸载，确认安装目录删除。/ Install example-hello, then enable it; first installs are disabled. Repeat display/disable/uninstall checks and confirm installed files are removed.
-4. 也可在启动宿主前设置 `$env:FLY_ISLAND_PLUGINS_INDEX = (Join-Path $PWD 'artifacts/plugins/plugins-index.json')`；它优先于 UI，调试完成后 `Remove-Item Env:FLY_ISLAND_PLUGINS_INDEX`。不要带着遗留变量排查 UI 索引不生效。/ Alternatively set this environment override before host startup. It takes precedence over the UI; remove it after debugging so it cannot mask UI index changes.
+在个人隔离测试工作区保存 `release-features.json` 原始内容，临时将 **plugins** 设为 true，其他值不动，重新构建前端和原生宿主。开发者模式、环境覆盖或浏览器 mock 本身不能开启 Rust 开发能力。测试后恢复原始内容、确认 diff 无临时开关。
 
-开发/预览构建在没有上述覆盖时自动发现 exe 同目录下的 `local-plugins/plugins-index.json`。选中的开发索引读不到或损坏时，宿主会在 `plugin-logs/catalog.log` 记录原因并回退官方插件渠道；有效的开发索引即使为空也不会回退。官方索引始终要求验签，因此预览构建若要连接官方渠道（含回退），构建时须带上[发行公钥配置](../updater.md)，不需要私钥；本地开发索引仍无需任何密钥。/ With neither override, development/preview builds discover an existing `local-plugins/plugins-index.json` beside the exe. If the selected development index cannot be read or parsed, the host logs the cause in `plugin-logs/catalog.log` and falls back to the official channel; a valid development index, even empty, remains authoritative. To use the official channel (including fallback), preview builds need the embedded [release public key](../updater.md), not the private key. Local development indexes still work without a key.
+开发构建中，「设置 → 插件 → 开发者模式」可以填写本地 ZIP 索引绝对路径/file URI；另可在启动前提供环境变量，或将有效索引放在**当前开发宿主 exe 同目录**的 `local-plugins/plugins-index.json`（其中 URL 仍须指向实际本地 ZIP，不是把官方索引复制过去）。优先级：
 
-## 5. 创建自己的插件 / Create your plugin
+1. `FLY_ISLAND_PLUGINS_INDEX`
+2. 开发者模式保存的索引地址
+3. exe 旁的现有 local-plugins 索引
+4. 官方签名索引
 
-复制 `plugins/example-hello/` 到 `plugins/<id>/`；修改 Cargo.toml 包名、manifest id/name/description/runtime.command/version。将 `<id>` 加入 `plugins/Cargo.toml` members，共享 `plugins/Cargo.lock`，不要复制 target 或保留独立的过时 Cargo.lock。SDK 依赖仍是 `../sdk`。按 [manifest](specification.md) 声明最小权限、设置与动作，按 [API](api.md) 用真实数据替换演示 poll。
+如选中的开发索引读不到或解析失败，记录后回退官方；有效空索引则保持为空。官方目录含回退仍需发行公钥并逐路验签，普通无公钥构建只测试可信本地包。正式版不读这些开发覆盖。
 
-Copy the example into `plugins/<id>/`, rename its Cargo package and manifest identity/localization/command/version, and add it to plugin workspace members. Share `plugins/Cargo.lock`; do not copy target or retain a stale individual lockfile. Keep the SDK path `../sdk`. Declare minimal permissions/settings/actions and replace demo polling with real data using the specification and API.
+安装示例，再显式启用：在开发者的通用安装入口初装默认关闭，正式市场卡片初装直接启用，更新保持原开关。启用 AI 模块后看 Agent 页示例数据、会话动作及消息；停用应该清空贡献并停止进程。卸载已安装 ZIP 后检查宿主管理的目录及所属凭据；不要动其他插件或用户数据。
 
-相应替换上述命令的 crate 路径、stage 路径和 exe 名。网络/文件解析写脱敏、离线可复现的测试，覆盖缺字段、坏数据、过期登录与大历史；用真实账号验证其余集成但不提交账号数据。生产通知不得照搬示例的周期新消息。
+**也可加载可信目录**：先把 manifest 与编译的 exe 复制到自己创建的开发目录，再从开发者模式的「本地插件目录」加载。注册就地使用，不复制目录，默认停用（配置恢复除外）；卸载目录插件不删除开发目录，关闭开发者模式会停用这类插件。修改 exe 先停用再替换和启用；改 manifest 先解除注册再加载。不要同时以相同 ID 注册目录与 ZIP。
 
-Substitute your crate/stage paths and executable in the commands above. Test network/file parsers offline with sanitized fixtures covering missing fields, malformed data, expired sign-in and large histories. Validate account-dependent integration manually without committing account data. Do not copy the example's periodic new-message behavior into production.
+### 4. 常见排错
 
-## 6. 排错与验收 / Troubleshooting and validation
-
-| 现象 / Symptom | 检查 / Check |
+| 现象 | 检查 |
 | --- | --- |
-| 只有开发计划 / Only development plan | plugins 仍为 false，或前后端未同时重建 / Flag false, or frontend/native build not both restarted |
-| 索引始终失败 / Index unavailable | Windows 绝对路径/file URL、开发者模式、环境变量优先级；看应用数据目录 `plugin-logs/catalog.log` / Absolute path/file URL, developer mode, environment precedence; inspect catalog log |
-| 清单改变拒绝启动 / Manifest changed | 停用、卸载注册并重新加载 / Disable, unregister and reload |
-| 一直重启 / Restarting | `plugin-logs/<id>.log`；stdout 是否混入日志、握手版本/时间、字段拼写、条数/大小是否越界 / Check stdout purity, handshake/version, field names and limits in the log |
-| 数据消失 / Data disappears | 每次 publish 是完整替换，SDK poll Err 发空快照；会话时间窗和插件启用状态 / Replacement snapshots, SDK empty-on-error, session window and enabled state |
-| 停用后子进程仍在 / Child survives disable | EOF/shutdown、任务取消、浏览器清理与进程树退出 / EOF/shutdown, cancellation, browser and process-tree cleanup |
+| 找不到开发者入口 | 正式市场有批准包，但没有开发覆盖；确认隔离开发构建重建了前后端。 |
+| 索引不可用 | 本地绝对路径/file URI、实际 ZIP、环境/保存索引优先级；官方索引必须带发行公钥、可验证签名。应用数据目录 `plugin-logs/catalog.log` 有原因，稍后可刷新。 |
+| 清单改变后无法启动 | 目录加载需停用、解除注册、重新加载；ZIP 走合法版本更新。 |
+| 一直重启或数据清空 | 检查 `plugin-logs/<id>.log`、stdout 是否纯 JSON-RPC、握手版本/超时、快照字段/上限、实际启用状态。poll Err / 省略贡献会清空数据。 |
+| 子任务不退出 | 处理 shutdown/EOF、取消后台任务、释放窗口/资源与进程树；按真实安装验证。 |
 
-提交前恢复 `plugins: false`，按改动范围验证（更改了插件 Rust 或宿主 Rust 均需 Rust 验证）：
-
-Restore `plugins: false` and validate the affected scope before submission; plugin/host Rust changes require Rust validation:
+## C. 自测与提交 / Validate and submit
 
 ```powershell
 pnpm check
 pnpm build
 pnpm test:regression
-cargo build --manifest-path plugins/example-hello/Cargo.toml
-cargo test --manifest-path src-tauri/Cargo.toml
-pnpm tauri build --no-bundle
 ```
 
-宿主进程测试依赖先构建 example-hello 到**相同** CARGO_TARGET_DIR；新插件也运行自己的 build/test/clippy。阅读[设计指南](design.md)，录制真实嵌入小岛演示，再按[提交要求](contributing.md)提 PR。只提交源码、清单、workspace/锁文件、脱敏测试及必要许可，不提交 exe、ZIP、target、密钥或开启发布开关的改动。
+Rust / Tauri 宿主改动另需 `cargo test --manifest-path src-tauri/Cargo.toml` 和 `pnpm tauri build --no-bundle`。独立包还需各自的 Cargo build/test/clippy（`--locked` 构建，共享 workspace 锁），真实 ZIP 安装/卸载/升级及启停测试；宿主进程测试先编译 example-hello 到**同一个** CARGO_TARGET_DIR，市场 ZIP 集成测试准备产物后用 `FLY_ISLAND_REQUIRE_PLUGIN_ARTIFACTS` 防止缺包跳过。
 
-Host process tests require example-hello in the **same** CARGO_TARGET_DIR; also build/test/clippy your new crate. Follow design integration, record the real island and submit using the contribution checklist. Commit source, manifest, workspace/lockfile changes, sanitized tests and licenses only; no executables, ZIPs, target, secrets or enabled release flags.
+阅读[准入与审核](specification.md#7-安全权限和贡献审核)，检查真实小岛、语言、深浅、窄宽度、失败与资源回收，附录屏与测量结果，按[插件 PR 模板](../../.github/PULL_REQUEST_TEMPLATE/plugin.md)提交。只交源码、清单、必要许可、测试与锁文件；不交临时开关、exe、ZIP、target、密钥。维护者负责正式发布，见[发布流程](specification.md#6-本地预览独立发布签名索引及镜像)。
+
+## English summary
+
+Route A: develop optional native functionality in the app's existing structure, register its settings placement and test its disabled/installed states. Route B: use the separate plugin workspace and the API 1 example, build locally with `build-plugins.ps1 -Ids example-hello` and a file-URI index. Use trusted local packages or development directories only in an isolated, explicitly development-enabled build; restore the original flags afterwards. The official catalog (including fallback from a broken development index) requires its embedded-key signature. A valid empty local index remains empty. The production market does not allow local overrides.
+
+Build/test/lint the affected code, run front-end and browser checks, and test real installation, old settings, disabling, failure and uninstall. A browser fixture is not a native acceptance test. `pnpm tauri dev` stops other running islands, so isolate the test environment first. Submit the reviewed source and actual demo using the [PR template](../../.github/PULL_REQUEST_TEMPLATE/plugin.md). The [specification](specification.md) defines the version and release rules.
