@@ -10,6 +10,7 @@ import { IslandApp } from "../../src/windows/island/IslandApp";
 import { DEFAULT_MEDIA_STATE } from "../../src/features/media/mediaState";
 import type { MailContent, MailSnapshot } from "../../src/features/messages/mail/api";
 import type { IslandInteraction } from "../../src/windows/island/api";
+import { rightClickCollapsedIsland } from "./islandTourGestures";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 const params = new URLSearchParams(location.search);
@@ -138,7 +139,8 @@ try {
   check(native().mode === "expanded" && document.querySelector(".qq-mail-reader__subject"), "独立打开按钮进入邮件阅读页");
   check(getComputedStyle(document.querySelector(".qq-mail-reader__subject")!).userSelect === "text", "邮件阅读页主题可选择");
   check(!document.querySelector(".qq-mail-reader__actions .copy-text-button"), "邮件页不加复制按钮，靠选中文字复制");
-  await click(".island__quiet-button");
+  await click(".island__collapse-target");
+  await rightClickCollapsedIsland();
   await act(async () => emit("foreground-fullscreen-changed", { active: true, onIslandMonitor: true }));
   await qq(fullText);
   check(!document.querySelector(".message-notice"), "游戏模式通知默认关闭");
