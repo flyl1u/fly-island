@@ -1,5 +1,14 @@
 import { act } from "react";
 
+/** A real collapse click takes over an inline settings preview before it changes navigation. */
+export function clickIslandControl(element: HTMLElement) {
+  if (element.classList.contains("island__collapse-target")) {
+    element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, buttons: 1 }));
+    element.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, buttons: 0 }));
+  }
+  element.click();
+}
+
 export async function rightClickCollapsedIsland() {
   await act(async () => {
     const island = document.querySelector(".island--collapsed:not(.island--tucked)");

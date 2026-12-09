@@ -12,7 +12,8 @@ const features = { todo: true, music: true, clipboard: true, shelf: true, transl
 const battery = { percent: 80, pluggedIn: true, charging: false, secondsRemaining: null, details: null };
 const state = { available: features, battery, shelfCount: 0, translationShortcutAvailable: true, collapsedWeatherVisible: true };
 const normal = ["todo", "music", "clipboard", "shelf", "translation", "battery", "forecast"];
-const skinny = ["todo", "music", "clipboard"];
+const skinny = ["todo", "music", "clipboard", "qq"];
+const withDot = (dot) => [...skinny.slice(0, -1), dot, "qq"];
 
 test("first launch hides conditional entries, older profiles keep every previously available page", () => {
   assert.deepEqual(visibleBarPages(FIRST_LAUNCH_SETTINGS, state), skinny);
@@ -31,7 +32,7 @@ test("translation remains reachable if no enabled shortcut, for both translation
     { shortcutEnabled: true, shortcut: "  " }]) {
     assert.equal(hasTranslationShortcut(shortcut), false);
     assert.deepEqual(visibleBarPages(FIRST_LAUNCH_SETTINGS, { ...state, translationShortcutAvailable: hasTranslationShortcut(shortcut) }),
-      [...skinny, "translation"]);
+      withDot("translation"));
   }
   assert.equal(hasTranslationShortcut({ shortcutEnabled: true, shortcut: "Alt+V" }), true);
   assert.ok(!visibleBarPages(FIRST_LAUNCH_SETTINGS, { ...state, available: { ...features, translation: false }, translationShortcutAvailable: false }).includes("translation"));
@@ -41,8 +42,8 @@ test("translation remains reachable if no enabled shortcut, for both translation
 });
 
 test("shelf is visible when it has files, and stays visible while its empty page is being viewed", () => {
-  assert.deepEqual(visibleBarPages(FIRST_LAUNCH_SETTINGS, { ...state, shelfCount: 1 }), [...skinny, "shelf"]);
-  assert.deepEqual(visibleBarPages(FIRST_LAUNCH_SETTINGS, { ...state, activePage: "shelf" }), [...skinny, "shelf"]);
+  assert.deepEqual(visibleBarPages(FIRST_LAUNCH_SETTINGS, { ...state, shelfCount: 1 }), withDot("shelf"));
+  assert.deepEqual(visibleBarPages(FIRST_LAUNCH_SETTINGS, { ...state, activePage: "shelf" }), withDot("shelf"));
   assert.deepEqual(visibleBarPages(FIRST_LAUNCH_SETTINGS, { ...state, activePage: "todo" }), skinny);
   assert.deepEqual(visibleBarPages(FIRST_LAUNCH_SETTINGS, { ...state, shelfCount: 1, available: { ...features, shelf: false } }), skinny);
 });
@@ -62,12 +63,12 @@ test("full charge includes idle charge limits but not unplugged or unknown AC st
 });
 
 test("weather falls back only for an enabled forecast without a visible collapsed button", () => {
-  assert.deepEqual(visibleBarPages(FIRST_LAUNCH_SETTINGS, { ...state, collapsedWeatherVisible: false }), [...skinny, "forecast"]);
+  assert.deepEqual(visibleBarPages(FIRST_LAUNCH_SETTINGS, { ...state, collapsedWeatherVisible: false }), withDot("forecast"));
   assert.deepEqual(visibleBarPages(FIRST_LAUNCH_SETTINGS, { ...state, available: { ...features, forecast: false }, collapsedWeatherVisible: false }), skinny);
 });
 
 test("wheel follows visible entries rather than all configured pages", () => {
   const pages = visibleBarPages(FIRST_LAUNCH_SETTINGS, state);
-  assert.deepEqual(wheelPageOrder(pages, features, false), ["agents", ...skinny, "qq"]);
+  assert.deepEqual(wheelPageOrder(pages, features, false), ["agents", ...skinny]);
   assert.deepEqual(wheelPageOrder(pages, features, true), ["agents", "todo", "music", "qq"]);
 });

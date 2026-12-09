@@ -143,7 +143,7 @@ export async function runBatteryTour(
       await act(async () => hideWhenFull.click());
       check(!hideWhenFull.checked && saved().batteryHideWhenFull === false, "Turning off full-charge hiding is saved");
       await click(".island__collapse-target");
-      check(shown() === t.fullCharge, "Turning off full-charge hiding restores the full reading");
+      check(island().classList.contains("island--collapsed") && shown() === t.fullCharge, "Turning off full-charge hiding restores the full reading");
     }
     const low = fixture === "low";
     const charging = fixture === "charging";

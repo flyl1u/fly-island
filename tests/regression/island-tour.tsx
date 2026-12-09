@@ -7,8 +7,8 @@ import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { trackIslandTopEdge } from "../../src/windows/island/topEdge";
-import { checkIslandTourPageButtons } from "./islandTourPageButtons"; import { barVisibilityMock, checkBarVisibilityTour, prepareBarVisibility } from "./islandTourBarVisibility";
-import { checkExpandedIslandGestures, dragIslandFrom } from "./islandTourGestures";
+import { checkIslandTourPageButtons } from "./islandTourPageButtons"; import { barVisibilityMock, checkBarVisibilityTour, prepareBarVisibility } from "./islandTourBarVisibility"; import { barDrawerMock, checkBarDrawerTour, prepareBarDrawer } from "./islandTourBarDrawer";
+import { checkExpandedIslandGestures, clickIslandControl, dragIslandFrom } from "./islandTourGestures";
 import { checkAgentVisibleRows } from "./islandTourAgentRows";
 import { checkTuckMorph } from "./islandTourTuck";
 import { checkCollapsedShape, checkIslandShapeMotion } from "./islandTourShape"; import { checkStructuralClip } from "./islandTourScrollGuard";
@@ -71,7 +71,8 @@ localStorage.setItem("fly-island-settings", JSON.stringify({
 // A colour of the user's own survives the one-time colour refresh (storage.ts) as it would for a real user.
 if (query.has("bg")) localStorage.setItem("fly-island-color-refresh-v1", "1");
 if (query.has("detached")) localStorage.setItem("fly-island-position", JSON.stringify({ x: 300, y: 60 }));
-if (query.has("barVisibility")) prepareBarVisibility();
+if (query.has("barDrawer")) prepareBarDrawer(); else if (query.has("barVisibility")) prepareBarVisibility();
+const barFixture = query.has("barVisibility") || query.has("barDrawer");
 let revision = 0;
 const windowDrags: Record<string, unknown>[] = [];
 let interaction: Record<string, unknown> = {};
@@ -80,7 +81,7 @@ mockIPC((command, payload) => {
   switch (command) {
     case "get_current_weather": return clockWeatherMock.current();
     case "get_weather_forecast": return clockWeatherMock.forecast();
-    case "get_workbuddy_usage": return { status: "signedOut" };
+    case "get_workbuddy_usage": return { status: "signedOut" }; case "get_plugins": return query.has("barDrawer") ? structuredClone(barDrawerMock) : { registry: { installed: {}, developerMode: false, indexUrl: "" }, live: {} };
     case "get_office_im_state": case "set_office_im_enabled": case "clear_office_im": return tourOffice(empty);
     case "plugin:app|version": return "3.0.9";
     case "get_media_diagnostics": return { players: [] };
@@ -90,8 +91,8 @@ mockIPC((command, payload) => {
     case "get_clipboard_history": return empty ? { ...TOUR_CLIPBOARD, items: [] } : TOUR_CLIPBOARD;
     case "delete_clipboard_history_items": return { ...TOUR_CLIPBOARD, items: TOUR_CLIPBOARD.items.filter((item) => !(args.ids as string[]).includes(item.id)) };
     case "read_clipboard_history_image": return TOUR_CLIPBOARD.items.find((item) => item.id === args.id)?.image?.thumbnailDataUrl ?? "";
-    case "set_file_shelf_options": return query.has("barVisibility") ? { items: barVisibilityMock.shelf } : null;
-    case "get_file_shelf": return { items: query.has("barVisibility") ? barVisibilityMock.shelf : empty ? [] : TOUR_SHELF };
+    case "set_file_shelf_options": return barFixture ? { items: barVisibilityMock.shelf } : null;
+    case "get_file_shelf": return { items: barFixture ? barVisibilityMock.shelf : empty ? [] : TOUR_SHELF };
     case "list_agent_sessions": return empty || query.has("autoWidth") ? [] : tourSessions(args.native);
     case "get_kimi_usage": return empty ? null : TOUR_KIMI_USAGE; case "get_zcode_usage": return null;
     case "agent_sessions_in_front": return [];
@@ -123,7 +124,7 @@ mockIPC((command, payload) => {
     case "get_agent_hooks_state": return { claudeCode: "installed", codex: "installed" };
     case "get_reply_marker_state": return { installed: false, outdated: false, path: "", content: "" };
     case "plugin:window|is_visible": return true;
-    default: return command === "get_notebook_battery" ? query.has("barVisibility") ? barVisibilityMock.battery : tourBattery(args.includeDetails === true, query.get("battery")) : null;
+    default: return command === "get_notebook_battery" ? barFixture ? barVisibilityMock.battery : tourBattery(args.includeDetails === true, query.get("battery")) : null;
   }
 }, { shouldMockEvents: true });
 mockWindows("main");
@@ -144,13 +145,12 @@ const settle = (ms: number) => act(async () => { await new Promise((resolve) => 
 const click = async (selector: string) => {
   const element = document.querySelector<HTMLElement>(selector);
   if (!element) throw new Error(`Missing ${selector}`);
-  await act(async () => { element.click(); });
+  await act(async () => { clickIslandControl(element); });
   // The island's height and radius animate for 560ms; measure once they have settled.
   await settle(700);
 };
 
 const checkShapeMotion = (expectedSeconds: number) => checkIslandShapeMotion(expectedSeconds, interaction, check);
-
 /** Elements of the open page that reach outside the island's box, or past its rounded bottom corners. */
 function strays() {
   const island = document.querySelector<HTMLElement>(".island")!;
@@ -185,7 +185,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
 } else if (!automated) {
   mount();
   results.remove();
-} else if (query.has("barVisibility")) { await checkBarVisibilityTour({ mount, click, settle, check, results, messages }).finally(restore);
+} else if (barFixture) { await (query.has("barDrawer") ? checkBarDrawerTour : checkBarVisibilityTour)({ mount, click, settle, check, results, messages }).finally(restore);
 } else if (query.get("pageButtons") === "iconLabel") {
   await checkIslandTourPageButtons({ mount, click, settle, check, results, messages }).finally(restore);
 } else if (query.has("battery")) { await runBatteryTour(query, mount, click, results, restore);
@@ -248,7 +248,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
       const source = document.querySelector<HTMLElement>(from)!;
       const target = document.querySelector<HTMLElement>(to)!.getBoundingClientRect();
       const start = source.getBoundingClientRect();
-      const fire = (type: string, x: number) => source.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, button: 0, clientX: x, clientY: start.top + start.height / 2 }));
+      const fire = (type: string, x: number) => source.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: x, clientY: start.top + start.height / 2 }));
       await act(async () => { fire("pointerdown", start.left + 2); });
       await act(async () => { fire("pointermove", start.left + 10); });
       await act(async () => { fire("pointermove", target.left + target.width / 2); });
@@ -256,8 +256,8 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     };
     await drag(".dot-button--todo", ".dot-button--clipboard");
     const savedOrder = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").pageOrder as string[] | undefined;
-    const visibleOrder = `music,clipboard,todo,shelf,translation${query.has("clockWeather") ? ",forecast" : ""}`;
-    check(dotOrder().join() === visibleOrder && savedOrder?.slice(0, dotOrder().length).join() === visibleOrder && savedOrder?.length === 9 && island().className === pageBefore,
+    const visibleOrder = `music,clipboard,todo,shelf,translation,qq${query.has("clockWeather") ? ",forecast" : ""}`;
+    check(dotOrder().join() === visibleOrder && savedOrder?.filter((id) => dotOrder().includes(id)).join() === visibleOrder && savedOrder?.length === 7 + Number(query.has("clockWeather") || query.has("centeredClock")) && (!query.has("centeredClock") || savedOrder.includes("forecast")) && island().className === pageBefore,
       `拖动页面圆点可以调整顺序并保存，拖完不切页（${dotOrder().join()}）`);
     await drag(".dot-button--todo", ".dot-button--music");
     check(dotOrder()[0] === "todo", "圆点可以拖回原来的位置");
@@ -347,12 +347,12 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     await click('[aria-label="页面按钮"] button:nth-child(2)');
     const savedStyle = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").pageButtonStyle;
     check(document.querySelectorAll(".dot-button--icon svg, .island__agent-button svg.lucide-bot").length === 7 + forecastButtonCount &&
-      document.querySelectorAll(".agent-page-preview__dots svg").length === 5 + forecastButtonCount && dotOrder().every((page) => document.querySelector(`.agent-page-preview__page--${page} svg`)) && savedStyle === "icon", "入口切换为图标，外观预览只绘制实际可见的页面入口并与保存同步");
+      document.querySelectorAll(".agent-page-preview__dots svg").length === 6 + forecastButtonCount && dotOrder().every((page) => document.querySelector(`.agent-page-preview__page--${page === "qq" ? "messages" : page} svg`)) && savedStyle === "icon", "入口切换为图标，外观预览只绘制实际可见的页面入口并与保存同步");
     await click('[aria-label="页面按钮"] button:first-child');
-    const priority = () => [...document.querySelectorAll<HTMLElement>(".reorder-list__item")].map((item) => item.dataset.reorderId);
+    const priority = () => [...document.querySelectorAll<HTMLElement>(".reorder-list__item:not(.page-bar-order .reorder-list__item)")].map((item) => item.dataset.reorderId);
     check(priority().join() === (query.has("centeredClock") ? "centeredClock,agent,lyrics,todo" : "agent,lyrics,todo"), `外观页列出优先级（${priority().join()}；安装=${localStorage.getItem("fly-island-native-plugins")}）`);
     await act(async () => {
-      document.querySelector<HTMLElement>(".reorder-list__handle")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      document.querySelector<HTMLElement>(".reorder-list__handle:not(.page-bar-order .reorder-list__handle)")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     });
     const savedPriority = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").collapsedPriority as string[] | undefined, expectedPriority = query.has("centeredClock") ? "agent,centeredClock,lyrics,todo" : "lyrics,agent,todo";
     check(priority().join() === expectedPriority && savedPriority?.join() === (query.has("centeredClock") ? expectedPriority : `${expectedPriority},centeredClock`), "按方向键调整顺序并保存");

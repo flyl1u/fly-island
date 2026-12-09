@@ -14,10 +14,18 @@ export async function checkCollapsedItemSwitch(check: (condition: unknown, label
     window.dispatchEvent(new StorageEvent("storage", { key }));
   });
   /** One wheel event over the island; true when the island kept it from the page. */
-  const wheel = async (deltaY: number) => {
+  const wheel = async (deltaY: number, at?: number) => {
     let kept = false;
     await act(async () => {
-      kept = !document.querySelector(".island__open-button")!.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY }));
+      const now = performance.now;
+      // Give synthetic touchpad events their intended cadence, not the parallel runner's
+      // variable scheduling gaps between act() calls.
+      if (at !== undefined) performance.now = () => at;
+      try {
+        kept = !document.querySelector(".island__open-button")!.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY }));
+      } finally {
+        performance.now = now;
+      }
     });
     return kept;
   };
@@ -42,11 +50,12 @@ export async function checkCollapsedItemSwitch(check: (condition: unknown, label
 
   // A touchpad: many small deltas, going on through and past the cooldown.
   const delta = WHEEL_SWITCH_THRESHOLD / 5;
-  for (let step = 0; step < 4; step++) await wheel(delta);
+  const swipeAt = performance.now();
+  for (let step = 0; step < 4; step++) await wheel(delta, swipeAt + step * 80);
   check(active(".island__todo-count"), "Small deltas below the threshold switch nothing");
-  for (let step = 0; step < 6; step++) await wheel(delta);
+  for (let step = 4; step < 10; step++) await wheel(delta, swipeAt + step * 80);
   check(active(".island__agent-session"), "Once past the threshold they switch exactly once, however many follow");
-  await rest();
+  await settle(Math.max(0, swipeAt + 9 * 80 - performance.now()) + WHEEL_SWITCH_COOLDOWN_MS + 100);
 
   await wheel(100);
   check(active(".collapsed-lyric"), "A new gesture after the cooldown switches again");

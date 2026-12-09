@@ -8,6 +8,7 @@ import { ColorSettingsSection } from "../../features/appearance/ColorSettingsSec
 import { AppearancePresetSection } from "../../features/appearance/AppearancePresetSection";
 import { IslandCornerRows } from "../../features/appearance/IslandCornerRows";
 import { IslandPreview } from "../../features/appearance/IslandPreview";
+import { PageBarOrderRows } from "../../features/appearance/PageBarOrderRows";
 import { useBarPreviewState } from "../../features/appearance/useBarPreviewState";
 import type { BarPageState } from "../../features/appearance/barPages";
 import {
@@ -31,16 +32,18 @@ export function AppearanceSettingsPage({
   onPreview,
   standalone,
   liveBarState,
+  messagesOn,
 }: {
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
   onPreview: RequestPanelPreview;
   standalone: boolean;
   liveBarState?: BarPageState;
+  messagesOn?: boolean;
 }) {
   const t = useTranslation();
   const text = t.settings.appearance;
-  const barState = useBarPreviewState(settings, liveBarState);
+  const barState = useBarPreviewState(settings, liveBarState, messagesOn);
   const [expandedScalePreview, setExpandedScalePreview] = useState<number | null>(null);
   const [fontSizePreview, setFontSizePreview] = useState<number | null>(null);
   const updateAppearance = (next: IslandSettings, mode = appearancePreviewMode(settings, next), width?: number) => {
@@ -78,9 +81,11 @@ export function AppearanceSettingsPage({
         <IslandCornerRows settings={settings} onChange={rows.onSettingsChange} />
         {settings.islandShape !== "capsule" && <TopEdgeShoulderRows settings={settings} onChange={rows.onSettingsChange} />}
       </SettingsGroup>
-      <CollapsedLayoutEditor {...rows}>
+      <CollapsedLayoutEditor {...rows} />
+      <SettingsGroup title={text.pageBar.bar}>
         <PageButtonsRow {...rows} />
-      </CollapsedLayoutEditor>
+        <PageBarOrderRows {...rows} state={barState} />
+      </SettingsGroup>
       <CollapsedIslandSection {...rows} />
       <SettingsGroup title={t.settings.expand.tuckTitle}>
         <TuckLookRows settings={settings} onSettingsChange={(next) => updateAppearance(next, "tucked")} live={standalone} />

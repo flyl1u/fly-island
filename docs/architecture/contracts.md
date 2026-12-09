@@ -38,6 +38,8 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 
 图标栏入口显示（2026-12-08）：同一 `fly-island-settings` 保存 `translationShowInBar`（新安装 false / 旧配置缺字段 true）、`fileShelfBarMode`（`always` / `whenFiles`，新安装 whenFiles / 旧配置缺字段 always）、`batteryHideWhenFullInBar`（新安装 true / 旧配置缺字段 false）和 `weatherShowInBar`（新安装 false / 旧配置缺字段 true）。已有合法值原样保留，随配置导出、恢复。电池原 `batteryHideWhenFull` 仍独立控制收起态读数，不改变旧值；天气原 `showWeather` 仍控制整个天气功能。
 
+图标栏收纳盒：`fly-island-settings.barMaxIcons` 默认 null（不限），有效整数 3–10；`pageDrawer` 默认为空的有序数组。两组 `pageOrder` / `pageDrawer` 都接受原页面 ID、`qq`（消息页）与 `plugin:<id>`，互斥去重；Agent 固定不入数组。旧数组不含 `qq` 时读取旧顺序，等已安装面板插件的注册表加载后按原来的插件 ID 顺序追加，最后追加消息页（即升级前的实际顺序）；新安装直接初始化消息页位置。已安装但关闭的插件保留位置，卸载即移除两组中的对应 ID，新装入口追加图标栏末尾并执行上限规则。插件注册表暂未加载时不误删存储的插件位置；不可用的内置插件功能槽按实际安装状态移除/追加。超限仅移动常驻且有效的末尾项至收纳盒最前；提高上限不自动取回。两个数组及上限随配置备份一起迁移。
+
 `fly-island-settings` 的待办轮换字段兼容旧记录：`rotateTodos` 默认 false、`showIdleTodoCount` 默认 true、`todoRotationSeconds` 默认 5（1–60）、`todoRotationMode` 默认 `switch`（`switch` / `scroll`）、`todoScrollSpeed` 默认 20（10–40 逻辑像素/秒）。`todoRotationCount` 已移除，旧记录中的该字段忽略且不再写回。轮换候选为全部已开始且未完成的普通待办，按列表顺序显示；缺失或非法设置由 normalize 回退。
 
 `fly-island-settings` 保存三项待办图标设置。`todoIconStyle` 接受 `G`、`H`、`I`、`B`、`F`、`N` 和 `custom`，默认 `G`。`customTodoIconSvgs` 是已上传的 UTF-8 SVG 源码数组（新的在前，去重，最多 12 个，每个最大 24 KiB），默认空数组；`customTodoIconSvg` 是其中当前选用的一个，默认空字符串，不在数组里时视为空。只有 `customTodoIconSvg` 的旧设置读取时把它放进数组。切回内置款式保留已上传的 SVG，渲染时会重新校验自定义 SVG，校验失败则显示 G。文件格式见 [待办图标 SVG 规范](../todo-icon-svg.md)。

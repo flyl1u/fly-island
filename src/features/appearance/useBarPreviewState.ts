@@ -5,17 +5,23 @@ import { useClipboardSettings } from "../clipboard/useClipboardSettings";
 import { getFileShelf, listenFileShelfChanged } from "../file-shelf/api";
 import { getCaptureConfig, listenCaptureChanged } from "../notification-capture/api";
 import { useNativePlugins } from "../plugins";
+import { useOfficeSources } from "../messages/office-im/useOfficeIm";
+import { useTelegramWanted } from "../messages/telegram/useTelegramEnabled";
 import { hasTranslationShortcut } from "../translation/storage";
 import { useTranslationSettings } from "../translation/useTranslationSettings";
 import type { BarPageState } from "./barPages";
 import type { IslandSettings } from "./types";
 import { useCollapsedWeatherEntry } from "./useCollapsedWeatherEntry";
+import { useBarPageRegistry } from "./useBarPageRegistry";
 
 const previewVisible = async () => !document.hidden;
 
 /** The inline settings use the main window's observations; standalone settings read snapshots. */
-export function useBarPreviewState(settings: IslandSettings, live?: BarPageState): BarPageState {
+export function useBarPreviewState(settings: IslandSettings, live?: BarPageState, messagesOn = false): BarPageState {
   const native = useNativePlugins();
+  const registry = useBarPageRegistry();
+  const office = useOfficeSources();
+  const telegram = useTelegramWanted();
   const [translation] = useTranslationSettings();
   const [clipboard] = useClipboardSettings();
   const weather = useCollapsedWeatherEntry(settings, !live);
@@ -58,11 +64,14 @@ export function useBarPreviewState(settings: IslandSettings, live?: BarPageState
   }, [standalone]);
 
   return live ?? {
+    registry,
     available: {
       todo: settings.todoEnabled, music: settings.musicEnabled, clipboard: clipboard.enabled,
       shelf: settings.shelfEnabled, translation: settings.translationEnabled,
       battery: native.battery && battery !== null, offWorkCountdown: native.offWorkCountdown,
       history: captureEnabled, forecast: weather.available,
+      qq: messagesOn || settings.mailEnabled || telegram || Object.values(office).some(Boolean) || registry.hasPluginMessages,
+      ...Object.fromEntries((registry.plugins ?? []).map((plugin) => [plugin.page, plugin.enabled])),
     },
     translationShortcutAvailable: hasTranslationShortcut(translation),
     shelfCount, battery, collapsedWeatherVisible: weather.visible,

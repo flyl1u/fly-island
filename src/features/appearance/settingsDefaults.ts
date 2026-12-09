@@ -152,6 +152,8 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   collapsedLayout: [...COLLAPSED_SLOTS],
   collapsedHidden: [],
   pageOrder: [...PAGE_DOTS],
+  barMaxIcons: null,
+  pageDrawer: [],
   translationShowInBar: true,
   fileShelfBarMode: "always",
   batteryHideWhenFullInBar: false,
@@ -184,6 +186,7 @@ export const DEFAULT_SETTINGS: IslandSettings = {
 /** Owner's preferences (2026-11-27), seeded only into a completely new profile. */
 export const FIRST_LAUNCH_SETTINGS: IslandSettings = {
   ...DEFAULT_SETTINGS,
+  pageOrder: [...PAGE_DOTS, "qq"],
   translationShowInBar: false,
   fileShelfBarMode: "whenFiles",
   batteryHideWhenFullInBar: true,

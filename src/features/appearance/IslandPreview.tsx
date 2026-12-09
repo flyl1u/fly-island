@@ -1,6 +1,7 @@
 import claudeCodeIcon from "../../assets/brands/claude-code.png";
 import { useTranslation } from "../../i18n";
-import { visibleBarPages, type BarPageState } from "./barPages";
+import type { BarPageState } from "./barPages";
+import { pageBarLayout } from "./barLayout";
 import { AgentPagePreview } from "./AgentPagePreview";
 import type { IslandSettings } from "./types";
 import { islandPreviewStyle } from "./islandPreviewStyle";
@@ -16,6 +17,7 @@ import "./IslandPreview.css";
  */
 export function IslandPreview({ settings, barState }: { settings: IslandSettings; barState: BarPageState }) {
   const text = useTranslation().settings.appearance.preview;
+  const pageBar = pageBarLayout(settings, barState);
   const { style, islandClass, tone } = islandPreviewStyle(settings, useResolvedScheme(settings.colorScheme));
 
   return (
@@ -36,7 +38,7 @@ export function IslandPreview({ settings, barState }: { settings: IslandSettings
       </div>
       <div className="island-preview__desktop">
         <div className={`${islandClass} island-preview__island--expanded`}>
-          <AgentPagePreview pageOrder={visibleBarPages(settings, barState)} pageButtonStyle={settings.pageButtonStyle} />
+          <AgentPagePreview pageOrder={pageBar.bar} showDrawer={pageBar.hasDrawer} plugins={barState.registry?.plugins ?? []} pageButtonStyle={settings.pageButtonStyle} />
         </div>
         <figcaption className="island-preview__caption">{text.expanded}</figcaption>
       </div>

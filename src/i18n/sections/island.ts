@@ -21,6 +21,8 @@ export type IslandText = {
   shelf: string;
   /** Short page names in the tips above the header dots. */
   pageNames: { todo: string; music: string; clipboard: string; shelf: string; translation: string; battery: string; offWorkCountdown: string; history: string; forecast: string };
+  drawer: string;
+  drawerEmpty: string;
   agentPage: string;
   /** The collapsed island's accessible name while it shows the lyric line. */
   collapsedLyricsLabel: string;
@@ -51,6 +53,8 @@ export const zhCN: IslandText = {
   shelf: "文件中转",
   pageNames: { todo: "待办", music: "音乐", clipboard: "剪贴板", shelf: "文件中转", translation: "翻译", battery: "笔记本电池", offWorkCountdown: "下班倒计时", history: "通知历史", forecast: "天气" },
   agentPage: "AI Agent",
+  drawer: "收纳盒",
+  drawerEmpty: "将图标拖到收纳盒即可收纳",
   collapsedLyricsLabel: "歌词",
   calendar: "日历",
   shelfCount: (count) => `文件中转里有 ${count} 个文件`,
@@ -79,6 +83,8 @@ export const en: IslandText = {
   shelf: "File shelf",
   pageNames: { todo: "Todo", music: "Music", clipboard: "Clipboard", shelf: "File shelf", translation: "Translate", battery: "Laptop battery", offWorkCountdown: "Countdown", history: "History", forecast: "Weather" },
   agentPage: "AI Agent",
+  drawer: "Drawer",
+  drawerEmpty: "Drag a page here to put it away",
   collapsedLyricsLabel: "Lyrics",
   calendar: "Calendar",
   shelfCount: (count) => (count === 1 ? "1 file on the shelf" : `${count} files on the shelf`),
