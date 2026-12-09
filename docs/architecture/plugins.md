@@ -12,7 +12,7 @@ API v1 已实现为独立进程平台，协议见 [API](../plugins/api.md)。没
 
 独立包在安装时下载，在启用时启动，关闭后由宿主结束进程树。未安装时，宿主仍提供市场清单、安装状态和共享接入逻辑。内置插件的安装是开启随应用发布的能力。设备面板、护眼面板、下班倒计时面板和通用插件面板各自拆成按打开需求加载的前端资源。
 
-默认索引 `https://github.com/flyl1u/fly-island/releases/download/plugins-channel/plugins-index.json`；启用开发发布开关的构建先读取 FLY_ISLAND_PLUGINS_INDEX，再使用开发者模式的自定义索引。插件的可执行文件和 API schema 都经维护者 review；权限是声明，没有把普通进程称为沙箱。
+默认索引 `https://github.com/flyl1u/fly-island/releases/download/plugins-channel/plugins-index.json`。启用开发发布开关的构建按环境变量 `FLY_ISLAND_PLUGINS_INDEX`、开发者模式的非空自定义索引、exe 同目录的 `local-plugins/plugins-index.json`（文件存在时）、官方索引的顺序选源。开发索引读取或解析失败时记录原因并回退官方渠道；有效但为空或不含目标插件的索引仍具有优先权。目录查询、检查更新和包安装使用同一回退规则，回退后的包下载不再允许本地路径和本地 HTTP。插件的可执行文件和 API schema 都经维护者 review；权限是声明，没有把普通进程称为沙箱。
 
 ## 内置时间与天气（2026-11-19）
 

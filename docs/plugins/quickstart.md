@@ -111,6 +111,8 @@ Output includes ZIP and index JSON with absolute file URLs, computed size/sha256
 3. 安装 example-hello，再启用；首次安装默认关闭。重复检查岛上显示、停用、卸载，确认安装目录删除。/ Install example-hello, then enable it; first installs are disabled. Repeat display/disable/uninstall checks and confirm installed files are removed.
 4. 也可在启动宿主前设置 `$env:FLY_ISLAND_PLUGINS_INDEX = (Join-Path $PWD 'artifacts/plugins/plugins-index.json')`；它优先于 UI，调试完成后 `Remove-Item Env:FLY_ISLAND_PLUGINS_INDEX`。不要带着遗留变量排查 UI 索引不生效。/ Alternatively set this environment override before host startup. It takes precedence over the UI; remove it after debugging so it cannot mask UI index changes.
 
+开发/预览构建在没有上述覆盖时自动发现 exe 同目录下的 `local-plugins/plugins-index.json`。选中的开发索引读不到或损坏时，宿主会在 `plugin-logs/catalog.log` 记录原因并回退官方插件渠道，不会阻塞市场安装；有效的开发索引即使为空也不会回退。/ With neither override, development/preview builds discover an existing `local-plugins/plugins-index.json` beside the exe. If the selected development index cannot be read or parsed, the host logs the cause in `plugin-logs/catalog.log` and falls back to the official channel; a valid development index, even empty, remains authoritative.
+
 ## 5. 创建自己的插件 / Create your plugin
 
 复制 `plugins/example-hello/` 到 `plugins/<id>/`；修改 Cargo.toml 包名、manifest id/name/description/runtime.command/version。将 `<id>` 加入 `plugins/Cargo.toml` members，共享 `plugins/Cargo.lock`，不要复制 target 或保留独立的过时 Cargo.lock。SDK 依赖仍是 `../sdk`。按 [manifest](specification.md) 声明最小权限、设置与动作，按 [API](api.md) 用真实数据替换演示 poll。
