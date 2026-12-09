@@ -118,6 +118,7 @@ export const PAGES = [
   "message-clear.html",
   "message-clear.html?lang=en",
   "message-preview-duration.html",
+  "unseen-message-tuck.html",
   "notice-reader.html",
   "notice-reader.html?scale=1.4&theme=light&lang=en",
   "lyric-clock.html",

@@ -1550,6 +1550,8 @@ const ko: Translations = {
       hint: "이러한 활동 중에도 섬은 계속 눈에 띄는 상태를 유지하며, 설정된 시간을 기다린 후 정상으로 올라갑니다.",
       keepVisibleWhileAgentRunning: "상담원이 일하는 동안 자리를 비우세요",
       keepVisibleWhileLyrics: "음악이 흐르는 동안 밖에 나가세요",
+      keepVisibleWhileUnseenMessages: "확인하지 않은 메시지가 있으면 숨기지 않기",
+      breatheTuckedLineForUnseen: "확인하지 않은 메시지를 선의 깜박임으로 알리기",
       keepVisibleWhileTodoRunning: "할 일이 정해진 시간 동안 밖에 나가세요",
     },
     translation: {

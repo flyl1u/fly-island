@@ -55,6 +55,16 @@ test("restore replaces raw values, clears missing app keys and preserves this de
   assert.deepEqual(collectConfigStorage(false), { "fly-island-new": "{raw}" });
 });
 
+test("unseen-message preferences round trip in the existing settings object", () => {
+  const settings = JSON.stringify({ keepVisibleWhileUnseenMessages: true, breatheTuckedLineForUnseen: false });
+  const data = mockStorage({ "fly-island-settings": settings });
+  const exported = collectConfigStorage(false);
+  assert.deepEqual(exported, { "fly-island-settings": settings });
+  applyConfigStorage({});
+  applyConfigStorage(parseBackup(JSON.stringify({ ...backup(), localStorage: exported })).localStorage);
+  assert.equal(data.get("fly-island-settings"), settings);
+});
+
 test("failed writes roll the app keys back", () => {
   const initial = { "fly-island-old": "original", "fly-island-position": "here" };
   const data = mockStorage(initial, "fly-island-new");

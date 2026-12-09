@@ -1550,6 +1550,8 @@ const ja: Translations = {
       hint: "これらのアクティビティ中、島は表示されたままになり、設定された時間待ってから頂上に戻ります。",
       keepVisibleWhileAgentRunning: "エージェントの勤務中は外出しないでください",
       keepVisibleWhileLyrics: "音楽が流れている間は外出しないでください",
+      keepVisibleWhileUnseenMessages: "未確認のメッセージがある間は隠れない",
+      breatheTuckedLineForUnseen: "未確認メッセージをラインの点滅で知らせる",
       keepVisibleWhileTodoRunning: "ToDoの時間が決まっている間は外出しないでください",
     },
     translation: {

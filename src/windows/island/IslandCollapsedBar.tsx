@@ -99,6 +99,7 @@ type IslandCollapsedBarProps = {
   agentVisualState: AgentVisualState;
   onOpenPage: (page: IslandPage) => void;
   onOpenMessages: (source: MessageSource) => void;
+  onPreviewViewed?: () => void;
   /** Quick translation line; it takes the place of the agent or todo text while shown. */
   onWindowDragStart: () => void;
   onTuck: () => void;
@@ -146,7 +147,7 @@ export function IslandCollapsedBar({
   quotaAlert = null, batteryAlert = null, rainAlert = null,
   agentVisualState,
   onOpenPage,
-  onOpenMessages,
+  onOpenMessages, onPreviewViewed,
   onWindowDragStart,
   onTuck,
 }: IslandCollapsedBarProps) {
@@ -177,6 +178,7 @@ export function IslandCollapsedBar({
   const shownAgent = collapsedItem === "agent" ? agentSession : null;
   // Opens where the previewed message lives: the mail reader, or QQ / WeChat (else their page).
   const openPreview = (shown: MessagePreview) => {
+    onPreviewViewed?.();
     const source = shown.source;
     if (source === "plugin") { onOpenMessages(source); return; }
     if (source === "telegram") {
@@ -306,7 +308,7 @@ export function IslandCollapsedBar({
           </CollapsedMessageContent>
         </button>
         {!isExpanded && !isTucked && preview?.source === "qqMail" && preview.otpCode && <MailOtpCode
-          key={preview.otpCode} code={preview.otpCode} copied={qqMail.copiedOtp === preview.otpCode} onCopy={qqMail.copyOtp} />}
+          key={preview.otpCode} code={preview.otpCode} copied={qqMail.copiedOtp === preview.otpCode} onCopy={(code) => { onPreviewViewed?.(); return qqMail.copyOtp(code); }} />}
       </div>
     ),
     mail: qqMail.preview !== null && (

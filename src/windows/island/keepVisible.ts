@@ -10,16 +10,23 @@ type Activity = {
   songPlaying: boolean;
   activeTodoId: string | null;
   timer: TodoTimer | null;
+  hasUnseenMessages: boolean;
 };
 type KeepVisibleSettings = Pick<IslandSettings, "keepVisibleWhileAgentRunning" | "keepVisibleWhileLyrics"
-  | "keepVisibleWhileTodoRunning" | "showCollapsedText" | "todoEnabled">;
+  | "keepVisibleWhileTodoRunning" | "keepVisibleWhileUnseenMessages" | "neverAutoTuck" | "showCollapsedText" | "todoEnabled">;
+export type KeepVisibleReason = "keep_visible_agent" | "keep_visible_music" | "keep_visible_todo" | "keep_visible_unseen_message";
 
-/** Only holds idle tucking: navigation and game mode retain their own behavior. */
-export function keepIslandVisible(settings: KeepVisibleSettings, activity: Activity, now: number): boolean {
-  return keepVisibleReason(settings, activity, now) !== null;
+/** Activities hold idle tucking; unseen messages also hold browser auto-tuck. */
+export function keepIslandVisible(settings: KeepVisibleSettings, activity: Activity, now: number, gameHolds = false): boolean {
+  return keepVisibleReason(settings, activity, now, gameHolds) !== null;
 }
 
-export function keepVisibleReason(settings: KeepVisibleSettings, activity: Activity, now: number) {
+export function keepVisibleReason(settings: KeepVisibleSettings, activity: Activity, now: number, gameHolds = false): KeepVisibleReason | null {
+  // Give this reason priority even when another activity holds the island: only unseen
+  // messages also override browser auto-tuck, and only outside game mode.
+  if (settings.keepVisibleWhileUnseenMessages && !settings.neverAutoTuck && activity.hasUnseenMessages && !gameHolds) {
+    return "keep_visible_unseen_message";
+  }
   const agentRunning = activity.agentVisualState === "running"
     || (activity.agentVisualState === "waiting" && activity.activeAgentSessionCount > 0);
   if (settings.keepVisibleWhileAgentRunning && agentRunning) return "keep_visible_agent";

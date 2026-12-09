@@ -1,3 +1,6 @@
+import type { TuckSource } from "./browserTuck";
+import type { KeepVisibleReason } from "./keepVisible";
+
 /**
  * When the island comes out of, or goes back to, the top edge by itself. Pure, so the
  * rules can be tested apart from the hooks that apply them (useIslandTucking).
@@ -9,15 +12,23 @@ export type TuckState = {
   isTucked: boolean;
   /** Out on a peek (hover or a message) and due to slide back once it ends. */
   isPeeking: boolean;
-  /** The current tuck came from the idle timer, not from the user or game mode. */
-  tuckedAutomatically: boolean;
-  keepVisible: boolean;
+  tuckSource: TuckSource | null;
+  holdReason: KeepVisibleReason | null;
+  browserActive: boolean;
   hasMessagePreview: boolean;
   /** A settings preview drives the island; nothing else moves it meanwhile. */
   isPreviewing: boolean;
   /** Game mode is holding the island back (quiet) or tucked (tuck). */
   gameHolds: boolean;
 };
+
+function holdsAutoTuck(state: TuckState): boolean {
+  if (state.holdReason === null) return false;
+  if (state.holdReason === "keep_visible_unseen_message") {
+    return !state.gameHolds && (state.tuckSource === "idle" || (state.tuckSource === "browser" && state.browserActive));
+  }
+  return state.tuckSource === "idle";
+}
 
 /**
  * Brings an island that tucked itself back out once something it should stay visible for
@@ -26,7 +37,8 @@ export type TuckState = {
  * played stayed a line through the whole song.
  */
 export function revealsForKeepVisible(state: TuckState): boolean {
-  return state.isTucked && state.tuckedAutomatically && state.keepVisible && !state.isPreviewing && !state.gameHolds;
+  return state.isTucked && holdsAutoTuck(state) && (!state.browserActive || state.holdReason === "keep_visible_unseen_message")
+    && !state.isPreviewing && !state.gameHolds;
 }
 
 /**
@@ -35,7 +47,7 @@ export function revealsForKeepVisible(state: TuckState): boolean {
  */
 export function retractsPeek(state: TuckState): boolean {
   if (!state.isPeeking || state.hasMessagePreview || state.isPreviewing) return false;
-  return !(state.keepVisible && state.tuckedAutomatically);
+  return !holdsAutoTuck(state);
 }
 
 /** Why the island would tuck by itself. Minimize button and right click are the user's own and not listed. */
