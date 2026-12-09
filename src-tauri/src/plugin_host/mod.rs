@@ -39,7 +39,12 @@ pub fn init(app: &tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-pub fn shutdown(app: &tauri::AppHandle) { crate::eye_care::shutdown(app); if let Some(host) = app.try_state::<PluginHost>() { host.shutdown(); } }
+pub fn shutdown(app: &tauri::AppHandle) -> bool {
+    crate::eye_care::shutdown(app);
+    let Some(host) = app.try_state::<PluginHost>() else { return false };
+    host.shutdown();
+    true
+}
 
 #[tauri::command]
 pub async fn get_plugins(host: tauri::State<'_, PluginHost>) -> Result<Snapshot, String> { Ok(host.public_snapshot()) }

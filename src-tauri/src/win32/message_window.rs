@@ -63,7 +63,7 @@ pub(crate) fn register_class<H: WindowMessages>(instance: HINSTANCE, name: &str)
     // the call; RegisterClassW copies the name. `window_proc::<H>` matches
     // WNDPROC and lives for the whole program.
     if unsafe { RegisterClassW(&class) } == 0 {
-        return Err(Error::from_win32());
+        return Err(Error::from_thread());
     }
     Ok(())
 }

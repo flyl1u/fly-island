@@ -189,12 +189,15 @@ pub fn run() {
         .build(context)
         .map(|app| {
             app.run(|handle, event| {
-                // Hooks still waiting go back to the terminal rather than hit their timeout.
+                // Tao delivers LoopDestroyed (and thus Exit) before terminating on
+                // WM_ENDSESSION. Use the same cleanup for session end and ordinary exit.
                 if let tauri::RunEvent::Exit = event {
-                    clipboard_window::remember_bounds(handle);
+                    let bounds = clipboard_window::remember_bounds(handle);
+                    // Hooks still waiting go back to the terminal rather than hit their timeout.
                     agent_approval::shutdown();
                     wechat_reminders::shutdown();
-                    plugin_host::shutdown(handle);
+                    let plugins_stopped = plugin_host::shutdown(handle);
+                    app_log::record_shutdown(bounds, plugins_stopped);
                 }
             })
         });

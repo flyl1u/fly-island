@@ -45,7 +45,7 @@ impl HotkeyAnchor {
             )
         }?;
         let anchor = Self(window);
-        opacity(window, 0).map_err(|_| windows::core::Error::from_win32())?;
+        opacity(window, 0).map_err(|_| windows::core::Error::from_thread())?;
         Ok(anchor)
     }
     pub(crate) fn hwnd(&self) -> HWND {

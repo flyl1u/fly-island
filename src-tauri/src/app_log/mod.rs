@@ -53,6 +53,19 @@ pub(crate) fn event(category: Category, name: &'static str, fields: &[(&str, &st
     worker::event(format::body(category, name, fields), Some(category));
 }
 
+pub(crate) fn record_shutdown(bounds: Option<bool>, plugins_stopped: bool) {
+    if !ENABLED.load(Ordering::Relaxed) { return; }
+    let bounds = match bounds {
+        Some(true) => "saved",
+        Some(false) => "not_saved",
+        None => "not_open",
+    };
+    let plugins = if plugins_stopped { "stopped" } else { "not_initialized" };
+    worker::record_shutdown(format::body(Category::Window, "shutdown_complete", &[
+        ("bounds", bounds), ("plugin_host", plugins),
+    ]));
+}
+
 pub(crate) fn write_line(source: &str, message: &str) {
     if ENABLED.load(Ordering::Relaxed) {
         worker::event(format::legacy(source, message), None);
