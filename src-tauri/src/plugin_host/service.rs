@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, path::{Path, PathBuf}, sync::{Arc, Mutex, PoisonError}};
+use std::{collections::BTreeMap, future::Future, path::{Path, PathBuf}, sync::{Arc, Mutex, PoisonError}};
 use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::Emitter;
@@ -206,14 +206,15 @@ impl Host {
     }
 
     async fn catalog_entries(&self, url: &str, local: bool) -> Result<Vec<IndexEntry>, String> {
-        let unavailable = |error: download::Failure| self.failure(None, "plugin_index_unavailable", &error.detail);
+        let source = if local { "Development index" } else { "Official index" };
+        let unavailable = |error: download::Failure| self.failure(None, "plugin_index_unavailable", &format!("{source}: {}", error.detail));
         let fetched = download::fetch(url, local, packages::INDEX_LIMIT, self.limits, false).await.map_err(unavailable)?;
         // An index that came through a mirror counts only with the release signature; without it
         // (not published yet, or altered on the way) it is read again from GitHub itself.
         let bytes = if fetched.origin || self.index_signed(url, &fetched.bytes).await { fetched.bytes } else {
             download::fetch(url, local, packages::INDEX_LIMIT, self.limits, true).await.map_err(unavailable)?.bytes
         };
-        packages::parse_index(&bytes).map_err(|error| self.failure(None, "plugin_index_incompatible", &error))
+        packages::parse_index(&bytes).map_err(|error| self.failure(None, "plugin_index_incompatible", &format!("{source}: {error}")))
     }
 
     async fn index_signed(&self, url: &str, index: &[u8]) -> bool {
@@ -222,10 +223,34 @@ impl Host {
         signature.is_ok_and(|signature| index_signature::signed(index, &signature.bytes, &key))
     }
 
+    async fn resolved_catalog(&self) -> Result<(Vec<IndexEntry>, bool), String> {
+        self.resolve_catalog_with(self.source(), self.catalog_entries(DEFAULT_INDEX, false)).await
+    }
+
+    /// The development index may outlive the preview build or worktree that supplied it.
+    /// Keep a valid override (even an empty index); on read/parse failure retry the official
+    /// channel. Return the actual source's policy with its entries so a fallback never gives
+    /// official packages the development download permissions.
+    pub(super) async fn resolve_catalog_with(
+        &self, (url, local): (String, bool),
+        official: impl Future<Output = Result<Vec<IndexEntry>, String>>,
+    ) -> Result<(Vec<IndexEntry>, bool), String> {
+        if local {
+            match self.catalog_entries(&url, true).await {
+                Ok(entries) => return Ok((entries, true)),
+                Err(code) => {
+                    process::log_catalog(&self.root.join("plugin-logs/catalog.log"), "index",
+                        "plugin_index_fallback", &format!("{code}; falling back to the official plugin channel"), &[]);
+                }
+            }
+        }
+        official.await.map(|entries| (entries, false))
+    }
+
     pub async fn catalog(&self) -> Result<Vec<IndexEntry>, String> {
         if !self.enabled { return Ok(Vec::new()); }
-        let (url, local) = self.source();
-        Ok(self.catalog_entries(&url, local).await?.into_iter()
+        let (entries, _) = self.resolved_catalog().await?;
+        Ok(entries.into_iter()
             .filter(|entry| self.allows(&entry.id) && entry.compatible()).collect())
     }
 
@@ -262,8 +287,8 @@ impl Host {
     }
 
     async fn fetch_package(&self, id: &str, archive: &Path, job: &Job<'_>) -> Result<IndexEntry, String> {
-        let (url, local) = self.source();
-        let entry = self.catalog_entries(&url, local).await?.into_iter().find(|entry| entry.id == id)
+        let (entries, local) = self.resolved_catalog().await?;
+        let entry = entries.into_iter().find(|entry| entry.id == id)
             .ok_or_else(|| self.failure(Some(id), "plugin_not_listed", "Package is missing from the index"))?;
         if !entry.compatible() {
             return Err(self.failure(Some(id), "plugin_index_incompatible", &format!("Requires Fly Island {}", entry.min_app_version)));

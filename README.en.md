@@ -178,7 +178,7 @@ pnpm tauri dev
 
 ### Submit changes
 
-Run `pnpm check` before committing. See the repository rules in [AGENTS.md](AGENTS.md) and the release steps in the [release guide](docs/updater.md). After a large interface change, `node scripts/readme-screenshots.mjs` regenerates the README screenshots.
+Validate the affected scope as required by [AGENTS.md](AGENTS.md), including `pnpm check`. Use the [PR template](.github/pull_request_template.md); PRs to `main` are squash-merged only after the `check` CI job succeeds. See the [Git collaboration rules](AGENTS.md#git-与协作) for merges, rebuilds and force pushes, and the [release guide](docs/updater.md) for publishing. After a large interface change, `node scripts/readme-screenshots.mjs` regenerates the README screenshots.
 
 ### Develop a plugin
 

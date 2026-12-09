@@ -49,9 +49,9 @@ upstream-release.json 记录发布对应的上游仓库、完整提交号和插�
 
 默认包为 artifacts/plugins/wireless-battery.zip，包含精确对应的上游及插件源码归档。首次没有缓存时 build.rs 按记录的提交准备上游构建。维护者构建会执行上游构建脚本和依赖，并访问 github.com 和 Cargo 依赖服务（或配置的镜像）。
 
-上游或插件代码变化时，先提高插件清单与 Cargo 版本、更新 plugins/Cargo.lock 并提交，再发布新 ZIP。市场发布可用 `pnpm release:plugins --no-upload` 验证，`pnpm release:plugins` 发布 ZIP 和索引。发布目标为 flyl1u/fly-island，同版本包不可覆盖。
+上游、插件代码或影响构建的共享库变化时，先提高插件清单与 Cargo 版本、更新 plugins/Cargo.lock 并经 `check` 成功的 PR squash 合入 `main`，再发布新 ZIP。按[发布门槛](../../docs/updater.md#可下载功能插件)，在最新、干净且 CI 全绿的 `main` 用 `pnpm release:plugins --no-upload` 验证，`pnpm release:plugins` 发布 ZIP 和索引。发布目标为 flyl1u/fly-island，同版本包不可覆盖。
 
-只有 `pnpm release:prepare --refresh` 会查询上游默认分支。它构建精确提交，同步版本和锁文件并写入来源记录，供审核后提交。已有对应读取器缓存时，`pnpm release:plugins --prepared --no-upload` 可离线验证市场包。宿主发布独立进行。
+只有 `pnpm release:prepare --refresh` 会查询上游默认分支。它构建精确提交，同步版本和锁文件并写入来源记录，供审核后提交。已有对应读取器缓存时，`pnpm release:plugins --prepared --no-upload` 可以复用缓存验证市场包，仍需要联网通过发布门槛；开发分支用 `build.ps1` 本地构建。宿主发布独立进行。
 
 ## 本地测试
 
@@ -71,7 +71,7 @@ upstream-release.json 记录发布对应的上游仓库、完整提交号和插�
 
 The native panel displays BatteryHub readings with refresh, pagination and configurable low-battery alerts. Users install maintainer-built packages; no Rust, Git, MSVC or network access is required. One plugin EXE embeds the reader, its corresponding source and license, extracted into the per-user bundled/<hash>/ directory. There is no runtime updater, network permission or invocation of PowerShell/Git/Cargo. Legacy update pointers no longer override the embedded reader.
 
-Plugin builds use the revision recorded in upstream-release.json. Run `pnpm release:prepare --refresh` to build a newer upstream revision and update the version and lockfile for review. Commit the verified changes before publishing through `pnpm release:plugins`. Published ZIPs are immutable. `pnpm release:plugins --prepared --no-upload` verifies the recorded cache and builds the approved market packages. Host releases run independently.
+Plugin builds use the revision recorded in upstream-release.json. Run `pnpm release:prepare --refresh` to build a newer upstream revision and update the version and lockfile for review. Bump the plugin version for upstream, plugin source or shared build-dependency changes; squash-merge the verified PR after `check` passes. Publish through `pnpm release:plugins` on clean, up-to-date main with green CI ([release gate](../../docs/updater.md#可下载功能插件)). Published ZIPs are immutable. `pnpm release:plugins --prepared --no-upload` verifies the recorded cache and builds the approved market packages but still requires the online release gate. Use `build.ps1` for development builds. Host releases run independently.
 
 Alerts default to 20%, configurable to 1–99% or off. Only current connected, awake, discharging readings trigger alerts. Hashed per-device latches prevent replay after restart; charging or recovery five points above the threshold rearms them. The host controls messages and DND. Dynamic copy uses the declared language setting; manifest labels follow the host language.
 

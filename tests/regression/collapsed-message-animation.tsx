@@ -134,7 +134,7 @@ function Fixture() {
       onOpenPage={(page) => { openedPage = page; }} onOpenMessages={(source) => { openedPage = source; }}
       onPageChange={() => {}} onWindowDragStart={() => {}} onCollapse={() => setMode("collapsed")}
       onResetPosition={() => {}} minimizesToTray onMinimize={() => {}}
-      onOpenSettings={() => {}} onOpenTranslator={() => {}} onTuck={() => setTucked(true)} onContextTuck={() => setTucked(true)} onReveal={() => setTucked(false)}>
+      onOpenSettings={() => {}} onOpenTranslator={() => {}} onContextTuck={() => setTucked(true)} onReveal={() => setTucked(false)}>
       <span>待办清单</span>
     </IslandShell>
   </div>;
@@ -295,19 +295,23 @@ async function runChecks() {
     const tuckDot = () => document.querySelector(".island__quiet-button");
     check(!agentCount() && !tuckDot(), "AI Agent 开启且没有运行中的会话时不显示灰点和数量");
     await act(async () => changeAgentCount(2));
-    check(agentCount()?.textContent === "2" && !tuckDot() && agentCount()?.getAttribute("aria-label")?.includes("2"), "运行中的会话数量代替灰点");
+    check(agentCount()?.textContent === "2" && !tuckDot() && agentCount()?.getAttribute("aria-label")?.includes("2"), "收起岛显示运行中的会话数量");
+    const agentSlot = agentCount()!.closest(".island__status-slot")!;
     openedPage = null;
     await act(async () => agentCount()!.click());
     check(openedPage === "agents", "点击会话数量打开 Agent 页");
     await act(async () => { changeAgentsEnabled(false); changeAgent(null); });
     await settle();
-    check(tuckDot() && !agentCount(), "AI Agent 关闭时保留收起灰点");
+    check(!tuckDot() && !agentCount(), "关闭 AI 会话后，收起岛没有旧灰色按钮或会话数量");
+    check(!agentSlot.isConnected, "收起岛不为关闭的 AI 会话保留布局空位");
     await act(async () => { button().click(); });
     check(openedPage === "todo", "没有 Agent 标题时点击小岛仍打开原页面");
     const cursorOf = (selector: string) => { const element = document.querySelector(selector); return element ? getComputedStyle(element).cursor : "missing"; };
     check(cursorOf(".island--collapsed") === "default" && cursorOf(".island__open-button") === "default",
       `收起的岛屿用普通鼠标样式（${cursorOf(".island--collapsed")} / ${cursorOf(".island__open-button")}）`);
-    check(cursorOf(".island__quiet-button") === "pointer", "岛屿上的小按钮仍是可点击的手形");
+    await act(async () => { document.querySelector(".island")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2 })); });
+    check(document.querySelector(".island--tucked"), "移除灰点后，收起岛仍可右键贴边");
+    await act(async () => changeTucked(false));
     await act(async () => { changeAgentsEnabled(true); changeAgentCount(0); changeWidth(280); });
     check(copiedCodes.length === 0, "普通邮件和初始化不写剪贴板");
     // The adaptive preview's reader (Settings → Messages → Expand long messages, #83).

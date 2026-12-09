@@ -70,7 +70,7 @@ export function IslandApp() {
   useIslandScreenshot();
   const t = useTranslation();
   const navigation = useIslandNavigation();
-  const { mode, isTucked, page: currentPage, setPage, collapseIsland, tuckIsland, revealIsland, minimizeToEdge, openIslandPage, toggleClipboardHistory } = navigation;
+  const { mode, isTucked, page: currentPage, setPage, collapseIsland, revealIsland, minimizeToEdge, openIslandPage, toggleClipboardHistory } = navigation;
   const page = panelPreviewPage(navigation.previewMode) ?? currentPage;
   useIslandMemoryPressure(mode);
   const [settings, setSettings] = useIslandSettings();
@@ -353,7 +353,6 @@ export function IslandApp() {
         onMinimize={settings.minimizeAction === "tray" ? minimizeIsland : minimizeToEdge}
         onOpenTranslator={settings.translationEnabled ? openTranslator : null}
         onOpenSettings={openSettings}
-        onTuck={tuckIsland}
         onContextTuck={minimizeToEdge}
         onReveal={tuckedHover.hoverTucked}
         clickTuckedToOpen={game.browserOnIslandMonitor && settings.browserAutoTuckClickToOpen}

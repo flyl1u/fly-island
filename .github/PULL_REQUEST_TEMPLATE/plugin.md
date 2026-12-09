@@ -3,8 +3,8 @@ name: 插件贡献 / Plugin contribution
 about: 基于小岛源码改造功能，附使用演示 / Upgrade an island feature from its source, with a demo
 ---
 
-请先阅读[插件开发规范](../../docs/plugins/README.md)。**带「必填」的项目缺一项就不会审核。** 不要提交账号、密钥或私人数据。
-Read the [plugin guide](../../docs/plugins/README.md). **PRs missing a required field are not reviewed.** Never include accounts, secrets or private data.
+请先阅读[插件开发规范](../../docs/plugins/README.md)及 [Git 与协作规则](../../AGENTS.md#git-与协作)。**带「必填」的项目缺一项就不会审核。** 不要提交账号、密钥或私人数据。
+Read the [plugin guide](../../docs/plugins/README.md) and [Git collaboration rules](../../AGENTS.md#git-与协作). **PRs missing a required field are not reviewed.** Never include accounts, secrets or private data.
 
 ## 使用演示录屏链接（必填）/ Demo recording URL (required)
 
@@ -33,10 +33,18 @@ Name; one-line pitch; whether it upgrades an existing feature (which) or adds a 
 <!-- 改了哪些文件；哪几处是接入原功能的地方（适配成可选安装时要用）；是否新增存储 key、Tauri 命令、联网（列出域名）、读写文件（列出路径）。
 Files changed; the hook points into the original feature (needed for the optional-install adaptation); any new storage keys, Tauri commands, network domains or file paths. -->
 
+## 重建或重置版本线（如涉及）/ Rebuild or reset a version line (if applicable)
+
+<!-- 动手前用 `git log --no-merges <分叉点>..<旧线>` 列出会丢弃的提交并交老板确认；这里记录分叉点、旧线、提交清单、取舍及确认结果。没有则写「不适用」。
+Before rebuilding/resetting, list the discarded commits using the command above and obtain the owner's confirmation; record the fork point, old line, commit list, decisions and confirmation here. Otherwise say N/A. -->
+
 ## 自测结果（必填）/ Self-test results (required)
 
 <!-- pnpm check / pnpm build / pnpm test:regression（改了 Rust 再加 cargo test）的结果；手动测过的场景。
 Results of pnpm check / pnpm build / pnpm test:regression (plus cargo test for Rust changes) and the scenarios you tried by hand. -->
+
+<!-- 按 AGENTS.md 的 PR 合并准则，记录受影响的旧功能及其回归结果。改动涉及小岛性能时，附上目标分支、同环境对比场景和结果。
+Follow AGENTS.md. Record the existing behaviors you verified. For performance-sensitive changes, include the target branch and before/after results from the same environment. -->
 
 ## 截图与已知问题（可选）/ Screenshots and known issues (optional)
 
@@ -49,6 +57,8 @@ Results of pnpm check / pnpm build / pnpm test:regression (plus cargo test for R
 - [ ] 所有用户可见文字中英双语。/ Every visible string is in Chinese and English.
 - [ ] 联网和读写文件都已声明；没有隐藏的采集、遥测或自动更新。/ Network and file access declared; no hidden collection, telemetry or self-updating.
 - [ ] 没有提交可执行文件、构建产物、账号数据；没有改应用版本号。/ No binaries, build output or account data; app version unchanged.
+- [ ] 未使用 `-s ours`、`-X ours/theirs` 或其他整树取一方的合并方式；只在 `check` 成功后 squash 合入 main。/ No one-sided whole-tree merge; squash-merge into main only after `check` succeeds.
+- [ ] 独立市场插件源码或影响其构建的共享库有改动时，已提升该插件版本。/ Bump the downloadable plugin version for changes to its source or shared build dependencies.
 
 由 flyl1u 审核并适配成可选安装后随版本上线；提交不保证合并或立即上线。
 flyl1u reviews it and adapts it into an optional install before it ships; submission does not guarantee a merge or immediate release.

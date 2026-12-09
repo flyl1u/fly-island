@@ -12,6 +12,7 @@ import { getLocalDateString } from "../../src/utils/date";
 import { ACTIVE_TODOS_STORAGE_KEY, TODO_TIMERS_STORAGE_KEY } from "../../src/features/todos/storage";
 import type { TodoTimer } from "../../src/features/todos/timer";
 import customTodoSvg from "../../src/features/todos/icons/todo-icon-template.svg?raw";
+import { rightClickCollapsedIsland } from "./islandTourGestures";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 const original = new Map(Object.entries(localStorage).filter(([key]) => key.startsWith("fly-island-")));
@@ -138,7 +139,7 @@ try {
   await wait(1200);
   check(current()?.dataset.rotatingTodoId === held, "expanded panels pause switching");
   await click(".island__collapse-target");
-  await click(".island__quiet-button");
+  await rightClickCollapsedIsland();
   const tucked = current()?.dataset.rotatingTodoId;
   await wait(1200);
   check(document.querySelector(".island--tucked") && current()?.dataset.rotatingTodoId === tucked, "tucking pauses switching");
@@ -224,7 +225,7 @@ try {
   await settings({ collapsedHidden: ["todoIcon"] });
   await wait(250);
   check(!icon() && completionText() === "All todos complete", "hiding the notebook leaves the completion message visible");
-  await click(".island__quiet-button");
+  await rightClickCollapsedIsland();
   check(document.querySelector(".island--tucked"), "the island is tucked before the style preview");
   await act(async () => requestPanelPreview("todoIcon", { local: true }));
   check(!document.querySelector(".island--tucked") && badge().includes(">✓</text>"), "the actual island reveals itself to preview the chosen SVG");

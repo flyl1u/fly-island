@@ -102,7 +102,7 @@ type IslandShellProps = {
   onPageOrderChange: (order: PageDot[]) => void;
   /** Running agent session shown in place of the todo, or null. */
   agentSession: AgentSession | null;
-  /** Agent sessions still working, shown in place of the tuck dot while the AI Agent switch is on. */
+  /** Agent sessions still working, displayed while the AI Agent switch is on. */
   activeAgentSessionCount: number;
   mediaState: MediaState;
   agentVisualState: AgentVisualState;
@@ -124,7 +124,6 @@ type IslandShellProps = {
   onOpenTranslator: (() => void) | null;
   /** One line from the selection shortcut, shown on the collapsed island, or null. */
   onOpenSettings: () => void;
-  onTuck: () => void;
   /** Right click on the collapsed island: tucks it to the edge like the minus button (tuckRules.ts). */
   onContextTuck: () => void;
   onReveal: () => void;
@@ -205,7 +204,6 @@ export function IslandShell({
   onMinimize,
   onOpenTranslator,
   onOpenSettings,
-  onTuck,
   onContextTuck,
   onReveal,
   clickTuckedToOpen = false,
@@ -344,7 +342,7 @@ export function IslandShell({
             collapsedCover={collapsedCover}
             lyricsSettings={lyricsSettings}
             agentSession={agentSession}
-            agentSessionCount={features.agents ? activeAgentSessionCount : null}
+            agentSessionCount={features.agents ? activeAgentSessionCount : 0}
             mediaState={mediaState}
             showMusic={features.music}
             shelfCount={shelfCount}
@@ -354,7 +352,6 @@ export function IslandShell({
             onOpenMessages={onOpenMessages}
             onPreviewViewed={onPreviewViewed}
             onWindowDragStart={onWindowDragStart}
-            onTuck={onTuck}
           />
 
           <div

@@ -1,5 +1,13 @@
 import { act } from "react";
 
+export async function rightClickCollapsedIsland() {
+  await act(async () => {
+    const island = document.querySelector(".island--collapsed:not(.island--tucked)");
+    if (!island) throw new Error("Expected the collapsed island to be out before right-clicking");
+    island.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+  });
+}
+
 export async function dragIslandFrom(selector: string, ctrlKey = false, clickAfter = false, distance = 20) {
   const target = document.querySelector<HTMLElement>(selector)!;
   // Synthetic pointers cannot be captured by the OS.
