@@ -24,3 +24,9 @@ export function shouldHideFullReadout(hidden: boolean, snapshot: FullChargeReadi
   if (pluggedIn === false || percent <= FULL_CHARGE_RESTORE_PERCENT) return false;
   return hidden || percent >= FULL_CHARGE_HIDE_PERCENT;
 }
+
+/** The expanded bar also treats an idle charge limit (e.g. 80%) on AC as full. */
+export function isBatteryFullForBar(snapshot: (FullChargeReading & { charging: boolean | null }) | null): boolean {
+  return snapshot?.pluggedIn === true && snapshot.percent !== null
+    && (snapshot.percent >= 100 || (snapshot.charging === false && snapshot.percent >= 80));
+}

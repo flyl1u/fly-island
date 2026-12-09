@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { panelPreviewPage, previewCollapsedWidth } from "./panelPreviewPlan";
 import { useIslandScreenshot } from "./useIslandScreenshot";
 import { visibleCollapsedSlots } from "../../features/appearance/collapsedLayout";
+import { visibleBarPages } from "../../features/appearance/barPages";
 // First: the message panels it loads bring CSS that must come before the page panels' and the shell's.
 import { useLowBatteryAlert } from "../../features/device-battery/useLowBatteryAlert";
 import { quotaAlertText } from "../../features/agent-status/QuotaAlertPopup";
@@ -228,8 +229,6 @@ export function IslandApp() {
     () => getIslandStageStyle(shapedSettings(settings), colors, collapsedIslandWidth, expandedIslandHeight, notice.size?.height),
     [collapsedIslandWidth, colors, expandedIslandHeight, settings, notice.size?.height],
   );
-
-
   const {
     isPositionDetached,
     nativeGlassState,
@@ -266,22 +265,17 @@ export function IslandApp() {
     collapseIsland,
   );
 
+  const { openTranslator, shortcutAvailable } = useIslandTranslation(settings.translationEnabled, features.translation, mode, page, openIslandPage, collapseIsland);
+  const barState = {
+    available: { ...features, translation: settings.translationEnabled }, translationShortcutAvailable: shortcutAvailable,
+    shelfCount: fileShelf.items.length, battery: battery.snapshot, collapsedWeatherVisible: statusFit.weather,
+    activePage: mode === "expanded" ? page : undefined,
+  };
+  const barPages = visibleBarPages(settings, barState);
   useHeaderWheelPages({
-    enabled: settings.headerWheelPages,
-    mode,
-    page,
-    pages: wheelPageOrder(settings.pageOrder, features, settings.clipboardDetached),
-    onPageChange: setPage,
+    enabled: settings.headerWheelPages, mode, page, onPageChange: setPage,
+    pages: wheelPageOrder(barPages, features, settings.clipboardDetached),
   });
-
-  const { openTranslator } = useIslandTranslation(
-    settings.translationEnabled,
-    features.translation,
-    mode,
-    page,
-    openIslandPage,
-    collapseIsland,
-  );
 
   return (
     <main className={`stage stage--font-${settings.fontFamily}`} data-tone={colors.tone} data-live-width={liveWidth || undefined} style={stageStyle}>
@@ -332,9 +326,9 @@ export function IslandApp() {
         batteryReadoutStyle={settings.batteryReadoutStyle}
         collapsedCover={collapsedCover}
         lyricsSettings={settings}
-        pageOrder={settings.pageOrder}
+        barPages={barPages}
         pageButtonStyle={settings.pageButtonStyle}
-        onPageOrderChange={(pageOrder) => setSettings({ ...settings, pageOrder })}
+        onPageOrderChange={(order) => setSettings({ ...settings, pageOrder: [...order, ...settings.pageOrder.filter((dot) => !order.includes(dot))] })}
         agentSession={peekedAgent ?? agentSession}
         activeAgentSessionCount={activeAgentSessionCount}
         mediaState={media.mediaState}
@@ -367,7 +361,7 @@ export function IslandApp() {
           detachedSettings={detachedSettings}
           onDetachedSettingsChange={(value) => void changePresentation(value)}
           onSettingsHeight={reportSettingsHeight}
-          features={features}
+          features={features} barState={barState}
           battery={battery.snapshot}
           batteryHistory={battery.history}
           batteryEstimate={battery.estimate}

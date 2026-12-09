@@ -152,6 +152,10 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   collapsedLayout: [...COLLAPSED_SLOTS],
   collapsedHidden: [],
   pageOrder: [...PAGE_DOTS],
+  translationShowInBar: true,
+  fileShelfBarMode: "always",
+  batteryHideWhenFullInBar: false,
+  weatherShowInBar: true,
   shelfEnabled: true,
   translationEnabled: true,
   translationTarget: "island",
@@ -180,6 +184,10 @@ export const DEFAULT_SETTINGS: IslandSettings = {
 /** Owner's preferences (2026-11-27), seeded only into a completely new profile. */
 export const FIRST_LAUNCH_SETTINGS: IslandSettings = {
   ...DEFAULT_SETTINGS,
+  translationShowInBar: false,
+  fileShelfBarMode: "whenFiles",
+  batteryHideWhenFullInBar: true,
+  weatherShowInBar: false,
   musicPageStyle: "vinyl",
   localFontFamily: "KaiTi",
   glassIntensity: 100,

@@ -8,9 +8,11 @@ import { getNotebookBattery } from "./api";
 import { BATTERY_DISPLAY_MODES, BATTERY_READOUT_STYLES, type BatteryPreferences } from "./preferences";
 import "./BatterySettings.css";
 
+type SettingsPreferences = BatteryPreferences & { batteryHideWhenFullInBar: boolean };
+
 export function BatterySettings({ preferences, onChange }: {
-  preferences: BatteryPreferences;
-  onChange: (patch: Partial<BatteryPreferences>) => void;
+  preferences: SettingsPreferences;
+  onChange: (patch: Partial<SettingsPreferences>) => void;
 }) {
   const t = useTranslation().battery;
   // A desktop PC installs the plugin and sees nothing on the island; say why.
@@ -36,6 +38,8 @@ export function BatterySettings({ preferences, onChange }: {
       } />
       <SettingsToggleRow title={t.hideWhenFull} description={t.hideWhenFullDescription} checked={preferences.batteryHideWhenFull}
         onChange={(batteryHideWhenFull) => onChange({ batteryHideWhenFull })} />
+      <SettingsToggleRow title={t.hideFullInBar} description={t.hideFullInBarDescription} checked={preferences.batteryHideWhenFullInBar}
+        onChange={(batteryHideWhenFullInBar) => onChange({ batteryHideWhenFullInBar })} />
       <SettingsToggleRow title={t.historyTitle} description={t.historyDescription} checked={preferences.batteryHistoryEnabled}
         onChange={(batteryHistoryEnabled) => onChange({ batteryHistoryEnabled })} />
     </SettingsGroup>

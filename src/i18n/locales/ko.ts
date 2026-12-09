@@ -315,7 +315,9 @@ const ko: Translations = {
       badge: "반투명",
     },
     hideWhenFull: "완충 시 숨기기",
-    hideWhenFullDescription: "전원이 연결된 상태에서 완충되면 접힌 아일랜드의 배터리 표시를 숨기고, 98% 아래로 내려가거나 전원을 뽑으면 다시 표시합니다. 아일랜드를 펼치면 세부 정보를 확인할 수 있습니다.",
+    hideWhenFullDescription: "전원이 연결된 상태에서 완충되면 접힌 아일랜드의 배터리 표시를 숨기고, 98% 아래로 내려가거나 전원을 뽑으면 다시 표시합니다.",
+    hideFullInBar: "완충 시 아이콘 숨기기",
+    hideFullInBarDescription: "전원이 연결되고 완충되었거나 80% 이상에서 충전이 중지되면 아이콘 막대의 배터리 버튼을 숨깁니다. 전원을 뽑으면 다시 표시합니다.",
     historyTitle: "충전 기록",
     historyDescription: "노트북 배터리 페이지에 최근 24시간 잔량 변화를 그래프로 표시합니다. 메모리에만 저장되며 종료 시 삭제됩니다.",
     noBattery: "내장 배터리가 감지되지 않아 아일랜드에 노트북 배터리가 표시되지 않습니다.",
@@ -1200,6 +1202,9 @@ const ko: Translations = {
       startupFailed: "구성 복구를 완료할 수 없습니다. Fly Island를 다시 시작하고 다시 시도해 보세요.",
     },
     fileShelf: {
+      barMode: "아이콘 막대에 파일 보관함 표시",
+      barAlways: "항상 표시",
+      barWhenFiles: "파일이 있을 때 표시",
       autoCleanup: "자동 정리",
       cleanupNever: "절대로",
       cleanupDays: (days) => (days === 1 ? "1일 후" : `${days}일 후`),
@@ -1292,6 +1297,8 @@ const ko: Translations = {
     },
     plugins: {
       clockWeather: {
+        showInBar: "아이콘 막대에 날씨 표시",
+        barRequired: "접힌 아일랜드에 날씨가 표시되지 않아 아이콘 막대에 버튼을 유지합니다.",
         showClock: "섬의 시간을 보여주세요",
         showWeather: "섬의 날씨 표시",
         city: "도시",
@@ -1556,6 +1563,9 @@ const ko: Translations = {
     },
     translation: {
       serviceTitle: "번역 서비스",
+      showInBar: "아이콘 막대에 번역 버튼 표시",
+      showInBarDescription: (shortcut) => `끄면 ${shortcut} 단축키로 번역을 엽니다.`,
+      barRequired: "번역 단축키가 비활성화되어 버튼이 항상 표시됩니다.",
     },
     position: {
       title: "위치",

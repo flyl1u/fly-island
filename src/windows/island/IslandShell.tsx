@@ -97,7 +97,7 @@ type IslandShellProps = {
   /** Where the collapsed island's lyric line comes from. */
   lyricsSettings: LyricsSettings & { lyricsOffsetMs: number };
   /** Order of the header's page dots, and saving a new one after a drag. */
-  pageOrder: PageDot[];
+  barPages: PageDot[];
   pageButtonStyle: PageButtonStyle;
   onPageOrderChange: (order: PageDot[]) => void;
   /** Running agent session shown in place of the todo, or null. */
@@ -185,7 +185,7 @@ export function IslandShell({
   collapsedOrder,
   collapsedCover,
   lyricsSettings,
-  pageOrder,
+  barPages,
   pageButtonStyle,
   onPageOrderChange,
   agentSession,
@@ -366,7 +366,7 @@ export function IslandShell({
               isExpanded={isExpanded && !isTucked}
               page={page}
               features={features}
-              pageOrder={pageOrder}
+              barPages={barPages}
               pageButtonStyle={pageButtonStyle}
               onPageOrderChange={onPageOrderChange}
               showTitle={showTitle}

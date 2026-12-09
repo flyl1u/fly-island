@@ -1,4 +1,3 @@
-import { useCallback } from "react";
 import { usePointerReorder } from "../../components/reorder/usePointerReorder";
 import { PageButtonContent } from "../../features/appearance/PageButtonContent";
 import { PAGE_ICONS } from "../../features/appearance/pageIcons";
@@ -23,7 +22,7 @@ type IslandHeaderProps = {
   page: IslandPage;
   features: IslandFeatures;
   /** Order of the page dots; a drag saves a new one. */
-  pageOrder: PageDot[];
+  barPages: PageDot[];
   pageButtonStyle: PageButtonStyle;
   onPageOrderChange: (order: PageDot[]) => void;
   showTitle: boolean;
@@ -103,7 +102,7 @@ function IslandHeaderAgent({ style, enabled, active, state, statusLabel, onOpen 
 export function IslandHeader({
   page,
   features,
-  pageOrder,
+  barPages: dots,
   pageButtonStyle,
   onPageOrderChange,
   showTitle,
@@ -135,9 +134,6 @@ export function IslandHeader({
   const dotStyle = labeled ? "dot-button--icon dot-button--icon-label" : showIcons ? "dot-button--icon" : "dot-button--capsule";
   const reminderNames = [telegramPending ? t.messages.sourceLabels.telegram : null, officePending && t.messages.sourceLabels[officePending]].filter(Boolean);
   const messageBadgeLabel = t.messages.badge(qqNotificationCount, wechatPending, reminderNames.join(", "));
-  // The page dots, in the order the user dragged them into; a dot can be dragged sideways.
-  // Translation has one while it is on, also when it opens in its own window.
-  const dots = pageOrder.filter((dot) => (dot === "translation" ? onOpenTranslator !== null : features[dot]));
   const dotLabels = {
     todo: t.island.todoList,
     music: t.island.music,
@@ -149,12 +145,8 @@ export function IslandHeader({
     history: t.island.pageNames.history,
     forecast: t.island.pageNames.forecast,
   };
-  const reorderDots = useCallback(
-    (next: PageDot[]) => onPageOrderChange([...next, ...pageOrder.filter((dot) => !next.includes(dot))]),
-    [onPageOrderChange, pageOrder],
-  );
   const { containerRef: dotsRef, itemProps: dotProps, draggingId: draggingDot, wasDragged: wasDotDragged } =
-    usePointerReorder(dots, reorderDots, "x", labeled ? "midpoint" : "edge");
+    usePointerReorder(dots, onPageOrderChange, "x", labeled ? "midpoint" : "edge");
   const labelRowProps = usePageButtonLabels(dotsRef, labeled, page);
   const drag = useWindowDragGesture(!onDragHeader, () => onDragHeader?.());
 

@@ -7,7 +7,7 @@ import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { trackIslandTopEdge } from "../../src/windows/island/topEdge";
-import { checkIslandTourPageButtons } from "./islandTourPageButtons";
+import { checkIslandTourPageButtons } from "./islandTourPageButtons"; import { barVisibilityMock, checkBarVisibilityTour, prepareBarVisibility } from "./islandTourBarVisibility";
 import { checkExpandedIslandGestures, dragIslandFrom } from "./islandTourGestures";
 import { checkAgentVisibleRows } from "./islandTourAgentRows";
 import { checkTuckMorph } from "./islandTourTuck";
@@ -28,7 +28,6 @@ const fontPercent = Number(query.get("font")) || 100;
 // ?theme=dark|light|system picks the colour scheme; ?bg=FFFFFF sets the background and ?material=classic|liquidGlass|frostedGlass the material.
 const tuckStyle = query.get("tuck") ?? "edge";
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: automated });
-
 // The tour writes the island's own keys; whatever the browser profile had comes back on leaving.
 const original = new Map(Object.entries(localStorage).filter(([key]) => key.startsWith("fly-island-")));
 const restore = () => {
@@ -37,7 +36,6 @@ const restore = () => {
 };
 window.addEventListener("beforeunload", restore);
 for (const key of original.keys()) localStorage.removeItem(key);
-
 const today = new Date();
 const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 localStorage.setItem(LOCALE_STORAGE_KEY, query.get("lang") === "en" ? "en" : "zh-CN");
@@ -73,7 +71,7 @@ localStorage.setItem("fly-island-settings", JSON.stringify({
 // A colour of the user's own survives the one-time colour refresh (storage.ts) as it would for a real user.
 if (query.has("bg")) localStorage.setItem("fly-island-color-refresh-v1", "1");
 if (query.has("detached")) localStorage.setItem("fly-island-position", JSON.stringify({ x: 300, y: 60 }));
-
+if (query.has("barVisibility")) prepareBarVisibility();
 let revision = 0;
 const windowDrags: Record<string, unknown>[] = [];
 let interaction: Record<string, unknown> = {};
@@ -92,7 +90,8 @@ mockIPC((command, payload) => {
     case "get_clipboard_history": return empty ? { ...TOUR_CLIPBOARD, items: [] } : TOUR_CLIPBOARD;
     case "delete_clipboard_history_items": return { ...TOUR_CLIPBOARD, items: TOUR_CLIPBOARD.items.filter((item) => !(args.ids as string[]).includes(item.id)) };
     case "read_clipboard_history_image": return TOUR_CLIPBOARD.items.find((item) => item.id === args.id)?.image?.thumbnailDataUrl ?? "";
-    case "get_file_shelf": return { items: empty ? [] : TOUR_SHELF };
+    case "set_file_shelf_options": return query.has("barVisibility") ? { items: barVisibilityMock.shelf } : null;
+    case "get_file_shelf": return { items: query.has("barVisibility") ? barVisibilityMock.shelf : empty ? [] : TOUR_SHELF };
     case "list_agent_sessions": return empty || query.has("autoWidth") ? [] : tourSessions(args.native);
     case "get_kimi_usage": return empty ? null : TOUR_KIMI_USAGE; case "get_zcode_usage": return null;
     case "agent_sessions_in_front": return [];
@@ -124,7 +123,7 @@ mockIPC((command, payload) => {
     case "get_agent_hooks_state": return { claudeCode: "installed", codex: "installed" };
     case "get_reply_marker_state": return { installed: false, outdated: false, path: "", content: "" };
     case "plugin:window|is_visible": return true;
-    default: return command === "get_notebook_battery" ? tourBattery(args.includeDetails === true, query.get("battery")) : null;
+    default: return command === "get_notebook_battery" ? query.has("barVisibility") ? barVisibilityMock.battery : tourBattery(args.includeDetails === true, query.get("battery")) : null;
   }
 }, { shouldMockEvents: true });
 mockWindows("main");
@@ -186,6 +185,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
 } else if (!automated) {
   mount();
   results.remove();
+} else if (query.has("barVisibility")) { await checkBarVisibilityTour({ mount, click, settle, check, results, messages }).finally(restore);
 } else if (query.get("pageButtons") === "iconLabel") {
   await checkIslandTourPageButtons({ mount, click, settle, check, results, messages }).finally(restore);
 } else if (query.has("battery")) { await runBatteryTour(query, mount, click, results, restore);
@@ -347,7 +347,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     await click('[aria-label="页面按钮"] button:nth-child(2)');
     const savedStyle = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").pageButtonStyle;
     check(document.querySelectorAll(".dot-button--icon svg, .island__agent-button svg.lucide-bot").length === 7 + forecastButtonCount &&
-      document.querySelectorAll(".agent-page-preview__dots svg").length === 7 + forecastButtonCount && savedStyle === "icon", "入口切换为图标，外观预览和保存同步");
+      document.querySelectorAll(".agent-page-preview__dots svg").length === 5 + forecastButtonCount && dotOrder().every((page) => document.querySelector(`.agent-page-preview__page--${page} svg`)) && savedStyle === "icon", "入口切换为图标，外观预览只绘制实际可见的页面入口并与保存同步");
     await click('[aria-label="页面按钮"] button:first-child');
     const priority = () => [...document.querySelectorAll<HTMLElement>(".reorder-list__item")].map((item) => item.dataset.reorderId);
     check(priority().join() === (query.has("centeredClock") ? "centeredClock,agent,lyrics,todo" : "agent,lyrics,todo"), `外观页列出优先级（${priority().join()}；安装=${localStorage.getItem("fly-island-native-plugins")}）`);

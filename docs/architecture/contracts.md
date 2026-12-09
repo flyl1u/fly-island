@@ -36,6 +36,8 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 
 `fly-island-settings.messagePreviewSeconds` 为岛上通知停留时长，3–30 的整数秒，默认 5；旧记录缺失或非法值回退到 5。
 
+图标栏入口显示（2026-12-08）：同一 `fly-island-settings` 保存 `translationShowInBar`（新安装 false / 旧配置缺字段 true）、`fileShelfBarMode`（`always` / `whenFiles`，新安装 whenFiles / 旧配置缺字段 always）、`batteryHideWhenFullInBar`（新安装 true / 旧配置缺字段 false）和 `weatherShowInBar`（新安装 false / 旧配置缺字段 true）。已有合法值原样保留，随配置导出、恢复。电池原 `batteryHideWhenFull` 仍独立控制收起态读数，不改变旧值；天气原 `showWeather` 仍控制整个天气功能。
+
 `fly-island-settings` 的待办轮换字段兼容旧记录：`rotateTodos` 默认 false、`showIdleTodoCount` 默认 true、`todoRotationSeconds` 默认 5（1–60）、`todoRotationMode` 默认 `switch`（`switch` / `scroll`）、`todoScrollSpeed` 默认 20（10–40 逻辑像素/秒）。`todoRotationCount` 已移除，旧记录中的该字段忽略且不再写回。轮换候选为全部已开始且未完成的普通待办，按列表顺序显示；缺失或非法设置由 normalize 回退。
 
 `fly-island-settings` 保存三项待办图标设置。`todoIconStyle` 接受 `G`、`H`、`I`、`B`、`F`、`N` 和 `custom`，默认 `G`。`customTodoIconSvgs` 是已上传的 UTF-8 SVG 源码数组（新的在前，去重，最多 12 个，每个最大 24 KiB），默认空数组；`customTodoIconSvg` 是其中当前选用的一个，默认空字符串，不在数组里时视为空。只有 `customTodoIconSvg` 的旧设置读取时把它放进数组。切回内置款式保留已上传的 SVG，渲染时会重新校验自定义 SVG，校验失败则显示 G。文件格式见 [待办图标 SVG 规范](../todo-icon-svg.md)。
