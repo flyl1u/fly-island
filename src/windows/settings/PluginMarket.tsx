@@ -11,7 +11,7 @@ import { configureScreenshotPlugin } from "../../features/screenshot/api";
 import { updateScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
 import { loadScreenshotSettings } from "../../features/screenshot/storage";
 import { setClockWeatherSettings } from "../../features/weather";
-import { isNativePluginId, MARKET_PACKAGES, PACKAGED_MARKET_PLUGINS, type PackagedMarketId } from "../../features/plugins/native/catalog";
+import { COMING_SOON_MARKET_IDS, isNativePluginId, MARKET_PACKAGES, PACKAGED_MARKET_PLUGINS, type PackagedMarketId } from "../../features/plugins/native/catalog";
 import { PluginIcon } from "../../features/plugins/PluginIcon";
 import type { PlacedPlugin } from "../../features/plugins/placement.ts";
 import { usePlacedPlugins } from "../../features/plugins/usePlacedPlugins";
@@ -131,6 +131,7 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: Plu
         const isInstalled = isCardInstalled(id);
         const isEnabled = isNative ? enabled[id] : isInstalled && p?.enabled === true;
         const inDevelopment = !isNative && !isInstalled && !MARKET_PACKAGES.some((plugin) => plugin.id === id);
+        const comingSoon = !isNative && !isInstalled && COMING_SOON_MARKET_IDS.includes(id);
         const status = live[id]?.status;
         const job = isNative ? undefined : jobs[id];
         // A disabled screenshot with an occupied shortcut still needs its repair actions.
@@ -154,10 +155,10 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: Plu
           icon={<PluginIcon id={id} size={44} className="plugin-card__tile" />}
           onOpenSettings={target && isInstalled ? () => onOpenSettings(target) : undefined}
           update={!isNative && version ? { version, onUpdate: () => updatePackage(id) } : undefined}
-          installed={isInstalled} enabled={isEnabled} inDevelopment={inDevelopment}
-          job={isJobActive(job) ? job : undefined} switching={!isNative && switching === id}
-          reason={reason}
-          onRetry={!isNative && job?.phase === "failed" ? () => changePackage(id, job.error === "plugin_uninstall_failed") : undefined}
+          installed={isInstalled} enabled={isEnabled} inDevelopment={inDevelopment} comingSoon={comingSoon}
+          job={!comingSoon && isJobActive(job) ? job : undefined} switching={!isNative && switching === id}
+          reason={comingSoon ? null : reason}
+          onRetry={!comingSoon && !isNative && job?.phase === "failed" ? () => changePackage(id, job.error === "plugin_uninstall_failed") : undefined}
           onToggle={toggle} onChangeInstallation={changeInstallation} />;
       })}
     </ul>

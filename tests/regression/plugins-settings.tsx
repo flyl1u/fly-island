@@ -9,7 +9,7 @@ import type { PlacedPlugin } from "../../src/features/plugins/placement";
 import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import { PLUGIN_PROGRESS_EVENT, type InstalledPlugin, type PluginIndexEntry, type PluginInstallProgress, type PluginManifest } from "../../src/features/plugins/api";
 import { checkInstallCancel, checkInstallProgress } from "./pluginInstallProgress";
-import { checkPluginAuthors } from "./pluginAuthors";
+import { checkPluginAuthors, mockPluginAuthorAvatars } from "./pluginAuthors";
 import { PLUGIN_MARKET_ENABLED, PLUGINS_ENABLED } from "../../src/features/releaseFlags.ts";
 import { DISABLED_NATIVE_PLUGINS_KEY, NATIVE_PLUGINS, NATIVE_PLUGINS_KEY } from "../../src/features/plugins/native";
 import { CLOCK_WEATHER_KEY } from "../../src/features/weather/storage";
@@ -21,8 +21,8 @@ import eyeCareManifest from "../../plugins/eye-care/fly-island-plugin.json";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import "../../src/windows/settings/LayoutEditor.css";
-
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
+mockPluginAuthorAvatars();
 const locale = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh-CN";
 localStorage.setItem(LOCALE_STORAGE_KEY, locale);
 const t = TRANSLATIONS[locale].settings.plugins;
@@ -193,18 +193,18 @@ try {
   }
   if (!PLUGINS_ENABLED) {
     if (PLUGIN_MARKET_ENABLED) {
-      const packageInstall = (id: "doubao-sessions" | "wireless-battery") =>
-        document.querySelector<HTMLButtonElement>(`button[aria-label='${t.market.installNamed(t.market.items[id].name)}']`);
-      check(packageInstall("doubao-sessions")?.disabled === false && packageInstall("wireless-battery")?.disabled === false && MARKET_PACKAGES.length === PACKAGED_MARKET_PLUGINS.length, "所有正式包都已开放安装，豆包会话与无线设备电量有安装入口");
       for (const { id } of PACKAGED_MARKET_PLUGINS) {
-        if (MARKET_PACKAGES.some((entry) => entry.id === id)) continue;
         const name = t.market.items[id].name;
-        const card = cards.find((item) => item.querySelector("h3")?.textContent === name);
-        const preview = card?.querySelector<HTMLButtonElement>("button");
-        check(preview?.disabled && preview.textContent?.trim() === t.market.inDevelopment, `${name} 显示不可点击的开发中按钮`);
-        await act(async () => { preview?.click(); });
+        const card = cards.find((item) => item.querySelector("h3")?.textContent === name)!;
+        const action = card.querySelector<HTMLButtonElement>(".plugin-card__action")!;
+        if (id === "doubao-sessions" || id === "wireless-battery") {
+          await act(async () => { await emit(PLUGIN_PROGRESS_EVENT, { id, phase: "failed", downloaded: 0, total: 0, error: "plugin_index_unavailable" }); });
+          check(action.disabled && action.textContent === t.market.comingSoon && !card.querySelector("[role='alert']") && !card.classList.contains("plugin-card--with-error"), `${name} 显示即将上线且不显示旧索引错误`);
+          await act(async () => action.click());
+        } else if (MARKET_PACKAGES.some((entry) => entry.id === id)) check(!action.disabled && action.textContent === t.market.install, `${name} 保留正常安装入口`);
+        else { check(action.disabled && action.textContent === t.market.inDevelopment, `${name} 显示不可点击的开发中按钮`); await act(async () => action.click()); }
       }
-      check(!hostCalls.includes("install_plugin"), "开发中卡片不会触发安装请求");
+      check(!hostCalls.includes("install_plugin"), "即将上线卡片不会触发安装请求");
     }
     if (PLUGIN_MARKET_ENABLED && MARKET_PACKAGES.some(({ id }) => id === "eye-care")) {
       const market = t.market;

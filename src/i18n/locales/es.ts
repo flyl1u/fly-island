@@ -1399,6 +1399,7 @@ const es: Translations = {
         uninstall: "Quitar",
         installed: "Instalado",
         inDevelopment: "En desarrollo",
+        comingSoon: "Próximamente",
         installNamed: (name) => `Instalar ${name}`,
         uninstallNamed: (name) => `Quitar ${name}`,
         enableNamed: (name) => `Habilitar ${name}`,

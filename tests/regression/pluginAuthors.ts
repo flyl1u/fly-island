@@ -1,4 +1,15 @@
 import { act } from "react";
+import { githubAvatarUrl, loadAuthorAvatar } from "../../src/features/plugins/authorAvatarCache";
+
+/** Keep the visual fallback test independent of network speed and availability. */
+export function mockPluginAuthorAvatars() {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, options) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (!url.startsWith("https://avatars.githubusercontent.com/")) return originalFetch(input, options);
+    return new Response(new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="10"/></svg>'], { type: "image/svg+xml" }));
+  };
+}
 
 /** Card name key → the GitHub logins its authors link to, in the order they must show. */
 const CONTRIBUTED: Readonly<Record<string, string>> = {
@@ -65,8 +76,12 @@ export async function checkPluginAuthors(
   await settle();
   check(namesShown("antigravity"), "A card with room again shows the names again");
 
+  const authors = [...document.querySelectorAll<HTMLAnchorElement>(".plugin-card .plugin-author")];
+  // Wait for the shared fetch/decode promises, including requests still in flight when the
+  // cards first render. Otherwise a late image can appear after the error events below.
+  await act(async () => { await Promise.all(authors.map((author) => loadAuthorAvatar(githubAvatarUrl(author.href)!))); });
   const avatars = [...document.querySelectorAll<HTMLImageElement>(".plugin-card img.plugin-author__avatar")];
-  check(avatars.every((avatar) => avatar.src.startsWith("blob:") && !avatar.hasAttribute("loading")),
+  check(avatars.length === authors.length && avatars.every((avatar) => avatar.src.startsWith("blob:") && !avatar.hasAttribute("loading")),
     "Decoded avatars use shared local blob URLs without reloading lazily on every market visit");
   await act(async () => { avatars.forEach((avatar) => avatar.dispatchEvent(new Event("error"))); });
   const fallbacks = [...document.querySelectorAll<HTMLElement>(".plugin-card .plugin-author")];

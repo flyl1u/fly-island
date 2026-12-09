@@ -10,7 +10,7 @@ import { useTranslation } from "../../i18n";
 
 /** One square market card: icon and name, the authors, a short pitch, and the installation controls. */
 export function PluginMarketCard({
-  name, description, accent, authors, icon, installed, enabled, inDevelopment, job, switching, reason, onRetry, onToggle, onChangeInstallation, onOpenSettings, update,
+  name, description, accent, authors, icon, installed, enabled, inDevelopment, comingSoon, job, switching, reason, onRetry, onToggle, onChangeInstallation, onOpenSettings, update,
 }: {
   name: string;
   description: string;
@@ -20,6 +20,7 @@ export function PluginMarketCard({
   installed: boolean;
   enabled: boolean;
   inDevelopment: boolean;
+  comingSoon: boolean;
   /** The install or removal running right now, if any. */
   job?: PluginInstallProgress;
   switching: boolean;
@@ -68,8 +69,8 @@ export function PluginMarketCard({
           <Settings2 size={14} strokeWidth={1.75} aria-hidden="true" />
         </button>}
       </span>}
-      {inDevelopment ? <button type="button" className="plugin-card__action plugin-card__action--preview" disabled>
-        {t.inDevelopment}
+      {comingSoon || inDevelopment ? <button type="button" className="plugin-card__action plugin-card__action--preview" disabled>
+        {comingSoon ? t.comingSoon : t.inDevelopment}
       </button> : job ? <button type="button" className="plugin-card__action" disabled aria-busy="true">
         {removing ? t.uninstalling : t.installing}
       </button> : <button
