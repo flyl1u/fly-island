@@ -3,17 +3,24 @@ import { commands, setMockWorkbuddy } from "./settingsMocks";
 
 export async function checkQuotaSettings(check: (condition: unknown, message: string) => void, openPage: (category: string) => Promise<void>) {
   await openPage("agents");
-  const quota = document.querySelector(".agent-quota-settings")!;
-  const inputs = [...quota.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+  const cards = () => [...document.querySelectorAll<HTMLElement>(".agent-tool-card")];
+  const openCards = async () => {
+    for (const card of cards()) {
+      if (card.dataset.agentToolExpanded === "false") await act(async () => card.querySelector<HTMLButtonElement>(".agent-tool-card__disclosure")?.click());
+    }
+  };
+  await openCards();
+  const inputs = [...document.querySelectorAll<HTMLInputElement>(".agent-tool-card [data-settings-row='quota'] input[role=switch]")];
   check(inputs.length === 4 && inputs.every((input) => input.checked) &&
-    [...quota.querySelectorAll("label")].map((label) => label.textContent).join() === "Claude,Codex,DSH,WorkBuddy", "Quota rings offers four sources, all selected by default");
+    cards().map((card) => card.dataset.settingsAnchor).join() === "builtin:claudeCode,builtin:codex,builtin:dsh,builtin:workbuddy",
+  "The four built-ins each offer their original quota selection, all selected by default");
   for (const input of inputs) await act(async () => input.click());
   const settings = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}");
   // Kimi Code, Z Code and Antigravity have no box until installed; their saved choice is left as it was.
   check(settings.agentQuotaSources.every((source: string) => source === "kimiCode" || source === "zcode" || source === "antigravity" || source === "relay") && settings.agentShowDsh === true,
     "Clearing all rings persists independently of DSH sessions");
 
-  // WorkBuddy's sign-in sits under its session source, and only while that source is on.
+  // WorkBuddy's sign-in belongs to its card and is only visible while the source is on.
   const signInStatus = () => document.querySelector(".workbuddy-sign-in__status");
   const button = (label: string) => [...(signInStatus()?.closest(".settings-row")?.querySelectorAll<HTMLButtonElement>("button") ?? [])]
     .find((item) => item.textContent === label);
@@ -33,11 +40,14 @@ export async function checkQuotaSettings(check: (condition: unknown, message: st
   await act(async () => setMockWorkbuddy(connected));
   await act(async () => button("退出登录")?.click());
   check(button("去登录") && !button("退出登录"), "Signing out returns WorkBuddy to signed out");
-  const source = [...document.querySelectorAll(".settings-row")].find((row) => row.querySelector(".settings-row__title")?.textContent === "WorkBuddy");
-  await act(async () => source?.querySelector<HTMLInputElement>("input[role=switch]")?.click());
+  const source = document.querySelector<HTMLElement>("[data-settings-anchor='builtin:workbuddy']")!;
+  const toggle = source.querySelector<HTMLInputElement>(".agent-tool-card__switch input")!;
+  await act(async () => toggle.click());
   check(!document.querySelector(".workbuddy-sign-in__status") && JSON.parse(localStorage.getItem("fly-island-settings")!).agentShowWorkbuddy === false,
     "Switching the WorkBuddy source off hides its sign-in and saves the choice");
-  await act(async () => source?.querySelector<HTMLInputElement>("input[role=switch]")?.click());
+  await act(async () => source.querySelector<HTMLButtonElement>(".agent-tool-card__disclosure")?.click());
+  check(source.dataset.agentToolExpanded === "false" && !source.querySelector(".agent-tool-card__body"), "An off card cannot be expanded");
+  await act(async () => toggle.click());
 
   // The Agent page's order and headings (once a menu in the island header) save from here.
   const choice = (title: string, label: string) => [...document.querySelectorAll<HTMLButtonElement>(`[role="group"][aria-label="${title}"] button`)]
@@ -50,12 +60,12 @@ export async function checkQuotaSettings(check: (condition: unknown, message: st
   await act(async () => choice("排序", "最近活动")?.click());
   await act(async () => choice("分组", "按电脑")?.click());
 
-  await openPage("agentConnect");
-  check(!document.querySelector(".workbuddy-sign-in__status") && !document.querySelector(".editor-panel")?.textContent?.includes("WorkBuddy"),
-    "The Connect AI tools page has no WorkBuddy section");
-
+  await openPage("general");
   await openPage("agents");
-  const revisited = [...document.querySelectorAll<HTMLInputElement>(".agent-quota-settings input")];
+  check(!document.querySelector(".workbuddy-sign-in__status") && cards().every((card) => card.dataset.agentToolExpanded === "false"),
+    "Reopening the page collapses healthy cards and keeps sign-in inside WorkBuddy");
+  await openCards();
+  const revisited = [...document.querySelectorAll<HTMLInputElement>(".agent-tool-card [data-settings-row='quota'] input[role=switch]")];
   check(revisited.every((input) => !input.checked), "The empty ring selection survives reopening Settings");
   for (const input of revisited) await act(async () => input.click());
 }

@@ -105,7 +105,6 @@ if (!automated) {
       check(panel.scrollWidth <= panel.clientWidth, `${category}: nothing overflows horizontally`);
       check(!panel.querySelector("input[type=number]"), `${category}: no native number inputs`);
       const rowCount = panel.querySelectorAll(".settings-row").length;
-      // Agents 11 -> 13: the WorkBuddy session source and its sign-in row (2026-11-13 老板要求 WorkBuddy 会话来源).
       // General 11 -> 14: the three independent keep-visible switches requested 2026-11-13.
       // Appearance +1: optional top-edge curves (2026-11-13); the size row is hidden by default.
       // Appearance 14 -> 16: the colour scheme and the material the owner asked for on 2026-11-14
@@ -116,7 +115,6 @@ if (!automated) {
         await checkTodoRotation(panel, check);
         await checkTodoFileSync(panel, check);
       }
-      // Appearance 16 -> 19: the page text colour row and the whole-look presets (empty state + name row); 24 -> 28: idle text, pending display, auto min/max.
       // General: game notices, classic settings icons, and +2 unseen-message choices; appearance +3 open and collapsed corners; clipboard +1 storage folder.
       const maxRows = category === "agents" ? 16 : category === "general" ? 23 : category === "appearance" ? 29 : category === "clipboard" ? 12 : category === "todos" ? 11 : category === "music" ? 12 : 8;
       if (category === "clipboard") check([...panel.querySelectorAll("label")].some((label) =>
@@ -150,7 +148,7 @@ if (!automated) {
       }
       check(category === "messages" || rowCount <= maxRows, `${category}: the page keeps to a handful of rows (${rowCount})`);
     }
-    check(settingsCategoryFor("sounds") === "agents" && settingsCategoryFor("agentAlerts") === "agents" && settingsCategoryFor("agentApprovals") === "agents"
+    check(settingsCategoryFor("sounds") === "agents" && settingsCategoryFor("agentAlerts") === "agents" && settingsCategoryFor("agentApprovals") === "agents" && settingsCategoryFor("agentConnect") === "agents"
       && settingsCategoryFor("shelf") === "clipboard" && settingsCategoryFor("weather") === "clockWeather", "Old names of merged pages open the page they became");
     if (query.has("clockWeather")) await checkClockWeatherSettingsPage(locale, openPage, click, check);
     if (PLUGINS_ENABLED) {
@@ -235,17 +233,16 @@ if (!automated) {
     check(saved.accounts?.some((account) => account.email === "new@example.edu.cn" && account.host === "imap.example.edu.cn"),
       "The typed server is saved with the mailbox");
 
-    // AI Agent has its own group: sessions and alerts on one page, the hooks on the other.
     const agentGroup = [...document.querySelectorAll<HTMLElement>(".settings-sidebar__group")].find((group) => group.getAttribute("aria-label") === "AI Agent");
-    check([...(agentGroup?.querySelectorAll(".settings-sidebar__item") ?? [])].map((item) => item.textContent).join("|") === "AI 会话|接入 AI 工具", "AI Agent is its own sidebar group with two pages: AI sessions, Connect AI tools");
-    await openPage("agentConnect");
+    check([...(agentGroup?.querySelectorAll(".settings-sidebar__item") ?? [])].map((item) => item.textContent).join("|") === "AI 工具", "AI Agent is its own sidebar group with one AI Tools page");
+    await openPage("agents");
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
-    check(agentPolls() > pollsAway, "The connection page reads the agents' state");
-    const connectGroups = [...document.querySelectorAll<HTMLElement>(".settings-group")];
-    const markerGroup = connectGroups.find((group) => group.textContent?.includes("回复状态标记"));
-    check(markerGroup && connectGroups[connectGroups.indexOf(markerGroup) - 1]?.textContent?.includes("安装/修复") && markerGroup.textContent!.includes("推荐打开"),
-      "The reply status marker follows the hooks on the connection page and is marked as recommended");
-    const markerSwitch = markerGroup?.querySelector<HTMLInputElement>("[role='switch']");
+    check(agentPolls() > pollsAway, "AI Tools reads the agents' state");
+    const markerGroup = document.querySelector<HTMLElement>('[data-settings-anchor="ai:alerts"]');
+    check(markerGroup?.previousElementSibling?.getAttribute("data-settings-anchor") === "ai:display"
+      && markerGroup.textContent!.includes("推荐打开"),
+      "The reply status marker follows display settings in Alerts and approvals and is marked as recommended");
+    const markerSwitch = markerGroup?.querySelector<HTMLInputElement>("[data-settings-row='reply-marker'] [role='switch']");
     check(markerSwitch && !markerSwitch.checked && markerGroup!.textContent!.includes(REPLY_MARKER.path) && markerGroup!.querySelector("pre")?.textContent === REPLY_MARKER.content,
       "The reply status marker is off by default and shows the rules file and the text it would write");
     await act(async () => { markerSwitch!.click(); });
@@ -255,14 +252,16 @@ if (!automated) {
 
     await openPage("agents"); await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
     const hooksLink = [...document.querySelectorAll<HTMLButtonElement>(".editor-panel .settings-link-button")].find((button) => button.textContent === "安装/修复");
-    check(hooksLink, "Without hooks, the sessions page says so with a way to install them");
+    check(hooksLink, "Without hooks, the display card says so with a way to install them");
     await act(async () => { hooksLink!.click(); });
-    check(element(".settings-sidebar__item[data-category='agentConnect']").getAttribute("aria-current") === "page", "The hooks notice on the sessions page opens the connection page");
+    check(element(".settings-sidebar__item[data-category='agents']").getAttribute("aria-current") === "page"
+      && element("[data-settings-anchor='builtin:claudeCode']").getAttribute("data-agent-tool-expanded") === "true",
+    "The hooks notice reveals the corresponding tool on the same page");
     await openPage("agents");
     const agentRow = (title: string) => [...document.querySelectorAll<HTMLElement>(".editor-panel .settings-row")].find((row) => row.querySelector(".settings-row__title")?.textContent === title);
-    for (const [title, stored] of [["Claude Code", "agentShowClaudeCode"], ["Codex", "agentShowCodex"], ["DeepSeek Harness（DSH）", "agentShowDsh"]] as [string, string][]) {
-      const sourceSwitch = agentRow(title)?.querySelector<HTMLInputElement>("[role='switch']"); check(sourceSwitch?.checked, `${title} source is enabled by default`);
-      await act(async () => { sourceSwitch!.click(); }); check((JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}") as Record<string, boolean>)[stored] === false, `Switching ${title} off persists`);
+    for (const [tool, stored] of [["claudeCode", "agentShowClaudeCode"], ["codex", "agentShowCodex"], ["dsh", "agentShowDsh"]] as [string, string][]) {
+      const sourceSwitch = document.querySelector<HTMLInputElement>(`[data-settings-anchor='builtin:${tool}'] .agent-tool-card__switch input`); check(sourceSwitch?.checked, `${tool} source is enabled by default`);
+      await act(async () => { sourceSwitch!.click(); }); check((JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}") as Record<string, boolean>)[stored] === false, `Switching ${tool} off persists`);
     }
     check(!document.querySelector(".session-filter__form"), "Hide-session rules are no longer offered");
     const soundSwitch = agentRow("AI Agent 音效")?.querySelector<HTMLInputElement>("[role='switch']");

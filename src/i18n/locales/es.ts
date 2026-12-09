@@ -1,4 +1,5 @@
 import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
+import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
 
 const es: Translations = {
@@ -1285,8 +1286,7 @@ const es: Translations = {
       clipboard: "Portapapeles y archivos",
       translation: "Traducción",
       shelf: "estante de archivos",
-      agents: "Sesiones de IA",
-      agentConnect: "Conecte herramientas de IA",
+      agents: "Herramientas de IA",
       plugins: "Complementos",
       about: "Acerca de",
     },
@@ -1926,6 +1926,7 @@ const es: Translations = {
       visibleRows: "Filas visibles",
     },
     agent: {
+      tools: aiTools.es,
       title: "Luz de estado del agente AI",
       install: "Instalar/reparar",
       installing: "Instalación",
@@ -2106,7 +2107,7 @@ const es: Translations = {
       approval: {
         title: "Aprobar en la isla",
         onIsland: "Permitir o denegar acciones de agentes en la isla.",
-        hint: "Cuando Claude Code o Codex quiere ejecutar un comando o cambiar un archivo, una tarjeta en la isla le permite permitirlo, rechazarlo o devolverlo al terminal (Ctrl+Alt+Y / N / T). El terminal no muestra ningún mensaje mientras la tarjeta está activa; después de 2 minutos, o mientras el modo juego mantiene la isla en silencio, regresa a la terminal. Primero haga clic en Instalar/reparar a continuación y confíe en el nuevo gancho en /hooks del Codex. Las acciones que el modo automático se aprueba por sí sola no aparecen.",
+        hint: "Cuando Claude Code o Codex quiere ejecutar un comando o cambiar un archivo, una tarjeta en la isla le permite permitirlo, rechazarlo o devolverlo al terminal (Ctrl+Alt+Y / N / T). El terminal no muestra ningún mensaje mientras la tarjeta está activa; después de 2 minutos, o mientras el modo juego mantiene la isla en silencio, regresa a la terminal. Primero haga clic en Instalar/reparar en la sección Conexión de la herramienta correspondiente y confíe en el nuevo gancho en /hooks de Codex. Las acciones que el modo automático aprueba por sí solo no aparecen.",
       },
       replyMarker: {
         title: "Marcador de estado de respuesta",
@@ -2116,7 +2117,7 @@ const es: Translations = {
         preview: "Mira lo que se escribirá.",
       },
       hooksOutdated: "Los ganchos instalados son de una versión anterior, por lo que las funciones más nuevas, como el estado de espera por usted, no funcionarán. Haga clic en Instalar/reparar, luego reinicie Codex y Claude Code.",
-      hooksMissing: "Aún no hay ganchos instalados. Haga clic en Instalar/reparar, luego reinicie Codex y Claude Code para que funcionen la luz de estado y los títulos de las sesiones.",
+      hooksMissing: "Aún no hay ganchos instalados. Haga clic en Instalar/reparar y reinicie Codex y Claude Code para activar las funciones de la luz de estado que dependen de ganchos. Los títulos de las sesiones no requieren ganchos.",
     },
     clipboard: {
       title: "lo que se guarda",

@@ -19,7 +19,7 @@ function contributed(login: string, name = login): readonly PluginAuthor[] {
 }
 
 /** The kind of settings page a plugin belongs on. Rules: docs/design/settings.md, "插件设置归类规范（长期）". */
-export type PluginSettingsPlacementName = "standalone" | "agentSessions" | "agentConnect" | "messages" | "music";
+export type PluginSettingsPlacementName = "standalone" | "agentTools" | "messages" | "music";
 
 export type PluginSettingsPlacement = {
   placement: PluginSettingsPlacementName;
@@ -48,24 +48,24 @@ export type NativePlugin = {
 };
 
 const MESSAGES = { placement: "messages" } as const;
-const AGENT_SESSIONS = { placement: "agentSessions" } as const;
+const AGENT_TOOLS = { placement: "agentTools" } as const;
 
 export const NATIVE_PLUGINS: readonly NativePlugin[] = [
   // Delisted 2026-12-03 (owner): the clock in the middle of the collapsed island is no longer offered.
   { id: "centeredClock", kind: "island", accent: "#b8a5ff", authors: contributed("SeanWang114514"), settings: { placement: "standalone", category: "centeredClock" }, delisted: true },
-  { id: "relay", kind: "agent", accent: "#82b7b4", authors: contributed("yiumanlenong"), settings: { placement: "agentSessions" } },
+  { id: "relay", kind: "agent", accent: "#82b7b4", authors: contributed("yiumanlenong"), settings: AGENT_TOOLS },
   { id: "appleMusicLyrics", kind: "island", accent: "#f36a87", authors: contributed("YTC0408"), settings: { placement: "music" } },
   { id: "screenshot", kind: "island", accent: "#7c9cff", authors: contributed("Philipfanw"), settings: { placement: "standalone", category: "screenshot" } },
   { id: "dingtalk", kind: "messages", accent: "#0089ff", authors: OWN, settings: MESSAGES },
   { id: "feishu", kind: "messages", accent: "#3370ff", authors: OWN, settings: MESSAGES },
   { id: "wecom", kind: "messages", accent: "#0082f0", authors: OWN, settings: MESSAGES },
   { id: "telegram", kind: "messages", accent: "#2aabee", authors: contributed("baiyu0111"), settings: MESSAGES },
-  { id: "cursor", kind: "agent", accent: "#c9c7c0", authors: OWN, settings: AGENT_SESSIONS },
-  { id: "kimiCode", kind: "agent", accent: "#8a8a8a", authors: OWN, settings: AGENT_SESSIONS },
-  { id: "codebuddy", kind: "agent", accent: "#6c4dff", authors: contributed("yiumanlenong"), settings: AGENT_SESSIONS },
-  { id: "antigravity", kind: "agent", accent: "#6dc487", authors: contributed("lilipeng0615-cyber"), settings: AGENT_SESSIONS },
-  { id: "zcode", kind: "agent", accent: "#7c8592", authors: OWN, settings: AGENT_SESSIONS },
-  { id: "hermes", kind: "agent", accent: "#b9a6ff", authors: OWN, settings: AGENT_SESSIONS },
+  { id: "cursor", kind: "agent", accent: "#c9c7c0", authors: OWN, settings: AGENT_TOOLS },
+  { id: "kimiCode", kind: "agent", accent: "#8a8a8a", authors: OWN, settings: AGENT_TOOLS },
+  { id: "codebuddy", kind: "agent", accent: "#6c4dff", authors: contributed("yiumanlenong"), settings: AGENT_TOOLS },
+  { id: "antigravity", kind: "agent", accent: "#6dc487", authors: contributed("lilipeng0615-cyber"), settings: AGENT_TOOLS },
+  { id: "zcode", kind: "agent", accent: "#7c8592", authors: OWN, settings: AGENT_TOOLS },
+  { id: "hermes", kind: "agent", accent: "#b9a6ff", authors: OWN, settings: AGENT_TOOLS },
   { id: "calendarMarks", kind: "island", accent: "#f29389", authors: contributed("gyl-coding"), settings: null },
   { id: "clockWeather", kind: "island", accent: "#63b9b6", authors: OWN, settings: { placement: "standalone", category: "clockWeather" } },
   { id: "battery", kind: "island", accent: "#8fd9a8", authors: contributed("QXiaoLingShang"), settings: { placement: "standalone", category: "battery" } },
@@ -73,10 +73,8 @@ export const NATIVE_PLUGINS: readonly NativePlugin[] = [
 ];
 
 export const PACKAGED_MARKET_PLUGINS = [
-  // Quota and sessions sit with the other Agents; connecting the approval hooks with the other hooks.
-  { id: "minimax", accent: "#0f9ef0", authors: contributed("YTC0408"),
-    settings: { placement: "agentSessions", actionsPlacement: "agentConnect" } },
-  { id: "doubao-sessions", accent: "#64a8ff", authors: contributed("Xiaoye450"), settings: AGENT_SESSIONS },
+  { id: "minimax", accent: "#0f9ef0", authors: contributed("YTC0408"), settings: AGENT_TOOLS },
+  { id: "doubao-sessions", accent: "#64a8ff", authors: contributed("Xiaoye450"), settings: AGENT_TOOLS },
   { id: "device-battery", accent: "#54bbaf", authors: contributed("Anobod1119"),
     settings: { placement: "standalone", category: "devices" } },
   { id: "eye-care", accent: "#e796a8", authors: contributed("zloghs"),

@@ -13,7 +13,6 @@ const ALL_SETTINGS_CATEGORIES = [
   "screenshot",
   "battery",
   "agents",
-  "agentConnect",
   "plugins",
   "about",
 ] as const;
@@ -27,14 +26,13 @@ export type SettingsGroup = "basics" | "features" | "agents";
 
 /**
  * Sidebar sections: app-wide settings, one page per module (QQ, WeChat and Mail share Messages,
- * the file shelf shares Clipboard), the two AI Agent pages (sessions and alerts, connection). A
- * null label sets Plugins and About apart as the last group of the list, below Connection.
+ * the file shelf shares Clipboard), and AI Tools. A null label sets Plugins and About apart.
  */
 export const SETTINGS_GROUPS: readonly { label: SettingsGroup | null; categories: readonly SettingsCategory[] }[] = [
   { label: "basics", categories: ["general", "appearance"] },
   // Installed plugins with a page of their own follow at the end of Features (features/plugins/placement.ts).
   { label: "features", categories: ["todos", "music", "translation", "clipboard", "messages"] },
-  { label: "agents", categories: ["agents", "agentConnect"] },
+  { label: "agents", categories: ["agents"] },
   { label: null, categories: ["plugins", "about"] },
 ];
 
@@ -57,6 +55,7 @@ const MERGED_CATEGORIES: Readonly<Record<string, SettingsCategory>> = {
   agentAlerts: "agents",
   sounds: "agents",
   agentApprovals: "agents",
+  agentConnect: "agents",
   weather: "clockWeather",
 };
 

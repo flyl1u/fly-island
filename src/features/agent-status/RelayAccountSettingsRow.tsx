@@ -108,7 +108,7 @@ export function RelayAccountSettingsRow({ polling }: { polling: boolean }) {
   };
 
   return (
-    <SettingsRow indent title={text.title} description={<span role="status">{summary}{message && ` · ${message}`}</span>}
+    <SettingsRow title={text.title} description={<span role="status">{summary}{message && ` · ${message}`}</span>}
       control={<SettingsLinkButton onClick={() => { setOpen(true); setMessage(null); }}>{text.settings}</SettingsLinkButton>}>
       {open && (
         <SettingsDialog title={text.title} onClose={() => { setOpen(false); setEditing(null); setConfirmId(null); }} actions={<>

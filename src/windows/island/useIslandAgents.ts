@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import type { AgentQuotaSource, IslandSettings } from "../../features/appearance/types";
+import type { IslandSettings } from "../../features/appearance/types";
+import { quotaSources, type SelectableQuotaSource } from "../../features/agent-status/quotaSelection";
 import { useAgentStatus } from "../../features/agent-status/useAgentStatus";
 import { useAgentSession } from "../../features/agent-status/useAgentSession";
 import { listRunningAgents } from "../../features/agent-status/session";
@@ -9,7 +10,7 @@ import { filterQuotaUsages } from "../../features/agent-status/usage";
 import { useWorkbuddyUsage } from "../../features/agent-status/useWorkbuddyUsage";
 import { useNativeAgents } from "../../features/agent-status/nativeAgents";
 
-const NO_QUOTA_RINGS: readonly AgentQuotaSource[] = [];
+const NO_QUOTA_RINGS: readonly SelectableQuotaSource[] = [];
 
 /**
  * The agent status, the island's agent sessions, the one the collapsed island names, and Claude's
@@ -35,7 +36,9 @@ export function useIslandAgents(settings: IslandSettings) {
 
   // Plugin-market agents are offered like the others once installed and switched on.
   const native = useNativeAgents(settings);
-  const shown = settings.agentShowUsage ? settings.agentQuotaSources : NO_QUOTA_RINGS;
+  const { agentQuotaSources, agentShowMinimaxQuota, agentShowUsage } = settings;
+  const shown = useMemo(() => agentShowUsage ? quotaSources({ agentQuotaSources, agentShowMinimaxQuota }) : NO_QUOTA_RINGS,
+    [agentQuotaSources, agentShowMinimaxQuota, agentShowUsage]);
   const watchesQuota = settings.agentQuotaAlertPercent > 0;
   const alertSources = {
     claudeCode: watchesQuota && settings.agentShowClaudeCode,

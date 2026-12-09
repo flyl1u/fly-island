@@ -10,7 +10,7 @@ const page = (list, id) => list.find((item) => item.id === id);
 test("every catalog plugin declares where its settings go, or that it has none", () => {
   for (const entry of [...NATIVE_PLUGINS, ...PACKAGED_MARKET_PLUGINS]) {
     assert.ok("settings" in entry, entry.id);
-    if (entry.settings) assert.match(entry.settings.placement, /^(standalone|agentSessions|agentConnect|messages|music)$/, entry.id);
+    if (entry.settings) assert.match(entry.settings.placement, /^(standalone|agentTools|messages|music)$/, entry.id);
   }
 });
 
@@ -31,14 +31,23 @@ test("packaged plugins get their own page or an Agent group", () => {
   const placed = placedPlugins(none, installed);
   assert.deepEqual(standalonePages(placed).map((item) => item.category), ["devices", "plugin:eye-care"]);
   assert.equal(page(placed, "minimax").category, "agents");
-  assert.equal(page(placed, "minimax").actionsCategory, "agentConnect");
-  assert.deepEqual(pluginsOnPage(placed, "agentConnect").map((item) => item.id), ["minimax"]);
+  assert.equal(page(placed, "minimax").actionsCategory, "agents");
+  assert.deepEqual(pluginsOnPage(placed, "agentConnect"), []);
   assert.deepEqual(pluginsOnPage(placed, "agents").map((item) => item.id), ["minimax"]);
 });
 
 test("a plugin that is off or absent has no page", () => {
   assert.deepEqual(placedPlugins(none, { "eye-care": plugin("eye-care", ["panel"], false) }), []);
   assert.deepEqual(placedPlugins(none, {}), []);
+});
+
+test("installed AI tools stay in their shared page while off; other disabled plugins stay out", () => {
+  const placed = placedPlugins(none, {
+    minimax: plugin("minimax", ["quota"], false), "eye-care": plugin("eye-care", ["panel"], false),
+  }, { ...none, cursor: true, dingtalk: true });
+  assert.deepEqual(pluginsOnPage(placed, "agents").map((item) => item.id), ["cursor", "minimax"]);
+  assert.deepEqual(pluginsOnPage(placed, "messages"), []);
+  assert.deepEqual(standalonePages(placed), []);
 });
 
 test("wireless battery remains a standalone device feature when it also sends alerts", () => {
@@ -51,8 +60,8 @@ test("wireless battery remains a standalone device feature when it also sends al
 });
 
 test("a plugin outside the catalog goes by what it contributes", () => {
-  assert.equal(fallbackPlacement({ contributes: ["quota", "notifications"] }).placement, "agentSessions");
-  assert.equal(fallbackPlacement({ contributes: ["sessions"] }).placement, "agentSessions");
+  assert.equal(fallbackPlacement({ contributes: ["quota", "notifications"] }).placement, "agentTools");
+  assert.equal(fallbackPlacement({ contributes: ["sessions"] }).placement, "agentTools");
   assert.equal(fallbackPlacement({ contributes: ["notifications"] }).placement, "messages");
   assert.equal(fallbackPlacement({ contributes: ["panel"] }).placement, "standalone");
   assert.equal(externalPlacement("eye-care", { contributes: ["quota"] }).placement, "standalone");
