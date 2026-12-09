@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { useNativePlugins } from "../../plugins";
-import { OFFICE_SOURCES, type MessagePreview, type OfficeSource } from "../messagePreview";
+import { OFFICE_SOURCES, type MessageArrivalListener, type MessagePreview, type OfficeSource } from "../messagePreview";
 import { clearOfficeIm, getOfficeImState, listenOfficeImChanged, openOfficeIm, setOfficeImEnabled, type OfficeClientState, type OfficeImSnapshot } from "./api";
 import { loadOfficeImEnabled, OFFICE_IM_ENABLED_KEY, saveOfficeImEnabled, type OfficeImEnabled } from "./storage";
 
@@ -94,10 +94,11 @@ export async function clearOfficeClient(source: OfficeSource) {
  * The island's side (main window only): starts and stops the native listener to match the
  * switches, and pops up a preview when a client starts flashing.
  */
-export function useOfficeIm(canPreview: boolean, previewSeconds: number) {
+export function useOfficeIm(canPreview: boolean, previewSeconds: number, onArrival?: MessageArrivalListener) {
   const snapshot = useOfficeImSnapshot();
   const wanted = useOfficeSources();
   const [previewWindow, setPreviewWindow] = useState<{ source: OfficeSource; receivedAt: number; expiresAt: number } | null>(null);
+  const receivedAtRef = useRef(0);
   const options = useRef({ canPreview, previewSeconds });
   useEffect(() => { options.current = { canPreview, previewSeconds }; }, [canPreview, previewSeconds]);
 
@@ -113,15 +114,17 @@ export function useOfficeIm(canPreview: boolean, previewSeconds: number) {
 
   useEffect(() => {
     const onAttention = (source: OfficeSource) => {
-      if (!options.current.canPreview) return;
-      setPreviewWindow((previous) => {
-        const receivedAt = Math.max(Date.now(), (previous?.receivedAt ?? 0) + 1);
-        return { source, receivedAt, expiresAt: receivedAt + options.current.previewSeconds * 1_000 };
-      });
+      if (!options.current.canPreview && !onArrival) return;
+      const receivedAt = Math.max(Date.now(), receivedAtRef.current + 1);
+      receivedAtRef.current = receivedAt;
+      if ({ dingtalk, feishu, wecom }[source]) onArrival?.(receivedAt);
+      if (options.current.canPreview) {
+        setPreviewWindow({ source, receivedAt, expiresAt: receivedAt + options.current.previewSeconds * 1_000 });
+      }
     };
     attentionListeners.add(onAttention);
     return () => { attentionListeners.delete(onAttention); };
-  }, []);
+  }, [dingtalk, feishu, wecom, onArrival]);
 
   useEffect(() => {
     if (!previewWindow) return;

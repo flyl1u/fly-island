@@ -53,6 +53,18 @@
     box-shadow var(--island-tuck-in-duration) ease;
 }
 
+/* The line is the island itself; after the closing spring, only its opacity breathes. */
+.island--tuck-line.island--unseen-breathing:not(.island--tucking-line) {
+  animation: island-unseen-breathe 3s ease-in-out infinite;
+  will-change: opacity;
+}
+
+@keyframes island-unseen-breathe {
+  0% { opacity: 1; }
+  50% { opacity: 0.3; }
+  100% { opacity: 1; }
+}
+
 /* The bar is the shape itself: the glass layers inside it fade with the collapsed contents. */
 .island--tuck-line .island__glass {
   opacity: 0;
@@ -110,6 +122,12 @@
 
 /* Product decision (2026-11-13): tucking and untucking play in full, like opening and closing. */
 @media (prefers-reduced-motion: reduce) {
+  .island--tuck-line.island--unseen-breathing:not(.island--tucking-line) {
+    animation: none;
+    opacity: 0.55;
+    will-change: auto;
+  }
+
   .island.island--tuck-line {
     transition-duration: var(--island-tuck-in-duration) !important;
   }

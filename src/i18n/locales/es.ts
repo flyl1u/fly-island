@@ -1550,6 +1550,8 @@ const es: Translations = {
       hint: "La isla permanece visible durante estas actividades y luego espera el tiempo establecido antes de llegar a la cima.",
       keepVisibleWhileAgentRunning: "Quédate afuera mientras un agente trabaja",
       keepVisibleWhileLyrics: "Quédate afuera mientras suena la música.",
+      keepVisibleWhileUnseenMessages: "No ocultar con mensajes sin ver",
+      breatheTuckedLineForUnseen: "Línea pulsante con mensajes sin ver",
       keepVisibleWhileTodoRunning: "Manténgase alejado mientras se cronometran las tareas pendientes",
     },
     translation: {

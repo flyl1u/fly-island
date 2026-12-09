@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from "../../src/features/appearance/settings.ts";
 import { keepIslandVisible, keepVisibleChangesAt } from "../../src/windows/island/keepVisible.ts";
 import { releasesIdleTuck, retractsPeek, revealsForKeepVisible } from "../../src/windows/island/tuckRules.ts";
 
-const base = { isTucked: true, isPeeking: false, tuckedAutomatically: true, keepVisible: true,
+const base = { isTucked: true, isPeeking: false, tuckSource: "idle", holdReason: "keep_visible_music", browserActive: false,
   hasMessagePreview: false, isPreviewing: false, gameHolds: false };
 
 test("turning off idle tucking releases only a tuck owned by the idle timer", () => {
@@ -19,29 +19,51 @@ test("turning off idle tucking releases only a tuck owned by the idle timer", ()
 
 test("an island that tucked itself comes back out when a keep-visible activity starts", () => {
   assert.equal(revealsForKeepVisible(base), true);
-  assert.equal(revealsForKeepVisible({ ...base, keepVisible: false }), false, "nothing to stay visible for");
+  assert.equal(revealsForKeepVisible({ ...base, holdReason: null }), false, "nothing to stay visible for");
   assert.equal(revealsForKeepVisible({ ...base, isTucked: false }), false, "already out");
 });
 
 test("tucks by the user or game mode are never undone", () => {
-  assert.equal(revealsForKeepVisible({ ...base, tuckedAutomatically: false }), false, "minimized or dragged to the edge");
+  for (const source of ["manual", "game", "browser", null]) {
+    assert.equal(revealsForKeepVisible({ ...base, tuckSource: source }), false, "minimized, browser, or dragged to the edge");
+  }
   assert.equal(revealsForKeepVisible({ ...base, gameHolds: true }), false, "game mode");
   assert.equal(revealsForKeepVisible({ ...base, isPreviewing: true }), false, "settings preview");
 });
 
 test("a peek slides back unless a preview or a keep-visible activity holds an auto-tucked island", () => {
-  const peeking = { ...base, isTucked: false, isPeeking: true, keepVisible: false };
+  const peeking = { ...base, isTucked: false, isPeeking: true, holdReason: null };
   assert.equal(retractsPeek(peeking), true);
   assert.equal(retractsPeek({ ...peeking, hasMessagePreview: true }), false, "message still showing");
-  assert.equal(retractsPeek({ ...peeking, keepVisible: true }), false, "lyrics after a message peek");
-  assert.equal(retractsPeek({ ...peeking, keepVisible: true, tuckedAutomatically: false }), true, "minimized: peeks only");
+  assert.equal(retractsPeek({ ...peeking, holdReason: "keep_visible_music" }), false, "lyrics after a message peek");
+  assert.equal(retractsPeek({ ...peeking, holdReason: "keep_visible_music", tuckSource: "manual" }), true, "minimized: peeks only");
   assert.equal(retractsPeek({ ...peeking, isPeeking: false }), false);
+});
+
+test("unseen messages reveal and hold only automatic idle and active browser tucks, including browser takeover of an idle tuck", () => {
+  const unseen = { ...base, holdReason: "keep_visible_unseen_message" };
+  for (const source of ["idle", "browser", "manual", "game", null]) for (const browserActive of [false, true]) {
+    const state = { ...unseen, tuckSource: source, browserActive };
+    const held = source === "idle" || source === "browser" && browserActive;
+    assert.equal(revealsForKeepVisible(state), held);
+    assert.equal(revealsForKeepVisible({ ...state, gameHolds: true }), false);
+    assert.equal(revealsForKeepVisible({ ...state, isPreviewing: true }), false);
+    const peek = { ...state, isTucked: false, isPeeking: true };
+    assert.equal(retractsPeek(peek), !held);
+    assert.equal(retractsPeek({ ...peek, holdReason: null }), true, "viewing restores normal retraction");
+    assert.equal(retractsPeek({ ...peek, gameHolds: true }), true);
+    assert.equal(retractsPeek({ ...peek, hasMessagePreview: true }), false);
+  }
+  for (const holdReason of ["keep_visible_agent", "keep_visible_music", "keep_visible_todo"]) {
+    assert.equal(revealsForKeepVisible({ ...base, holdReason, browserActive: true }), false);
+    assert.equal(revealsForKeepVisible({ ...base, holdReason, browserActive: true, tuckSource: "browser" }), false);
+  }
 });
 
 test("a todo timer that holds the island is re-checked when it runs out", () => {
   const settings = { ...DEFAULT_SETTINGS, keepVisibleWhileTodoRunning: true, todoEnabled: true };
   const activity = { agentVisualState: "idle", activeAgentSessionCount: 0, collapsedItem: "todo", songPlaying: false, activeTodoId: null,
-    timer: { endsAt: 5000 } };
+    timer: { endsAt: 5000 }, hasUnseenMessages: false };
   assert.equal(keepIslandVisible(settings, activity, 1000), true);
   assert.equal(keepVisibleChangesAt(settings, activity, 1000), 5000);
   assert.equal(keepIslandVisible(settings, activity, 5000), false);

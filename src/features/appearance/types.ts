@@ -223,9 +223,13 @@ export type IslandSettings = BatteryPreferences & {
   hoverCollapseDelayMs: number;
   minimizeAction: MinimizeAction;
   tuckedHoverAction: TuckedHoverAction;
-  // Keep the collapsed island visible during selected activities (idle timer B only).
+  // Keep the collapsed island visible during selected activities (idle timer B).
   keepVisibleWhileAgentRunning: boolean;
   keepVisibleWhileLyrics: boolean;
+  /** Also holds off browser auto-tuck, until a new message has been seen. */
+  keepVisibleWhileUnseenMessages: boolean;
+  /** Remind with the tucked line's opacity when a message has not been seen. */
+  breatheTuckedLineForUnseen: boolean;
   keepVisibleWhileTodoRunning: boolean;
   /**
    * Module switches. Off hides the module on the island and stops its background work;

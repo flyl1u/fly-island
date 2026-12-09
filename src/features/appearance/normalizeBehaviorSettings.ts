@@ -94,6 +94,10 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
       ? settings.keepVisibleWhileAgentRunning : DEFAULT_SETTINGS.keepVisibleWhileAgentRunning,
     keepVisibleWhileLyrics: typeof settings?.keepVisibleWhileLyrics === "boolean"
       ? settings.keepVisibleWhileLyrics : DEFAULT_SETTINGS.keepVisibleWhileLyrics,
+    keepVisibleWhileUnseenMessages: typeof settings?.keepVisibleWhileUnseenMessages === "boolean"
+      ? settings.keepVisibleWhileUnseenMessages : DEFAULT_SETTINGS.keepVisibleWhileUnseenMessages,
+    breatheTuckedLineForUnseen: typeof settings?.breatheTuckedLineForUnseen === "boolean"
+      ? settings.breatheTuckedLineForUnseen : DEFAULT_SETTINGS.breatheTuckedLineForUnseen,
     keepVisibleWhileTodoRunning: typeof settings?.keepVisibleWhileTodoRunning === "boolean"
       ? settings.keepVisibleWhileTodoRunning : DEFAULT_SETTINGS.keepVisibleWhileTodoRunning,
   } satisfies Partial<IslandSettings>;
