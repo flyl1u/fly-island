@@ -124,6 +124,7 @@ export const PAGES = [
   "lyric-clock.html",
   "lyric-word-fill.html",
   "music-lyrics.html",
+  "lyrics-display.html",
   "music-vinyl.html",
   "music-volume.html",
   "notification-startup.html",

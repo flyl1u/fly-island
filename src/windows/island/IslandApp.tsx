@@ -156,7 +156,7 @@ export function IslandApp() {
       settings.todoEnabled ? settings : { ...settings, showIdleTodoCount: false },
       !collapsed || !settings.showCollapsedText || hasMessagePreview,
       agentSession?.title ?? null,
-      { lyricsPlaying: songPlaying, lyricsAvailable: Boolean(collapsedLyrics?.some((line) => line.text.trim())), lyricsPreview, todoIconPreview, widthPreview,
+      { lyricsPlaying: songPlaying, lyricsAvailable: Boolean(media.mediaState.smtcLyricTrackTitle || collapsedLyrics?.some((line) => line.text.trim())), lyricsPreview, todoIconPreview, widthPreview,
         centeredClockPreview: previewAllowed && navigation.previewMode === "centeredClock",
         agentActive: activeAgentSessionCount > 0 || agentVisualState === "running" || Boolean(agentStatus.others?.some((agent) => agent.phase === "running")),
         runningAgents, agentPeekAllowed: collapsed && !hasMessagePreview,

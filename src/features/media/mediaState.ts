@@ -42,6 +42,7 @@ export function isSameMediaState(a: MediaState, b: MediaState): boolean {
     a.album !== b.album ||
     a.thumbnail !== b.thumbnail ||
     a.trackId !== b.trackId ||
+    a.smtcLyricTrackTitle !== b.smtcLyricTrackTitle ||
     a.positionMs !== b.positionMs ||
     a.durationMs !== b.durationMs ||
     a.hasTimeline !== b.hasTimeline ||
