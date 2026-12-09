@@ -24,7 +24,7 @@ export type SeekIntent = {
 };
 
 type Timed = Pick<MediaState, "positionMs" | "durationMs" | "updatedAt" | "playbackStatus">;
-type Reading = Timed & Pick<MediaState, "title" | "artist" | "sourceApp" | "activeSessionId">;
+type Reading = Timed & Pick<MediaState, "title" | "artist" | "sourceApp" | "activeSessionId" | "smtcLyricTrackTitle">;
 
 /**
  * Decides whether a reading arriving shortly after a seek is still the stale pre-seek timeline.
@@ -62,7 +62,7 @@ export function steadyAnchor(current: Reading, next: Reading): Pick<MediaState, 
 
 /** Whether two readings are of the same track from the same player. */
 export function isSameTrack(a: Reading, b: Reading) {
-  return a.title === b.title && a.artist === b.artist && a.sourceApp === b.sourceApp &&
+  return (a.smtcLyricTrackTitle ?? a.title) === (b.smtcLyricTrackTitle ?? b.title) && a.artist === b.artist && a.sourceApp === b.sourceApp &&
     a.activeSessionId === b.activeSessionId && a.durationMs === b.durationMs;
 }
 

@@ -94,7 +94,7 @@ export function LayoutEditor({
       />
 
       {/* Keyed by page so each page opens scrolled to the top. */}
-      <div className="editor-panel" key={search.searching ? "search" : category} ref={panelRef}>
+      <div className="editor-panel" data-select-viewport key={search.searching ? "search" : category} ref={panelRef}>
         {search.searching ? (
           <SettingsSearchResults search={search} />
         ) : (
