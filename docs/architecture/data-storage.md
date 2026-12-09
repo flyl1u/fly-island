@@ -105,7 +105,7 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 
 仓库内 `artifacts/plugins/` 为忽略的 zip 与 plugins-index.json 构建产物；本地测试数据在 node_modules/.cache/plugin-tests/。插件 crate 的 target 不入库。
 
-索引下载/解析诊断写入同样约 1 MiB 上限的 `plugin-logs/catalog.log`；不记录 URL 认证信息。索引失败统一返回 `plugin_index_unavailable`，设置页按当前语言显示简短状态和重试，不回显底层错误。
+索引下载、验签和解析诊断写入同样约 1 MiB 上限的 `plugin-logs/catalog.log`，记录直连（含系统代理）或镜像名称、验签结果与失败原因，不记录 URL 认证信息或签名内容。当前不缓存官方索引；下载或验签失败返回 `plugin_index_unavailable`，已验签但解析失败返回 `plugin_index_incompatible`。设置页按当前语言显示简短状态和重试，不回显底层错误。
 
 ## 下班倒计时插件（2026-11-27）
 

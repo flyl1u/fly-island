@@ -4,7 +4,7 @@
 
 API v1 已实现为独立进程平台，协议见 [API](../plugins/api.md)。没有动态库、脚本解释器或 Webview 插件。
 
-`plugin_host/manifest.rs` 校验清单；`protocol.rs` 校验快照；`packages.rs` 下载 / 哈希 / 受限 zip；`storage.rs` 安装状态与凭据；`process.rs` stdio 握手、请求超时和有限重启；`service.rs` 管理进程、安装事务与快照；`mod.rs` 只组装 Tauri 命令。已安装插件由各自进程执行，主程序不依赖插件 crate。
+`plugin_host/manifest.rs` 校验清单；`protocol.rs` 校验快照；`index_signature.rs` 获取并验证官方索引；`download.rs` 下载 / 大小和哈希；`packages.rs` 索引解析 / 受限 zip；`storage.rs` 安装状态与凭据；`process.rs` stdio 握手、请求超时和有限重启；`service.rs` 管理进程、安装事务与快照；`mod.rs` 只组装 Tauri 命令。已安装插件由各自进程执行，主程序不依赖插件 crate。
 
 `win32/process_job.rs` 以 kill-on-close Job Object 管理插件及其子进程；正常停止先发可选 `shutdown`，最多等待 3 秒，再结束进程树。旧 v1 插件不实现 shutdown 仍可被停止。SDK 的输入和输出均限制为 256 KiB；会话按更新时间保留最多 200 条，缺失时间使用文件修改时间，不把历史文件刷新为刚完成。
 
@@ -12,7 +12,7 @@ API v1 已实现为独立进程平台，协议见 [API](../plugins/api.md)。没
 
 独立包在安装时下载，在启用时启动，关闭后由宿主结束进程树。未安装时，宿主仍提供市场清单、安装状态和共享接入逻辑。内置插件的安装是开启随应用发布的能力。设备面板、护眼面板、下班倒计时面板和通用插件面板各自拆成按打开需求加载的前端资源。
 
-默认索引 `https://github.com/flyl1u/fly-island/releases/download/plugins-channel/plugins-index.json`。启用开发发布开关的构建按环境变量 `FLY_ISLAND_PLUGINS_INDEX`、开发者模式的非空自定义索引、exe 同目录的 `local-plugins/plugins-index.json`（文件存在时）、官方索引的顺序选源。开发索引读取或解析失败时记录原因并回退官方渠道；有效但为空或不含目标插件的索引仍具有优先权。目录查询、检查更新和包安装使用同一回退规则，回退后的包下载不再允许本地路径和本地 HTTP。插件的可执行文件和 API schema 都经维护者 review；权限是声明，没有把普通进程称为沙箱。
+默认索引 `https://github.com/flyl1u/fly-island/releases/download/plugins-channel/plugins-index.json`。启用开发发布开关的构建按环境变量 `FLY_ISLAND_PLUGINS_INDEX`、开发者模式的非空自定义索引、exe 同目录的 `local-plugins/plugins-index.json`（文件存在时）、官方索引的顺序选源。明确选中的开发索引（包括远程 HTTPS）不要求发行签名，正式宿主不允许这些覆盖。开发索引读取或解析失败时记录原因并回退官方渠道；有效但为空或不含目标插件的索引仍具有优先权。目录查询、检查更新和包安装使用同一回退规则：官方索引直连和镜像均须通过内置更新公钥验签，回退后的包下载不再允许本地路径和本地 HTTP。缺公钥、缺签名或验签失败且没有其他可用路线时，返回目录不可达，不使用未验签的索引。插件的可执行文件和 API schema 都经维护者 review；权限是声明，没有把普通进程称为沙箱。
 
 ## 内置时间与天气（2026-11-19）
 
