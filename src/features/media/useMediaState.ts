@@ -4,6 +4,7 @@ import { isIslandMoving } from "../../lib/islandMotion";
 import { AUDIO_ACTIVE_THRESHOLD, DEFAULT_MEDIA_STATE, hasPlayingMediaSession, isSameMediaState } from "./mediaState";
 import { evaluateSeekIntent, isSameTrack, keptAnchor, SEEK_SETTLE_MS, steadyAnchor, type SeekIntent } from "./positionAnchor";
 import { playbackPosition } from "./lyrics/lrc";
+import { createSmtcLyricReader } from "./lyrics/lyricClean";
 import { advanceClock, clockPosition, hasTimeline, setClockPosition, NO_CLOCK, type TrackClock } from "./trackClock";
 import { useAudioLevel } from "./useAudioLevel";
 import { pickMediaSource } from "./pickMediaSource";
@@ -39,6 +40,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
   // Read by the poll: paused music is read less often, since nothing on screen moves.
   const isMusicPlayingRef = useRef(false);
   const trackClock = useRef<TrackClock>(NO_CLOCK);
+  const lyricReader = useRef(createSmtcLyricReader());
   const mediaPlaybackIntent = useRef<{
     status: MediaPlaybackStatus;
     expiresAt: number;
@@ -76,9 +78,9 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
       if (!enabledRef.current) return;
       // With no other player in the order to pick, Windows answers with its current session; when
       // that is an archived player the island shows no music, keeping only the session list.
-      const nextMediaState: MediaState = read.activeSessionId && archivedIdsRef.current.has(read.activeSessionId)
+      const nextMediaState = lyricReader.current(read.activeSessionId && archivedIdsRef.current.has(read.activeSessionId)
         ? { ...DEFAULT_MEDIA_STATE, sessions: read.sessions, updatedAt: read.updatedAt }
-        : read;
+        : read);
 
       const now = Date.now();
       const intent = mediaPlaybackIntent.current;
@@ -94,7 +96,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
 
       // A player that reports no position (NetEase Cloud Music) is timed by the island.
       const untimed = nextMediaState.title && !hasTimeline(nextMediaState)
-        ? `${nextMediaState.sourceApp ?? ""}\u001f${nextMediaState.title}\u001f${nextMediaState.artist ?? ""}`
+        ? `${nextMediaState.sourceApp ?? ""}\u001f${nextMediaState.smtcLyricTrackTitle ?? nextMediaState.title}\u001f${nextMediaState.artist ?? ""}`
         : null;
       trackClock.current = untimed ? advanceClock(trackClock.current, untimed, playbackStatus === "playing", now) : NO_CLOCK;
       const timeline = untimed ? { positionMs: clockPosition(trackClock.current, now), updatedAt: now } : {};
@@ -156,7 +158,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
       });
     } catch (error) {
       console.error("Failed to read media state", error);
-      if (enabledRef.current) setMediaState(DEFAULT_MEDIA_STATE);
+      if (enabledRef.current) setMediaState(lyricReader.current(DEFAULT_MEDIA_STATE));
     } finally {
       isRefreshingMediaState.current = false;
       if (refreshAgain.current) {
@@ -176,8 +178,9 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
     setMediaState((currentState) => ({ ...currentState, positionMs, updatedAt: startedAt }));
     setMediaCommandError(null);
     try {
-      const nextMediaState = await seekMedia(positionMs, mediaTargetRef.current ?? undefined);
+      const read = await seekMedia(positionMs, mediaTargetRef.current ?? undefined);
       if (generation !== seekGeneration.current) return;
+      const nextMediaState = lyricReader.current(read);
       const now = Date.now();
       setMediaState((currentState) => {
         const incoming: MediaState = {
@@ -270,7 +273,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
       setIsMediaTrackChanging(isTrackChange);
       setMediaCommandError(null);
       try {
-        const nextMediaState = await sendMediaCommand(command, target);
+        const nextMediaState = lyricReader.current(await sendMediaCommand(command, target));
 
         if (!isTransport) {
           setMediaState((currentState) =>
@@ -330,7 +333,7 @@ export function useMediaState(enabled: boolean, waveformOnScreen: boolean, wavef
 
   useEffect(() => {
     if (!enabled) {
-      setMediaState(DEFAULT_MEDIA_STATE);
+      setMediaState(lyricReader.current(DEFAULT_MEDIA_STATE));
       return;
     }
 

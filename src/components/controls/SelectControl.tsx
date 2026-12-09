@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import "./SelectControl.css";
 
@@ -24,10 +24,47 @@ export function SelectControl<T extends string>({
   onChange: (value: T) => void;
 }) {
   const listId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const selectedIndex = options.findIndex((option) => option.value === value);
   const optionId = (index: number) => `${listId}-${index}`;
+
+  useLayoutEffect(() => {
+    const trigger = triggerRef.current;
+    const menu = menuRef.current;
+    if (!isOpen || !trigger || !menu) return;
+    const viewport = trigger.closest("[data-select-viewport]");
+    const place = () => {
+      const button = trigger.getBoundingClientRect();
+      const bounds = viewport?.getBoundingClientRect();
+      const top = Math.max(0, bounds?.top ?? 0);
+      const bottom = Math.min(window.innerHeight, bounds?.bottom ?? window.innerHeight);
+      if (button.bottom <= top || button.top >= bottom) {
+        setIsOpen(false);
+        return;
+      }
+      const anchor = menu.offsetParent?.getBoundingClientRect() ?? button;
+      const scale = button.height / trigger.offsetHeight || 1;
+      const above = (anchor.top - top) / scale - 8;
+      const below = (bottom - anchor.bottom) / scale - 8;
+      const opensAbove = below < Math.min(232, menu.scrollHeight + 2) && above > below;
+      menu.toggleAttribute("data-above", opensAbove);
+      menu.style.setProperty("--select-menu-height", `${Math.max(0, opensAbove ? above : below)}px`);
+    };
+    place();
+    const resize = new ResizeObserver(place);
+    resize.observe(trigger);
+    if (viewport) resize.observe(viewport);
+    viewport?.addEventListener("scroll", place);
+    window.addEventListener("resize", place);
+    return () => {
+      resize.disconnect();
+      viewport?.removeEventListener("scroll", place);
+      window.removeEventListener("resize", place);
+    };
+  }, [isOpen, options.length]);
 
   // Scroll the list alone: scrollIntoView also scrolled the island and settings boxes around it (#177).
   useEffect(() => {
@@ -79,6 +116,7 @@ export function SelectControl<T extends string>({
   return (
     <div className={`select-control${isOpen ? " select-control--open" : ""}`}>
       <button
+        ref={triggerRef}
         type="button"
         className="select-control__trigger"
         role="combobox"
@@ -96,7 +134,7 @@ export function SelectControl<T extends string>({
         <ChevronDown className="select-control__chevron" size={15} strokeWidth={2.2} aria-hidden="true" />
       </button>
       {isOpen && (
-        <ul id={listId} className="select-control__menu" role="listbox" aria-label={ariaLabel}>
+        <ul ref={menuRef} id={listId} className="select-control__menu" role="listbox" aria-label={ariaLabel}>
           {options.map((option, index) => (
             <li
               key={option.value}

@@ -109,8 +109,9 @@ export function playbackPosition(
 }
 
 /** Lookup identity stays the same when a player supplies the missing duration later. */
-export function trackKey(state: { title: string | null; artist: string | null; durationMs: number }) {
-  return state.title ? `${state.title}\u001f${state.artist ?? ""}` : null;
+export function trackKey(state: { title: string | null; artist: string | null; durationMs: number; smtcLyricTrackTitle?: string }) {
+  const title = state.smtcLyricTrackTitle ?? state.title;
+  return title ? `${title}\u001f${state.artist ?? ""}` : null;
 }
 
 /** Preserve the existing on-disk per-song offset keys, including their duration bucket. */

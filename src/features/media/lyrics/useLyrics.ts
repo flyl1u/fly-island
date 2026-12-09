@@ -3,6 +3,7 @@ import type { MediaState } from "../api";
 import { getLyrics, listenAppleMusicTokenChanged } from "./api";
 import { useNativePlugins } from "../../plugins";
 import { parseLrc, trackKey, withTranslations, type LyricLine } from "./lrc";
+import { cleanLyricLine } from "./lyricClean";
 
 export type LyricsSettings = { lyricsFolder: string; lyricsOnline: boolean; lyricsChinese?: boolean; lyricWordFill?: boolean; lyricMarquee?: boolean; collapsedAdditionalLyrics?: boolean; lyricsAppleMusic?: boolean; lyricsLxEnabled?: boolean; lyricsLxPort?: number };
 
@@ -172,7 +173,8 @@ function startRunner(params: RunnerParams): ActiveRunner {
       request = getLyrics({ title, artist, album, durationMs, folder, online, chinese, appleMusic, trackId, sourceAppId, wordFill, lxEnabled: lxPlayer, lxPort, lxFallback })
         .then((lyrics) => {
           const parsed = lyrics ? parseLrc(lyrics.lrc).filter((line, index, all) => line.text || index < all.length - 1) : [];
-          const lines = withTranslations(parsed, lyrics?.translation ? parseLrc(lyrics.translation) : []);
+          const lines = withTranslations(parsed, lyrics?.translation ? parseLrc(lyrics.translation) : [])
+            .map((line) => cleanLyricLine(line, title, artist));
           return {
             lookup,
             lines,
@@ -289,7 +291,7 @@ export function useLyrics(
   // Read when the track changes, not on every poll that moves the position.
   const { title, artist, album, durationMs, trackId, sourceApp: sourceAppId } = mediaState;
   const lxPlayer = settings.lyricsLxEnabled === true && isLxMusicPlayer(sourceAppId);
-  const active = enabled && Boolean(key) && (folder !== "" || settings.lyricsOnline || settings.lyricsChinese === true || lxPlayer);
+  const active = enabled && !mediaState.smtcLyricTrackTitle && Boolean(key) && (folder !== "" || settings.lyricsOnline || settings.lyricsChinese === true || lxPlayer);
   const chinese = settings.lyricsChinese === true;
   const wordFill = settings.lyricWordFill === true;
   const appleMusic = useNativePlugins().appleMusicLyrics && settings.lyricsAppleMusic === true;
