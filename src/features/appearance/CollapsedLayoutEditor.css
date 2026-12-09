@@ -184,7 +184,7 @@
 }
 
 /* The running-session count: a blue pill, as on the island. */
-.collapsed-layout__slot--agents:not(.collapsed-layout__slot--tuck) {
+.collapsed-layout__slot--agents {
   min-width: calc(20 * var(--c));
   height: calc(20 * var(--c));
   margin: 0 calc(4 * var(--c));
@@ -192,16 +192,6 @@
   border-radius: var(--radius-pill);
   background: rgba(61, 139, 255, 0.32);
   box-shadow: 0 0 10px rgba(61, 139, 255, 0.36);
-}
-
-/* With the AI Agent switch off it is the tuck dot. */
-.collapsed-layout__slot--tuck::after {
-  content: "";
-  width: calc(12 * var(--c));
-  height: calc(12 * var(--c));
-  border-radius: var(--radius-pill);
-  background: rgba(186, 186, 186, 0.38);
-  border: 1px solid rgba(var(--overlay-rgb), 0.14);
 }
 
 @media (prefers-reduced-motion: reduce) {
