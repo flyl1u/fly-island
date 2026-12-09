@@ -26,6 +26,7 @@ pub struct Host {
     pub operation: tokio::sync::Mutex<()>,
     pub jobs: Jobs,
     pub limits: download::Limits,
+    index_public_key: Option<String>,
     app: Option<tauri::AppHandle>,
 }
 
@@ -36,13 +37,20 @@ impl Host {
             std::fs::create_dir_all(root.join("plugin-logs")).map_err(|e| e.to_string())?;
             storage::load(&root)
         } else { Registry::default() };
-        Ok(Self { enabled, approved: None, device_battery: Mutex::new(None), root, registry: Mutex::new(registry), workers: Mutex::new(Default::default()), live: Arc::new(Mutex::new(Default::default())), operation: tokio::sync::Mutex::new(()), jobs: Jobs::new(app.clone()), limits: Default::default(), app })
+        let index_public_key = app.as_ref().and_then(index_signature::public_key);
+        Ok(Self { enabled, approved: None, device_battery: Mutex::new(None), root, registry: Mutex::new(registry), workers: Mutex::new(Default::default()), live: Arc::new(Mutex::new(Default::default())), operation: tokio::sync::Mutex::new(()), jobs: Jobs::new(app.clone()), limits: Default::default(), index_public_key, app })
     }
 
     pub fn market(root: PathBuf, app: Option<tauri::AppHandle>) -> Result<Self, String> {
         let mut host = Self::new(root, app, true)?;
         host.approved = Some(serde_json::from_str(include_str!("../../../plugins/market-packages.json")).map_err(|error| error.to_string())?);
         Ok(host)
+    }
+
+    #[cfg(test)]
+    pub(super) fn with_index_public_key(mut self, key: String) -> Self {
+        self.index_public_key = Some(key);
+        self
     }
 
     pub fn allows_development(&self) -> bool { self.enabled && self.approved.is_none() }
@@ -207,20 +215,15 @@ impl Host {
 
     async fn catalog_entries(&self, url: &str, local: bool) -> Result<Vec<IndexEntry>, String> {
         let source = if local { "Development index" } else { "Official index" };
-        let unavailable = |error: download::Failure| self.failure(None, "plugin_index_unavailable", &format!("{source}: {}", error.detail));
-        let fetched = download::fetch(url, local, packages::INDEX_LIMIT, self.limits, false).await.map_err(unavailable)?;
-        // An index that came through a mirror counts only with the release signature; without it
-        // (not published yet, or altered on the way) it is read again from GitHub itself.
-        let bytes = if fetched.origin || self.index_signed(url, &fetched.bytes).await { fetched.bytes } else {
-            download::fetch(url, local, packages::INDEX_LIMIT, self.limits, true).await.map_err(unavailable)?.bytes
+        // Explicit development overrides (including remote HTTPS) are opt-in and unsigned.
+        // The official channel must always authenticate its bytes before parsing any entries.
+        let bytes = if local {
+            download::fetch(url, true, packages::INDEX_LIMIT, self.limits).await
+                .map_err(|error| self.failure(None, "plugin_index_unavailable", &format!("{source}: {}", error.detail)))?
+        } else {
+            index_signature::fetch_verified(url, self.index_public_key.as_deref(), self.limits, &self.root.join("plugin-logs/catalog.log")).await?
         };
         packages::parse_index(&bytes).map_err(|error| self.failure(None, "plugin_index_incompatible", &format!("{source}: {error}")))
-    }
-
-    async fn index_signed(&self, url: &str, index: &[u8]) -> bool {
-        let Some(key) = self.app.as_ref().and_then(index_signature::public_key) else { return false };
-        let signature = download::fetch(&format!("{url}.sig"), false, 4096, self.limits, false).await;
-        signature.is_ok_and(|signature| index_signature::signed(index, &signature.bytes, &key))
     }
 
     async fn resolved_catalog(&self) -> Result<(Vec<IndexEntry>, bool), String> {

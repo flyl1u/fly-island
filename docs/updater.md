@@ -219,5 +219,5 @@ gh release edit v0.3.2 --repo flyl1u/fly-island --prerelease --latest=false   # 
 1. 收录时先改 `plugins/market-packages.json`；已收录插件源码有改动，或资源、共享库/SDK 等构建依赖发生影响发布产物的变化时，必须先提升受影响插件的 manifest 版本，同步其 Cargo 版本、锁文件和来源记录（适用时），并写明发布变更。不需要改应用版本。市场索引最低宿主默认 `3.3.0`；插件如果需要更新的宿主 API，可在其目录下增加 `min-app-version.txt`。
 2. 将上述变更经 `check` 成功的 PR squash 合入 `main`，在最新、干净且 CI 全绿的 `main` 上运行 `pnpm release:plugins --check-only`。再用 `pnpm release:plugins --no-upload` 构建市场 ZIP、生成索引、核对文件大小和 SHA-256、打印资产清单，不上传。验证安装链路后，由维护者运行 `pnpm release:plugins`；构建后仍要复核同一提交的门槛。`--prepared` 仅复用已准备的无线设备读取器缓存，不跳过发版门槛。
 3. 脚本只上传新版本 ZIP，校验远端 ZIP 再更新 `plugins-index.json`，下载并核对远端索引，然后用更新包的同一把私钥签名索引（`tauri signer sign`），上传并核对 `plugins-index.json.sig`。已存在的同名 ZIP 不覆盖：能用上一份索引验证的原样保留，不能验证则中止。不要同时运行两次发布，不要清理仍可能被缓存索引引用的 ZIP。GitHub 替换索引期间可能短暂不可达，稍后重试。
-   插件 ZIP 可以经镜像下载（索引里的 SHA-256 会校验）；索引本身经镜像取到时，只有 `.sig` 用应用内置的更新公钥验证通过才采用，否则改从 GitHub 直连重新读取（`src-tauri/src/plugin_host/index_signature.rs`）。所以发布插件也需要签名私钥；没有签名的旧索引照样能用，只是镜像上的那份不会被采用。
+   插件 ZIP 可以经镜像下载（校验已验签索引里的 SHA-256 和大小）。官方索引无论经镜像、代理还是 GitHub 直连，都必须用应用内置的更新公钥验证同一路线获取的 `.sig` 才能采用（`src-tauri/src/plugin_host/index_signature.rs`）。镜像下载均失败或镜像索引验签失败时回退直连重新获取并验签；直连索引缺签名、签名错误或构建缺公钥时拒绝加载。当前没有已验证索引缓存，失败显示目录不可达，稍后重试。发布插件仍使用同一签名私钥。
 4. 下一个应用版本带上新市场清单；已收录插件可以单独维护，不必同步发应用。单独本地构建见 [插件快速开始](plugins/quickstart.md)。

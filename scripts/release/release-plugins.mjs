@@ -12,8 +12,8 @@ const TAG = "plugins-channel";
 const BASE_URL = `https://github.com/${REPO}/releases/download/${TAG}`;
 const OUTPUT = join(ROOT, "artifacts", "plugins");
 const INDEX = "plugins-index.json";
-// Signed with the updater key: the island accepts an index that came through a GitHub mirror only
-// when this signature checks out (src-tauri/src/plugin_host/index_signature.rs).
+// Signed with the updater key: every official index, direct or mirrored, must pass this
+// signature check (src-tauri/src/plugin_host/index_signature.rs).
 const SIGNATURE = `${INDEX}.sig`;
 const MAX_PACKAGE_BYTES = 100 * 1024 * 1024;
 const VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;

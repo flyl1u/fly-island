@@ -200,7 +200,7 @@ fn download_policy_and_file_limits_are_enforced() {
         ("http://127.0.0.1/a", true, true), ("http://127.0.0.1/a", false, false),
         ("https://user:password@example.com/a", false, false), ("file:///C:/a", false, false),
     ] { assert_eq!(download::network_source_allowed(&reqwest::Url::parse(url).unwrap(), dev), allowed, "{url}"); }
-    let fetch = |url: &str, local, limit| tauri::async_runtime::block_on(download::fetch(url, local, limit, Default::default(), false));
+    let fetch = |url: &str, local, limit| tauri::async_runtime::block_on(download::fetch(url, local, limit, Default::default()));
     let root = temporary("local-bound");
     let path = root.join("file"); std::fs::write(&path, [1; 32]).unwrap();
     assert!(fetch(path.to_str().unwrap(), true, 16).is_err());
@@ -219,7 +219,7 @@ fn redirects_cannot_escape_the_local_http_policy() {
         let mut request = [0; 2048]; let _ = stream.read(&mut request).unwrap();
         stream.write_all(b"HTTP/1.1 302 Found\r\nLocation: http://example.com/not-local\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
     });
-    let error = tauri::async_runtime::block_on(download::fetch(&url, true, 1024, Default::default(), false)).unwrap_err();
+    let error = tauri::async_runtime::block_on(download::fetch(&url, true, 1024, Default::default())).unwrap_err();
     server.join().unwrap();
     assert_eq!(error.code, download::REFUSED);
     assert!(!error.detail.contains("example.com"), "URL omitted from diagnostics: {}", error.detail);
@@ -587,6 +587,11 @@ fn source_resolution_respects_market_boundary_and_dev_priority() {
         dev.source_with(None, Some(&exe_dir)),
         ("http://127.0.0.1:8080/manual.json".into(), true)
     );
+    // An explicitly selected remote HTTPS index is also a development source, not
+    // a signed official channel. Market-only builds cannot select it.
+    dev_registry.index_url = "https://example.com/developer-index.json".into();
+    dev.persist(dev_registry.clone()).unwrap();
+    assert_eq!(dev.source_with(None, Some(&exe_dir)), (dev_registry.index_url.clone(), true));
 
     // Without developer_mode (typical double-click preview), sibling local-plugins/plugins-index.json wins.
     dev_registry.developer_mode = false;
@@ -680,8 +685,29 @@ fn developer_index_failures_retry_official_catalog_without_local_permissions() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+#[test]
+fn official_catalog_and_install_reject_a_missing_public_key() {
+    let root = temporary("official-missing-key");
+    let host = Host::market(root.clone(), None).unwrap();
+    let mut registry = host.snapshot().registry;
+    let index = root.join("index.json");
+    std::fs::write(&index, b"[]").unwrap();
+    registry.developer_mode = true;
+    registry.index_url = index.to_string_lossy().into_owned();
+    host.persist(registry).unwrap();
+    assert_eq!(tauri::async_runtime::block_on(host.catalog()).unwrap_err(), "plugin_index_unavailable");
+    assert_eq!(tauri::async_runtime::block_on(host.install("doubao-sessions", true)).unwrap_err(), "plugin_index_unavailable");
+    assert!(host.snapshot().registry.installed.is_empty());
+    assert!(std::fs::read_dir(root.join("plugins")).unwrap().next().is_none(), "No package may be downloaded");
+    let log = std::fs::read_to_string(root.join("plugin-logs/catalog.log")).unwrap();
+    assert!(log.contains("Missing embedded updater public key"), "{log}");
+    drop(host);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 /// Real packages from the published `plugins-channel`, installed into a temporary directory and
 /// removed again. Reads the release only. Run by hand:
+/// Set TAURI_UPDATER_PUBKEY to the existing release public key (no private key needed).
 /// `cargo test --manifest-path src-tauri/Cargo.toml published_market_packages -- --ignored --nocapture`
 #[test]
 #[ignore = "downloads the published packages from GitHub"]
@@ -703,7 +729,8 @@ fn published_market_packages_install() {
     keyring::Entry::store_status().as_ref().unwrap();
     keyring_core::set_default_store(keyring_core::mock::Store::new().unwrap());
     let root = temporary("published-market");
-    let host = Host::market(root.clone(), None).unwrap();
+    let key = std::env::var("TAURI_UPDATER_PUBKEY").expect("Set the existing release public key for the live package test");
+    let host = Host::market(root.clone(), None).unwrap().with_index_public_key(key);
     let entries = tauri::async_runtime::block_on(host.catalog()).unwrap();
     assert!(!entries.is_empty(), "the published index lists no approved package");
     let mut failed = Vec::new();
