@@ -17,7 +17,7 @@ use crate::win32::com::WinRtApartment;
 
 fn storage(path: &Path) -> windows::core::Result<StorageFile> {
     let path = HSTRING::from_wide(&path.as_os_str().encode_wide().collect::<Vec<_>>());
-    StorageFile::GetFileFromPathAsync(&path)?.get()
+    StorageFile::GetFileFromPathAsync(&path)?.join()
 }
 
 pub(crate) fn trim(input: &Path, out: &Path, start: u64, end: u64) -> Result<(), String> {
@@ -27,7 +27,7 @@ pub(crate) fn trim(input: &Path, out: &Path, start: u64, end: u64) -> Result<(),
 fn trim_windows(input: &Path, out: &Path, start: u64, end: u64) -> windows::core::Result<()> {
     let _apartment = WinRtApartment::multithreaded()?;
     let file = storage(input)?;
-    let clip = MediaClip::CreateFromFileAsync(&file)?.get()?;
+    let clip = MediaClip::CreateFromFileAsync(&file)?.join()?;
     let duration = clip.OriginalDuration()?.Duration;
     let start = (start * 10_000) as i64;
     let end = ((end * 10_000) as i64).min(duration);
@@ -51,7 +51,7 @@ fn trim_windows(input: &Path, out: &Path, start: u64, end: u64) -> windows::core
     audio.SetChannelCount(super::audio::CHANNELS)?;
     audio.SetBitrate(super::encoder::AUDIO_BITRATE)?;
     if preferred_trim(&file, &target, &profile, start, end).is_ok() {
-        let length = MediaClip::CreateFromFileAsync(&target).and_then(|task| task.get())
+        let length = MediaClip::CreateFromFileAsync(&target).and_then(|task| task.join())
             .and_then(|clip| clip.OriginalDuration());
         if length.is_ok_and(|time| (time.Duration - (end - start)).abs() <= 500_000) { return Ok(()); }
     }
@@ -59,7 +59,7 @@ fn trim_windows(input: &Path, out: &Path, start: u64, end: u64) -> windows::core
     clip.SetTrimTimeFromEnd(TimeSpan { Duration: duration - end })?;
     let composition = MediaComposition::new()?;
     composition.Clips()?.Append(&clip)?;
-    let render = || composition.RenderToFileWithProfileAsync(&target, MediaTrimmingPreference::Precise, &profile)?.get();
+    let render = || composition.RenderToFileWithProfileAsync(&target, MediaTrimmingPreference::Precise, &profile)?.join();
     let result = render();
     let result = if original.Subtype()? != h264 && !matches!(result, Ok(TranscodeFailureReason::None)) {
         video.SetSubtype(&h264)?;
@@ -76,9 +76,9 @@ fn preferred_trim(file: &StorageFile, target: &StorageFile, profile: &MediaEncod
     transcoder.SetHardwareAccelerationEnabled(true)?;
     transcoder.SetTrimStartTime(TimeSpan { Duration: start })?;
     transcoder.SetTrimStopTime(TimeSpan { Duration: end })?;
-    let prepared = transcoder.PrepareFileTranscodeAsync(file, target, profile)?.get()?;
+    let prepared = transcoder.PrepareFileTranscodeAsync(file, target, profile)?.join()?;
     if !prepared.CanTranscode()? { return Err(windows::Win32::Foundation::E_FAIL.into()); }
-    prepared.TranscodeAsync()?.get()
+    prepared.TranscodeAsync()?.join()
 }
 
 fn mf<T>(result: windows::core::Result<T>) -> Result<T, String> {
