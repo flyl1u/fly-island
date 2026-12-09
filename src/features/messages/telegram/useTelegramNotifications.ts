@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { MessagePreview } from "../messagePreview";
+import type { MessageArrivalListener, MessagePreview } from "../messagePreview";
 import {
   activateTelegramNotice, getTelegramNotifications, launchTelegram, listenTelegramNotifications, openTelegramAccessSettings,
   requestTelegramAccess, setTelegramEnabled, type TelegramSnapshot,
@@ -13,7 +13,7 @@ const EMPTY: TelegramSnapshot = { revision: -1, enabled: false, status: "disable
  * `island` (main window only) starts and stops the native listener to match the plugin and its
  * switch, as the office clients do; the settings window saves the switch and follows.
  */
-export function useTelegramNotifications(canPreview = false, previewSeconds = 5, island = false) {
+export function useTelegramNotifications(canPreview = false, previewSeconds = 5, island = false, onArrival?: MessageArrivalListener) {
   const wanted = useTelegramWanted();
   const [, saveEnabled] = useTelegramEnabled();
   const nativeEnabled = useRef(false);
@@ -23,11 +23,11 @@ export function useTelegramNotifications(canPreview = false, previewSeconds = 5,
   const [shown, setShown] = useState<{ id: string; receivedAt: number; duration: number } | null>(null);
   const revision = useRef(-1);
   const pending = useRef(false);
-  const previewOptions = useRef({ canPreview, previewSeconds });
+  const previewOptions = useRef({ canPreview, previewSeconds, wanted });
   useLayoutEffect(() => {
-    previewOptions.current = { canPreview, previewSeconds };
+    previewOptions.current = { canPreview, previewSeconds, wanted };
     if (!canPreview) setShown(null);
-  }, [canPreview, previewSeconds]);
+  }, [canPreview, previewSeconds, wanted]);
 
   const accept = useCallback((next: TelegramSnapshot) => {
     if (next.revision <= revision.current) return false;
@@ -44,9 +44,11 @@ export function useTelegramNotifications(canPreview = false, previewSeconds = 5,
     void (async () => {
       unlisten = await listenTelegramNotifications(({ payload }) => {
         if (cancelled || !accept(payload.snapshot)) return;
-        const { canPreview, previewSeconds } = previewOptions.current;
-        if (payload.newestId && canPreview) {
-          setShown({ id: payload.newestId, receivedAt: Date.now(), duration: previewSeconds * 1000 });
+        const { canPreview, previewSeconds, wanted } = previewOptions.current;
+        if (payload.newestId) {
+          const receivedAt = Date.now();
+          if (wanted && payload.snapshot.enabled && payload.snapshot.items.some((item) => item.id === payload.newestId)) onArrival?.(receivedAt);
+          if (canPreview) setShown({ id: payload.newestId, receivedAt, duration: previewSeconds * 1000 });
         }
       });
       if (cancelled) { unlisten(); return; }
@@ -57,7 +59,7 @@ export function useTelegramNotifications(canPreview = false, previewSeconds = 5,
       if (!cancelled) setActionError(String(error));
     });
     return () => { cancelled = true; unlisten?.(); };
-  }, [accept]);
+  }, [accept, onArrival]);
 
   // Without the plugin both sides are off already, so nothing is called and nothing listens.
   const ready = snapshot.revision >= 0;

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { nextQQPreview, type QQPreviewTiming } from "../qqNotificationTiming";
 import type { MailEvent, MailMessage, MailSnapshot } from "./api";
+import type { MessageArrivalListener } from "../messagePreview";
 import { mailWebUrl } from "./mailDomain";
 import { useMailAccounts } from "./useMailAccounts";
 import { useMailReader } from "./useMailReader";
@@ -18,7 +19,7 @@ const EMPTY_SNAPSHOT: MailSnapshot = {
 type PreviewWindow = { email: string; id: string; receivedAt: number; expiresAt: number };
 
 /** The island's mail: which mailbox tab is shown, new-mail previews and the reader. */
-export function useMail(canPreview: boolean, { previewSeconds = 5, autoCopyOtp = true, previewBody = false } = {}) {
+export function useMail(canPreview: boolean, { previewSeconds = 5, autoCopyOtp = true, previewBody = false } = {}, onArrival?: MessageArrivalListener) {
   const t = useTranslation();
   const [selectedEmail, setSelectedEmail] = useState<string | null>(null);
   const [previewWindow, setPreviewWindow] = useState<PreviewWindow | null>(null);
@@ -54,15 +55,18 @@ export function useMail(canPreview: boolean, { previewSeconds = 5, autoCopyOtp =
   }, [clearPreview, closeReader]);
   const onEvent = useCallback((event: MailEvent) => {
     copyArrival(event);
-    if (!canPreviewRef.current || !event.windowVisible) { clearPreview(); return; }
+    if (!canPreviewRef.current || !event.windowVisible) clearPreview();
+    if (!event.windowVisible) return;
     const { email, enabled, status } = event.snapshot;
     if (event.newestId && email && enabled && status === "connected") {
       const receivedAt = Date.now();
+      if (event.snapshot.items.some((item) => item.id === event.newestId && item.unread)) onArrival?.(receivedAt);
+      if (!canPreviewRef.current) return;
       const { timing, expiresAt } = nextQQPreview(timingRef.current, receivedAt, previewSecondsRef.current);
       timingRef.current = timing;
       showPreview(expiresAt === null ? null : { email, id: event.newestId, receivedAt, expiresAt });
     }
-  }, [clearPreview, showPreview, copyArrival]);
+  }, [clearPreview, showPreview, copyArrival, onArrival]);
   const accounts = useMailAccounts({ restore: true, onSnapshot, onEvent });
   const { mailboxes, setActionError } = accounts;
   reportErrorRef.current = setActionError;

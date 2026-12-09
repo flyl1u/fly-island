@@ -6,6 +6,9 @@ import ts from "typescript";
 import { idlePlan } from "../../src/windows/island/idleCollapse.ts";
 import * as todoRotation from "../../src/features/todos/todoRotation.ts";
 import * as browserTuck from "../../src/windows/island/browserTuck.ts";
+import { keepVisibleReason } from "../../src/windows/island/keepVisible.ts";
+import { canAutoTuck } from "../../src/windows/island/tuckRules.ts";
+import { DEFAULT_SETTINGS } from "../../src/features/appearance/settings.ts";
 
 const source = ts.transpileModule(
   readFileSync(new URL("../../src/windows/island/useIslandAutomation.ts", import.meta.url), "utf8"),
@@ -225,7 +228,7 @@ function mountBrowser(overrides = {}) {
   const decisions = [];
   const state = {
     enabled: true, browserOnIslandMonitor: false, mode: "collapsed", collapseOnLeave: true, isTucked: false, tuckSource: null,
-    isHovering: false, gameHolds: false, hasMessagePreview: false, isPreviewing: false, ...overrides,
+    isHovering: false, gameHolds: false, hasMessagePreview: false, keepVisibleForUnseenMessages: false, isPreviewing: false, ...overrides,
   };
   const tuck = () => Object.assign(state, { isTucked: true, tuckSource: "browser" });
   const reveal = () => Object.assign(state, { isTucked: false, tuckSource: null });
@@ -274,6 +277,35 @@ test("browser retries after previews, waits through hover, and logs only changed
   assert.deepEqual(app.decisions, ["blocked_settings_preview", "blocked_message_preview", "waiting_hover", "tucked", "waiting_hover", "tucked"]);
 });
 
+test("browser-tucked message peek stays out after preview expires, then tucks after viewing", () => {
+  const app = mountBrowser({ browserOnIslandMonitor: true });
+  assert.equal(app.state.isTucked, true);
+  app.change({ isTucked: false, hasMessagePreview: true, keepVisibleForUnseenMessages: true });
+  app.change({ hasMessagePreview: false });
+  assert.equal(app.state.isTucked, false);
+  assert.equal(app.decisions.at(-1), "blocked_unseen_message");
+  app.change({ keepVisibleForUnseenMessages: false, isHovering: true });
+  assert.equal(app.state.isTucked, false);
+  app.change({ isHovering: false });
+  assert.equal(app.state.isTucked, true);
+});
+
+test("browser decisions and native leave fallback only honor the new hold, not other activities", () => {
+  for (const enabled of [false, true]) for (const unseen of [false, true]) for (const game of [false, true]) for (const never of [false, true]) {
+    const settings = { ...DEFAULT_SETTINGS, browserAutoTuck: true, keepVisibleWhileUnseenMessages: enabled,
+      keepVisibleWhileLyrics: true, neverAutoTuck: never };
+    const activity = { agentVisualState: "idle", activeAgentSessionCount: 0, collapsedItem: "lyrics",
+      songPlaying: true, activeTodoId: null, timer: null, hasUnseenMessages: unseen };
+    const hold = keepVisibleReason(settings, activity, 1000, game) === "keep_visible_unseen_message";
+    const state = { enabled: canAutoTuck(settings, "browser"), browserOnIslandMonitor: true, mode: "collapsed",
+      collapseOnLeave: true, isTucked: false, tuckSource: null, isHovering: false, gameHolds: game,
+      hasMessagePreview: false, keepVisibleForUnseenMessages: hold, isPreviewing: false };
+    assert.equal(browserTuck.browserTuckDecision(state), never ? "disabled" : game ? "blocked_game" : hold ? "blocked_unseen_message" : "tucked");
+    assert.equal(browserTuck.browserCollapsedLeaveTuck(state), !never && !game && !hold);
+    if (!never && !game) assert.equal(browserTuck.browserTuckDecision({ ...state, tuckSource: "manual", isTucked: true }), "skipped_already_tucked");
+  }
+});
+
 test("browser re-tucks after interaction only when leave tucking is enabled", () => {
   const off = mountBrowser({ browserOnIslandMonitor: true, mode: "expanded", collapseOnLeave: false, isHovering: true });
   off.change({ isHovering: false });
@@ -297,7 +329,7 @@ test("browser-collapsed leave fallback respects its setting and manual tucks", (
   const state = {
     enabled: true, browserOnIslandMonitor: true, mode: "collapsed", collapseOnLeave: true,
     isTucked: false, tuckSource: null, isHovering: false,
-    gameHolds: false, hasMessagePreview: false, isPreviewing: false,
+    gameHolds: false, hasMessagePreview: false, keepVisibleForUnseenMessages: false, isPreviewing: false,
   };
   assert.equal(browserTuck.browserCollapsedLeaveTuck(state), true);
   assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, collapseOnLeave: false }), false);
@@ -307,6 +339,7 @@ test("browser-collapsed leave fallback respects its setting and manual tucks", (
   assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, isHovering: true }), false);
   assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, gameHolds: true }), false);
   assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, hasMessagePreview: true }), false);
+  assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, keepVisibleForUnseenMessages: true }), false);
   assert.equal(browserTuck.browserCollapsedLeaveTuck({ ...state, isPreviewing: true }), false);
 });
 

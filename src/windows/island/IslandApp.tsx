@@ -43,6 +43,7 @@ import { usageLineCount } from "../../features/agent-status/usage";
 import { useIslandNavigation } from "./useIslandNavigation";
 import { useIslandTodos } from "./useIslandTodos";
 import { useIslandTucking } from "./useIslandTucking";
+import { breathesTuckedLine } from "./unseenMessages";
 import { useIslandShelf } from "./useIslandShelf";
 import { useIslandHover } from "./useIslandHover";
 import { useIdleUpdateInstall } from "../../features/updater/useIdleUpdateInstall";
@@ -80,7 +81,7 @@ export function IslandApp() {
   const game = useGameMode(settings, { mode, isTucked, tuckSource: navigation.tuckSource, collapseIsland, tuckForGame: navigation.tuckForGame, revealIsland });
   const notices = useIslandNotices(settings, { mode, isTucked, quiet: game.quiet });
   useIdleUpdateInstall(mode === "collapsed", game.quiet);
-  const { qqNotifications, wechatReminders, qqMail, telegram, preview: realPreview, hasMessagePreview } = notices;
+  const { qqNotifications, wechatReminders, qqMail, telegram, preview: realPreview, hasMessagePreview, hasUnseenMessages, markMessagesSeen } = notices;
   // The output level shows only on the visible collapsed island (its waveform).
   const media = useMediaState(
     settings.musicEnabled,
@@ -173,8 +174,8 @@ export function IslandApp() {
   const nativeHoverRef = useIslandTucking({
     settings,
     navigation,
-    hasMessagePreview,
-    activity: { agentVisualState, activeAgentSessionCount, collapsedItem, songPlaying: musicHoldsIsland, activeTodoId, timer },
+    hasMessagePreview, onHoverEnter: markMessagesSeen,
+    activity: { agentVisualState, activeAgentSessionCount, collapsedItem, songPlaying: musicHoldsIsland, activeTodoId, timer, hasUnseenMessages },
     gameHolds: game.quiet || game.tuck,
     browserOnIslandMonitor: game.browserOnIslandMonitor,
   });
@@ -290,6 +291,7 @@ export function IslandApp() {
         wechatReminders={wechatReminders}
         telegram={telegram}
         onOpenMessages={openMessages}
+        onPreviewViewed={markMessagesSeen}
         preview={preview}
         notice={notice.size}
         mode={mode}
@@ -298,6 +300,7 @@ export function IslandApp() {
         material={settings.material}
         nativeGlassState={nativeGlassState}
         isTucked={isTucked}
+        breatheTuckedLine={breathesTuckedLine(settings, isTucked, hasUnseenMessages, game.quiet || game.tuck)}
         tuckStyle={settings.tuckStyle}
         topEdgeShoulders={settings.topEdgeShoulders}
         islandCornerShape={settings.islandCornerShape}

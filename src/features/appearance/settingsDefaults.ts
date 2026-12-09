@@ -136,6 +136,8 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   // Selected activities can pause automatic tucking; each is opt-in.
   keepVisibleWhileAgentRunning: false,
   keepVisibleWhileLyrics: false,
+  keepVisibleWhileUnseenMessages: false,
+  breatheTuckedLineForUnseen: true,
   keepVisibleWhileTodoRunning: false,
   todoEnabled: true,
   ...DEFAULT_BATTERY_PREFERENCES,

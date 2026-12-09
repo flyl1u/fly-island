@@ -44,11 +44,11 @@ fn record_island(name: &str, fields: &Map<String, Value>) {
             }
         }
         "browser_auto_tuck" if matches!(reason, "tucked" | "took_over_idle_tuck" | "skipped_already_tucked"
-            | "blocked_message_preview" | "blocked_settings_preview" | "blocked_game"
+            | "blocked_message_preview" | "blocked_unseen_message" | "blocked_settings_preview" | "blocked_game"
             | "waiting_hover" | "revealed_browser_left" | "revealed_disabled" | "disabled") => {
             event(Category::Island, "browser_auto_tuck", &[("reason", reason)]);
         }
-        "tuck_blocked" if matches!(reason, "keep_visible_agent" | "keep_visible_music" | "keep_visible_lyrics" | "keep_visible_todo" | "panel_preview" | "picker_open" | "message") => {
+        "tuck_blocked" if matches!(reason, "keep_visible_agent" | "keep_visible_music" | "keep_visible_lyrics" | "keep_visible_todo" | "keep_visible_unseen_message" | "panel_preview" | "picker_open" | "message") => {
             event(Category::Island, "tuck_blocked", &[("reason", reason)]);
         }
         "collapse_blocked" if reason == "editing_or_picker" => event(Category::Island, "collapse_blocked", &[("reason", reason)]),
@@ -59,7 +59,7 @@ fn record_island(name: &str, fields: &Map<String, Value>) {
 
 pub(super) fn safe_settings(settings: &Map<String, Value>) -> Map<String, Value> {
     let mut safe = Map::new();
-    for key in ["autoTuck", "autoTuckRetract", "collapsedAutoWidth", "gameAutoTuck", "gameDoNotDisturb", "keepVisibleWhileAgentRunning", "keepVisibleWhileLyrics", "keepVisibleWhileTodoRunning", "revealOnMessage"] {
+    for key in ["autoTuck", "autoTuckRetract", "collapsedAutoWidth", "gameAutoTuck", "gameDoNotDisturb", "keepVisibleWhileAgentRunning", "keepVisibleWhileLyrics", "keepVisibleWhileTodoRunning", "keepVisibleWhileUnseenMessages", "breatheTuckedLineForUnseen", "revealOnMessage"] {
         if let Some(value) = settings.get(key).and_then(Value::as_bool) { safe.insert(key.into(), value.into()); }
     }
     for (key, max) in [("islandFontPercent", 300), ("collapsedWidth", 4096), ("tuckDelaySeconds", 120), ("tuckEdgeHeight", 256), ("autoTuckRetractDelayMs", 120_000)] {
@@ -84,5 +84,13 @@ mod tests {
         let raw = serde_json::json!({ "autoTuck": true, "collapsedWidth": 240, "tuckStyle": "line",
             "expandTrigger": "SECRET", "fontName": "C:\\Users\\Ada\\private", "token": "SECRET", "todo": "PRIVATE" });
         assert_eq!(safe_settings(raw.as_object().unwrap()), serde_json::json!({ "autoTuck": true, "collapsedWidth": 240, "tuckStyle": "line" }).as_object().unwrap().clone());
+    }
+
+    #[test]
+    fn unseen_message_settings_only_accept_booleans() {
+        let raw = serde_json::json!({ "keepVisibleWhileUnseenMessages": true, "breatheTuckedLineForUnseen": false, "hasUnseenMessages": true });
+        assert_eq!(safe_settings(raw.as_object().unwrap()), serde_json::json!({ "keepVisibleWhileUnseenMessages": true, "breatheTuckedLineForUnseen": false }).as_object().unwrap().clone());
+        let invalid = serde_json::json!({ "keepVisibleWhileUnseenMessages": "true", "breatheTuckedLineForUnseen": 1 });
+        assert!(safe_settings(invalid.as_object().unwrap()).is_empty());
     }
 }

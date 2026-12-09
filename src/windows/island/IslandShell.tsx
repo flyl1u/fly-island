@@ -46,6 +46,7 @@ type IslandShellProps = {
   wechatReminders: WeChatRemindersController;
   telegram?: TelegramNotificationsController;
   onOpenMessages: (source: MessageSource) => void;
+  onPreviewViewed?: () => void;
   /** The newest message preview to show on the collapsed island (useIslandNotices), or null. */
   preview: MessagePreview | null;
   /** The size the adaptive preview grew the island to (useMessageNotice), or null. */
@@ -57,6 +58,7 @@ type IslandShellProps = {
   material: Material;
   nativeGlassState: NativeGlassState;
   isTucked: boolean;
+  breatheTuckedLine?: boolean;
   /** How the island looks while tucked: its own rim (edge), a short line, or nothing. */
   tuckStyle: TuckStyle;
   topEdgeShoulders: boolean;
@@ -145,7 +147,7 @@ export function IslandShell({
   qqNotifications,
   wechatReminders,
   telegram,
-  onOpenMessages,
+  onOpenMessages, onPreviewViewed,
   preview,
   notice,
   mode,
@@ -153,7 +155,7 @@ export function IslandShell({
   expandedHeight,
   material,
   nativeGlassState,
-  isTucked,
+  isTucked, breatheTuckedLine = false,
   tuckStyle,
   topEdgeShoulders,
   positionLocked,
@@ -233,6 +235,7 @@ export function IslandShell({
     isDetached || islandShape === "capsule" ? "island--detached" : "island--docked",
     islandShape === "capsule" ? "island--capsule" : "",
     isTucked ? "island--tucked" : "",
+    breatheTuckedLine ? "island--unseen-breathing" : "",
     tuckMorphClass,
     topEdgeShoulders && islandShape !== "capsule" ? "island--shoulders" : "",
     glass ? `island--glass-${nativeGlassState}` : "",
@@ -347,6 +350,7 @@ export function IslandShell({
             agentVisualState={agentVisualState}
             onOpenPage={onOpenPage}
             onOpenMessages={onOpenMessages}
+            onPreviewViewed={onPreviewViewed}
             onWindowDragStart={onWindowDragStart}
           />
 
