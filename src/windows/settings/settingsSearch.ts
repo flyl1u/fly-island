@@ -8,6 +8,10 @@ export type SettingsSearchEntry = {
   title: string;
   /** The card the row sits in, shown as context under the title. */
   group?: string;
+  /** Stable destinations for rows whose labels repeat or change with runtime state. */
+  anchor?: string;
+  rowAnchor?: string;
+  keywords?: readonly string[];
 };
 
 /** Case- and width-insensitive text, with runs of whitespace collapsed. */
@@ -48,7 +52,12 @@ export function searchSettings(
 ): SettingsSearchEntry[] {
   const matches: { entry: SettingsSearchEntry; score: number }[] = [];
   for (const entry of entries) {
-    const score = matchSettingsQuery(entry.title, query);
+    const direct = matchSettingsQuery(entry.title, query);
+    const alias = Math.max(0, ...(entry.keywords ?? []).map((label) => matchSettingsQuery(label, query)));
+    const context = entry.anchor ? matchSettingsQuery([entry.title, entry.group, ...(entry.keywords ?? [])].filter(Boolean).join(" "), query) : 0;
+    // A real row title is more relevant than a permission/hint/option with the same word.
+    // In particular "quota" should select a quota switch before a quota permission tag.
+    const score = direct ? 1000 + direct : alias * 0.8 || context * 0.5;
     const kindBonus = entry.kind === "page" ? 5 : entry.kind === "group" ? 2 : 0;
     if (score > 0) matches.push({ entry, score: score + kindBonus });
   }

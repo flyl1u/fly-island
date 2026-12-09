@@ -63,7 +63,7 @@ function subscribe(listener: () => void) {
 }
 
 const getSnapshot = () => current;
-export function usePluginJobs() { return useSyncExternalStore(subscribe, getSnapshot); }
+export function usePluginJobs() { return useSyncExternalStore(subscribe, getSnapshot, getSnapshot); }
 
 /** Forgets a shown failure, e.g. once the user does something else with the plugin. */
 export function clearPluginJob(id: string) {

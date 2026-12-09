@@ -9,6 +9,10 @@
   cursor: pointer;
 }
 
+.agent-reply-marker__hint {
+  margin: var(--space-md) 0 0;
+  line-height: 1.5;
+}
 .agent-reply-marker__preview > pre {
   margin: var(--space-md) 0 0;
   padding: var(--space-md) var(--space-lg);

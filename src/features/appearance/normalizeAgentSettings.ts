@@ -29,6 +29,7 @@ export function normalizeAgentSettings(settings: LegacyIslandSettings | null | u
     agentQuotaSources: Array.isArray(quotaSources)
       ? AGENT_QUOTA_SOURCES.filter((source) => quotaSources.includes(source) || (addAntigravityRing && source === "antigravity"))
       : AGENT_QUOTA_SOURCES.filter((source) => ({ claudeCode: agentShowClaudeCode, codex: agentShowCodex, dsh: agentShowDsh, workbuddy: agentShowWorkbuddy, kimiCode: true, zcode: true, antigravity: true, relay: true })[source]),
+    agentShowMinimaxQuota: settings?.agentShowMinimaxQuota !== false,
     agentVisibleRows: typeof visibleRows === "number" && Number.isFinite(visibleRows)
       ? clamp(Math.round(visibleRows), MIN_AGENT_VISIBLE_ROWS, MAX_AGENT_VISIBLE_ROWS)
       : DEFAULT_SETTINGS.agentVisibleRows,

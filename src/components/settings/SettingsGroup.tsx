@@ -9,6 +9,7 @@ export function SettingsGroup({
   title,
   icon,
   anchor,
+  searchAnchor,
   action,
   footer,
   children,
@@ -18,13 +19,15 @@ export function SettingsGroup({
   icon?: ReactNode;
   /** The plugin this group belongs to, so a link can scroll to it. */
   anchor?: string;
+  /** Stable settings-search destination when labels may repeat on the page. */
+  searchAnchor?: string;
   /** A small control at the right end of the title line, such as a text link. */
   action?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="settings-group" data-plugin-group={anchor}>
+    <section className="settings-group" data-plugin-group={anchor} data-settings-anchor={searchAnchor}>
       {title || action ? (
         <div className="settings-group__header">
           {title ? <h2 className="settings-group__title">{icon}{title}</h2> : <span />}

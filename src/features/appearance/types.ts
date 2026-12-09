@@ -134,6 +134,8 @@ export type IslandSettings = BatteryPreferences & {
   /** Claude's usage limits at the top of the Agent page, when claude-hud keeps a usage snapshot. */
   agentShowUsage: boolean;
   agentQuotaSources: AgentQuotaSource[];
+  /** MiniMax used to display every published quota. Absent in old settings means on. */
+  agentShowMinimaxQuota: boolean;
   /** Open the Agent page when a session finishes, fails or waits for the user. */
   agentAlertCompleted: boolean;
   agentAlertFailed: boolean;

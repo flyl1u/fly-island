@@ -1,4 +1,5 @@
 import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
+import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
 
 const ja: Translations = {
@@ -1285,8 +1286,7 @@ const ja: Translations = {
       clipboard: "クリップボードとファイル",
       translation: "翻訳",
       shelf: "ファイル棚",
-      agents: "AIセッション",
-      agentConnect: "AIツールを接続する",
+      agents: "AI ツール",
       plugins: "プラグイン",
       about: "について",
     },
@@ -1926,6 +1926,7 @@ const ja: Translations = {
       visibleRows: "表示可能な行",
     },
     agent: {
+      tools: aiTools.ja,
       title: "AIエージェントステータスライト",
       install: "設置/修理",
       installing: "インストール中",
@@ -2106,7 +2107,7 @@ const ja: Translations = {
       approval: {
         title: "島で承認する",
         onIsland: "島でのエージェントのアクションを許可または拒否する",
-        hint: "Claude Code または Codex がコマンドを実行したり、ファイルを変更したりする場合、アイランド上のカードを使用して、コマンドを許可、拒否、または端末に戻すことができます (Ctrl+Alt+Y / N / T)。カードが稼働している間、端末にはプロンプトが表示されません。 2 分後、またはゲーム モードで島が静かになっている間、ターミナルに戻ります。まず下の [インストール/修復] をクリックし、Codex の /hooks にある新しいフックを信頼します。自動モードが自動的に承認するアクションは表示されません。",
+        hint: "Claude Code または Codex がコマンドを実行したり、ファイルを変更したりする場合、アイランド上のカードを使用して、コマンドを許可、拒否、または端末に戻すことができます (Ctrl+Alt+Y / N / T)。カードが稼働している間、端末にはプロンプトが表示されません。 2 分後、またはゲーム モードで島が静かになっている間、ターミナルに戻ります。まず対応するツールカードの接続セクションで [インストール/修復] をクリックし、Codex の /hooks にある新しいフックを信頼します。自動モードが自動的に承認するアクションは表示されません。",
       },
       replyMarker: {
         title: "返信ステータスマーカー",
@@ -2116,7 +2117,7 @@ const ja: Translations = {
         preview: "何が書かれるかを見てください",
       },
       hooksOutdated: "インストールされているフックは古いバージョンのものであるため、待機状態などの新しい機能は機能しません。 [インストール/修復] をクリックし、Codex と Claude Code を再起動します。",
-      hooksMissing: "フックはまだ取り付けられていません。 [インストール/修復] をクリックし、Codex と Claude Code を再起動すると、ステータス ライトとセッション タイトルが機能します。",
+      hooksMissing: "フックはまだ取り付けられていません。[インストール/修復] をクリックし、Codex と Claude Code を再起動すると、フックを使用するステータスライトの機能が有効になります。セッションタイトルにはフックは不要です。",
     },
     clipboard: {
       title: "保存されたもの",

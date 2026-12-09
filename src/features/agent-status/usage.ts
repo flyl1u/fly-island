@@ -1,5 +1,6 @@
 import type { AgentUsage, DshProblem, DshUsage, RelayUsage, UsageWindow, WorkbuddyState, WorkbuddyUsage } from "./api";
 import type { AgentQuotaSource } from "../appearance/types";
+import type { SelectableQuotaSource } from "./quotaSelection";
 import type { HoverCardLine } from "../../components/IslandHoverCard";
 import type { PluginQuota } from "../plugins";
 import type { Translations } from "../../i18n/types";
@@ -86,9 +87,10 @@ export type AgentUsages = {
 export const EMPTY_USAGES: AgentUsages = { claude: null, codex: null, dsh: null, readAt: 0 };
 export const EMPTY_ANTIGRAVITY_USAGE: AgentUsage = { updatedAt: null, fiveHour: null, sevenDay: null, models: [], plan: null, source: "antigravity" };
 
-export function filterQuotaUsages(usages: AgentUsages, sources: readonly AgentQuotaSource[]): AgentUsages {
+export function filterQuotaUsages(usages: AgentUsages, sources: readonly SelectableQuotaSource[]): AgentUsages {
   return {
-    enabledSources: sources,
+    // A packaged quota has no placeholder until the plugin publishes it.
+    enabledSources: sources.filter((source): source is AgentQuotaSource => source !== "minimax"),
     claude: sources.includes("claudeCode") ? usages.claude : null,
     codex: sources.includes("codex") ? usages.codex : null,
     dsh: sources.includes("dsh") ? usages.dsh : null,
@@ -100,7 +102,7 @@ export function filterQuotaUsages(usages: AgentUsages, sources: readonly AgentQu
     antigravity: sources.includes("antigravity") ? usages.antigravity : null,
     relay: sources.includes("relay") ? usages.relay : null,
     readAt: usages.readAt,
-    plugins: usages.plugins,
+    plugins: sources.includes("minimax") ? usages.plugins : usages.plugins?.filter((quota) => !quota.id.startsWith("minimax/")),
   };
 }
 

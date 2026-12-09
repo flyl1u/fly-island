@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
 import "./AgentReplyMarkerSettings.css";
@@ -10,7 +9,7 @@ import { getReplyMarkerState, setReplyMarker, type ReplyMarkerState } from "./ap
  * file is there, read from disk rather than kept as a setting, so deleting it by hand shows here too.
  * The exact text it writes can be read before switching it on.
  */
-export function AgentReplyMarkerSettings() {
+export function AgentReplyMarkerSettings({ indexing = false }: { indexing?: boolean }) {
   const text = useTranslation().settings.agent.replyMarker;
   const [state, setState] = useState<ReplyMarkerState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,23 +40,21 @@ export function AgentReplyMarkerSettings() {
   };
 
   return (
-    <SettingsGroup
-      title={text.title}
-      footer={
-        <>
-          {text.hint(state?.path ?? "~/.claude/CLAUDE.md")}
-          {state?.installed && state.outdated ? <><br />{text.outdated}</> : null}
-          {error ? <><br />{error}</> : null}
-        </>
-      }
-    >
-      <SettingsToggleRow title={text.toggle} checked={state?.installed ?? false} onChange={toggle} />
-      {state ? (
-        <details className="agent-reply-marker__preview">
+    <>
+      <div data-settings-row="reply-marker" data-settings-search-labels={JSON.stringify([text.title])}>
+        <SettingsToggleRow title={text.toggle} checked={state?.installed ?? false} onChange={toggle}
+          description={state?.installed && state.outdated || error ? <>
+            {state?.installed && state.outdated ? text.outdated : null}
+            {error ? <span role="alert">{error}</span> : null}
+          </> : undefined} />
+      </div>
+      {(state || indexing) ? (
+        <details className="agent-reply-marker__preview" data-settings-search-title={text.preview} data-settings-row="reply-preview">
           <summary>{text.preview}</summary>
-          <pre>{state.content}</pre>
+          <p className="agent-reply-marker__hint">{text.hint(state?.path ?? "~/.claude/rules/fly-island-reply-marker.md")}</p>
+          <pre>{state?.content}</pre>
         </details>
       ) : null}
-    </SettingsGroup>
+    </>
   );
 }

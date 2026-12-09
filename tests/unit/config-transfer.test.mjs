@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { filterStorage, isTransferableKey, parseBackup, validateBackup } from "../../src/features/config-transfer/format.ts";
 import { applyConfigStorage, collectConfigStorage } from "../../src/features/config-transfer/storage.ts";
 import { legacyBackupAppValue, legacyStorageKey } from "../../src/shared/storage/legacyMigration.ts";
+import { normalizeSettings } from "../../src/features/appearance/settings.ts";
 
 const backup = () => ({ app: "fly-island", formatVersion: 1, exportedAt: "2026-11-19T00:00:00Z", appVersion: "3.2.8", localStorage: {}, files: {} });
 
@@ -63,6 +64,20 @@ test("unseen-message preferences round trip in the existing settings object", ()
   applyConfigStorage({});
   applyConfigStorage(parseBackup(JSON.stringify({ ...backup(), localStorage: exported })).localStorage);
   assert.equal(data.get("fly-island-settings"), settings);
+});
+
+test("MiniMax quota visibility round trips and a backup predating the switch defaults on", () => {
+  const old = { agentQuotaSources: ["codex"], agentShowAntigravity: false, agentShowClaudeCode: false };
+  const saved = { ...old, agentShowMinimaxQuota: false };
+  const data = mockStorage({ "fly-island-settings": JSON.stringify(saved) });
+  const exported = collectConfigStorage(false);
+  applyConfigStorage({});
+  applyConfigStorage(parseBackup(JSON.stringify({ ...backup(), localStorage: exported })).localStorage);
+  const restored = normalizeSettings(JSON.parse(data.get("fly-island-settings")));
+  assert.equal(restored.agentShowMinimaxQuota, false);
+  assert.deepEqual(restored.agentQuotaSources, ["codex"]);
+  assert.equal(restored.agentShowClaudeCode, false);
+  assert.equal(normalizeSettings(old).agentShowMinimaxQuota, true);
 });
 
 test("failed writes roll the app keys back", () => {

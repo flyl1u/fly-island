@@ -72,6 +72,7 @@ export const DEFAULT_SETTINGS: IslandSettings = {
   agentShowActivity: true,
   agentShowUsage: true,
   agentQuotaSources: [...AGENT_QUOTA_SOURCES],
+  agentShowMinimaxQuota: true,
   agentAlertCompleted: true,
   agentAlertFailed: true,
   agentAlertWaiting: true,

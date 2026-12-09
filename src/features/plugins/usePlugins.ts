@@ -55,4 +55,5 @@ function subscribe(listener: () => void) {
 }
 
 const getSnapshot = () => current;
-export function usePlugins() { return useSyncExternalStore(subscribe, getSnapshot); }
+// Settings search renders the current snapshot without subscriptions or native calls.
+export function usePlugins() { return useSyncExternalStore(subscribe, getSnapshot, getSnapshot); }

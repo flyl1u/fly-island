@@ -1,4 +1,5 @@
 import { ko as screenshotScroll } from "../sections/screenshotScroll.ts";
+import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
 
 const ko: Translations = {
@@ -1285,8 +1286,7 @@ const ko: Translations = {
       clipboard: "클립보드 및 파일",
       translation: "번역",
       shelf: "파일 선반",
-      agents: "AI 세션",
-      agentConnect: "AI 도구 연결",
+      agents: "AI 도구",
       plugins: "플러그인",
       about: "소개",
     },
@@ -1926,6 +1926,7 @@ const ko: Translations = {
       visibleRows: "보이는 행",
     },
     agent: {
+      tools: aiTools.ko,
       title: "AI 에이전트 상태 표시등",
       install: "설치/수리",
       installing: "설치 중",
@@ -2106,7 +2107,7 @@ const ko: Translations = {
       approval: {
         title: "섬에서 승인",
         onIsland: "섬에서 에이전트 작업을 허용하거나 거부합니다.",
-        hint: "Claude Code 또는 Codex가 명령을 실행하거나 파일을 변경하려고 할 때 섬에 있는 카드를 사용하여 이를 허용, 거부하거나 터미널에 다시 전달할 수 있습니다(Ctrl+Alt+Y / N / T). 카드가 켜져 있는 동안 터미널에는 메시지가 표시되지 않습니다. 2분 후 또는 게임 모드가 섬을 조용하게 유지하는 동안 터미널로 돌아갑니다. 먼저 아래 설치/복구를 클릭하고 Codex의 /hooks에 있는 새 후크를 신뢰하십시오. 자동 모드가 자체적으로 승인하는 작업은 표시되지 않습니다.",
+        hint: "Claude Code 또는 Codex가 명령을 실행하거나 파일을 변경하려고 할 때 섬에 있는 카드를 사용하여 이를 허용, 거부하거나 터미널에 다시 전달할 수 있습니다(Ctrl+Alt+Y / N / T). 카드가 켜져 있는 동안 터미널에는 메시지가 표시되지 않습니다. 2분 후 또는 게임 모드가 섬을 조용하게 유지하는 동안 터미널로 돌아갑니다. 먼저 해당 도구 카드의 연결 섹션에서 설치/복구를 클릭하고 Codex의 /hooks에 있는 새 후크를 신뢰하십시오. 자동 모드가 자체적으로 승인하는 작업은 표시되지 않습니다.",
       },
       replyMarker: {
         title: "답장 상태 마커",
@@ -2116,7 +2117,7 @@ const ko: Translations = {
         preview: "무엇이 쓰여질지 보세요",
       },
       hooksOutdated: "설치된 후크는 이전 버전에서 가져온 것이므로 대기 상태와 같은 새로운 기능은 작동하지 않습니다. 설치/복구를 클릭한 다음 Codex와 Claude Code를 다시 시작하세요.",
-      hooksMissing: "아직 후크가 설치되지 않았습니다. 설치/복구를 클릭한 다음 Codex와 Claude Code를 다시 시작하면 상태 표시등과 세션 제목이 작동합니다.",
+      hooksMissing: "아직 후크가 설치되지 않았습니다. 설치/복구를 클릭한 다음 Codex와 Claude Code를 다시 시작하면 후크 기반 상태 표시등 기능이 작동합니다. 세션 제목에는 후크가 필요하지 않습니다.",
     },
     clipboard: {
       title: "저장된 내용",

@@ -156,6 +156,8 @@ export const PAGES = [
   "settings-sidebar.html",
   "settings-sidebar.html?features=enabled",
   "settings-search.html",
+  "ai-tools-settings.html?test=1",
+  "ai-tools-settings.html?test=1&theme=light&locale=en&viewportWidth=580&viewportHeight=900",
   "settings-sync.html",
   "todo-edit.html",
   "todo-file-sync.html",
