@@ -38,6 +38,9 @@ Files changed; the hook points into the original feature (needed for the optiona
 <!-- pnpm check / pnpm build / pnpm test:regression（改了 Rust 再加 cargo test）的结果；手动测过的场景。
 Results of pnpm check / pnpm build / pnpm test:regression (plus cargo test for Rust changes) and the scenarios you tried by hand. -->
 
+<!-- 按 AGENTS.md 的 PR 合并准则，记录受影响的旧功能及其回归结果。改动涉及小岛性能时，附上目标分支、同环境对比场景和结果。
+Follow AGENTS.md. Record the existing behaviors you verified. For performance-sensitive changes, include the target branch and before/after results from the same environment. -->
+
 ## 截图与已知问题（可选）/ Screenshots and known issues (optional)
 
 ## 自检 / Checklist
