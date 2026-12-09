@@ -10,7 +10,8 @@ use windows::{
         System::LibraryLoader::GetModuleHandleW,
         UI::WindowsAndMessaging::{
             CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
-            PeekMessageW, PostMessageW, RegisterClassW, TranslateMessage, UnregisterClassW,
+            PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassW, TranslateMessage,
+            UnregisterClassW,
             HWND_MESSAGE, MSG, PM_REMOVE, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW,
             WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
         },
@@ -151,6 +152,21 @@ pub(crate) fn post_message(window: HWND, message: u32) -> Result<()> {
 pub(crate) fn post_message_with_wparam(window: HWND, message: u32, value: usize) -> Result<()> {
     // SAFETY: callers supply a message whose parameters are plain values.
     unsafe { PostMessageW(Some(window), message, WPARAM(value), LPARAM(0)) }
+}
+
+/// Ends the message loop of the thread that owns `window`: the window is
+/// destroyed and `WM_QUIT` is posted, so a loop that is already dispatching
+/// stops instead of waiting for a message that will never come.
+pub(crate) fn close_and_quit(window: HWND) {
+    let _ = destroy_window(window);
+    post_quit();
+}
+
+/// Ends this thread's message loop at the next iteration, from any thread.
+pub(crate) fn post_quit() {
+    // SAFETY: PostQuitMessage takes no pointers and only marks the calling
+    // thread's queue; calling it from another thread is harmless.
+    unsafe { PostQuitMessage(0) };
 }
 
 /// Dispatches this thread's messages until `WM_QUIT`. Like the plain

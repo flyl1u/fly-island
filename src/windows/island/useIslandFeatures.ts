@@ -5,8 +5,10 @@ import type { MailController } from "../../features/messages/mail/MailPanel";
 import { useOfficeSources } from "../../features/messages/office-im/useOfficeIm";
 import { getCaptureConfig, listenCaptureChanged } from "../../features/notification-capture/api";
 import { useNativePlugins, usePlugins } from "../../features/plugins";
+import { hasPending, useExternalStorage, useExternalStorageWatcher } from "../../features/external-storage";
 import { PLUGIN_RUNTIME_ENABLED } from "../../features/releaseFlags.ts";
-import { islandPageFor, pluginPagesFrom, resolveIslandPage, resolveMessageSource, type IslandFeatures } from "./features";
+import { TRANSLATIONS } from "../../i18n";
+import { islandPageFor, pluginPageId, pluginPagesFrom, resolveIslandPage, resolveMessageSource, type IslandFeatures, type PluginPageInfo } from "./features";
 import type { IslandPage } from "./types";
 import type { IslandModeReason } from "./diagnosticMode";
 
@@ -50,6 +52,9 @@ export function useIslandFeatures({
 }: IslandFeatureOptions) {
   const plugins = usePlugins();
   const nativePlugins = useNativePlugins();
+  const externalEnabled = nativePlugins["externalStorage"] === true;
+  useExternalStorageWatcher(externalEnabled);
+  const external = useExternalStorage();
   const office = useOfficeSources();
   const [captureEnabled, setCaptureEnabled] = useState(false);
   useEffect(() => {
@@ -64,9 +69,41 @@ export function useIslandFeatures({
     return () => { cancelled = true; off?.(); };
   }, []);
   const hasPluginMessages = Object.values(plugins.registry.installed).some((p) => p.enabled && p.manifest.contributes.includes("notifications"));
+  const nativePluginPages = useMemo<PluginPageInfo[]>(() => {
+    if (!externalEnabled) return [];
+    const asking = hasPending(external);
+    const home = !asking && !external.browsingId && external.devices.length > 0;
+    return [{
+      page: pluginPageId("externalStorage"),
+      id: "externalStorage",
+      // Straight from the shared translations, so the tab title cannot drift from
+      // the page it opens (it used to be a second, hand-maintained pair of strings).
+      name: {
+        "zh-CN": TRANSLATIONS["zh-CN"].externalStorage.title,
+        en: TRANSLATIONS.en.externalStorage.title,
+        es: TRANSLATIONS.es.externalStorage.title,
+        ja: TRANSLATIONS.ja.externalStorage.title,
+        ko: TRANSLATIONS.ko.externalStorage.title,
+      },
+      icon: "puzzle",
+      rows: external.browsingId
+        ? Math.min(external.preferences.maxRows, external.entries.length)
+        : asking ? 3 : external.devices.length,
+      actions: external.browsingId ? 2 : 0,
+      note: asking,
+      snooze: external.snoozeOpen,
+      home,
+      icons: external.browsingId ? external.preferences.view === "icons" : false,
+      attention: asking,
+      islandAlert: false,
+    }];
+  }, [external, externalEnabled]);
   const pluginPages = useMemo(
-    () => (PLUGIN_RUNTIME_ENABLED ? pluginPagesFrom(plugins.registry.installed, plugins.live) : []),
-    [plugins],
+    () => [
+      ...(PLUGIN_RUNTIME_ENABLED ? pluginPagesFrom(plugins.registry.installed, plugins.live) : []),
+      ...nativePluginPages,
+    ],
+    [plugins, nativePluginPages],
   );
   const features = useMemo<IslandFeatures>(() => ({
     history: captureEnabled,

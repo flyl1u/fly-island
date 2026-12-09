@@ -1,0 +1,86 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type {
+  ExternalClipboard, ExternalEntry, ExternalSnapshot, PasteChoices, PasteOutcome, PastePlan,
+} from "./types";
+
+/** Matches notify::CHANGED_EVENT in src-tauri/src/external_storage/notify.rs. */
+export const EXTERNAL_STORAGE_CHANGED = "external-storage-changed";
+
+export function startExternalStorageMonitor() {
+  return invoke<void>("external_storage_start_monitor");
+}
+
+export function stopExternalStorageMonitor() {
+  return invoke<void>("external_storage_stop_monitor");
+}
+
+export function listExternalDevices() {
+  return invoke<ExternalSnapshot>("external_storage_list_devices");
+}
+
+export function ejectExternalDevice(deviceId: string) {
+  return invoke<void>("external_storage_eject_device", { deviceId });
+}
+
+export function listExternalEntries(deviceId: string, path: string) {
+  return invoke<ExternalEntry[]>("external_storage_list_entries", { deviceId, path });
+}
+
+export function renameExternalEntry(deviceId: string, path: string, newName: string) {
+  return invoke<void>("external_storage_rename_entry", { deviceId, path, newName });
+}
+
+/** `cut` sets Explorer's Preferred DropEffect so a paste moves the files. */
+export function copyExternalEntries(deviceId: string, paths: string[], cut: boolean) {
+  return invoke<void>("external_storage_copy_entries", { deviceId, paths, cut });
+}
+
+/** `permanent` skips the Recycle Bin, which is what Shift+Delete asks for. */
+export function deleteExternalEntries(deviceId: string, paths: string[], permanent: boolean) {
+  return invoke<void>("external_storage_delete_entries", { deviceId, paths, permanent });
+}
+
+/**
+ * Shell icons per key (`__folder__`, `__file__` or a bare extension) as PNG data
+ * URLs. Keys Windows cannot resolve are missing from the map.
+ */
+export function listExternalFileIcons(keys: string[]) {
+  return invoke<Record<string, string>>("external_storage_file_icons", { keys });
+}
+
+/** Reports the name clashes first, so the island can ask before anything is written. */
+export function planExternalPaste(deviceId: string, path: string, copySuffix: string) {
+  return invoke<PastePlan>("external_storage_plan_paste", { deviceId, path, copySuffix });
+}
+
+/**
+ * Pastes the clipboard's file list into `path`; a cut clipboard moves instead of copies.
+ * `choices` carries the answers from the clash dialog, keyed by source path.
+ */
+export function pasteExternalEntries(
+  deviceId: string, path: string, choices: PasteChoices, copySuffix: string,
+) {
+  return invoke<PasteOutcome>("external_storage_paste_entries", { deviceId, path, choices, copySuffix });
+}
+
+export function readExternalClipboard() {
+  return invoke<ExternalClipboard>("external_storage_clipboard_state");
+}
+
+export function openExternalEntry(deviceId: string, path: string) {
+  return invoke<void>("external_storage_open_entry", { deviceId, path });
+}
+
+export function revealExternalEntry(deviceId: string, path: string) {
+  return invoke<void>("external_storage_reveal_entry", { deviceId, path });
+}
+
+/** Native OLE drag out of the island; resolves when the drop or cancellation ends. */
+export function startExternalStorageDrag(deviceId: string, paths: string[]) {
+  return invoke<void>("external_storage_start_drag", { deviceId, paths });
+}
+
+export function listenExternalStorageChanged(handler: (snapshot: ExternalSnapshot) => void): Promise<UnlistenFn> {
+  return listen<ExternalSnapshot>(EXTERNAL_STORAGE_CHANGED, ({ payload }) => handler(payload));
+}

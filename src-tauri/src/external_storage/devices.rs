@@ -1,0 +1,195 @@
+//! Which volumes count as external storage, and how each one is drawn.
+//!
+//! A volume counts as external when it is removable media, or when its storage
+//! device reports a USB / SD / MMC bus. The latter matters for USB hard drives,
+//! which Windows reports as `DRIVE_FIXED`. All Win32 access lives in
+//! `win32::volume`; this module only classifies what it returns.
+
+use serde::Serialize;
+
+use crate::win32::volume::{self, VolumeFacts};
+
+// Win32 drive-type values (kept local so no extra `windows` feature is needed).
+const DRIVE_REMOVABLE: u32 = 2;
+const DRIVE_CDROM: u32 = 5;
+const BUS_USB: i32 = 7;
+const BUS_SD: i32 = 12;
+const BUS_MMC: i32 = 13;
+
+/// Which pictogram the webview draws for a volume.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DeviceKind {
+    /// A USB stick, or a card reader exposing its slot as a removable disk.
+    Flash,
+    /// An SD / MMC card in a built-in slot.
+    Card,
+    /// A USB hard drive or SSD, which Windows usually reports as fixed.
+    Drive,
+}
+
+/// One external volume, as sent to the webview.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalDevice {
+    /// Stable across drive-letter changes: volume serial + label.
+    pub id: String,
+    pub letter: String,
+    pub root: String,
+    pub label: String,
+    pub kind: DeviceKind,
+    pub serial: u32,
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalSnapshot {
+    pub devices: Vec<ExternalDevice>,
+}
+
+/// Whether a volume of `drive_type` on `bus` should be offered to the user.
+pub(crate) fn is_external(drive_type: u32, bus: Option<i32>) -> bool {
+    if drive_type == DRIVE_CDROM {
+        return false;
+    }
+    if drive_type == DRIVE_REMOVABLE {
+        return true;
+    }
+    matches!(bus, Some(value) if value == BUS_USB || value == BUS_SD || value == BUS_MMC)
+}
+
+/// Classifies a volume so the island can draw a stick, a card or a disk.
+///
+/// SD and MMC buses are unambiguous. Everything else falls back on Windows'
+/// removable-media flag: sticks and card readers set it, USB hard drives do not.
+pub(crate) fn kind_of(drive_type: u32, bus: Option<i32>, removable_media: bool) -> DeviceKind {
+    if matches!(bus, Some(value) if value == BUS_SD || value == BUS_MMC) {
+        return DeviceKind::Card;
+    }
+    if removable_media || drive_type == DRIVE_REMOVABLE {
+        return DeviceKind::Flash;
+    }
+    DeviceKind::Drive
+}
+
+/// Device identity used by the webview's "don't ask until replug" list.
+pub(crate) fn device_id(serial: u32, label: &str, letter: char) -> String {
+    if serial == 0 || label.is_empty() {
+        format!("letter-{letter}")
+    } else {
+        format!("{:08x}-{}", serial, label)
+    }
+}
+
+fn as_device(facts: VolumeFacts, need_media: bool) -> Option<ExternalDevice> {
+    if !is_external(facts.drive_type, facts.bus) {
+        return None;
+    }
+    // Zero bytes means no usable media: an empty card slot, a card nobody has
+    // formatted, or a volume left behind by an eject that did not remove the
+    // device. Offering it would only produce "the device is not ready" (os error
+    // 21) the moment the island opens the folder, so skip it instead. An eject
+    // still has to reach such a volume, which is what `need_media = false` does.
+    if need_media && facts.total_bytes == 0 {
+        return None;
+    }
+    Some(ExternalDevice {
+        id: device_id(facts.serial, &facts.label, facts.letter),
+        letter: format!("{}:", facts.letter),
+        root: format!("{}:\\", facts.letter),
+        label: facts.label,
+        kind: kind_of(facts.drive_type, facts.bus, facts.removable_media),
+        serial: facts.serial,
+        total_bytes: facts.total_bytes,
+        free_bytes: facts.free_bytes,
+    })
+}
+
+/// Current external volumes, sorted by drive letter.
+pub(crate) fn snapshot() -> ExternalSnapshot {
+    let mut devices: Vec<ExternalDevice> = volume::volumes()
+        .into_iter()
+        .filter_map(|facts| as_device(facts, true))
+        .collect();
+    devices.sort_by(|left, right| left.letter.cmp(&right.letter));
+    ExternalSnapshot { devices }
+}
+
+/// The volume a listed id belongs to, even when it currently reports no media.
+fn lookup(device_id: &str) -> Option<ExternalDevice> {
+    volume::volumes()
+        .into_iter()
+        .filter_map(|facts| as_device(facts, false))
+        .find(|item| item.id == device_id)
+}
+
+/// Safe removal for a still-connected volume. A card slot keeps its reader and
+/// only releases the card; anything else leaves the way "Safely Remove Hardware"
+/// makes it leave.
+pub(crate) fn eject(device_id: &str) -> Result<(), String> {
+    let device = lookup(device_id)
+        .ok_or_else(|| "The external storage is no longer connected".to_string())?;
+    let letter = device
+        .letter
+        .chars()
+        .next()
+        .ok_or_else(|| "Invalid drive letter".to_string())?;
+    crate::win32::volume_eject::eject_volume(letter, device.kind == DeviceKind::Card)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn removable_media_is_external() {
+        assert!(is_external(2, None));
+        assert!(is_external(2, Some(BUS_USB)));
+    }
+
+    #[test]
+    fn usb_fixed_drives_are_external_but_plain_fixed_drives_are_not() {
+        assert!(is_external(3, Some(BUS_USB)));
+        assert!(is_external(3, Some(BUS_SD)));
+        assert!(is_external(3, Some(BUS_MMC)));
+        assert!(!is_external(3, Some(11))); // SATA
+        assert!(!is_external(3, None));
+        assert!(!is_external(5, Some(BUS_USB))); // CD-ROM
+    }
+
+    #[test]
+    fn identity_prefers_volume_serial_and_label() {
+        assert_eq!(device_id(0x1234abcd, "USB", 'E'), "1234abcd-USB");
+        assert_eq!(device_id(0, "USB", 'F'), "letter-F");
+        assert_eq!(device_id(0x1234abcd, "", 'G'), "letter-G");
+    }
+
+    #[test]
+    fn kinds_separate_sticks_cards_and_disks() {
+        assert_eq!(kind_of(2, Some(BUS_USB), true), DeviceKind::Flash);
+        assert_eq!(kind_of(3, Some(BUS_USB), false), DeviceKind::Drive);
+        assert_eq!(kind_of(3, Some(BUS_SD), true), DeviceKind::Card);
+        assert_eq!(kind_of(2, None, false), DeviceKind::Flash);
+        assert_eq!(kind_of(3, None, false), DeviceKind::Drive);
+    }
+
+    /// A volume with no media left is not offered at all, but an eject still has
+    /// to be able to reach it.
+    #[test]
+    fn empty_slots_and_ghost_volumes_are_skipped() {
+        let facts = VolumeFacts {
+            letter: 'E',
+            label: "CARD".into(),
+            serial: 1,
+            total_bytes: 0,
+            free_bytes: 0,
+            drive_type: 2,
+            bus: Some(BUS_SD),
+            removable_media: true,
+        };
+        assert!(as_device(facts.clone(), true).is_none());
+        assert_eq!(as_device(facts, false).map(|item| item.letter), Some("E:".into()));
+    }
+}

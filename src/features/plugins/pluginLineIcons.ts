@@ -2,6 +2,7 @@
 // and in the settings sidebar. Catalog plugins show their full-colour app icons everywhere.
 import { Activity, BatteryMedium, CloudSun, Clock3, ScanLine, Eye, Gauge, HeartPulse, Puzzle, Timer, type LucideIcon } from "lucide-react";
 import { NotebookBatteryIcon } from "../battery/NotebookBatteryIcon";
+import { HardDiskIcon } from "../external-storage/DeviceIcons";
 import type { PluginPanelIcon } from "./panelTypes";
 
 const PLUGIN_LINE_ICONS: Readonly<Record<string, LucideIcon>> = {
@@ -13,6 +14,9 @@ const PLUGIN_LINE_ICONS: Readonly<Record<string, LucideIcon>> = {
   battery: NotebookBatteryIcon,
   "eye-care": Eye,
   "device-battery": BatteryMedium,
+  // The drive the plugin's own page header draws: without an entry here the page falls back to the
+  // puzzle that also stands for the generic "插件" page, so the two are easy to mix up.
+  "externalStorage": HardDiskIcon,
 };
 
 const PANEL_ICONS: Record<PluginPanelIcon, LucideIcon> = {

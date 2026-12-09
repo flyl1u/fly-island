@@ -1,0 +1,218 @@
+//! External Storage plugin: host-side device discovery and file operations.
+//!
+//! The listener and every command are inert until the webview starts them,
+//! which the island only does while the plugin is installed and enabled.
+//!
+//! Every command that touches a drive, the clipboard or the shell is `async` and
+//! runs on a blocking thread: a folder listing on a slow card can take seconds,
+//! and blocking the IPC thread with it would freeze the whole window.
+
+mod devices;
+mod entries;
+mod icons;
+mod notify;
+mod paste;
+
+use crate::win32;
+use entries::ExternalEntry;
+use std::{collections::HashMap, sync::mpsc};
+use tauri::{AppHandle, WebviewWindow};
+
+/// Runs `work` on a blocking thread and joins it.
+async fn blocking<T, F>(work: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, String> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| format!("The operation stopped unexpectedly: {error}"))?
+}
+
+/// Stops the device listener on shutdown so its thread and window class go away.
+pub(crate) fn shutdown() {
+    let _ = notify::stop();
+}
+
+#[tauri::command]
+pub(crate) fn external_storage_start_monitor(app: AppHandle) -> Result<(), String> {
+    notify::start(app)
+}
+
+#[tauri::command]
+pub(crate) async fn external_storage_stop_monitor() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(notify::stop)
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub(crate) async fn external_storage_list_devices() -> Result<devices::ExternalSnapshot, String> {
+    blocking(|| Ok(devices::snapshot())).await
+}
+
+#[tauri::command]
+pub(crate) async fn external_storage_eject_device(device_id: String) -> Result<(), String> {
+    blocking(move || devices::eject(&device_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn external_storage_list_entries(
+    device_id: String,
+    path: String,
+) -> Result<Vec<ExternalEntry>, String> {
+    blocking(move || entries::list_entries(&device_id, &path)).await
+}
+
+#[tauri::command]
+pub(crate) async fn external_storage_rename_entry(
+    device_id: String,
+    path: String,
+    new_name: String,
+) -> Result<(), String> {
+    blocking(move || entries::rename_entry(&device_id, &path, &new_name)).await
+}
+
+#[tauri::command]
+pub(crate) async fn external_storage_copy_entries(
+    device_id: String,
+    paths: Vec<String>,
+    cut: bool,
+) -> Result<(), String> {
+    blocking(move || entries::copy_entries(&device_id, &paths, cut)).await
+}
+
+#[tauri::command]
+pub(crate) async fn external_storage_delete_entries(
+    window: WebviewWindow,
+    device_id: String,
+    paths: Vec<String>,
+    permanent: bool,
+) -> Result<(), String> {
+    let hwnd = window
+        .hwnd()
+        .map_err(|error| format!("Cannot reach the island window: {error}"))?;
+    // `HWND` is not `Send`; the raw value is, and the handle is only handed to the
+    // shell as an owner window for its own dialog.
+    let raw = hwnd.0 as isize;
+    blocking(move || {
+        // The shell expects a single-threaded apartment for its file operations.
+        let _apartment = win32::com::SingleThreadedApartment::new();
+        let hwnd = windows::Win32::Foundation::HWND(raw as *mut core::ffi::c_void);
+        entries::delete_entries(&device_id, &paths, Some(hwnd), permanent)
+    })
+    .await
+}
+
+/// Shell icons per extension, as PNG data URLs. Cheap after the first call.
+#[tauri::command]
+pub(crate) async fn external_storage_file_icons(keys: Vec<String>) -> HashMap<String, String> {
+    tauri::async_runtime::spawn_blocking(move || icons::icons_for(&keys))
+        .await
+        .unwrap_or_default()
+}
+
+/// Reports the name clashes a paste would run into, so the island can ask first.
+#[tauri::command]
+pub(crate) async fn external_storage_plan_paste(
+    device_id: String,
+    path: String,
+    copy_suffix: String,
+) -> Result<paste::PastePlan, String> {
+    blocking(move || paste::plan_paste(&device_id, &path, &copy_suffix)).await
+}
+
+/// Pastes whatever Explorer (or the island) put on the clipboard into `path`.
+/// Large folders make this slow, so it never runs on the UI thread.
+#[tauri::command]
+pub(crate) async fn external_storage_paste_entries(
+    device_id: String,
+    path: String,
+    choices: HashMap<String, String>,
+    copy_suffix: String,
+) -> Result<paste::PasteOutcome, String> {
+    blocking(move || paste::paste_into(&device_id, &path, &choices, &copy_suffix)).await
+}
+
+#[tauri::command]
+pub(crate) async fn external_storage_clipboard_state() -> paste::ClipboardState {
+    tauri::async_runtime::spawn_blocking(paste::clipboard_state)
+        .await
+        .unwrap_or(paste::ClipboardState { count: 0, cut: false })
+}
+
+#[tauri::command]
+pub(crate) async fn external_storage_open_entry(
+    device_id: String,
+    path: String,
+) -> Result<(), String> {
+    blocking(move || {
+        let (_, target) = entries::resolve(&device_id, &path)?;
+        tauri_plugin_opener::open_path(&target, None::<&str>)
+            .map_err(|error| format!("Cannot open the file: {error}"))
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn external_storage_reveal_entry(
+    device_id: String,
+    path: String,
+) -> Result<(), String> {
+    blocking(move || {
+        let (_, target) = entries::resolve(&device_id, &path)?;
+        tauri_plugin_opener::reveal_item_in_dir(&target)
+            .map_err(|error| format!("Cannot show the file in its folder: {error}"))
+    })
+    .await
+}
+
+/// Starts a native OLE drag so files land in Explorer or a chat window.
+#[tauri::command]
+pub(crate) async fn external_storage_start_drag(
+    window: WebviewWindow,
+    device_id: String,
+    paths: Vec<String>,
+) -> Result<(), String> {
+    let targets = entries::resolve_many(&device_id, &paths)?.1;
+    let (sender, receiver) = mpsc::channel();
+    let target = window.clone();
+    // The OLE drag loop has to run on the window's UI thread.
+    window
+        .run_on_main_thread(move || {
+            let result = target
+                .hwnd()
+                .map_err(|error| error.to_string())
+                .and_then(|hwnd| win32::ole::drag_files(hwnd, &targets));
+            let _ = sender.send(result);
+        })
+        .map_err(|error| format!("Failed to start the drag: {error}"))?;
+    tauri::async_runtime::spawn_blocking(move || receiver.recv())
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|_| "The drag ended unexpectedly.".to_string())?
+        .map(|_| ())
+}
+
+macro_rules! tauri_commands {
+    ($next:ident [$($done:tt)*] $($rest:tt)*) => {
+        $next!([$($done)*
+            crate::external_storage::external_storage_start_monitor,
+            crate::external_storage::external_storage_stop_monitor,
+            crate::external_storage::external_storage_list_devices,
+            crate::external_storage::external_storage_eject_device,
+            crate::external_storage::external_storage_list_entries,
+            crate::external_storage::external_storage_rename_entry,
+            crate::external_storage::external_storage_copy_entries,
+            crate::external_storage::external_storage_delete_entries,
+            crate::external_storage::external_storage_file_icons,
+            crate::external_storage::external_storage_paste_entries,
+            crate::external_storage::external_storage_plan_paste,
+            crate::external_storage::external_storage_clipboard_state,
+            crate::external_storage::external_storage_open_entry,
+            crate::external_storage::external_storage_reveal_entry,
+            crate::external_storage::external_storage_start_drag,
+        ] $($rest)*)
+    };
+}
+pub(crate) use tauri_commands;
