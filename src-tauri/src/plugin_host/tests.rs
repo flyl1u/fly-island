@@ -245,9 +245,6 @@ fn market_install_errors_report_the_failing_stage() {
     registry.index_url = index.to_string_lossy().into_owned();
     host.persist(registry).unwrap();
     let install_error = || tauri::async_runtime::block_on(host.install("example-hello", false)).unwrap_err();
-    assert_eq!(install_error(), "plugin_index_unavailable");
-    std::fs::write(&index, b"not JSON").unwrap();
-    assert_eq!(install_error(), "plugin_index_incompatible");
     std::fs::write(&index, b"[]").unwrap();
     assert_eq!(install_error(), "plugin_not_listed");
     let mut bundle = entry(b"not ZIP", archive.to_string_lossy().into_owned());
@@ -608,6 +605,76 @@ fn source_resolution_respects_market_boundary_and_dev_priority() {
     let (fallback_url, fallback_local) = dev.source_with(None, Some(&root.join("missing-bin")));
     assert!(!fallback_local && fallback_url.ends_with("/releases/download/plugins-channel/plugins-index.json"));
 
+    drop(market);
+    drop(dev);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn developer_index_failures_retry_official_catalog_without_local_permissions() {
+    let root = temporary("index-fallback");
+    let dev = Host::new(root.join("dev-data"), None, true).unwrap();
+    let exe_dir = root.join("bin");
+    let sibling = exe_dir.join("local-plugins/plugins-index.json");
+    std::fs::create_dir_all(sibling.parent().unwrap()).unwrap();
+    std::fs::write(&sibling, b"[]").unwrap();
+    let missing = root.join("missing-worktree/plugins-index.json");
+    let mut registry = dev.snapshot().registry;
+    registry.developer_mode = true;
+    registry.index_url = missing.to_string_lossy().into_owned();
+    dev.persist(registry.clone()).unwrap();
+    let official = || std::future::ready(Ok(vec![entry(b"package", "https://example.com/plugin.zip".into())]));
+    let assert_fallback = |source| {
+        let (entries, local) = tauri::async_runtime::block_on(dev.resolve_catalog_with(source, official())).unwrap();
+        assert!(!local, "official packages must use the official download policy");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].url, "https://example.com/plugin.zip");
+    };
+    // A stale explicitly configured file wins over the sibling at selection time, but
+    // must never prevent the official channel from being read.
+    assert_fallback(dev.source_with(None, Some(&exe_dir)));
+    let missing_file_url = reqwest::Url::from_file_path(&missing).unwrap().to_string();
+    assert_fallback(dev.source_with(Some(missing_file_url), Some(&exe_dir)));
+
+    // The selected local index may exist and fail JSON parsing or schema validation.
+    registry.developer_mode = false;
+    dev.persist(registry).unwrap();
+    for bytes in [b"not JSON".as_slice(), b"[{}]"] {
+        std::fs::write(&sibling, bytes).unwrap();
+        assert_fallback(dev.source_with(None, Some(&exe_dir)));
+    }
+    let log = std::fs::read_to_string(dev.root.join("plugin-logs/catalog.log")).unwrap();
+    for code in ["plugin_index_unavailable", "plugin_index_incompatible"] {
+        assert!(log.contains(&format!("{code}: Development index: ")), "{log}");
+        assert!(log.contains(&format!("plugin_index_fallback: {code}; falling back")), "{log}");
+    }
+    assert!(log.contains("line 1 column"), "The parse failure should explain the cause: {log}");
+
+    // If the fallback fails, surface the official failure, not the stale local one.
+    for code in ["plugin_index_unavailable", "plugin_index_incompatible"] {
+        let error = tauri::async_runtime::block_on(dev.resolve_catalog_with(
+            dev.source_with(None, Some(&exe_dir)), std::future::ready(Err(code.into())),
+        )).unwrap_err();
+        assert_eq!(error, code);
+    }
+    // A valid empty index is intentional; it must not silently substitute market packages.
+    std::fs::write(&sibling, b"[]").unwrap();
+    let (entries, local) = tauri::async_runtime::block_on(dev.resolve_catalog_with(
+        dev.source_with(None, Some(&exe_dir)), async { panic!("Valid development index must not fetch the official one") },
+    )).unwrap();
+    assert!(entries.is_empty() && local);
+
+    // The automatic sibling path is optional, so a plain preview exe uses the official
+    // catalog immediately; the market-only host does the same even with a local index present.
+    std::fs::remove_file(&sibling).unwrap();
+    assert_fallback(dev.source_with(None, Some(&exe_dir)));
+    std::fs::write(&sibling, b"[]").unwrap();
+    let market = Host::market(root.join("market-data"), None).unwrap();
+    let (entries, local) = tauri::async_runtime::block_on(market.resolve_catalog_with(
+        market.source_with(Some(sibling.to_string_lossy().into_owned()), Some(&exe_dir)), official(),
+    )).unwrap();
+    assert_eq!(entries.len(), 1);
+    assert!(!local);
     drop(market);
     drop(dev);
     std::fs::remove_dir_all(root).unwrap();

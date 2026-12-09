@@ -182,9 +182,9 @@ The index is a JSON array of at most 200 entries, with a 1 MiB download limit. *
 | `size` | ZIP 字节数，1–104857600（最大 100 MiB）/ ZIP byte size, 1–104857600 (maximum 100 MiB) |
 | `minAppVersion` | 最低宿主 SemVer；更高于当前宿主的条目隐藏 / Minimum host SemVer; entries requiring a newer host are hidden |
 
-默认源为 `https://github.com/flyl1u/fly-island/releases/latest/download/plugins-index.json`。优先级：`FLY_ISLAND_PLUGINS_INDEX` 环境变量 → 开发者模式中非空的自定义索引 → 默认源。变量/开发索引允许绝对本地路径、file URL 和 localhost/127.0.0.1/[::1] 的 HTTP；通常仅 HTTPS。每次重定向也校验（最多 5 跳），网络 URL 禁止用户名密码。
+正式市场固定使用 `https://github.com/flyl1u/fly-island/releases/download/plugins-channel/plugins-index.json`，不读取本地索引。开发/预览构建选源优先级：`FLY_ISLAND_PLUGINS_INDEX` 环境变量 → 开发者模式中非空的自定义索引 → exe 同目录存在的 `local-plugins/plugins-index.json` → 官方源。开发索引读取或解析失败时，原因记入 `plugin-logs/catalog.log`，回退官方源（有效的空索引不回退）。变量/开发索引及其包允许绝对本地路径、file URL 和 localhost/127.0.0.1/[::1] 的 HTTP；正式市场及回退后的包仅 HTTPS。每次重定向也校验（最多 5 跳），网络 URL 禁止用户名密码。官方索引经镜像获取时必须验证发布签名，否则从 GitHub 原址读取。
 
-The default source is the URL above. Priority: `FLY_ISLAND_PLUGINS_INDEX` → nonempty custom index in developer mode → default. The override/local-index path permits absolute filesystem paths, file URLs and loopback HTTP on localhost/127.0.0.1/[::1]; otherwise HTTPS is required. Redirects are checked too (up to five); network URLs cannot contain username/password credentials.
+The production market uses only the official URL above and ignores all local indexes. Development/preview builds prefer `FLY_ISLAND_PLUGINS_INDEX` → nonempty custom index in developer mode → existing `local-plugins/plugins-index.json` beside the exe → official source. A read or parse failure is logged in `plugin-logs/catalog.log` and falls back to the official source (a valid empty index does not). Development sources and their packages permit absolute filesystem paths, file URLs and loopback HTTP on localhost/127.0.0.1/[::1]; production and fallback downloads require HTTPS. Redirects are checked too (up to five); network URLs cannot contain username/password credentials. Official indexes fetched via a mirror must pass release-signature verification, or the host reads from the original GitHub address.
 
 ZIP 根直接放 manifest 与 exe；最大压缩包 100 MiB、展开 200 MiB、256 项，拒绝穿越、符号链接、大小写重复路径、Windows 路径别名与 ADS。校验大小/哈希后暂存解压，停旧进程、替换目录，应用安装事务失败时尝试回滚。SHA-256 是完整性校验，不是数字签名；信任来源是 flyl1u 审核发布的索引和 GitHub HTTPS。
 
