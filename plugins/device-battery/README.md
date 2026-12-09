@@ -55,10 +55,12 @@ The package builder downloads the upstream source archive at that commit and ver
 cargo test --manifest-path plugins/Cargo.toml -p device-battery-engine
 ```
 
-打包（需要能访问 GitHub 以下载固定版本的上游源码）：
+本地开发打包（需要能访问 GitHub 以下载固定版本的上游源码）：
 
 ```powershell
-pnpm release:plugins --no-upload
+powershell -NoProfile -File scripts/release/build-plugins.ps1 -Ids device-battery
 ```
+
+正式市场包按[插件发布流程](../../docs/updater.md#可下载功能插件)执行：源码或影响构建的共享库改动先升插件版本，经 `check` 成功的 PR squash 合入 `main`，再在最新、干净且 CI 全绿的 `main` 运行 `pnpm release:plugins --no-upload` 验证、`pnpm release:plugins` 发布。
 
 引擎目录：`engine/src/providers/` 每个读取器一个模块（协议常量、纯解析函数、单元测试），`engine/src/engine/` 是调度和快照，`engine/src/hid/` 是 HID 访问与拓扑，`unsafe` 只在 `engine/src/win32/`。

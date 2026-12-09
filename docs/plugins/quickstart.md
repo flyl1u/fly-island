@@ -38,9 +38,9 @@ $rpc | & (Join-Path $env:CARGO_TARGET_DIR 'debug/example-hello.exe')
 
 ## 2. 仅本地启用宿主 / Enable the host locally
 
-`release-features.json` 的 `plugins` 同时控制前端与 Rust。开发者模式、环境变量、浏览器回归用的 `FLY_ISLAND_REGRESSION_FEATURES` 都不能单独开启 Rust 宿主。**不要在插件 PR 或发行包中提交打开的发布开关**，也不要修改版本号。
+`release-features.json` 的 `plugins` 同时控制前端与 Rust。开发者模式、环境变量、浏览器回归用的 `FLY_ISLAND_REGRESSION_FEATURES` 都不能单独开启 Rust 宿主。**不要在插件 PR 或发行包中提交打开的发布开关**，也不要修改应用版本号；独立插件源码或影响其构建的共享依赖有改动时，按[发布规范](specification.md#版本打包与分发--versioning-packaging-and-distribution)提升插件自身版本。
 
-The `plugins` flag controls both frontend and Rust. Developer mode, index environment overrides and browser-only `FLY_ISLAND_REGRESSION_FEATURES` cannot independently enable the Rust host. **Do not commit an enabled release flag or ship it in your plugin PR**, and do not change app versions.
+The `plugins` flag controls both frontend and Rust. Developer mode, index environment overrides and browser-only `FLY_ISLAND_REGRESSION_FEATURES` cannot independently enable the Rust host. **Do not commit an enabled release flag or ship it in your plugin PR**, and do not change app versions; bump the independent plugin version for source or shared build-dependency changes as specified in the [release rules](specification.md#版本打包与分发--versioning-packaging-and-distribution).
 
 先备份当前文件，再只改本地 plugins 值（不改其他发布开关）。以下在同一个 PowerShell 会话中运行，避免覆盖自己的备份：
 

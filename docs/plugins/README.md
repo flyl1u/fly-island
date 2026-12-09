@@ -8,9 +8,9 @@
 
 使用说明 / Available: [时间与天气 / Clock & Weather](clock-weather.md)、[日历标记 / Calendar Marks](../holidays.md)、[护眼提醒 / Eye Care](eye-care.md)、[设备电量与音频 / Device Battery & Audio](../../plugins/device-battery/README.md)、[MiniMax Code](minimax.md)。
 
-维护者收录外部数据插件：修改 `plugins/market-packages.json` → 运行 `pnpm release:plugins` 发布到独立 `plugins-channel` → 下一个应用版本带上新清单。已收录插件可提升插件版本单独发布；v3.3.0 及以前的正式客户端不受影响。详见 [发布流程](../updater.md#可下载功能插件)。
+维护者收录外部数据插件：修改 `plugins/market-packages.json` → 经 `check` 成功的 PR squash 合入 `main` → 在最新、干净且 CI 全绿的 `main` 运行 `pnpm release:plugins` 发布到独立 `plugins-channel` → 下一个应用版本带上新清单。已收录插件可单独发布，源码或影响构建的共享库变化时必须先提升该插件版本；v3.3.0 及以前的正式客户端不受影响。详见 [发布流程](../updater.md#可下载功能插件)。
 
-To list a downloadable plugin, maintainers update `plugins/market-packages.json`, publish it with `pnpm release:plugins`, and ship the new list with the next app version. Updates to listed plugins are independent of app releases.
+To list a downloadable plugin, maintainers update `plugins/market-packages.json`, squash-merge a PR with a successful `check`, publish with `pnpm release:plugins` on clean, up-to-date main with green CI, and ship the new list with the next app version. Listed plugins can be released independently, but source or shared build-dependency changes must bump the plugin version first. See the [release guide](../updater.md#可下载功能插件).
 
 ## 一、插件是什么
 
@@ -111,7 +111,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 ## 四、提交 PR 需要什么
 
-用[插件 PR 模板](../../.github/PULL_REQUEST_TEMPLATE/plugin.md)提交，下面几项**必须填**，缺了不会审核：
+用[插件 PR 模板](../../.github/PULL_REQUEST_TEMPLATE/plugin.md)提交，遵守 [Git 与协作规则](../../AGENTS.md#git-与协作)；下面几项**必须填**，缺了不会审核：
 
 | 必填项 | 说明 |
 | --- | --- |
@@ -129,7 +129,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 1. **flyl1u 审核**：看功能是否值得做、是否和小岛浑然一体、有没有安全和性能问题。可能会请你修改。
 2. **flyl1u 适配**：把改动整理成「可选安装」的插件形式。这一步由 flyl1u 完成，你不需要关心安装机制怎么实现。
-3. **随版本上线**：插件默认不安装，出现在「设置 → 插件」的列表里，带上你的名字、简介和演示，用户按需下载。
+3. **合入与上线**：只用 `check` 成功的 PR squash 合入 `main`，按[发布流程](../updater.md#发布前门槛)上线。插件默认不安装，出现在「设置 → 插件」的列表里，带上你的名字、简介和演示，用户按需下载。
 4. 提交不保证一定合并或立刻上线；flyl1u 会在 PR 里说明原因。
 
 ## 六、常见问题
@@ -161,6 +161,6 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 **Where settings appear:** never on the Plugins page, which only has install cards and an "open settings" button. Island or standalone features get their own sidebar page at the end of Features; AI quota and session plugins get a group named after them on AI Agent → AI sessions (connection setup goes to Connect AI tools); message sources get a group on Messages. Say which category your plugin is and what each setting and action is for, and give an icon: an official brand mark with its source and licence, or a lucide icon plus a muted accent colour (no letter avatars or placeholders). Rules: [plugin settings placement](../design/settings.md#插件设置归类规范长期).
 
-**Required in the PR:** a public link to a demo recording of the plugin in use inside the real island, the author(s), a public contact, your GitHub profile and the source repository/branch, a plain-language description for the plugin list, a list of changed files and hook points, and your self-test results. flyl1u handles the optional-install packaging; submission does not guarantee a merge or immediate release.
+**Required in the PR:** a public link to a demo recording of the plugin in use inside the real island, the author(s), a public contact, your GitHub profile and the source repository/branch, a plain-language description for the plugin list, a list of changed files and hook points, and your self-test results. Follow the [Git collaboration rules](../../AGENTS.md#git-与协作); PRs to main require a successful `check` and squash merge. flyl1u handles the optional-install packaging; submission does not guarantee a merge or immediate release.
 
 The `plugins/` directory and the `api.md` / `specification.md` documents describe the island's existing external data adapter mechanism (quota, sessions and messages from other AI tools). They are a reference for plugins that need external data sources, not the definition of a plugin.

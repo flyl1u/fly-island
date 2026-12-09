@@ -167,6 +167,10 @@ See the [API](api.md) for enforced byte/count limits, timeouts and restart polic
 
 插件 `version` 与 Cargo 版本保持一致；manifest、initialize 与索引的 apiVersion 均为 1。包内 id/version/apiVersion 必须与索引一致。修改清单后目录插件须卸载注册再加载；宿主不会静默接受清单变化。更新设置保留仍匹配 key/type 的非 secret 值；id 或 secret key 改名无自动凭据迁移，变更前需制定兼容方案。
 
+已收录的独立插件源码、资源或影响构建的共享库/SDK 有改动时，须先提升每个受影响的插件版本，同步相关清单、Cargo 版本和锁文件再提 PR；仅更新插件无需改主程序版本。
+
+For listed independent plugins, bump every affected plugin version before submitting a PR when source, resources or shared libraries/SDKs that affect the package change. Synchronize manifests, Cargo versions and lockfiles; plugin-only updates do not need an app version bump.
+
 Keep manifest and Cargo versions aligned. Manifest, initialize and index use API version 1. Package ID/version/API must match the index. Unregister and reload a development directory after changing its manifest; the host rejects silent manifest changes. Updates retain nonsecret values still accepted by the corresponding key/type. ID/secret-key renames have no automatic credential migration and require a compatibility plan.
 
 索引是最多 200 项、下载最多 1 MiB 的 JSON 数组，每项**所有字段必填**：
@@ -194,9 +198,9 @@ Put the manifest and executable directly at the ZIP root. Limits are 100 MiB com
 
 **Listing icon:** The manifest carries no icon. When asking to be listed, attach a 64×64 full-colour SVG app icon (gradient tile with 14px corners and a white main mark) to the PR; the maintainer registers it in the host. It is required for plugins that open their own settings sidebar page, and the same file is used on the card, the group title and the sidebar entry, matching the built-in colour tiles. See "Listing icon" in [design.md](design.md#图标与视觉状态--icons-and-visual-states).
 
-维护者合并后用 `scripts/release/build-plugins.ps1` 构建并发布 ZIP 与索引，不改变主程序 latest.json 协议。普通用户只按索引 id 安装；插件不能自行扩展安装源、下载新版本或修改主程序。
+维护者按 [Git 与协作规则](../../AGENTS.md#git-与协作)经 `check` 成功的 PR squash 合入 `main` 后，按[发布流程](../updater.md#可下载功能插件)从最新、干净且 CI 全绿的 `main` 运行 `pnpm release:plugins` 构建并发布 ZIP 与索引，不改变主程序 latest.json 协议。`scripts/release/build-plugins.ps1` 仅用于本地打包。普通用户只按索引 id 安装；插件不能自行扩展安装源、下载新版本或修改主程序。
 
-After merge, the maintainer builds and publishes ZIPs/index with `scripts/release/build-plugins.ps1`, without changing the application's latest.json protocol. Users install by indexed ID. Plugins must not extend installation sources, self-update or modify the host.
+After squash-merging a PR with a successful `check` under the [Git collaboration rules](../../AGENTS.md#git-与协作), the maintainer builds and publishes ZIPs/index with `pnpm release:plugins` from clean, up-to-date main with green CI (see [release guide](../updater.md#可下载功能插件)), without changing the application's latest.json protocol. `scripts/release/build-plugins.ps1` packages locally only. Users install by indexed ID. Plugins must not extend installation sources, self-update or modify the host.
 
 ## 本分支新增 schema / Additional schema in this branch
 

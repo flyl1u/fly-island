@@ -177,7 +177,7 @@ pnpm tauri dev
 
 ### 提交代码
 
-提交前运行 `pnpm check`。仓库规则和发布步骤分别见 [AGENTS.md](AGENTS.md) 和[发布指南](docs/updater.md)。界面改动较大时，可以用 `node scripts/readme-screenshots.mjs` 重新生成 README 截图。
+提交前按 [AGENTS.md](AGENTS.md) 验证改动，至少运行 `pnpm check`。使用 [PR 模板](.github/pull_request_template.md) 提交，`main` 仅通过 `check` 成功的 PR squash 合并；合并、重建和强推规则见 [Git 与协作](AGENTS.md#git-与协作)，发版见[发布指南](docs/updater.md)。界面改动较大时，可以用 `node scripts/readme-screenshots.mjs` 重新生成 README 截图。
 
 ### 开发插件
 
