@@ -91,6 +91,7 @@ const LANGUAGE_TRIGGER = Object.values(TRANSLATIONS)
   .map((text) => `.settings-select .select-control__trigger[aria-label='${text.settings.language.label}']`)
   .join(", ");
 const switchTo = async (locale: string) => {
+  document.querySelector(LANGUAGE_TRIGGER)?.scrollIntoView({ block: "nearest" });
   await click(LANGUAGE_TRIGGER);
   const menu = document.querySelector(LANGUAGE_TRIGGER)?.closest(".select-control");
   const option = menu?.querySelector<HTMLElement>(`.select-control__option[data-value='${locale}']`);
