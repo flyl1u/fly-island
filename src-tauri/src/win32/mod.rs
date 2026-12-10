@@ -8,6 +8,7 @@ pub(crate) mod caption_close;
 pub(crate) mod chinese;
 pub(crate) mod clipboard;
 pub(crate) mod com;
+pub(crate) mod desktop_apps;
 pub(crate) mod desktop_duplication;
 pub(crate) mod folder_dialog;
 pub(crate) mod file_dialog;

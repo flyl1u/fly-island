@@ -1,0 +1,47 @@
+.topmost-app-picker {
+  display: grid;
+  gap: 8px;
+}
+
+.topmost-app-picker__search,
+.topmost-app-picker__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topmost-app-picker__search button,
+.topmost-app-picker__row button {
+  flex: none;
+}
+
+.topmost-app-picker__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topmost-app-picker__choices {
+  max-height: 230px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 5px;
+  border-radius: var(--corner-md);
+  background: var(--color-white-a06);
+}
+
+.topmost-app-picker__row {
+  min-height: 34px;
+  justify-content: space-between;
+  padding: 4px 10px;
+}
+
+.topmost-app-picker__row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.topmost-app-picker p {
+  margin: 0;
+  color: var(--color-text-muted);
+}

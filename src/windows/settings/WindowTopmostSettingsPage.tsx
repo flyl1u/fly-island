@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
-import { SettingsInput } from "../../components/settings/SettingsInput";
+import { WindowTopmostAppPicker } from "./WindowTopmostAppPicker";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
@@ -13,7 +13,7 @@ import { useTranslationSettings } from "../../features/translation/useTranslatio
 import { useMusicShortcuts } from "../../features/media/useMusicShortcuts";
 import { clearWindowTopmost, configureWindowTopmost } from "../../features/window-topmost/api";
 import {
-  normalizeExcludedApps, saveWindowTopmostPreferences,
+  saveWindowTopmostPreferences,
   useWindowTopmostPreferences, type WindowTopmostPreferences,
 } from "../../features/window-topmost/preferences";
 import { useLocale, useTranslation } from "../../i18n";
@@ -32,7 +32,6 @@ export function WindowTopmostSettingsPage({ settings }: { settings: IslandSettin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [excludedDraft, setExcludedDraft] = useState(preferences.excludedApps.join(", "));
 
   function errorText(cause: unknown) {
     const code = String(cause);
@@ -69,7 +68,6 @@ export function WindowTopmostSettingsPage({ settings }: { settings: IslandSettin
       throw new Error(t.saveFailed);
     }
   });
-  const exclusions = preferences.excludedApps.join(", ");
 
   return <section className="settings-section settings-section--list">
     {error && <p className="settings-group__footer" role="alert">{error}</p>}
@@ -85,16 +83,8 @@ export function WindowTopmostSettingsPage({ settings }: { settings: IslandSettin
       } />
       <SettingsToggleRow title={t.border} checked={preferences.showBorder} disabled={busy} onChange={(showBorder) => apply({ showBorder })} />
       <SettingsToggleRow title={t.sound} checked={preferences.playSound} disabled={busy} onChange={(playSound) => apply({ playSound })} />
-      <SettingsRow title={t.exclusions} description={t.exclusionHelp} labelFor="window-topmost-excluded"
-        control={<SettingsLinkButton disabled={busy || excludedDraft === exclusions}
-          onClick={() => {
-            const excludedApps = normalizeExcludedApps(excludedDraft);
-            setExcludedDraft(excludedApps.join(", "));
-            apply({ excludedApps });
-          }}>{all.settings.plugins.save}</SettingsLinkButton>}>
-        <SettingsInput id="window-topmost-excluded" value={excludedDraft} disabled={busy}
-          onChange={(event) => setExcludedDraft(event.currentTarget.value)} />
-      </SettingsRow>
+      <WindowTopmostAppPicker excluded={preferences.excludedApps} busy={busy}
+        onChange={(excludedApps) => apply({ excludedApps })} />
       <SettingsRow title={t.clear} control={
         <SettingsLinkButton disabled={busy}
           onClick={() => void perform(async () => { await clearWindowTopmost(); setStatus(t.cleared); })}>{t.clear}</SettingsLinkButton>

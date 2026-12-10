@@ -22,6 +22,13 @@ pub(crate) async fn clear_window_topmost(app: AppHandle) -> Result<(), String> {
     on_main(&app, window_topmost::clear).await
 }
 
+#[tauri::command]
+pub(crate) async fn list_window_topmost_apps() -> Result<Vec<crate::win32::desktop_apps::DesktopApp>, String> {
+    tauri::async_runtime::spawn_blocking(crate::win32::desktop_apps::list)
+        .await
+        .map_err(|_| "unavailable".to_owned())
+}
+
 async fn on_main(
     app: &AppHandle,
     action: impl FnOnce() -> Result<(), &'static str> + Send + 'static,
@@ -44,6 +51,7 @@ macro_rules! tauri_commands {
             $($done)*
             crate::window_topmost::configure_window_topmost,
             crate::window_topmost::clear_window_topmost,
+            crate::window_topmost::list_window_topmost_apps,
         ] $($rest)*)
     };
 }

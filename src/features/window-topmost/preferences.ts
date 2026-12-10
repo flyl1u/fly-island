@@ -4,10 +4,6 @@ import { loadWindowTopmostPreferences, WINDOW_TOPMOST_STORAGE_KEY, type WindowTo
 
 export type { WindowTopmostPreferences } from "./storage";
 
-export function normalizeExcludedApps(text: string): string[] {
-  return [...new Set(text.split(/[,，\n]+/).map((name) => name.trim().toLowerCase()).filter(Boolean))];
-}
-
 let current: WindowTopmostPreferences | undefined;
 const listeners = new Set<() => void>();
 const snapshot = () => current ??= loadWindowTopmostPreferences();

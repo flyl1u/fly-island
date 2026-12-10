@@ -21,14 +21,24 @@ const occupied = "Ctrl+Shift+F9";
 const chosen = "Ctrl+Shift+F10";
 const attempts: string[] = [];
 let active = "";
+let listed = 0;
+let nativeExclusions: string[] = [];
 mockWindows("main");
 mockIPC((command, payload) => {
   if (command === "get_plugins") return { registry: { developerMode: false, indexUrl: "", installed: {} }, live: {} };
+  if (command === "list_window_topmost_apps") {
+    listed++;
+    return [
+      { executable: "weixin.exe", name: "微信" },
+      { executable: "notepad.exe", name: "记事本" },
+    ];
+  }
   if (command !== "configure_window_topmost") return null;
-  const args = payload as { enabled: boolean; shortcut: string };
+  const args = payload as { enabled: boolean; shortcut: string; options: { excludedApps: string[] } };
   if (args.shortcut) attempts.push(args.shortcut);
   if (args.shortcut === occupied) return Promise.reject("occupied");
   active = args.enabled ? args.shortcut : "";
+  nativeExclusions = args.options.excludedApps;
   return null;
 }, { shouldMockEvents: true });
 
@@ -77,6 +87,23 @@ try {
   check(!loadWindowTopmostPreferences().shortcut && !active &&
     document.querySelector(".shortcut-record-button")?.textContent === t.chooseShortcut,
     "Clear releases the shortcut and returns to setup");
+  check(!listed, "The list is read only when app selection is needed");
+  const picker = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === t.chooseApps)!;
+  await act(async () => picker.click());
+  const search = document.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "微信");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  check(listed > 0 && !!document.querySelector(`button[aria-label="${t.addNamed("微信")}"]`)
+    && !document.querySelector(`button[aria-label="${t.addNamed("记事本")}"]`),
+    "The picker filters by the visible app name");
+  await click(`button[aria-label="${t.addNamed("微信")}"]`);
+  check(loadWindowTopmostPreferences().excludedApps[0] === "weixin.exe" && nativeExclusions[0] === "weixin.exe",
+    "One click saves the application's existing executable rule and applies it");
+  await click(`button[aria-label="${t.removeNamed("微信")}"]`);
+  check(!loadWindowTopmostPreferences().excludedApps.length && !nativeExclusions.length,
+    "Removing an app clears its rule from storage and the native options");
   document.documentElement.dataset.testResult = "passed";
 } catch (error) {
   results.textContent += `FAIL ${String(error)}\n`;

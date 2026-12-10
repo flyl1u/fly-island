@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use windows::core::GUID;
 use windows::Win32::{
     System::Com::CoTaskMemFree,
-    UI::Shell::{FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_Videos, SHGetKnownFolderPath, KF_FLAG_DEFAULT},
+    UI::Shell::{FOLDERID_CommonPrograms, FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_Programs, FOLDERID_Videos, SHGetKnownFolderPath, KF_FLAG_DEFAULT},
 };
 
 /// The current user's Downloads folder; `None` if Windows cannot say.
@@ -19,6 +19,10 @@ pub(crate) fn videos() -> Option<PathBuf> {
 
 pub(crate) fn local_app_data() -> Option<PathBuf> {
     known_folder(&FOLDERID_LocalAppData)
+}
+
+pub(crate) fn programs() -> impl Iterator<Item = PathBuf> {
+    [FOLDERID_Programs, FOLDERID_CommonPrograms].iter().filter_map(known_folder)
 }
 
 fn known_folder(id: &GUID) -> Option<PathBuf> {
