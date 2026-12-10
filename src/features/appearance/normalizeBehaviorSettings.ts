@@ -89,6 +89,10 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
     collapsedLayout: normalizeCollapsedLayout(settings?.collapsedLayout),
     collapsedHidden: normalizeCollapsedHidden(settings?.collapsedHidden),
     pageOrder: normalizeOrder(settings?.pageOrder, PAGE_DOTS),
+    translationShowInBar: settings?.translationShowInBar !== false,
+    fileShelfBarMode: oneOf(["always", "whenFiles"] as const, settings?.fileShelfBarMode, DEFAULT_SETTINGS.fileShelfBarMode),
+    batteryHideWhenFullInBar: settings?.batteryHideWhenFullInBar === true,
+    weatherShowInBar: settings?.weatherShowInBar !== false,
     // Selected activities pause automatic tucking only with an explicit boolean setting.
     keepVisibleWhileAgentRunning: typeof settings?.keepVisibleWhileAgentRunning === "boolean"
       ? settings.keepVisibleWhileAgentRunning : DEFAULT_SETTINGS.keepVisibleWhileAgentRunning,

@@ -8,6 +8,8 @@ import { ColorSettingsSection } from "../../features/appearance/ColorSettingsSec
 import { AppearancePresetSection } from "../../features/appearance/AppearancePresetSection";
 import { IslandCornerRows } from "../../features/appearance/IslandCornerRows";
 import { IslandPreview } from "../../features/appearance/IslandPreview";
+import { useBarPreviewState } from "../../features/appearance/useBarPreviewState";
+import type { BarPageState } from "../../features/appearance/barPages";
 import {
   CollapsedScaleRow, ExpandedScaleRow, FontRows, MaterialRows, OpacityRow, PageButtonsRow, SchemeRow,
 } from "../../features/appearance/StyleRows";
@@ -28,14 +30,17 @@ export function AppearanceSettingsPage({
   onSettingsChange,
   onPreview,
   standalone,
+  liveBarState,
 }: {
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
   onPreview: RequestPanelPreview;
   standalone: boolean;
+  liveBarState?: BarPageState;
 }) {
   const t = useTranslation();
   const text = t.settings.appearance;
+  const barState = useBarPreviewState(settings, liveBarState);
   const [expandedScalePreview, setExpandedScalePreview] = useState<number | null>(null);
   const [fontSizePreview, setFontSizePreview] = useState<number | null>(null);
   const updateAppearance = (next: IslandSettings, mode = appearancePreviewMode(settings, next), width?: number) => {
@@ -46,7 +51,7 @@ export function AppearanceSettingsPage({
   const previewBound = (bound: "min" | "max"): PanelPreviewMode => bound === "min" ? "collapsedMin" : "collapsedMax";
   return (
     <>
-      <IslandPreview settings={{
+      <IslandPreview barState={barState} settings={{
         ...settings,
         expandedScale: expandedScalePreview ?? settings.expandedScale,
         islandFontPercent: fontSizePreview ?? settings.islandFontPercent,

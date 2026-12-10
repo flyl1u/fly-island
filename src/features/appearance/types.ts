@@ -293,6 +293,12 @@ export type IslandSettings = BatteryPreferences & {
   collapsedHidden: CollapsedSlot[];
   /** Order of the page dots in the expanded island's header. */
   pageOrder: PageDot[];
+  /** Quick translation can rely on its global shortcut instead of a header button. */
+  translationShowInBar: boolean;
+  fileShelfBarMode: "always" | "whenFiles";
+  /** Independent of the full-charge setting for the collapsed battery readout. */
+  batteryHideWhenFullInBar: boolean;
+  weatherShowInBar: boolean;
   /** While a full-screen app (game, video, slides) is in front: no hover opening or focus, no message pop-ups. */
   gameDoNotDisturb: boolean;
   /** While a full-screen app is in front, the island tucks to the top edge and comes back after. */

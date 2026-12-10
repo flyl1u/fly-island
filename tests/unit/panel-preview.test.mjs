@@ -68,6 +68,8 @@ test("feature appearance requests target their own content without duplicating l
     ["musicWaveformPlayingOnly", !DEFAULT_SETTINGS.musicWaveformPlayingOnly, "collapsed"],
     ["lyricMarquee", !DEFAULT_SETTINGS.lyricMarquee, "lyrics"],
     ["messageExpandMaxWidth", DEFAULT_SETTINGS.messageExpandMaxWidth + 20, "message"],
+    ["translationShowInBar", false, "expanded"],
+    ["fileShelfBarMode", "whenFiles", "expanded"],
     ["collapsedLyricsWidth", 340, undefined],
     ["messageExpandSeconds", DEFAULT_SETTINGS.messageExpandSeconds + 1, undefined],
   ]) {

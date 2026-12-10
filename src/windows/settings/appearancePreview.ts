@@ -26,6 +26,7 @@ export function appearancePreviewMode(current: IslandSettings, next: IslandSetti
 }
 
 const FEATURE_PREVIEWS = [
+  ["expanded", "translationShowInBar", "fileShelfBarMode"],
   ["todoPanel", "todoVisibleRows", "enableTodoReorder"],
   ["todoIcon", "showIdleTodoCount", "rotateTodos", "todoRotationMode", "todoScrollSpeed", "todoRotationSeconds"],
   ["agentsPanel", "agentVisibleRows", "agentSessionSort", "agentSessionGroup"],

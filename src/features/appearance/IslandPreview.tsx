@@ -1,7 +1,6 @@
 import claudeCodeIcon from "../../assets/brands/claude-code.png";
 import { useTranslation } from "../../i18n";
-import { useNativePlugins } from "../plugins";
-import { useClockWeather } from "../weather";
+import { visibleBarPages, type BarPageState } from "./barPages";
 import { AgentPagePreview } from "./AgentPagePreview";
 import type { IslandSettings } from "./types";
 import { islandPreviewStyle } from "./islandPreviewStyle";
@@ -15,11 +14,8 @@ import "./IslandPreview.css";
  * page (AgentPagePreview). A drawing with sample content, not the island itself; the variables
  * mirror windows/island/stageStyle.ts, which features cannot import.
  */
-export function IslandPreview({ settings }: { settings: IslandSettings }) {
+export function IslandPreview({ settings, barState }: { settings: IslandSettings; barState: BarPageState }) {
   const text = useTranslation().settings.appearance.preview;
-  const batteryInstalled = useNativePlugins().battery;
-  const weather = useClockWeather();
-  const forecastAvailable = weather.installed && weather.settings.showWeather && weather.settings.location !== null;
   const { style, islandClass, tone } = islandPreviewStyle(settings, useResolvedScheme(settings.colorScheme));
 
   return (
@@ -40,8 +36,7 @@ export function IslandPreview({ settings }: { settings: IslandSettings }) {
       </div>
       <div className="island-preview__desktop">
         <div className={`${islandClass} island-preview__island--expanded`}>
-          <AgentPagePreview pageOrder={settings.pageOrder.filter((page) => (page !== "battery" || batteryInstalled)
-            && (page !== "forecast" || forecastAvailable))} pageButtonStyle={settings.pageButtonStyle} />
+          <AgentPagePreview pageOrder={visibleBarPages(settings, barState)} pageButtonStyle={settings.pageButtonStyle} />
         </div>
         <figcaption className="island-preview__caption">{text.expanded}</figcaption>
       </div>

@@ -315,7 +315,9 @@ const ja: Translations = {
       badge: "半透明",
     },
     hideWhenFull: "満充電時に非表示",
-    hideWhenFullDescription: "電源接続中に満充電になると折りたたんだアイランドのバッテリー表示を隠し、98% を下回るか電源を抜くと戻ります。アイランドを展開すると詳細を確認できます。",
+    hideWhenFullDescription: "電源接続中に満充電になると折りたたんだアイランドのバッテリー表示を隠し、98% を下回るか電源を抜くと戻ります。",
+    hideFullInBar: "満充電時にアイコンを非表示",
+    hideFullInBarDescription: "電源接続中に満充電、または 80% 以上で充電が停止している場合はツールバーのバッテリーアイコンを隠します。電源を抜くと戻ります。",
     historyTitle: "充電履歴",
     historyDescription: "ノートPCバッテリーページに過去24時間の残量推移を表示します。メモリ上にのみ保持され、終了時に消去されます。",
     noBattery: "内蔵バッテリーが検出されないため、ノートPCバッテリーはアイランドに表示されません。",
@@ -1200,6 +1202,9 @@ const ja: Translations = {
       startupFailed: "構成のリカバリを完了できませんでした。 Fly Island を再起動して、もう一度試してください。",
     },
     fileShelf: {
+      barMode: "ファイル棚をアイコンバーに表示",
+      barAlways: "常に表示",
+      barWhenFiles: "ファイルがある時",
       autoCleanup: "自動クリーンアップ",
       cleanupNever: "決してしない",
       cleanupDays: (days) => (days === 1 ? "1日後" : `${days} 日後`),
@@ -1292,6 +1297,8 @@ const ja: Translations = {
     },
     plugins: {
       clockWeather: {
+        showInBar: "天気をアイコンバーに表示",
+        barRequired: "折りたたんだアイランドに天気がないため、アイコンバーに表示されます。",
         showClock: "島でのショータイム",
         showWeather: "島の天気を表示する",
         city: "都市",
@@ -1556,6 +1563,9 @@ const ja: Translations = {
     },
     translation: {
       serviceTitle: "翻訳サービス",
+      showInBar: "翻訳ボタンをアイコンバーに表示",
+      showInBarDescription: (shortcut) => `オフの場合、${shortcut} で翻訳を開きます。`,
+      barRequired: "翻訳ショートカットが無効のため、ボタンは常に表示されます。",
     },
     position: {
       title: "ポジション",

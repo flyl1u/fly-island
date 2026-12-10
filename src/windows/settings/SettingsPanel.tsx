@@ -29,6 +29,7 @@ import { DEFAULT_SETTINGS, withAppearanceFrom } from "../../features/appearance/
 import { ResetAppearanceButton } from "../../features/appearance/ResetAppearanceButton";
 import { withColorBackup } from "../../features/appearance/storage";
 import type { IslandSettings } from "../../features/appearance/types";
+import type { BarPageState } from "../../features/appearance/barPages";
 import type { QQNotificationsController } from "../../features/messages/qq-notifications/QQNotifications";
 import type { WeChatRemindersController } from "../../features/messages/wechat/WeChatReminders";
 import { useSaveDirectorySetting } from "../../features/todos/useSaveDirectorySetting";
@@ -41,6 +42,7 @@ type PluginSettingsPageProps = {
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings | ((current: IslandSettings) => IslandSettings)) => void;
   onPreview: RequestPanelPreview;
+  liveBarState?: BarPageState;
 };
 
 /** Plugin pages with controls of their own; a packaged plugin's manifest settings follow below. */
@@ -53,7 +55,7 @@ const STANDALONE_SETTINGS_PAGES: Partial<Record<SettingsCategory, ComponentType<
   battery: ({ settings, onSettingsChange, onPreview }) => <BatterySettings preferences={settings}
     onChange={(patch) => {
       onSettingsChange((current) => ({ ...current, ...patch }));
-      onPreview(patch.batteryHistoryEnabled === undefined ? "collapsed" : "batteryPanel");
+      onPreview(patch.batteryHideWhenFullInBar !== undefined ? "expanded" : patch.batteryHistoryEnabled === undefined ? "collapsed" : "batteryPanel");
     }} />,
 };
 
@@ -70,6 +72,7 @@ export function SettingsPanel({
   standalone = false,
   onDetachedChange,
   onContentHeight,
+  liveBarState,
 }: {
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings | ((current: IslandSettings) => IslandSettings)) => void;
@@ -81,6 +84,7 @@ export function SettingsPanel({
   onDetachedChange: (detached: boolean) => void;
   /** As a page of the island: told the height the open page needs, to size the island to it. */
   onContentHeight?: (height: number) => void;
+  liveBarState?: BarPageState;
 }) {
   const { locale, setLocale } = useLocale();
   const t = useTranslation();
@@ -124,7 +128,7 @@ export function SettingsPanel({
           />
         )}
         {entry === "appearance" && (
-          <AppearanceSettingsPage settings={settings} onSettingsChange={setSettings} standalone={standalone} onPreview={onPreview} />
+          <AppearanceSettingsPage settings={settings} onSettingsChange={setSettings} standalone={standalone} onPreview={onPreview} liveBarState={liveBarState} />
         )}
         {entry === "todos" && (
           <TodosSettingsPage
@@ -137,13 +141,13 @@ export function SettingsPanel({
         {entry === "messages" && (
           <MessagesSettingsPage settings={settings} qqNotifications={qqNotifications} wechatReminders={wechatReminders} onSettingsChange={updateFeatureSettings} />
         )}
-        {entry === "translation" && <TranslationSettingsPage settings={settings} onSettingsChange={setSettings} />}
-        {entry === "clipboard" && <ClipboardSettingsPage settings={settings} onSettingsChange={setSettings} />}
+        {entry === "translation" && <TranslationSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} onPreview={onPreview} />}
+        {entry === "clipboard" && <ClipboardSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} />}
         {entry === "music" && <MusicSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} standalone={standalone} />}
         {entry === "agents" && <AgentSettingsPage settings={settings} onSettingsChange={updateFeatureSettings}
           placed={placed} target={indexing ? null : searchTarget} indexing={indexing}
           onReveal={revealSetting} onOpenMarket={() => changeCategory("plugins")} />}
-        {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} onPreview={onPreview} />}
+        {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} onPreview={onPreview} liveBarState={liveBarState} />}
         {pluginPage && <PluginPageGroups page={pluginPage.category} />}
         {entry === "plugins" && <PluginsSettingsPage settings={settings} onSettingsChange={setSettings} onOpenSettings={openPluginSettings} />}
         {entry === "about" && <AboutSettingsPage />}

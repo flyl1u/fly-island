@@ -20,6 +20,7 @@ import type { AgentSessionSummary } from "../../features/agent-status/api";
 import type { UnseenSessions } from "../../features/agent-status/useUnseenSessions";
 import type { AgentUsages } from "../../features/agent-status/usage";
 import type { IslandSettings } from "../../features/appearance/types";
+import type { BarPageState } from "../../features/appearance/barPages";
 import { ClipboardHistoryPanel } from "../../features/clipboard/ClipboardHistoryPanel";
 import type { useClipboardHistory } from "../../features/clipboard/useClipboardHistory";
 import { MusicPlayerPanel } from "../../features/media/MusicPlayerPanel";
@@ -56,6 +57,7 @@ type IslandPagesProps = {
   /** The height the open settings page needs (useSettingsPageHeight). */
   onSettingsHeight: (height: number) => void;
   features: ReturnType<typeof useIslandFeatures>["features"];
+  barState: BarPageState;
   battery?: BatterySnapshot | null;
   batteryHistory: BatteryHistory;
   batteryEstimate: BatteryPowerEstimate | null;
@@ -92,6 +94,7 @@ export function IslandPages({
   onDetachedSettingsChange,
   onSettingsHeight,
   features,
+  barState,
   battery,
   batteryHistory,
   batteryEstimate,
@@ -140,6 +143,7 @@ export function IslandPages({
       {page === "settings" && (
         <div className="island-settings">
           <SettingsPanel
+            liveBarState={barState}
             settings={settings}
             onSettingsChange={onSettingsChange}
             qqNotifications={qqNotifications}
