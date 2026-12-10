@@ -29,8 +29,10 @@ test("the shortcut switch stays on unless turned off, and keyless services are k
   const { isKeylessTranslationProvider, isTranslationProvider } = await import("../../src/features/translation/providers.ts");
   assert.equal(isTranslationProvider("google"), true);
   assert.equal(isKeylessTranslationProvider("mymemory"), true);
+  assert.equal(isKeylessTranslationProvider("microsoft"), true);
   assert.equal(isKeylessTranslationProvider("deepseek"), false);
   assert.equal(normalizeTranslationSettings({ provider: "google" }).provider, "google");
+  assert.equal(normalizeTranslationSettings({ provider: "microsoft" }).provider, "microsoft");
 });
 
 test("provider, custom base URL and per-provider models are kept when valid", () => {

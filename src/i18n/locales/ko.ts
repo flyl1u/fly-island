@@ -222,6 +222,7 @@ const ko: Translations = {
       custom: "맞춤형(OpenAI 호환)",
       google: "Google 번역(키 없음)",
       mymemory: "MyMemory(키 없음)",
+      microsoft: "Microsoft 번역(키 없음)",
     },
     keylessHint: "열쇠가 필요하지 않습니다. 단어와 짧은 문장에 좋습니다. Google 번역은 일부 네트워크에서 차단되며 MyMemory에는 일일 무료 허용량이 있습니다. 긴 텍스트에 언어 모델 사용",
     baseUrl: "기본 URL",

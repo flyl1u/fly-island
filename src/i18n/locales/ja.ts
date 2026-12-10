@@ -222,6 +222,7 @@ const ja: Translations = {
       custom: "カスタム（OpenAI互換）",
       google: "Google翻訳（鍵なし）",
       mymemory: "MyMemory (鍵なし)",
+      microsoft: "Microsoft 翻訳（鍵なし）",
     },
     keylessHint: "キーは必要ありません。単語や短い文章に適しています。 Google 翻訳は一部のネットワークでブロックされており、MyMemory には 1 日あたりの無料枠があります。長いテキストに言語モデルを使用する",
     baseUrl: "ベースURL",

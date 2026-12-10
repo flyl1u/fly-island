@@ -1,7 +1,8 @@
 //! Keyless translation services for a word or a short passage, without setting up a
-//! language model: Google Translate's public web endpoint and the MyMemory API.
-//! Neither needs an account; both can be unreachable on some networks, so every failure
-//! names the service and suggests another.
+//! language model: Google Translate's public web endpoint, the MyMemory API and
+//! Microsoft Translator's public Edge endpoint.
+//! None needs an account; any of them can be unreachable on some networks, so every
+//! failure names the service and suggests another.
 
 use super::provider::{Provider, ProviderKind};
 use reqwest::{Client, Url};
@@ -9,6 +10,9 @@ use std::time::Duration;
 
 const GOOGLE_ENDPOINT: &str = "https://translate.googleapis.com/translate_a/single";
 const MYMEMORY_ENDPOINT: &str = "https://api.mymemory.translated.net/get";
+const MICROSOFT_ENDPOINT: &str = "https://edge.microsoft.com/translate/translatetext";
+/// The public endpoint rejects other clients with "Client Browser Version not supported".
+const MICROSOFT_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36 Edg/153.0.0.0";
 /// MyMemory limits the source to 500 UTF-8 bytes; leave a margin for compatibility.
 pub(super) const MYMEMORY_CHUNK: usize = 480;
 
@@ -24,6 +28,7 @@ pub(super) async fn translate(client: &Client, provider: &Provider, text: &str, 
             }
             Ok(output.trim().to_string())
         }
+        ProviderKind::Microsoft => microsoft(client, provider.name, text, source, target).await?.ok_or_else(missing),
         ProviderKind::Chat => Err(format!("{} 需要 API 密钥。", provider.name)),
     }
 }
@@ -32,6 +37,7 @@ pub(super) async fn translate_marked(client: &Client, provider: &Provider, text:
     match provider.kind {
         ProviderKind::Google => google(client, provider.name, text, source, target).await,
         ProviderKind::MyMemory => mymemory(client, provider.name, text, source, target, true).await,
+        ProviderKind::Microsoft => microsoft(client, provider.name, text, source, target).await,
         ProviderKind::Chat => Err(format!("{} 需要 API 密钥。", provider.name)),
     }
 }
@@ -133,6 +139,62 @@ fn parse_mymemory(name: &str, value: &serde_json::Value) -> Result<Option<String
     Ok((!translated.is_empty()).then(|| translated.to_string()))
 }
 
+async fn microsoft(client: &Client, name: &str, text: &str, source: &str, target: &str) -> Result<Option<String>, String> {
+    if text.trim().is_empty() {
+        return Ok(Some(text.to_string()));
+    }
+    let mut query = vec![("to", microsoft_language(target)), ("isEnterpriseClient", "false")];
+    if source != "auto" {
+        query.push(("from", microsoft_language(source)));
+    }
+    let url = Url::parse_with_params(MICROSOFT_ENDPOINT, query).map_err(|error| error.to_string())?;
+    let body = serde_json::to_string(&[text]).map_err(|error| error.to_string())?;
+    let response = client
+        .post(url)
+        .timeout(Duration::from_secs(20))
+        .header(reqwest::header::USER_AGENT, MICROSOFT_USER_AGENT)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body(body)
+        .send()
+        .await
+        .map_err(|error| network_error(name, &error))?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+            format!("{name} 请求过于频繁，请稍后重试或换一个翻译服务。")
+        } else {
+            format!("{name} 返回 HTTP {status}，请稍后重试。")
+        });
+    }
+    let value: serde_json::Value = response
+        .json()
+        .await
+        .map_err(|error| format!("无法读取 {name} 结果：{error}"))?;
+    Ok(parse_microsoft(&value))
+}
+
+/// Microsoft names Chinese by script (`zh-Hans` / `zh-Hant`); other app codes match.
+fn microsoft_language(code: &str) -> &str {
+    match code {
+        "zh-CN" => "zh-Hans",
+        "zh-TW" => "zh-Hant",
+        other => other,
+    }
+}
+
+/// The response is `[{"translations": [{"text": "译文", …}], …}]`.
+fn parse_microsoft(value: &serde_json::Value) -> Option<String> {
+    let translated = value
+        .get(0)
+        .and_then(|entry| entry.get("translations"))
+        .and_then(|translations| translations.get(0))
+        .and_then(|translation| translation.get("text"))
+        .and_then(|text| text.as_str())
+        .unwrap_or_default()
+        .trim();
+    (!translated.is_empty()).then(|| translated.to_string())
+}
+
 /// Splits `text` into pieces of at most `limit` bytes, preferring line ends, then
 /// sentence ends, then spaces, so each piece still reads as a whole.
 fn split_chunks(text: &str, limit: usize) -> Vec<String> {
@@ -178,6 +240,17 @@ mod tests {
         assert!(parse_mymemory("MyMemory", &quota).unwrap_err().contains("额度"));
         let too_long = json!({ "responseData": { "translatedText": "QUERY LENGTH LIMIT" }, "responseStatus": "403", "responseDetails": "QUERY LENGTH LIMIT" });
         assert!(parse_mymemory("MyMemory", &too_long).is_err());
+    }
+
+    #[test]
+    fn microsoft_reads_the_first_translation_and_maps_chinese_codes() {
+        let reply = json!([{ "detectedLanguage": { "language": "en" }, "translations": [{ "text": " 你好 ", "to": "zh-Hans" }] }]);
+        assert_eq!(parse_microsoft(&reply).unwrap(), "你好");
+        assert_eq!(parse_microsoft(&json!([])), None);
+        assert_eq!(parse_microsoft(&json!([{ "translations": [] }])), None);
+        assert_eq!(microsoft_language("zh-CN"), "zh-Hans");
+        assert_eq!(microsoft_language("zh-TW"), "zh-Hant");
+        assert_eq!(microsoft_language("ja"), "ja");
     }
 
     #[test]
