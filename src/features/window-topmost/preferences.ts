@@ -1,28 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { readJson, writeJson } from "../../lib/storage";
+import { writeJson } from "../../lib/storage";
+import { loadWindowTopmostPreferences, WINDOW_TOPMOST_STORAGE_KEY, type WindowTopmostPreferences } from "./storage";
 
-const STORAGE_KEY = "fly-island-window-topmost";
-export const DEFAULT_WINDOW_TOPMOST_SHORTCUT = "Ctrl+Win+T";
-
-export type WindowTopmostPreferences = {
-  shortcut: string;
-  showBorder: boolean;
-  playSound: boolean;
-  excludedApps: string[];
-};
+export type { WindowTopmostPreferences } from "./storage";
 
 export function normalizeExcludedApps(text: string): string[] {
   return [...new Set(text.split(/[,，\n]+/).map((name) => name.trim().toLowerCase()).filter(Boolean))];
-}
-
-export function loadWindowTopmostPreferences(): WindowTopmostPreferences {
-  const value = readJson(STORAGE_KEY) as Partial<WindowTopmostPreferences> | undefined;
-  return {
-    shortcut: typeof value?.shortcut === "string" && value.shortcut.trim() ? value.shortcut : DEFAULT_WINDOW_TOPMOST_SHORTCUT,
-    showBorder: typeof value?.showBorder === "boolean" ? value.showBorder : true,
-    playSound: value?.playSound === true,
-    excludedApps: Array.isArray(value?.excludedApps) ? value.excludedApps.filter((name) => typeof name === "string") : [],
-  };
 }
 
 let current: WindowTopmostPreferences | undefined;
@@ -37,7 +20,7 @@ function refresh() {
 }
 
 function onStorage(event: StorageEvent) {
-  if (!event.key || event.key === STORAGE_KEY) refresh();
+  if (!event.key || event.key === WINDOW_TOPMOST_STORAGE_KEY) refresh();
 }
 
 function subscribe(listener: () => void) {
@@ -57,7 +40,7 @@ function subscribe(listener: () => void) {
 }
 
 export function saveWindowTopmostPreferences(preferences: WindowTopmostPreferences): boolean {
-  const saved = writeJson(STORAGE_KEY, preferences);
+  const saved = writeJson(WINDOW_TOPMOST_STORAGE_KEY, { ...preferences, shortcutChosen: true });
   if (saved) refresh();
   return saved;
 }

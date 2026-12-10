@@ -8,7 +8,7 @@ import { useOfficeImEnabled } from "../../features/messages/office-im/useOfficeI
 import type { IslandSettings } from "../../features/appearance/types";
 import { setCenteredClockSettings, DEFAULT_CENTERED_CLOCK_SETTINGS } from "../../features/centered-clock";
 import { configureWindowTopmost } from "../../features/window-topmost/api";
-import { loadWindowTopmostPreferences } from "../../features/window-topmost/preferences";
+import { loadWindowTopmostPreferences } from "../../features/window-topmost/storage";
 import { configureScreenshotPlugin } from "../../features/screenshot/api";
 import { updateScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
 import { loadScreenshotSettings } from "../../features/screenshot/storage";
@@ -96,7 +96,7 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: Plu
     }
     setNativePluginInstalled(id, true);
     if (id === "window-topmost") {
-      void configureWindowTopmost(true, loadWindowTopmostPreferences()).catch(() => onOpenSettings(TOPMOST_SETTINGS));
+      onOpenSettings(TOPMOST_SETTINGS);
     }
     if (id === "screenshot") {
       const config = loadScreenshotSettings();
@@ -152,7 +152,9 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: Plu
           if (isNative) {
             setNativePluginEnabled(id, checked);
             if (id === "window-topmost") {
-              void configureWindowTopmost(checked, loadWindowTopmostPreferences()).catch(() => {
+              const preferences = loadWindowTopmostPreferences();
+              if (checked && !preferences.shortcut) onOpenSettings(TOPMOST_SETTINGS);
+              void configureWindowTopmost(checked, preferences).catch(() => {
                 if (checked) onOpenSettings(TOPMOST_SETTINGS);
                 else { setNativePluginEnabled(id, true); onOpenSettings(TOPMOST_SETTINGS); }
               });

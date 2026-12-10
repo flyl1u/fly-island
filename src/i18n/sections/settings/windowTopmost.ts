@@ -1,5 +1,8 @@
 const en = {
   shortcut: "Pin or unpin the active window",
+  setupHelp: "Choose a shortcut to start pinning windows.",
+  chooseShortcut: "Set shortcut",
+  clearShortcut: "Clear shortcut",
   help: "Focus a window and press the shortcut to keep it above other windows. Press it again to unpin. Closing the window also clears the pin.",
   border: "Show a border around pinned windows",
   sound: "Play a sound when pinning or unpinning",
@@ -16,6 +19,9 @@ const en = {
 
 const zh: typeof en = {
   shortcut: "置顶或取消当前窗口",
+  setupHelp: "设置一组快捷键后，即可用它置顶当前窗口。",
+  chooseShortcut: "设置快捷键",
+  clearShortcut: "清除快捷键",
   help: "先点一下目标窗口，再按快捷键置顶。再按一次取消，关闭窗口也会结束本次置顶。",
   border: "为置顶窗口显示边框",
   sound: "置顶或取消时播放提示音",

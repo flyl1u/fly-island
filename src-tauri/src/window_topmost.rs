@@ -9,7 +9,7 @@ pub(crate) async fn configure_window_topmost(
     shortcut: String,
     options: window_topmost::Options,
 ) -> Result<(), String> {
-    let binding = if enabled {
+    let binding = if enabled && !shortcut.trim().is_empty() {
         Some(parse_shortcut_binding(&shortcut).ok_or("invalid")?)
     } else {
         None

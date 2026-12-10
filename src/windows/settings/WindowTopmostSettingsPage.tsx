@@ -13,7 +13,7 @@ import { useTranslationSettings } from "../../features/translation/useTranslatio
 import { useMusicShortcuts } from "../../features/media/useMusicShortcuts";
 import { clearWindowTopmost, configureWindowTopmost } from "../../features/window-topmost/api";
 import {
-  DEFAULT_WINDOW_TOPMOST_SHORTCUT, normalizeExcludedApps, saveWindowTopmostPreferences,
+  normalizeExcludedApps, saveWindowTopmostPreferences,
   useWindowTopmostPreferences, type WindowTopmostPreferences,
 } from "../../features/window-topmost/preferences";
 import { useLocale, useTranslation } from "../../i18n";
@@ -41,6 +41,7 @@ export function WindowTopmostSettingsPage({ settings }: { settings: IslandSettin
   }
 
   useEffect(() => {
+    if (!preferences.shortcut) return;
     let alive = true;
     // Also recheck the registered shortcut when coming from an install/enable conflict.
     void configureWindowTopmost(true, preferences).catch((cause: unknown) => {
@@ -72,14 +73,12 @@ export function WindowTopmostSettingsPage({ settings }: { settings: IslandSettin
 
   return <section className="settings-section settings-section--list">
     {error && <p className="settings-group__footer" role="alert">{error}</p>}
-    <SettingsGroup title={all.settings.plugins.market.items["window-topmost"].name}
-      footer={status ? <span role="status">{status}</span> : null}>
-      <SettingsRow title={t.shortcut} description={t.help} control={
+    <SettingsGroup footer={status ? <span role="status">{status}</span> : null}>
+      <SettingsRow title={t.shortcut} description={preferences.shortcut ? t.help : t.setupHelp} control={
         <div className="shortcut-control__actions">
-          <ShortcutResetButton label={all.settings.shortcuts.reset(DEFAULT_WINDOW_TOPMOST_SHORTCUT)}
-            isDefault={preferences.shortcut === DEFAULT_WINDOW_TOPMOST_SHORTCUT} disabled={busy}
-            onReset={() => apply({ shortcut: DEFAULT_WINDOW_TOPMOST_SHORTCUT })} />
-          <ShortcutRecordButton shortcut={preferences.shortcut} pressKeysLabel={all.translator.pressShortcut}
+          <ShortcutResetButton label={t.clearShortcut} isDefault={!preferences.shortcut} disabled={busy}
+            onReset={() => apply({ shortcut: "" })} />
+          <ShortcutRecordButton shortcut={preferences.shortcut || t.chooseShortcut} pressKeysLabel={all.translator.pressShortcut}
             disabled={busy} toShortcut={buildShortcutFromEvent} onRecord={(shortcut) => apply({ shortcut })}
             onInterrupted={() => setError(all.settings.shortcuts.takenElsewhere)} />
         </div>
