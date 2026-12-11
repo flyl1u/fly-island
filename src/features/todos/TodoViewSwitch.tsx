@@ -4,7 +4,7 @@ import { useTranslation } from "../../i18n";
 import type { TodoPageMode } from "./types";
 import "./TodoViewSwitch.css";
 
-export type TodoView = Exclude<TodoPageMode, "upcoming">;
+export type TodoView = Exclude<TodoPageMode, "upcoming" | "noteHistory">;
 
 const ICONS: Record<TodoView, LucideIcon> = {
   today: ClipboardList,
@@ -19,7 +19,7 @@ const VIEWS: TodoView[] = ["today", "daily", "calendar"];
  */
 export function TodoViewSwitch({ pageMode, onSelect }: { pageMode: TodoPageMode; onSelect: (view: TodoView) => void }) {
   const t = useTranslation();
-  const active = pageMode === "upcoming" ? "today" : pageMode;
+  const active: TodoView = pageMode === "upcoming" ? "today" : pageMode === "noteHistory" ? "daily" : pageMode;
   const labels: Record<TodoView, string> = {
     today: t.notebook.tasksTab,
     daily: t.notebook.dailyTab,

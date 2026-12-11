@@ -5,8 +5,8 @@
 
 .page-bar-order__sections {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-md);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
 }
 
 .page-bar-order__section {
@@ -22,15 +22,28 @@
 
 .page-bar-order__title {
   margin: 0;
-  padding: var(--space-lg) 14px var(--space-sm);
+  padding: var(--space-sm) 10px var(--space-xs);
   color: var(--color-text-muted);
   font-size: calc(12px * var(--island-font-scale, 1));
   font-weight: 600;
 }
 
-.page-bar-order__section .reorder-list__item {
+.page-bar-order__section .reorder-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-xs);
-  padding-inline: var(--space-sm);
+  padding: 0 var(--space-sm) var(--space-sm);
+}
+
+.page-bar-order__section .reorder-list__item {
+  min-height: 36px;
+  gap: 6px;
+  padding: 6px 4px 6px 8px;
+  background: var(--color-white-a04);
+  border: 1px solid var(--color-white-a06);
+}
+
+.page-bar-order__section .reorder-list__item + .reorder-list__item::before {
+  display: none;
 }
 
 .page-bar-order__section .reorder-list__hint {
@@ -44,12 +57,12 @@
 
 .page-bar-order__empty {
   margin: 0;
-  padding: var(--space-lg) 14px;
+  padding: var(--space-xs) 10px var(--space-md);
   color: var(--color-text-subtle);
   font-size: calc(12px * var(--island-font-scale, 1));
   line-height: 1.5;
 }
 
-@container (max-width: 300px) {
-  .page-bar-order__sections { grid-template-columns: minmax(0, 1fr); }
+@container (max-width: 340px) {
+  .page-bar-order__section .reorder-list { grid-template-columns: minmax(0, 1fr); }
 }

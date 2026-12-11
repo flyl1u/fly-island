@@ -28,7 +28,7 @@ export function PageBarOrderRows({ settings, state, onSettingsChange }: {
   const apply = (orders: PageBarOrders) => onSettingsChange({ ...settings, pageOrder: orders.pageOrder, pageDrawer: orders.pageDrawer });
   const move = (page: PageDot, zone: PageBarZone, before: PageDot | null) => apply(movePageBar(settings, state, layout, page, zone, before));
   const { containerRef, containerProps, itemProps, draggingId, dragOverZone } = usePointerReorder(all, (order) => apply(reorderPageBar(layout, order)), "y", "edge", {
-    axes: { bar: "y", drawer: "y" },
+    axes: { bar: "grid", drawer: "grid" },
     onDrop: (page, zone, before) => move(page, zone === "bar" ? "bar" : "drawer", before),
   });
   const refocus = useRef<PageDot | null>(null);

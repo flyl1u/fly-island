@@ -45,6 +45,8 @@ export const MESSAGE_EXPAND_MAX_HEIGHT = { min: 80, max: 360, step: 10, default:
 export const MESSAGE_EXPAND_SECONDS = { min: 3, max: 60, step: 1, default: 12 } as const;
 /** How long a message preview stays while game mode is quiet (gameShowNotices). */
 export const GAME_NOTICE_SECONDS = { min: 2, max: 30, step: 1, default: 4 } as const;
+/** Cycle duration (seconds) for the tucked line's unseen-message breathing animation. */
+export const UNSEEN_BREATHE_SECONDS = { min: 0.5, max: 6, step: 0.5, default: 3 } as const;
 /** Auto-cleanup choices for the file shelf, in days; 0 never cleans up. */
 export const SHELF_CLEANUP_DAYS = [0, 1, 7, 30] as const;
 export const DEFAULT_TASK_TEXT_COLOR = "#FFFFFF";

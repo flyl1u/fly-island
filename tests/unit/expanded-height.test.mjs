@@ -215,4 +215,14 @@ test("getExpandedIslandHeight sizes the Agent page from measured or estimated co
   assert.equal(getForecastExpandedHeight(3), 163 + 7 + 3 * 37);
   assert.ok(getForecastExpandedHeight(3, 1.2) > getForecastExpandedHeight(3, 1));
   assert.equal(getExpandedIslandHeight(baseExpandedInput({ page: "forecast", forecastDays: 15, maxPanelHeight: 490 })), 490);
+  // Note history follows the todo list's height instead of the fixed daily-note height.
+  const sixTodos = Array.from({ length: 6 }, (_, index) => ({ id: `t${index}`, title: `Task ${index}`, completed: false, createdAt: 0 }));
+  assert.equal(
+    getExpandedIslandHeight(baseExpandedInput({ page: "todo", todoPageMode: "noteHistory", todos: sixTodos, todoVisibleRows: 8 })),
+    getExpandedIslandHeight(baseExpandedInput({ page: "todo", todoPageMode: "today", todos: sixTodos, todoVisibleRows: 8 })),
+  );
+  assert.equal(
+    getExpandedIslandHeight(baseExpandedInput({ page: "todo", todoPageMode: "noteHistory", todos: sixTodos, todoListHeight: 240, todoVisibleRows: 8 })),
+    getExpandedIslandHeight(baseExpandedInput({ page: "todo", todoPageMode: "today", todos: sixTodos, todoListHeight: 240, todoVisibleRows: 8 })),
+  );
 });

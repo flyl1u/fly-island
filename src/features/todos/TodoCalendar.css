@@ -172,6 +172,7 @@
 
 .todo-calendar__dot--open { background: var(--color-accent); }
 .todo-calendar__dot--done { background: var(--text-3); }
+.todo-calendar__dot--note { background: var(--text-2); }
 
 .todo-calendar__add {
   min-width: 0;

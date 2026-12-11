@@ -632,6 +632,15 @@ const ko: Translations = {
     calendarGoToToday: "오늘로 돌아가기",
     dayTodos: (date, count) => count > 0 ? date + ", 할 일 " + count + "개" : date,
     noTodosOnDay: "오늘은 할 일이 없습니다",
+    noteHistory: "기록",
+    openNoteHistory: "메모 기록 보기",
+    backToDailyNote: "오늘 메모",
+    noNoteHistory: "이전 메모가 아직 없습니다",
+    dayNoteLabel: "이날의 메모",
+    copyNote: "메모 복사",
+    copiedNote: "복사됨",
+    editNote: "메모 편집",
+    doneEditingNote: "편집 완료",
   },
   archive: {
     noSavedLists: "아직 저장된 목록이 없습니다.",
@@ -1561,6 +1570,7 @@ const ko: Translations = {
       keepVisibleWhileLyrics: "음악이 흐르는 동안 밖에 나가세요",
       keepVisibleWhileUnseenMessages: "확인하지 않은 메시지가 있으면 숨기지 않기",
       breatheTuckedLineForUnseen: "확인하지 않은 메시지를 선의 깜박임으로 알리기",
+      unseenBreatheSeconds: "깜박임 주기",
       keepVisibleWhileTodoRunning: "할 일이 정해진 시간 동안 밖에 나가세요",
     },
     translation: {

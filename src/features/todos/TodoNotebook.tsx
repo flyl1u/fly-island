@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "../../i18n";
-import { collectCalendarTodos } from "./calendar";
+import { collectCalendarNotes, collectCalendarTodos, collectNoteHistory } from "./calendar";
+import { DailyNoteHistory } from "./DailyNoteHistory";
 import { TodoCalendar } from "./TodoCalendar";
 import { ScheduledTodoList } from "./ScheduledTodoList";
 import { TodoNotebookTasks } from "./TodoNotebookTasks";
@@ -45,8 +46,10 @@ export function TodoNotebook({
   onDeleteTodo,
   onReorderTodo,
   onShowDaily,
+  onShowNoteHistory,
   onShowToday,
   onDailyNoteChange,
+  onUpdateArchivedNote,
 }: {
   todos: TodoItem[];
   dailyNote: string;
@@ -86,13 +89,25 @@ export function TodoNotebook({
   onDeleteTodo: (id: string) => void;
   onReorderTodo: (sourceId: string, index: number) => void;
   onShowDaily: () => void;
+  onShowNoteHistory?: () => void;
   onShowToday: () => void;
   onDailyNoteChange: (value: string) => void;
+  onUpdateArchivedNote?: (date: string, value: string) => void;
 }) {
   const t = useTranslation();
+  const [editingNoteDate, setEditingNoteDate] = useState<string | null>(null);
+  const noteHistoryOpen = pageMode === "noteHistory";
+  const noteHistory = useMemo(
+    () => pageMode === "daily" || noteHistoryOpen ? collectNoteHistory(archives, currentDate, noteHistoryOpen ? editingNoteDate : null) : [],
+    [archives, currentDate, editingNoteDate, noteHistoryOpen, pageMode],
+  );
   const calendarTodos = useMemo(
     () => pageMode === "calendar" ? collectCalendarTodos({ archives, todos, currentDate, scheduledTodos }) : null,
     [archives, currentDate, pageMode, scheduledTodos, todos],
+  );
+  const calendarNotes = useMemo(
+    () => pageMode === "calendar" ? collectCalendarNotes({ archives, dailyNote, currentDate }) : undefined,
+    [archives, currentDate, dailyNote, pageMode],
   );
   const tasks = withoutUpdateTodo(todos);
   const completed = tasks.filter((todo) => todo.completed).length;
@@ -104,7 +119,17 @@ export function TodoNotebook({
         scheduledCount={scheduledTodos.length}
         completed={completed}
         total={tasks.length}
-        onSelectView={(view) => ({ today: onShowToday, daily: onShowDaily, calendar: onShowCalendar })[view]()}
+        noteHistoryCount={noteHistory.length}
+        showingNoteHistory={noteHistoryOpen}
+        onToggleNoteHistory={onShowNoteHistory ? () => {
+          setEditingNoteDate(null);
+          if (noteHistoryOpen) onShowDaily();
+          else onShowNoteHistory();
+        } : undefined}
+        onSelectView={(view) => {
+          setEditingNoteDate(null);
+          ({ today: onShowToday, daily: onShowDaily, calendar: onShowCalendar })[view]();
+        }}
         onShowToday={onShowToday}
         onShowUpcoming={onShowUpcoming}
       />
@@ -148,12 +173,21 @@ export function TodoNotebook({
           spellCheck={false}
           onChange={(event) => onDailyNoteChange(event.currentTarget.value)}
         />
+      ) : noteHistoryOpen ? (
+        <DailyNoteHistory
+          entries={noteHistory}
+          today={currentDate}
+          editingDate={editingNoteDate}
+          onEditingDateChange={setEditingNoteDate}
+          onUpdateNote={onUpdateArchivedNote}
+        />
       ) : pageMode === "upcoming" ? (
         <ScheduledTodoList todos={scheduledTodos} onDelete={onDeleteScheduledTodo} showReminders={scheduledReminders} />
       ) : calendarTodos ? (
         <TodoCalendar
           today={currentDate}
           dayTodos={calendarTodos}
+          dayNotes={calendarNotes}
           scheduledReminders={scheduledReminders}
           onAddTodoForDay={onAddTodoForDay}
           onDeleteScheduled={onDeleteScheduledTodo}

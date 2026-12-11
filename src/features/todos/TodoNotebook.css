@@ -12,6 +12,7 @@
 }
 
 .todo-notebook--daily,
+.todo-notebook--noteHistory,
 .todo-notebook--calendar {
   grid-template-rows: auto minmax(0, 1fr);
 }
@@ -101,6 +102,46 @@
 .todo-page-toggle:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
+}
+
+.todo-note-history-toggle {
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 0 8px;
+  color: var(--text-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+  outline: none;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: calc(11.5px * var(--island-font-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.todo-note-history-toggle:hover,
+.todo-note-history-toggle--active {
+  color: var(--text-1);
+  background: var(--color-white-a08);
+}
+
+.todo-note-history-toggle:active {
+  transform: translateY(1px);
+}
+
+.todo-note-history-toggle:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.todo-note-history-toggle__count {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
 }
 
 .todo-form {
