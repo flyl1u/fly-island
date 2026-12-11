@@ -15,6 +15,7 @@ import { PluginPageGroups } from "./PluginSettingsGroup";
 import { useAvailableCategory, useOpenPluginSettings } from "./usePluginPageNavigation";
 import { ClockWeatherSettingsPage } from "./ClockWeatherSettingsPage";
 import { CenteredClockSettingsPage } from "./CenteredClockSettingsPage";
+import { WindowTopmostSettingsPage } from "./WindowTopmostSettingsPage";
 import { ScreenshotPluginSettings } from "./ScreenshotPluginSettings";
 import { OffWorkCountdownSettingsPage } from "./OffWorkCountdownSettingsPage";
 import { BatterySettings } from "../../features/battery/BatterySettings";
@@ -50,6 +51,7 @@ const STANDALONE_SETTINGS_PAGES: Partial<Record<SettingsCategory, ComponentType<
   clockWeather: ClockWeatherSettingsPage,
   centeredClock: CenteredClockSettingsPage,
   screenshot: ScreenshotPluginSettings,
+  "plugin:window-topmost": WindowTopmostSettingsPage,
   "plugin:offWorkCountdown": OffWorkCountdownSettingsPage,
   devices: DeviceBatterySettings,
   battery: ({ settings, onSettingsChange, onPreview }) => <BatterySettings preferences={settings}

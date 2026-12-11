@@ -1451,6 +1451,7 @@ const es: Translations = {
             name: "Letras de música de Apple",
             description: "Muestra letras y traducciones oficiales sincronizadas con palabras para Apple Music.",
           },
+          "window-topmost": { name: "Siempre visible", description: "Fija la ventana activa con un atajo. Al cerrarla, deja de estar fijada." },
           screenshot: {
             name: "Captura de pantalla",
             description: "Capture, anote, reconozca, traduzca y fije imágenes con un acceso directo personalizable.",

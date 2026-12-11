@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { panelPreviewPage, previewCollapsedWidth } from "./panelPreviewPlan";
+import { useIslandWindowTopmost } from "./useIslandWindowTopmost";
 import { useIslandScreenshot } from "./useIslandScreenshot";
 import { visibleCollapsedSlots } from "../../features/appearance/collapsedLayout";
 import { useIslandPageBar } from "./useIslandPageBar";
@@ -69,6 +70,7 @@ const NO_TODOS: TodoItem[] = [];
  */
 export function IslandApp() {
   useIslandScreenshot();
+  useIslandWindowTopmost();
   const t = useTranslation();
   const navigation = useIslandNavigation();
   const { mode, isTucked, page: currentPage, setPage, collapseIsland, revealIsland, minimizeToEdge, openIslandPage, toggleClipboardHistory } = navigation;

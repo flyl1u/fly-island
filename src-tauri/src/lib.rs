@@ -28,6 +28,7 @@ mod translation;
 mod tray;
 mod office_im;
 mod screenshot;
+mod window_topmost;
 mod weather;
 mod wechat_reminders;
 mod win32;
@@ -185,6 +186,7 @@ pub fn run() {
             ; screenshot
             ; holidays
             ; notification_capture
+            ; window_topmost
         ))
         .build(context)
         .map(|app| {
@@ -195,6 +197,7 @@ pub fn run() {
                     let bounds = clipboard_window::remember_bounds(handle);
                     // Hooks still waiting go back to the terminal rather than hit their timeout.
                     agent_approval::shutdown();
+                    window_topmost::shutdown();
                     wechat_reminders::shutdown();
                     let plugins_stopped = plugin_host::shutdown(handle);
                     app_log::record_shutdown(bounds, plugins_stopped);

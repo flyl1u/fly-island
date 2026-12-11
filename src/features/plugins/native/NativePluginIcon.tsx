@@ -1,6 +1,7 @@
 import centeredClockIcon from "../../../assets/plugins/centered-clock.svg";
 import relayIcon from "../../../assets/plugins/relay.svg";
 import appleMusicLyricsIcon from "../../../assets/plugins/apple-music-lyrics.svg";
+import windowTopmostIcon from "../../../assets/plugins/window-topmost.svg";
 import screenshotIcon from "../../../assets/plugins/screenshot.svg";
 import batteryIcon from "../../../assets/plugins/battery.svg";
 import dingtalkIcon from "../../../assets/brands/dingtalk.svg";
@@ -30,6 +31,7 @@ const APP_ICONS: Readonly<Record<MarketPluginId, string>> = {
   relay: relayIcon,
   appleMusicLyrics: appleMusicLyricsIcon,
   screenshot: screenshotIcon,
+  "window-topmost": windowTopmostIcon,
   dingtalk: dingtalkIcon,
   feishu: feishuIcon,
   wecom: wecomIcon,
