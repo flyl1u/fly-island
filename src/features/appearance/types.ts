@@ -59,7 +59,9 @@ export type CollapsedItem = "agent" | "lyrics" | "todo" | "centeredClock";
  */
 export type CollapsedSlot = "pulse" | "todoIcon" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown";
 /** The page dots in the expanded island's header, which the user can drag into any order. */
-export type PageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history" | "forecast";
+export type BuiltinPageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history" | "forecast" | "qq";
+export type PluginPageDot = `plugin:${string}`;
+export type PageDot = BuiltinPageDot | PluginPageDot;
 
 export type IslandSettings = BatteryPreferences & {
   topEdgeLayoutVersion: 1;
@@ -293,6 +295,9 @@ export type IslandSettings = BatteryPreferences & {
   collapsedHidden: CollapsedSlot[];
   /** Order of the page dots in the expanded island's header. */
   pageOrder: PageDot[];
+  /** null leaves the number of permanent page buttons unrestricted. */
+  barMaxIcons: number | null;
+  pageDrawer: PageDot[];
   /** Quick translation can rely on its global shortcut instead of a header button. */
   translationShowInBar: boolean;
   fileShelfBarMode: "always" | "whenFiles";

@@ -128,7 +128,8 @@ export function SettingsPanel({
           />
         )}
         {entry === "appearance" && (
-          <AppearanceSettingsPage settings={settings} onSettingsChange={setSettings} standalone={standalone} onPreview={onPreview} liveBarState={liveBarState} />
+          <AppearanceSettingsPage settings={settings} onSettingsChange={setSettings} standalone={standalone} onPreview={onPreview} liveBarState={liveBarState}
+            messagesOn={qqNotifications.snapshot.enabled || wechatReminders.snapshot.enabled} />
         )}
         {entry === "todos" && (
           <TodosSettingsPage

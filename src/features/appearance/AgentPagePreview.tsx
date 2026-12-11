@@ -1,10 +1,11 @@
 import { useRef, type ReactNode } from "react";
-import { Archive, ArrowDownUp, Bell, Bot, CircleMinus, RotateCcw, Settings } from "lucide-react";
+import { Archive, ArrowDownUp, Bot, CircleMinus, RotateCcw, Settings } from "lucide-react";
 import claudeCodeIcon from "../../assets/brands/claude-code.png";
-import { useTranslation } from "../../i18n";
+import { useLocale, useTranslation } from "../../i18n";
 import { QuotaRings } from "../agent-status/AgentQuotaRings";
 import { PageButtonContent } from "./PageButtonContent";
-import { PAGE_ICONS } from "./pageIcons";
+import { barPageClass, barPageVisual, DRAWER_ICON } from "./pageIcons";
+import { isPluginBarPage, type BarPluginPage } from "./barRegistry";
 import { usePageButtonLabels } from "./usePageButtonLabels";
 import type { PageButtonStyle, PageDot } from "./types";
 import "./AgentPagePreview.css";
@@ -18,7 +19,7 @@ const SAMPLE_QUOTAS = [
   { agent: "codex", outer: 93, inner: 92 },
 ] as const;
 const SAMPLE_TOOL_DETAIL = "pnpm verify";
-const HEADER_BUTTONS = [Settings, Bell, RotateCcw, CircleMinus];
+const HEADER_BUTTONS = [Settings, RotateCcw, CircleMinus];
 const LABELED_HEADER_BUTTONS = [ArrowDownUp, Settings, CircleMinus];
 
 function ClaudeIcon() {
@@ -56,8 +57,11 @@ function Row({ light, project, title, status, model, below }: {
  * window buttons), the quota rings and the Agent page's list view, laid out as on the island
  * (IslandHeader, AgentQuotaRings, AgentSessionsPanel) with sample sessions.
  */
-export function AgentPagePreview({ pageOrder, pageButtonStyle }: { pageOrder: PageDot[]; pageButtonStyle: PageButtonStyle }) {
+export function AgentPagePreview({ pageOrder, showDrawer, plugins, pageButtonStyle }: {
+  pageOrder: PageDot[]; showDrawer: boolean; plugins: readonly BarPluginPage[]; pageButtonStyle: PageButtonStyle;
+}) {
   const t = useTranslation();
+  const { locale } = useLocale();
   const showIcons = pageButtonStyle !== "capsule";
   const labeled = pageButtonStyle === "iconLabel";
   const dotsRef = useRef<HTMLSpanElement>(null);
@@ -83,19 +87,21 @@ export function AgentPagePreview({ pageOrder, pageButtonStyle }: { pageOrder: Pa
             </span>
           )}
           {pageOrder.map((page) => {
-            const Icon = PAGE_ICONS[page];
+            const { Icon, label } = barPageVisual(page, plugins, t, locale);
+            const withLabel = labeled && !isPluginBarPage(page);
             return (
-              <span key={page} className={`${pageClass} agent-page-preview__page--${page}`} data-page-button={labeled ? page : undefined}>
+              <span key={page} className={`${withLabel ? pageClass : "agent-page-preview__page"} agent-page-preview__page--${barPageClass(page)}`}
+                data-page-button={withLabel ? page : undefined} data-page-button-fixed={labeled && !withLabel ? "" : undefined}>
                 {showIcons ? <PageButtonContent
                   icon={<Icon size={16} strokeWidth={1.5} absoluteStrokeWidth />}
-                  label={labeled ? t.island.pageNames[page] : undefined}
+                  label={withLabel ? label : undefined}
                 /> : <span />}
               </span>
             );
           })}
-          {labeled && (
-            <span className={`${pageClass} agent-page-preview__page--messages`} data-page-button="qq">
-              <PageButtonContent icon={<Bell size={16} strokeWidth={1.5} absoluteStrokeWidth />} label={t.messages.title} />
+          {showDrawer && (
+            <span className={`${pageClass} agent-page-preview__page--drawer`} data-page-button={labeled ? "drawer" : undefined}>
+              <PageButtonContent icon={<DRAWER_ICON size={16} strokeWidth={1.5} absoluteStrokeWidth />} label={labeled ? t.island.drawer : undefined} />
             </span>
           )}
         </span>

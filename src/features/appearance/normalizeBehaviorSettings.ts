@@ -4,7 +4,8 @@ import { normalizeBatteryPreferences } from "../battery/preferences.ts";
 import { normalizeTodoIcon } from "../todos/index.ts";
 import { DEFAULT_SETTINGS } from "./settingsDefaults.ts";
 import { normalizeOrder } from "../../utils/order.ts";
-import { AUTO_COLLAPSE_SECONDS, BROWSER_AUTO_TUCK_DELAY_SECONDS, TUCK_DELAY_SECONDS, TUCK_EDGE_HEIGHT, COLLAPSED_ITEMS, PAGE_DOTS, SHELF_CLEANUP_DAYS, oneOf } from "./settingsLimits.ts";
+import { AUTO_COLLAPSE_SECONDS, BROWSER_AUTO_TUCK_DELAY_SECONDS, TUCK_DELAY_SECONDS, TUCK_EDGE_HEIGHT, COLLAPSED_ITEMS, SHELF_CLEANUP_DAYS, oneOf } from "./settingsLimits.ts";
+import { normalizePageBarSettings } from "./barLayout.ts";
 import type { IslandSettings, LegacyIslandSettings } from "./types";
 import { normalizeCollapsedHidden, normalizeCollapsedLayout } from "./collapsedLayout.ts";
 import { normalizeIdleText, normalizeTodoPendingDisplay } from "./idleText.ts";
@@ -88,7 +89,7 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
     collapsedShowCover: settings?.collapsedShowCover !== false,
     collapsedLayout: normalizeCollapsedLayout(settings?.collapsedLayout),
     collapsedHidden: normalizeCollapsedHidden(settings?.collapsedHidden),
-    pageOrder: normalizeOrder(settings?.pageOrder, PAGE_DOTS),
+    ...normalizePageBarSettings(settings),
     translationShowInBar: settings?.translationShowInBar !== false,
     fileShelfBarMode: oneOf(["always", "whenFiles"] as const, settings?.fileShelfBarMode, DEFAULT_SETTINGS.fileShelfBarMode),
     batteryHideWhenFullInBar: settings?.batteryHideWhenFullInBar === true,

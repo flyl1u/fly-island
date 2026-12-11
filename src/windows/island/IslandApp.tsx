@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { panelPreviewPage, previewCollapsedWidth } from "./panelPreviewPlan";
 import { useIslandScreenshot } from "./useIslandScreenshot";
 import { visibleCollapsedSlots } from "../../features/appearance/collapsedLayout";
-import { visibleBarPages } from "../../features/appearance/barPages";
+import { useIslandPageBar } from "./useIslandPageBar";
 // First: the message panels it loads bring CSS that must come before the page panels' and the shell's.
 import { useLowBatteryAlert } from "../../features/device-battery/useLowBatteryAlert";
 import { quotaAlertText } from "../../features/agent-status/QuotaAlertPopup";
@@ -266,15 +266,14 @@ export function IslandApp() {
   );
 
   const { openTranslator, shortcutAvailable } = useIslandTranslation(settings.translationEnabled, features.translation, mode, page, openIslandPage, collapseIsland);
-  const barState = {
-    available: { ...features, translation: settings.translationEnabled }, translationShortcutAvailable: shortcutAvailable,
+  const pageBar = useIslandPageBar(settings, setSettings, features, {
+    translationShortcutAvailable: shortcutAvailable,
     shelfCount: fileShelf.items.length, battery: battery.snapshot, collapsedWeatherVisible: statusFit.weather,
     activePage: mode === "expanded" ? page : undefined,
-  };
-  const barPages = visibleBarPages(settings, barState);
+  });
   useHeaderWheelPages({
     enabled: settings.headerWheelPages, mode, page, onPageChange: setPage,
-    pages: wheelPageOrder(barPages, features, settings.clipboardDetached),
+    pages: wheelPageOrder([...pageBar.bar, ...pageBar.drawer], features, settings.clipboardDetached),
   });
 
   return (
@@ -326,9 +325,8 @@ export function IslandApp() {
         batteryReadoutStyle={settings.batteryReadoutStyle}
         collapsedCover={collapsedCover}
         lyricsSettings={settings}
-        barPages={barPages}
+        pageBar={pageBar}
         pageButtonStyle={settings.pageButtonStyle}
-        onPageOrderChange={(order) => setSettings({ ...settings, pageOrder: [...order, ...settings.pageOrder.filter((dot) => !order.includes(dot))] })}
         agentSession={peekedAgent ?? agentSession}
         activeAgentSessionCount={activeAgentSessionCount}
         mediaState={media.mediaState}
@@ -351,7 +349,7 @@ export function IslandApp() {
         onReveal={tuckedHover.hoverTucked}
         clickTuckedToOpen={game.browserOnIslandMonitor && settings.browserAutoTuckClickToOpen}
         onClickTucked={tuckedHover.clickTucked}
-        onPageChange={setPage}
+        onPageChange={(target) => target === "clipboard" && settings.clipboardDetached ? openEnabledPage(target) : setPage(target)}
       >
         <IslandPages
           page={page}
@@ -361,7 +359,7 @@ export function IslandApp() {
           detachedSettings={detachedSettings}
           onDetachedSettingsChange={(value) => void changePresentation(value)}
           onSettingsHeight={reportSettingsHeight}
-          features={features} barState={barState}
+          features={features} barState={pageBar.state}
           battery={battery.snapshot}
           batteryHistory={battery.history}
           batteryEstimate={battery.estimate}
