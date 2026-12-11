@@ -9,7 +9,7 @@
 - **有变化才发帧**：按帧的 move / dirty 矩形判断变化是否落在区域内。区域或模糊强度变了也会重发。最多 30 帧/秒（`FRAME_INTERVAL` 33ms）；`AcquireNextFrame` 每次最多等 50ms，超时就什么都不做。
 - **模糊**在 Rust 里做：小图上做三遍盒式模糊（「背景模糊」0–100 对应半径 0–7 像素，按 1/4 尺寸算，约等于屏幕上 0–28px），饱和度 ×1.18（vibrancy），转成不透明的 RGBA。消息格式：24 字节头（相对窗口左上角的矩形 4×i32，像素宽高 2×u32），后接像素；空消息表示暂停。通过 Tauri `Channel` 以原始字节发给页面。
 - **页面**：`useGlassCapture.ts` 收到帧后直接 `putImageData` 到 `.island__glass-backdrop` 里的 canvas，位置写进根元素的 CSS 变量，不触发 React 渲染。canvas 相对窗口静止，岛屿变形时只被裁切；浏览器把 1/4 尺寸的图双线性放大，本身也起到柔化作用。色调、磨砂白雾和噪点叠在 canvas 上，位于同一个静止盒子里。
-- **排除自身**：开始采集时对主窗口调用 `SetWindowCompositionAttribute(WCA_EXCLUDED_FROM_DDA = 24)`，停止时撤销。被排除的只有 Desktop Duplication，用户用 Win+Shift+S、Windows.Graphics.Capture 录屏（例如 OBS 的窗口 / 显示器采集默认方式）时仍能看到小岛。只有基于 Desktop Duplication 的录屏工具在玻璃开启期间看不到小岛。系统不支持该属性时（Windows 10 1709 之前）不采集，玻璃退回纯色调，以免岛屿模糊到自己。没有使用 `WDA_EXCLUDEFROMCAPTURE`。
+- **排除自身**：开始采集时对主窗口调用 `SetWindowCompositionAttribute(WCA_EXCLUDED_FROM_DDA = 24)`，停止时撤销。被排除的只有 Desktop Duplication，用户用 Win+Shift+S、Windows.Graphics.Capture 录屏（例如 OBS 的窗口 / 显示器采集默认方式）时仍能看到小岛。只有基于 Desktop Duplication 的录屏工具在玻璃开启期间看不到小岛。Windows 10 2004（build 19041）之前不使用该属性、也不采集，玻璃退回纯色调，以免岛屿模糊到自己：1709–1909 虽有该属性，但 1909（18363）上采集期间 DWM 反复在 `udwm.dll` 崩溃，小岛留成黑块（issue #235）。采集失败写入应用日志 `[island] glass_capture`，带 `reason` 与 `hresult`。没有使用 `WDA_EXCLUDEFROMCAPTURE`。
 
 ## 何时运行
 
