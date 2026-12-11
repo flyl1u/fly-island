@@ -72,12 +72,13 @@ fn control() -> MutexGuard<'static, Control> {
     CONTROL.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Starts sending frames to `on_frame`. False where the island cannot be left out of the
-/// capture (Windows before 10 1709): the glass then stays a tint, with no blur.
+/// Starts sending frames to `on_frame`. False where the island is not left out of the capture
+/// (Windows before 10 2004, see desktop_duplication.rs): the glass then stays a tint, with no blur.
 #[tauri::command]
 pub fn start_glass_capture(app: AppHandle, on_frame: Channel<InvokeResponseBody>) -> Result<bool, String> {
     let window = super::main_window(&app)?.hwnd().map_err(|error| error.to_string())?;
     if !crate::win32::desktop_duplication::exclude_from_capture(window, true) {
+        crate::app_log::event(crate::app_log::Category::Island, "glass_capture", &[("reason", "unsupported")]);
         return Ok(false);
     }
     {
@@ -188,7 +189,7 @@ fn run() {
                 Ok(opened) => Some(opened),
                 Err(error) => {
                     // The lock screen or UAC (the secure desktop), or no output under the island.
-                    eprintln!("glass capture: duplication unavailable ({error})");
+                    log_failure("duplication_unavailable", &error);
                     if showing && job.channel.send(InvokeResponseBody::Raw(Vec::new())).is_ok() {
                         showing = false;
                     }
@@ -203,7 +204,7 @@ fn run() {
             Ok(Frame::New { touches: true }) => pending = true,
             Ok(_) => {}
             Err(error) => {
-                eprintln!("glass capture: duplication ended ({error})");
+                log_failure("duplication_ended", &error);
                 duplication = None;
                 pause(RETRY);
                 continue;
@@ -230,11 +231,18 @@ fn run() {
             }
             Ok(None) => pending = false,
             Err(error) => {
-                eprintln!("glass capture: read failed ({error})");
+                log_failure("read_failed", &error);
                 duplication = None;
             }
         }
     }
+}
+
+/// With the HRESULT, so a lost device, a mode change and the secure desktop can be told apart in
+/// a user's log (stderr lines reach it only as `details_omitted`).
+fn log_failure(reason: &str, error: &windows::core::Error) {
+    let code = format!("{:#010x}", error.code().0);
+    crate::app_log::event(crate::app_log::Category::Island, "glass_capture", &[("reason", reason), ("hresult", &code)]);
 }
 
 /// Header, then RGBA rows: blurred, a little more saturated (vibrancy), opaque. The rectangle

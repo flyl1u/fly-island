@@ -6,6 +6,8 @@
 //! `exclude_from_capture` leaves the island window out of Desktop Duplication alone
 //! (WCA_EXCLUDED_FROM_DDA): screenshots and recordings that use other paths still show it.
 
+use std::sync::OnceLock;
+
 use windows::{
     core::{Interface, BOOL, PCSTR},
     Win32::{
@@ -26,7 +28,10 @@ use windows::{
                 DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO, DXGI_OUTDUPL_MOVE_RECT,
             },
         },
-        System::LibraryLoader::{GetModuleHandleW, GetProcAddress},
+        System::{
+            LibraryLoader::{GetModuleHandleW, GetProcAddress},
+            Registry::HKEY_LOCAL_MACHINE,
+        },
     },
 };
 
@@ -348,9 +353,33 @@ pub(crate) fn wait_for_compositor() {
 /// WCA_EXCLUDED_FROM_DDA (Windows 10 1709+): the window is left out of Desktop Duplication only.
 const WCA_EXCLUDED_FROM_DDA: u32 = 24;
 
+/// The first build where the attribute is used: Windows 10 2004. On 1909 (18363) DWM crashed in
+/// udwm.dll again and again while the glass captured with the island excluded, and the island
+/// was left a black block (issue #235); older builds keep the glass as a plain tint instead.
+const MIN_EXCLUSION_BUILD: u32 = 19041;
+
+fn exclusion_supported() -> bool {
+    static SUPPORTED: OnceLock<bool> = OnceLock::new();
+    *SUPPORTED.get_or_init(|| {
+        build_supports_exclusion(crate::win32::registry::read_string(
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
+            "CurrentBuildNumber",
+        ).as_deref())
+    })
+}
+
+/// An unreadable build counts as too old: losing the blur is better than crashing DWM.
+fn build_supports_exclusion(build: Option<&str>) -> bool {
+    build.and_then(|build| build.trim().parse::<u32>().ok()).is_some_and(|build| build >= MIN_EXCLUSION_BUILD)
+}
+
 /// Leaves `window` out of (or back in) Desktop Duplication. False where Windows has no such
-/// attribute; the glass must then not capture, or it would blur itself.
+/// attribute or it is not used there; the glass must then not capture, or it would blur itself.
 pub(crate) fn exclude_from_capture(window: HWND, exclude: bool) -> bool {
+    if !exclusion_supported() {
+        return false;
+    }
     // SAFETY: user32 is loaded in every GUI process; the export is looked up by name and,
     // when present, has this signature (documented, though not in the SDK headers).
     unsafe {
@@ -378,6 +407,15 @@ mod tests {
         unsafe { GetProcessTimes(GetCurrentProcess(), &mut a, &mut b, &mut kernel, &mut user) }.unwrap();
         let ticks = |time: FILETIME| ((time.dwHighDateTime as u64) << 32 | time.dwLowDateTime as u64) as f64;
         (ticks(kernel) + ticks(user)) / 10_000.0
+    }
+
+    #[test]
+    fn island_exclusion_starts_at_windows_10_2004() {
+        assert!(!build_supports_exclusion(Some("18363")), "1909 crashed DWM (issue #235)");
+        assert!(build_supports_exclusion(Some("19041")));
+        assert!(build_supports_exclusion(Some("22631 ")));
+        assert!(!build_supports_exclusion(Some("")));
+        assert!(!build_supports_exclusion(None));
     }
 
     /// Manual measurement for docs/investigations/glass-live-backdrop.md:
