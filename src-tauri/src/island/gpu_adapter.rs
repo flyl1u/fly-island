@@ -4,8 +4,8 @@
 //! At sign-in on hybrid laptops DXGI first lists the integrated GPU that drives the panel and
 //! only switches to the discrete GPU a little later. The WebView2 GPU process picks its
 //! adapter once, so an island started by the Run value rendered on the integrated GPU for the
-//! whole session and dropped frames until it was reopened (docs/investigations/
-//! docs/archive/investigations/startup-load-and-hangs.md). Restarting the GPU process is what reopening did, without
+//! whole session and dropped frames until it was reopened (docs/archive/
+//! investigations/startup-load-and-hangs.md). Restarting the GPU process is what reopening did, without
 //! closing any window.
 
 use std::{
