@@ -130,6 +130,9 @@ try {
       check(Math.abs(Number(getComputedStyle(island()).opacity) - value) < 0.01, `opacity at ${time} ms is ${value}`);
     }
     animation!.play();
+    await patch({ unseenBreatheSeconds: 1.5 });
+    check(getComputedStyle(island()).animationDuration === "1.5s", "custom breathing cycle updates the animation duration");
+    await patch({ unseenBreatheSeconds: 3 });
   }
   await patch({ breatheTuckedLineForUnseen: false });
   check(tucked() && !breathing() && getComputedStyle(island()).opacity === "1", "turning the reminder off restores the full line immediately");

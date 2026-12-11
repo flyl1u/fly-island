@@ -91,3 +91,46 @@ export function collectCalendarTodos({
   }
   return days;
 }
+
+/** One archived day's non-empty daily note, newest first. */
+export type NoteHistoryEntry = {
+  date: string;
+  note: string;
+};
+
+/** Archived days that have a non-empty note (or `keepDate` while editing), excluding `currentDate`, newest first. */
+export function collectNoteHistory(
+  archives: readonly TodoArchive[],
+  currentDate: string,
+  keepDate?: string | null,
+): NoteHistoryEntry[] {
+  const seen = new Set<string>();
+  const entries: NoteHistoryEntry[] = [];
+  for (const archive of archives) {
+    if (archive.date === currentDate || seen.has(archive.date)) continue;
+    const isKept = keepDate === archive.date;
+    if (!isKept && !archive.dailyNote.trim()) continue;
+    seen.add(archive.date);
+    entries.push({ date: archive.date, note: isKept ? archive.dailyNote : archive.dailyNote.trim() });
+  }
+  return entries.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Every non-empty note indexed by date: archived notes for past days, `dailyNote` for `currentDate`. */
+export function collectCalendarNotes({
+  archives,
+  dailyNote,
+  currentDate,
+}: {
+  archives: readonly TodoArchive[];
+  dailyNote: string;
+  currentDate: string;
+}): Map<string, string> {
+  const notes = new Map<string, string>();
+  for (const entry of collectNoteHistory(archives, currentDate)) {
+    notes.set(entry.date, entry.note);
+  }
+  const todayNote = dailyNote.trim();
+  if (todayNote) notes.set(currentDate, todayNote);
+  return notes;
+}

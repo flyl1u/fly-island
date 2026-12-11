@@ -5,6 +5,7 @@ export type SettingsKeepVisibleText = {
   keepVisibleWhileLyrics: string;
   keepVisibleWhileUnseenMessages: string;
   breatheTuckedLineForUnseen: string;
+  unseenBreatheSeconds: string;
   keepVisibleWhileTodoRunning: string;
 };
 
@@ -15,6 +16,7 @@ export const zhCN: SettingsKeepVisibleText = {
   keepVisibleWhileLyrics: "播放音乐时不贴边",
   keepVisibleWhileUnseenMessages: "有未查看的消息时不贴边",
   breatheTuckedLineForUnseen: "收成线时用呼吸灯提示未查看消息",
+  unseenBreatheSeconds: "呼吸灯闪烁周期",
   keepVisibleWhileTodoRunning: "待办计时时不贴边",
 };
 
@@ -25,5 +27,6 @@ export const en: SettingsKeepVisibleText = {
   keepVisibleWhileLyrics: "Stay out while music plays",
   keepVisibleWhileUnseenMessages: "Stay out while messages are unseen",
   breatheTuckedLineForUnseen: "Breathe the line for unseen messages",
+  unseenBreatheSeconds: "Breathing cycle",
   keepVisibleWhileTodoRunning: "Stay out while a to-do is timed",
 };

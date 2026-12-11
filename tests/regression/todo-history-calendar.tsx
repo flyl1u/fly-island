@@ -142,6 +142,10 @@ try {
   check($(".daily-note") !== null && segment("daily").getAttribute("aria-selected") === "true" && segment("daily").textContent === "笔记", "切到笔记");
   check($(".todo-date-picker") === null && $(".todo-page-toggle--count") === null, "笔记页不显示只属于待办的控件");
   check(pillMatches("daily"), "高亮块滑到笔记");
+  await click(button("查看笔记历史"));
+  check($(".daily-note-history") !== null && $(".daily-note-history")?.textContent?.includes("旧笔记") && fits(), "笔记页可以查看历史笔记并放得进岛里");
+  await click(button("今日笔记"));
+  check($(".daily-note") !== null && $(".daily-note-history") === null, "点击今日笔记返回编辑当前笔记");
 
   // Calendar.
   await click(segment("calendar"));
@@ -202,7 +206,7 @@ try {
 
   for (let step = 0; step < 3 && !day(older); step += 1) await click(button("上个月"));
   await click(day(older));
-  check(dayList().textContent!.includes("整理桌面") && $(".todo-calendar__add") === null, "以前的日子只读，没有输入框");
+  check(dayList().textContent!.includes("整理桌面") && dayList().textContent!.includes("旧笔记") && $(".todo-calendar__add") === null, "以前的日子只读，同时显示归档待办和当日笔记");
 
   const title = $(".todo-calendar__title")!.textContent;
   await click(button("下个月"));
@@ -242,6 +246,23 @@ try {
   const archived = JSON.parse(localStorage.getItem("fly-island-archives") ?? "[]") as typeof archives;
   check(archived.length === archives.length && archived.every((entry, index) => entry.date === archives[index].date &&
     JSON.stringify(entry.todos) === JSON.stringify(archives[index].todos) && entry.dailyNote === archives[index].dailyNote), "归档数据原样保留");
+
+  // Editing an archived note from note history persists to archives and refreshes the card.
+  await click(segment("daily"));
+  await click(button("查看笔记历史"));
+  await click(button("编辑笔记"));
+  const editor = $<HTMLTextAreaElement>(".daily-note-history__editor")!;
+  check(editor !== null && editor.value === "旧笔记", "点击编辑按钮进入历史笔记编辑态");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(editor, "修改后的旧笔记");
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(button("完成编辑"));
+  const editedArchives = JSON.parse(localStorage.getItem("fly-island-archives") ?? "[]") as typeof archives;
+  check(editedArchives.find((entry) => entry.date === older)?.dailyNote === "修改后的旧笔记"
+    && $(".daily-note-history")?.textContent?.includes("修改后的旧笔记"), "编辑后的历史笔记立即写回归档并更新展示");
+  await click(button("今日笔记"));
+  await click(segment("calendar"));
 
   // Use a known workday as today so this test never depends on the machine's year or weekday.
   const fixtureToday = "2027-01-06";

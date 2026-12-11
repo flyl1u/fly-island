@@ -9,7 +9,7 @@ import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { SettingsSliderRow } from "../../components/settings/SettingsSliderRow";
-import { MESSAGE_EXPAND_MAX_HEIGHT, MESSAGE_EXPAND_MAX_WIDTH, MESSAGE_EXPAND_SECONDS, MESSAGE_PREVIEW_SECONDS } from "../../features/appearance/settingsLimits";
+import { MESSAGE_EXPAND_MAX_HEIGHT, MESSAGE_EXPAND_MAX_WIDTH, MESSAGE_EXPAND_SECONDS, MESSAGE_PREVIEW_SECONDS, UNSEEN_BREATHE_SECONDS } from "../../features/appearance/settingsLimits";
 import type { IslandSettings } from "../../features/appearance/types";
 import { MailAccountList } from "../../features/messages/mail/MailAccountList";
 import { MailConnectForm } from "../../features/messages/mail/MailConnectForm";
@@ -109,6 +109,14 @@ function NoticeRows({ settings, onSettingsChange }: { settings: IslandSettings; 
           max={MESSAGE_EXPAND_SECONDS.max} step={MESSAGE_EXPAND_SECONDS.step} format={seconds} defaultValue={MESSAGE_EXPAND_SECONDS.default}
           resetLabel={reset} onChange={(messageExpandSeconds) => onSettingsChange({ ...settings, messageExpandSeconds })} />
       </>}
+      <SettingsToggleRow title={t.settings.keepVisible.breatheTuckedLineForUnseen} checked={settings.breatheTuckedLineForUnseen}
+        onChange={(breatheTuckedLineForUnseen) => onSettingsChange({ ...settings, breatheTuckedLineForUnseen })} />
+      {settings.breatheTuckedLineForUnseen && (
+        <SettingsSliderRow indent title={t.settings.keepVisible.unseenBreatheSeconds} value={settings.unseenBreatheSeconds}
+          min={UNSEEN_BREATHE_SECONDS.min} max={UNSEEN_BREATHE_SECONDS.max} step={UNSEEN_BREATHE_SECONDS.step}
+          format={seconds} defaultValue={UNSEEN_BREATHE_SECONDS.default} resetLabel={reset}
+          onChange={(unseenBreatheSeconds) => onSettingsChange({ ...settings, unseenBreatheSeconds })} />
+      )}
     </>
   );
 }

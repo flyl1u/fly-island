@@ -632,6 +632,15 @@ const es: Translations = {
     calendarGoToToday: "Volver a hoy",
     dayTodos: (date, count) => count > 0 ? date + ", " + count + (count === 1 ? " tarea" : " tareas") : date,
     noTodosOnDay: "No hay tareas en este día",
+    noteHistory: "Historial",
+    openNoteHistory: "Ver historial de notas",
+    backToDailyNote: "Nota de hoy",
+    noNoteHistory: "Aún no hay notas anteriores",
+    dayNoteLabel: "Nota del día",
+    copyNote: "Copiar nota",
+    copiedNote: "Copiado",
+    editNote: "Editar nota",
+    doneEditingNote: "Terminar edición",
   },
   archive: {
     noSavedLists: "Aún no hay listas guardadas",
@@ -1561,6 +1570,7 @@ const es: Translations = {
       keepVisibleWhileLyrics: "Quédate afuera mientras suena la música.",
       keepVisibleWhileUnseenMessages: "No ocultar con mensajes sin ver",
       breatheTuckedLineForUnseen: "Línea pulsante con mensajes sin ver",
+      unseenBreatheSeconds: "Ciclo de pulso",
       keepVisibleWhileTodoRunning: "Manténgase alejado mientras se cronometran las tareas pendientes",
     },
     translation: {

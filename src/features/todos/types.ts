@@ -1,4 +1,4 @@
-export type TodoPageMode = "today" | "daily" | "upcoming" | "calendar";
+export type TodoPageMode = "today" | "daily" | "noteHistory" | "upcoming" | "calendar";
 
 export type TodoItem = {
   id: string;

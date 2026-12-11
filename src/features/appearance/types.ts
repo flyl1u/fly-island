@@ -234,6 +234,8 @@ export type IslandSettings = BatteryPreferences & {
   keepVisibleWhileUnseenMessages: boolean;
   /** Remind with the tucked line's opacity when a message has not been seen. */
   breatheTuckedLineForUnseen: boolean;
+  /** Cycle duration (seconds) of the tucked line's unseen-message breathing animation. */
+  unseenBreatheSeconds: number;
   keepVisibleWhileTodoRunning: boolean;
   /**
    * Module switches. Off hides the module on the island and stops its background work;

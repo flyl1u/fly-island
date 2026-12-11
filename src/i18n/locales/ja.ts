@@ -632,6 +632,15 @@ const ja: Translations = {
     calendarGoToToday: "今日に戻る",
     dayTodos: (date, count) => count > 0 ? date + "、タスク " + count + " 件" : date,
     noTodosOnDay: "この日はタスクがありません",
+    noteHistory: "履歴",
+    openNoteHistory: "メモ履歴を見る",
+    backToDailyNote: "今日のメモ",
+    noNoteHistory: "過去のメモはまだありません",
+    dayNoteLabel: "この日のメモ",
+    copyNote: "メモをコピー",
+    copiedNote: "コピーしました",
+    editNote: "メモを編集",
+    doneEditingNote: "編集を完了",
   },
   archive: {
     noSavedLists: "保存されたリストはまだありません",
@@ -1561,6 +1570,7 @@ const ja: Translations = {
       keepVisibleWhileLyrics: "音楽が流れている間は外出しないでください",
       keepVisibleWhileUnseenMessages: "未確認のメッセージがある間は隠れない",
       breatheTuckedLineForUnseen: "未確認メッセージをラインの点滅で知らせる",
+      unseenBreatheSeconds: "点滅周期",
       keepVisibleWhileTodoRunning: "ToDoの時間が決まっている間は外出しないでください",
     },
     translation: {

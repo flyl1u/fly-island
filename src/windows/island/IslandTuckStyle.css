@@ -55,7 +55,7 @@
 
 /* The line is the island itself; after the closing spring, only its opacity breathes. */
 .island--tuck-line.island--unseen-breathing:not(.island--tucking-line) {
-  animation: island-unseen-breathe 3s ease-in-out infinite;
+  animation: island-unseen-breathe var(--island-unseen-breathe-duration, 3s) ease-in-out infinite;
   will-change: opacity;
 }
 

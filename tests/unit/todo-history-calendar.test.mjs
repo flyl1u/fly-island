@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { collectCalendarTodos, dayDots, dayHeading, getMonthGrid, monthOf, relativeDay, shiftMonth } from "../../src/features/todos/calendar.ts";
+import { collectCalendarNotes, collectCalendarTodos, collectNoteHistory, dayDots, dayHeading, getMonthGrid, monthOf, relativeDay, shiftMonth } from "../../src/features/todos/calendar.ts";
 import { en, zhCN } from "../../src/i18n/sections/notebook.ts";
 
 const todo = (id, title, completed = false, extra = {}) => ({ id, title, completed, createdAt: 0, ...extra });
-const archive = (date, todos) => ({ date, todos, dailyNote: "", savedAt: 0, savedToDisk: false });
+const archive = (date, todos, dailyNote = "") => ({ date, todos, dailyNote, savedAt: 0, savedToDisk: false });
 
 test("day headings read today, yesterday, tomorrow or a short date", () => {
   assert.equal(relativeDay("2026-11-01", "2026-11-01"), "today");
@@ -59,4 +59,26 @@ test("calendar collects archived, current and scheduled todos by day", () => {
   assert.deepEqual(days.get("2026-11-11").map((item) => item.id), ["t"]);
   assert.deepEqual(days.get("2026-11-20"), [{ id: "s", title: "Later", completed: false, scheduled: true }]);
   assert.equal(days.has("2026-11-12"), false);
+});
+
+test("note history and calendar notes collect non-empty archived and current daily notes", () => {
+  const archives = [
+    archive("2026-11-08", [], "  Earlier note  "),
+    archive("2026-11-10", [], "Yesterday note"),
+    archive("2026-11-10", [], "Duplicate date ignored"),
+    archive("2026-11-09", [], "   "),
+    archive("2026-11-11", [], "Archived today ignored"),
+  ];
+  assert.deepEqual(collectNoteHistory(archives, "2026-11-11"), [
+    { date: "2026-11-10", note: "Yesterday note" },
+    { date: "2026-11-08", note: "Earlier note" },
+  ]);
+  assert.deepEqual(collectNoteHistory(archives, "2026-11-11", "2026-11-09").map((entry) => entry.date), [
+    "2026-11-10", "2026-11-09", "2026-11-08",
+  ]);
+  const notes = collectCalendarNotes({ archives, dailyNote: "Today note", currentDate: "2026-11-11" });
+  assert.equal(notes.get("2026-11-10"), "Yesterday note");
+  assert.equal(notes.get("2026-11-08"), "Earlier note");
+  assert.equal(notes.get("2026-11-11"), "Today note");
+  assert.equal(notes.has("2026-11-09"), false);
 });

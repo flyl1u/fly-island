@@ -115,9 +115,9 @@ if (!automated) {
         await checkTodoRotation(panel, check);
         await checkTodoFileSync(panel, check);
       }
-      // General: game notices, classic settings icons, and +2 unseen-message choices; appearance +3 open and collapsed corners; clipboard +1 storage folder.
+      // General: game notices, classic settings icons, and +3 unseen-message controls (hold, breathe, cycle); appearance +3 open and collapsed corners; clipboard +1 storage folder.
       // Todos has two icon rows (built-in, custom SVG); appearance adds one maximum-count/list row.
-      const maxRows = category === "agents" ? 16 : category === "general" ? 23 : category === "appearance" ? 30 : category === "clipboard" ? 12 : category === "todos" ? 11 : category === "music" ? 12 : 8;
+      const maxRows = category === "agents" ? 16 : category === "general" ? 24 : category === "appearance" ? 30 : category === "clipboard" ? 12 : category === "todos" ? 11 : category === "music" ? 12 : 8;
       if (category === "clipboard") check([...panel.querySelectorAll("label")].some((label) =>
         label.textContent === "悬停时预览完整内容" && label.control?.matches('[role="switch"]:not(:checked)')),
       "Clipboard hover preview defaults off in settings");

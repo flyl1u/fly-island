@@ -27,15 +27,20 @@ test("unseen-message switches have independent defaults for old, new and invalid
   for (const settings of [DEFAULT_SETTINGS, FIRST_LAUNCH_SETTINGS, normalizeSettings({})]) {
     assert.equal(settings.keepVisibleWhileUnseenMessages, false);
     assert.equal(settings.breatheTuckedLineForUnseen, true);
+    assert.equal(settings.unseenBreatheSeconds, 3);
   }
   for (const value of [undefined, null, 0, 1, "true", "false"]) {
     const settings = normalizeSettings({ keepVisibleWhileUnseenMessages: value, breatheTuckedLineForUnseen: value });
     assert.equal(settings.keepVisibleWhileUnseenMessages, false);
     assert.equal(settings.breatheTuckedLineForUnseen, true);
   }
-  const chosen = normalizeSettings({ keepVisibleWhileUnseenMessages: true, breatheTuckedLineForUnseen: false });
+  const chosen = normalizeSettings({ keepVisibleWhileUnseenMessages: true, breatheTuckedLineForUnseen: false, unseenBreatheSeconds: 1.5 });
   assert.equal(chosen.keepVisibleWhileUnseenMessages, true);
   assert.equal(chosen.breatheTuckedLineForUnseen, false);
+  assert.equal(chosen.unseenBreatheSeconds, 1.5);
+  assert.equal(normalizeSettings({ unseenBreatheSeconds: 0.1 }).unseenBreatheSeconds, 0.5);
+  assert.equal(normalizeSettings({ unseenBreatheSeconds: 99 }).unseenBreatheSeconds, 6);
+  assert.equal(normalizeSettings({ unseenBreatheSeconds: "fast" }).unseenBreatheSeconds, 3);
 });
 
 test("only an unseen message in line mode, with animation enabled and outside game mode, breathes", () => {

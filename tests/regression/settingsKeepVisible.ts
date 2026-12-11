@@ -15,11 +15,15 @@ export async function checkKeepVisible(panel: Element, check: (condition: unknow
   check(saved.keepVisibleWhileLyrics && !saved.keepVisibleWhileAgentRunning && !saved.keepVisibleWhileTodoRunning
     && !saved.keepVisibleWhileUnseenMessages && saved.breatheTuckedLineForUnseen,
     "general: lyrics switch saves without enabling the other activities");
+  const breatheCycle = () => [...panel.querySelectorAll<HTMLElement>(".settings-row")]
+    .find((row) => row.querySelector(".settings-row__title")?.textContent === "呼吸灯闪烁周期");
+  check(breatheCycle()?.querySelector<HTMLInputElement>("input[type='range']")?.value === "3",
+    "general: breathing cycle slider is visible and defaults to 3 s while line breathing is on");
   await act(async () => find(titles[2]).click());
   await act(async () => find(titles[3]).click());
   const messages = JSON.parse(localStorage.getItem("fly-island-settings")!);
-  check(messages.keepVisibleWhileUnseenMessages && !messages.breatheTuckedLineForUnseen,
-    "general: the two unseen-message choices save independently");
+  check(messages.keepVisibleWhileUnseenMessages && !messages.breatheTuckedLineForUnseen && !breatheCycle(),
+    "general: the two unseen-message choices save independently and hide the cycle slider when off");
   const autoTuck = find("闲置时贴边隐藏");
   check(autoTuck, "general: auto-tuck dependency exists");
   await act(async () => autoTuck.click());

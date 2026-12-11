@@ -9,7 +9,7 @@ import { normalizePageBarSettings } from "./barLayout.ts";
 import type { IslandSettings, LegacyIslandSettings } from "./types";
 import { normalizeCollapsedHidden, normalizeCollapsedLayout } from "./collapsedLayout.ts";
 import { normalizeIdleText, normalizeTodoPendingDisplay } from "./idleText.ts";
-import { TODO_ROTATION_SECONDS, TODO_SCROLL_SPEED, MESSAGE_PREVIEW_SECONDS, MESSAGE_EXPAND_MAX_WIDTH, MESSAGE_EXPAND_MAX_HEIGHT, MESSAGE_EXPAND_SECONDS, GAME_NOTICE_SECONDS } from "./settingsLimits.ts";
+import { TODO_ROTATION_SECONDS, TODO_SCROLL_SPEED, MESSAGE_PREVIEW_SECONDS, MESSAGE_EXPAND_MAX_WIDTH, MESSAGE_EXPAND_MAX_HEIGHT, MESSAGE_EXPAND_SECONDS, GAME_NOTICE_SECONDS, UNSEEN_BREATHE_SECONDS } from "./settingsLimits.ts";
 
 /** Todos, tucking and opening, module switches, the file shelf and lyrics. */
 export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null | undefined) {
@@ -103,6 +103,11 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
       ? settings.keepVisibleWhileUnseenMessages : DEFAULT_SETTINGS.keepVisibleWhileUnseenMessages,
     breatheTuckedLineForUnseen: typeof settings?.breatheTuckedLineForUnseen === "boolean"
       ? settings.breatheTuckedLineForUnseen : DEFAULT_SETTINGS.breatheTuckedLineForUnseen,
+    unseenBreatheSeconds: steppedSeconds(
+      settings?.unseenBreatheSeconds,
+      UNSEEN_BREATHE_SECONDS,
+      UNSEEN_BREATHE_SECONDS.default,
+    ),
     keepVisibleWhileTodoRunning: typeof settings?.keepVisibleWhileTodoRunning === "boolean"
       ? settings.keepVisibleWhileTodoRunning : DEFAULT_SETTINGS.keepVisibleWhileTodoRunning,
   } satisfies Partial<IslandSettings>;

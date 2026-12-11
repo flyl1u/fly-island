@@ -8,6 +8,7 @@ export function TodoDayDetail({
   date,
   today,
   calendarNote,
+  dailyNote,
   summary,
   composer,
   children,
@@ -15,6 +16,7 @@ export function TodoDayDetail({
   date: string;
   today: string;
   calendarNote?: string;
+  dailyNote?: string;
   summary?: string;
   composer?: ReactNode;
   children: ReactNode[];
@@ -31,6 +33,7 @@ export function TodoDayDetail({
   const weekday = valid ? formats.weekday.format(parsed) : "";
   const relative = relativeDay(date, today);
   const hasTodos = children.length > 0;
+  const hasNote = Boolean(dailyNote?.trim());
 
   return (
     <section className="todo-day-detail" aria-labelledby={titleId} data-date={date}>
@@ -56,7 +59,13 @@ export function TodoDayDetail({
         role={hasTodos ? "list" : undefined}
         aria-labelledby={hasTodos ? titleId : undefined}
       >
-        {hasTodos ? children : <p className="todo-day-detail__empty">{t.notebook.noTodosOnDay}</p>}
+        {hasTodos ? children : !hasNote ? <p className="todo-day-detail__empty">{t.notebook.noTodosOnDay}</p> : null}
+        {hasNote && (
+          <div className={`todo-day-detail__note${hasTodos ? " todo-day-detail__note--separated" : ""}`}>
+            <h4 className="todo-day-detail__note-label">{t.notebook.dayNoteLabel}</h4>
+            <p className="todo-day-detail__note-text">{dailyNote}</p>
+          </div>
+        )}
       </div>
     </section>
   );
