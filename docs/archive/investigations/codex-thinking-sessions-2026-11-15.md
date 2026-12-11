@@ -1,12 +1,14 @@
 # Codex 纯思考、完成提醒与会话跳转
 
+> **历史档案**：保留当时的方案、测量、任务和未验收记录；不作为当前操作手册。现行入口见 [档案索引](../README.md)。
+
 日期：2026-11-15。分支：`feat/agent-codex`。本次不修改额度组件、不修改第三方客户端或 Codex 配置。
 
 ## 真实数据与复现
 
 只读扫描 `~/.codex/sessions` 中按修改时间排列的最近 120 个 rollout；成功解析的 87 个文件包含 52 个 `originator: Codex Desktop / source: vscode`、34 个 `codex_exec / exec` 和 1 个 `source.subagent.thread_spawn`。桌面版的正常 source 没有被原来的对象过滤规则误杀；不能把 `source: vscode` 直接等同于 VS Code 扩展。
 
-找到多个没有 `function_call`、`custom_tool_call`、`web_search_call` 的完整 turn，无需再运行 `codex exec`。选取 2026-11-11 的一轮保留为 [脱敏 fixture](../../src-tauri/src/agent_status/fixtures/codex-desktop-thinking.jsonl)：所有正文、密文、用户/账号/会话标识、目录和 Git 信息均替换，保留实际记录种类、时间戳、字段结构与计数。fixture 最后一条是之后的设置记录，用于证明文件修改不等于任务刚完成。
+找到多个没有 `function_call`、`custom_tool_call`、`web_search_call` 的完整 turn，无需再运行 `codex exec`。选取 2026-11-11 的一轮保留为 [脱敏 fixture](../../../src-tauri/src/agent_status/fixtures/codex-desktop-thinking.jsonl)：所有正文、密文、用户/账号/会话标识、目录和 Git 信息均替换，保留实际记录种类、时间戳、字段结构与计数。fixture 最后一条是之后的设置记录，用于证明文件修改不等于任务刚完成。
 
 | UTC 时间 | 记录 |
 |---|---|

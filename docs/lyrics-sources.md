@@ -11,7 +11,7 @@
 
 QQ QRC 使用其历史 DES EDE 变体（32 位字节序、PC2 右半偏移、两个 S-box 值不同），再 zlib 解压；不加载 QQ DLL。实现用独立公开密文向量验证，格式核对参考 [QQMusicQrcCipher](https://github.com/EllanStudio/qqmusic-api/blob/main/src/main/java/com/coloryr/allmusic/server/core/api/qqmusic/QQMusicQrcCipher.java) 和 [协议调用](https://github.com/EllanStudio/qqmusic-api/blob/main/src/main/java/com/coloryr/allmusic/server/core/api/qqmusic/QQMusicClient.java)。
 
-缓存仍为应用数据目录 `lyrics-cache/*.json`，旧字段继续读。新条目使用 `schemaVersion: 4`（4 起在线查找改用评分匹配：此前写入的“未找到”会重新尝试，已找到的歌词继续复用），键附加原始歌名、AUMID、歌曲 ID 和逐字查询状态；旧键作为查询失败的后备。旧结果重新尝试新来源；当前版本的行级结果和未找到结果一周后重试，逐字结果长期复用。原生缓存每次实际查询优先检查，不写入第三方目录。
+缓存仍为应用数据目录 `lyrics-cache/*.json`，旧字段继续读。新条目使用 **`schemaVersion: 5`**（`lyrics/mod.rs` 的 CURRENT_SCHEMA_VERSION）；旧版“未找到”可能来自部分服务失败或过期的 SMTC 时长，v5 淘汰这些负缓存、保留已找到的歌词。键附加原始歌名、AUMID、歌曲 ID 和逐字查询状态，旧键作为查询失败的后备；当前行级结果及真实未找到结果一周后重试，逐字结果长期复用。未知歌曲时长不写长期负缓存，在线请求失败保留旧有效答案，不把请求失败写成未找到。快速切歌时旧查询的迟到结果不覆盖当前曲目，前端按当前歌及请求身份更新；原生缓存每次实际查询优先检查，不写入第三方目录。
 
 ## 在线匹配策略（issue #117）
 

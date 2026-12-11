@@ -29,7 +29,7 @@
 
 ## 检查与安装流程
 
-1. 主窗口调用 `updater_check`（按通道选端点，`src-tauri/src/system/update_channel.rs`），先让各端点（GitHub 直连、`ghfast.top`、`gh-proxy.com`，每个都分「直连」和「经系统代理」两路）同时取一次清单测速，最快拿到的那一路决定是否走代理并排在最前，其余按快慢跟上，再交给更新插件依次读取（测速没有任何一路跑完时照旧按配置顺序、走系统代理）。
+1. 主窗口调用 `updater_check`（按通道选端点，`src-tauri/src/system/update_channel.rs`），按通道和系统代理配置顺序尝试 GitHub 直连和镜像，失败再走后续路线，不再并发测速；下载同样按顺序回退并校验签名。
 2. 清单里的 `version` 高于当前版本时，「关于」页显示「发现新版本 vX.Y.Z」，随即在后台下载（`updater_download`），边下边用清单里的 `signature` 校验。
 3. 下载好后，点待办或「关于」里的按钮，或自动更新等到小岛空闲，调用 `updater_install` 安装。
 4. Windows 走 NSIS 安装模式 `passive`：显示安装进度条，装完由安装器拉起新版本，旧进程自动退出。
@@ -88,11 +88,11 @@ pnpm tauri signer generate -w $env:USERPROFILE\.tauri\fly-island.key
 生成后同目录会有 `fly-island.key`（私钥）和 `fly-island.key.pub`（公钥）：
 
 - 私钥：自己保管，放在密码管理器或发布机器的 `%USERPROFILE%\.tauri\` 下，不要提交、不要外传。
-- 公钥：写进 `tauri.conf.json` 的 `plugins.updater.pubkey`，发布构建时也通过 `TAURI_UPDATER_PUBKEY` 传入并核对。
+- 公钥：通过 `TAURI_UPDATER_PUBKEY` 或本机发布配置在正式构建时注入；仓库空串保持不变。若本地有非空公钥，发布时还须核对一致。
 
 **私钥一旦丢失，已装上的旧版本就收不到更新**，只能让用户手动重装；换新密钥同样会让旧客户端拒绝新包。所以第一条发布线尽量只生成一次密钥，换机器时把私钥文件拷过去，不要重新生成。
 
-普通 `pnpm tauri build` 带着公钥、能检查更新，但不产出签名包，任何机器都能直接编出来自测；只有发布构建（`pnpm release`）才要求私钥。
+普通 `pnpm tauri build` / dev 按仓库配置没有公钥，不能应用内更新，也不能验证官方插件索引；显式带发行公钥的测试构建才能验证官方渠道（无需私钥）。普通构建不产出签名包，真实发布才需要私钥。可信本地插件预览见[快速开始](plugins/quickstart.md)。
 
 ### Windows 本机自动读取
 
@@ -214,10 +214,12 @@ gh release edit v0.3.2 --repo flyl1u/fly-island --prerelease --latest=false   # 
 
 ## 可下载功能插件
 
-应用发布 `pnpm release` 不构建或上传插件，不改 `latest.json` 的格式或更新端点。插件使用独立的 `plugins-channel` 预发布，创建时设为非 latest；不要把它转为正式版本或标为 latest。v3.3.0 及以前的正式版不受影响。
+独立插件的版本纪律、市场状态、清单、安全与准入以 [插件规范 v2](plugins/specification.md) 为准；以下是维护者执行入口。
+
+应用发布 `pnpm release` 不构建或上传插件，不改 `latest.json` 的格式或更新端点。插件使用独立的 `plugins-channel` 预发布，创建时设为非 latest；不要把它转为正式版本或标为 latest。旧宿主按自身批准名单、协议与最低版本维护兼容。
 
 1. 收录时先改 `plugins/market-packages.json`；已收录插件源码有改动，或资源、共享库/SDK 等构建依赖发生影响发布产物的变化时，必须先提升受影响插件的 manifest 版本，同步其 Cargo 版本、锁文件和来源记录（适用时），并写明发布变更。不需要改应用版本。市场索引最低宿主默认 `3.3.0`；插件如果需要更新的宿主 API，可在其目录下增加 `min-app-version.txt`。
 2. 将上述变更经 `check` 成功的 PR squash 合入 `main`，在最新、干净且 CI 全绿的 `main` 上运行 `pnpm release:plugins --check-only`。再用 `pnpm release:plugins --no-upload` 构建市场 ZIP、生成索引、核对文件大小和 SHA-256、打印资产清单，不上传。验证安装链路后，由维护者运行 `pnpm release:plugins`；构建后仍要复核同一提交的门槛。`--prepared` 仅复用已准备的无线设备读取器缓存，不跳过发版门槛。
 3. 脚本只上传新版本 ZIP，校验远端 ZIP 再更新 `plugins-index.json`，下载并核对远端索引，然后用更新包的同一把私钥签名索引（`tauri signer sign`），上传并核对 `plugins-index.json.sig`。已存在的同名 ZIP 不覆盖：能用上一份索引验证的原样保留，不能验证则中止。不要同时运行两次发布，不要清理仍可能被缓存索引引用的 ZIP。GitHub 替换索引期间可能短暂不可达，稍后重试。
    插件 ZIP 可以经镜像下载（校验已验签索引里的 SHA-256 和大小）。官方索引无论经镜像、代理还是 GitHub 直连，都必须用应用内置的更新公钥验证同一路线获取的 `.sig` 才能采用（`src-tauri/src/plugin_host/index_signature.rs`）。镜像下载均失败或镜像索引验签失败时回退直连重新获取并验签；直连索引缺签名、签名错误或构建缺公钥时拒绝加载。当前没有已验证索引缓存，失败显示目录不可达，稍后重试。发布插件仍使用同一签名私钥。
-4. 下一个应用版本带上新市场清单；已收录插件可以单独维护，不必同步发应用。单独本地构建见 [插件快速开始](plugins/quickstart.md)。
+4. 下一个应用版本带上新市场清单；已收录插件可以单独维护，不必同步发应用。单独本地构建见 [插件快速开始](plugins/quickstart.md)；开发索引读/解析失败回退官方时仍需每路验签，正式宿主不接受本地覆盖。

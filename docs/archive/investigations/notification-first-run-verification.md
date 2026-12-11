@@ -1,5 +1,7 @@
 # 首次使用消息接收验收（2026-10-19）
 
+> **历史档案**：保留当时的方案、测量、任务和未验收记录；不作为当前操作手册。现行入口见 [档案索引](../README.md)。
+
 当前代码在本机的**全新应用数据**和 **NSIS 安装包内实际可执行文件**两种测试中，均自动开启 QQ、微信监听，并接收到新的真实事件。第一轮用户确认「已发送，两者都有提醒」，期间没有进入岛屿设置开启监听。
 
 这证明当前构建在已满足系统和客户端通知条件的本机上，可以首次启动自动接收；尚不能保证任意新 Windows 用户都能全程无提示使用。公开下载包也尚未更新。
@@ -71,7 +73,7 @@ powershell -NoProfile -File scripts/verify-first-run-notifications.ps1 -Observat
 
 脚本开启的诊断模式仅用于验收，不增加正式功能的授权。临时应用标识必须带有效的独立运行标识，诊断才会记录；单轮最长五分钟。
 
-相关机制和既有验证见 [QQ 接入与修复](../qq-notification-compatibility.md)、[微信提醒](../wechat-reminder-compatibility.md)。
+相关机制和既有验证见 [QQ 接入与修复](../../qq-notification-compatibility.md)、[微信提醒](../../wechat-reminder-compatibility.md)。
 
 ## 本次检查
 

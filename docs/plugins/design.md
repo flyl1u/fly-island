@@ -1,10 +1,10 @@
 # 融入小岛的设计规范 / Island design integration
 
-> **先看[插件开发规范](README.md)。** 本文是小岛内部已有的「外部数据接入」机制（把其他 AI 工具的额度、会话、消息接进 Agent 页，外部进程 + JSON-RPC）的技术说明，**不是插件的定义**。插件是对小岛源码的改造，只有当你的插件需要接入外部数据源时才需要参考本文。
+> 两类插件共用这份视觉与交互约定。身份、设置归属、字段、审核与发布以[插件规范 v2](specification.md)为准；独立包当前仍为 [API 1](api.md)。
 >
-> **Read the [plugin guide](README.md) first.** This page documents the island's existing external data adapter mechanism (an external process over JSON-RPC that feeds quota, sessions and messages into the Agent page). It is **not the definition of a plugin**: plugins change the island's source. Refer to it only if your plugin needs an external data source.
+> Both plugin types follow these visual and interaction guidelines. Technical, review and release rules are in the [v2 specification](specification.md); downloadable packages use [API 1](api.md).
 
-[总览 / Overview](README.md) · [API](api.md) · [提交 / Contributing](contributing.md)
+[总览 / Overview](README.md) · [API](api.md) · [总规范 / Specification](specification.md)
 
 插件是小岛的一部分，用户不应学习另一套界面。数据与用户动作由插件提供，布局、颜色、状态、控件、焦点和动效由宿主组件负责。以下是贡献审核标准；不能用独立网页、弹窗、置顶窗口或自绘通知绕过现有扩展点。用户点击的必要登录浏览器是已声明流程，不是常驻插件 UI。
 
@@ -18,9 +18,9 @@ Use the global DESIGN.md and the linked island, settings and agent guidelines. C
 
 | 数据 / Data | 宿主呈现 / Host presentation | 开发者负责 / Plugin responsibility |
 | --- | --- | --- |
-| manifest settings/actions | SettingsGroup、SettingsRow、开关/输入/选择/文字按钮 / Host groups, rows, toggle/input/select/link buttons | 只留必要选项、正确默认值、简短双语标题；别模拟设置页 / Necessary options, valid defaults and short bilingual labels |
-| quota | Agent 顶部 QuotaRings 与 IslandHoverCard / Rings and hover/keyboard card above sessions | 剩余值、币种单位、真实重置时间与未知状态 / Remaining values, units, real reset time and unknowns |
-| sessions | 原会话列表/卡片/紧凑模式、标题与折叠计数 / Existing session views, title and collapsed count | 稳定 id、真实状态、时间和可识别标题 / Stable ID, accurate state/time and recognizable title |
+| 设置与动作 | SettingsGroup、SettingsRow、开关/输入/选择/文字按钮，AI 工具复用宿主工具卡 / Native rows and AI tool cards | 只留必要选项、正确默认值、简短标题；别模拟设置页 / Necessary options, valid defaults and short labels |
+| quota | Agent 顶部上下双弧 QuotaRings 与 IslandHoverCard / Upper/lower arcs and hover/keyboard hint | 剩余值、币种单位、真实重置时间与未知状态 / Remaining values, units, real reset time and unknowns |
+| sessions | 原会话列表、标题与折叠计数 / Existing session list, title and collapsed count | 稳定 id、真实状态、时间和可识别标题 / Stable ID, accurate state/time and recognizable title |
 | notifications | MessageCard、插件消息分页、折叠预览 / MessageCard, plugin tab and collapsed preview | 简短摘要、稳定事件时间、去重、合并和有限数量 / Short summaries, stable timestamps, deduplication, coalescing and bounded history |
 
 不能要求用户安装另一套前端组件、字体或图标包。宿主支持明暗配色、用户字号和窄窗口；插件不能用 ASCII 图、空格对齐、emoji 排版或长串装饰来规避布局。不将 API 上限 4096 字节当作文案长度目标。
@@ -29,23 +29,25 @@ Do not require separate frontend components, fonts or icon packs. The host suppo
 
 ## 文案与语言 / Copy and localization
 
+原生插件或宿主改动的所有界面文案须补五种语言（简中、英文、西班牙文、日文、韩文），沿用 [多语言指南](../i18n.md)；独立包清单为中英文，其他语言回英文。/ Native host strings require all five locales; downloadable manifests supply Chinese and English, with English fallback.
+
 - 清单的 name、description、每个设置/选项/动作 label 都必须同时提供 zh-CN 和 en。名称说清服务或用途；动作使用「去登录」「刷新」这类短动词，不用「点击这里」、技术内部名或营销话术。/ Provide zh-CN and en for names, descriptions and every setting/option/action label. Name the service or purpose; use short actions such as “Sign in” and “Refresh,” not “Click here,” internal identifiers or promotional claims.
 - 陈述事实与下一步：「暂时读不到额度，请稍后重试」，不要把网络失败说成「额度用完」；不指责用户，不刷屏显示堆栈或服务器响应正文。宿主可能仅显示通用 action 错误，因此不能依赖自定义 error.message 作为唯一操作指引。/ State facts and a next step, e.g. “Quota is unavailable. Try again later.” Do not equate network failure with exhausted quota, blame users or expose stack traces/response bodies. The host may show only a generic action error, so error.message cannot be your only guidance.
 - 用户原文（会话标题、消息内容、目录）原样保留；短产品名和品牌名不强行翻译。数值带有必要单位；不知道的值用 null，不伪造 0、未读数或成功状态。/ Preserve user session titles, message text and paths. Keep brand names intact, include necessary units, and use null for unknown values rather than inventing zeros, unread counts or success.
 
-**v1 的语言限制：** manifest 元数据由宿主按当前语言选择；publish 的 label/title/body/appName 都是单字符串，initialize 不携带 locale。当前会话来源名使用 name.en。需要插件生成不同语言文案时，可用一个已声明的双语 select 设置（如 language=zh-CN/en），初始化后由插件选择；不要添加未支持的 locale 字段，也不要宣称会自动跟随宿主。若短中性服务名足够就优先用它；运行时用户原文不要求双语拼接。PR 必须分别检查宿主中文和英文下的结果，并说明动态文案语言策略。
+**v1 的语言限制：** manifest 元数据由宿主按当前语言选择；publish 的 label/title/body/appName 都是单字符串，initialize 不携带 locale。当前会话来源名使用 name.en。需要插件生成不同语言文案时，可用一个已声明的双语 select 设置（如 language=zh-CN/en），初始化后由插件选择；不要添加未支持的 locale 字段，也不要宣称会自动跟随宿主。若短中性服务名足够就优先用它；运行时用户原文不要求双语拼接。
 
-**v1 language limitation:** The host selects manifest metadata by locale. Published label/title/body/appName are single strings, and initialize has no locale. Session source names currently use name.en. If generated copy needs a language choice, declare a bilingual select setting such as language=zh-CN/en and apply it during initialization. Do not add unsupported locale fields or claim automatic host-language following. Prefer a short neutral service name where sufficient; do not concatenate translations into user-authored text. Check both host languages and describe your runtime language strategy in the PR.
+**v1 language limitation:** Published strings are single-language, initialize has no locale and session source names use name.en. A declared bilingual language select may control generated copy. Do not add unsupported fields or claim automatic host-language following. Prefer short neutral names; do not concatenate translations into user-authored text.
 
 ## 图标与视觉状态 / Icons and visual states
 
-v1 不提供自定义图标上传或图像 URL。插件会话使用宿主的通用插件来源图标；消息 icon 仅有 plugin/wework/dingtalk/feishu 的宿主映射，其他值回退 Puzzle。三家企业 IM 是字母色块，不是插件附带的品牌资产。不要冒充内置来源或未经许可附带品牌图。
+v1 不提供自定义图标上传或图像 URL。已登记来源会话/AI 工具卡复用宿主应用图标，未知来源回退宿主通用 Puzzle；消息 icon 仅有 plugin/wework/dingtalk/feishu 的宿主映射，其他值回退 Puzzle。三家企业 IM 通知是字母色块，不是插件附带的品牌资产。不要冒充内置来源或未经许可附带品牌图。
 
-v1 offers no custom-icon uploads or image URLs. Sessions use the host's generic plugin-provider icon. Messages map plugin/wework/dingtalk/feishu to host icons, with Puzzle as fallback. Enterprise IM uses letter badges, not plugin-bundled brand assets. Never impersonate a built-in provider or bundle unlicensed brand artwork.
+v1 offers no custom-icon uploads or image URLs. Registered tools use host icons; unknown sources fall back to Puzzle. Messages map plugin/wework/dingtalk/feishu to host icons, with Puzzle as fallback. Enterprise IM notifications use letter badges, not plugin-bundled brand assets. Never impersonate another source or bundle unlicensed artwork.
 
-**上架图标（硬性要求）：** 插件申请上架、且会在设置侧栏新开独立页面时，PR 必须附一个全彩应用图标：SVG，`viewBox="0 0 64 64"`，自带圆角 14 的渐变底色和白色主体图形，路径简洁、不嵌位图，缩到 16px 仍能认出，主色接近目录里的 `accent`。这个图标同时用在插件卡片、设置分组标题和侧栏栏目，与侧栏里「待办」「音乐」等内置页面的彩色方块是同一种风格（参照 `src/assets/settings/`、`src/assets/plugins/`）。有品牌的服务用官方品牌图标并写明来源。不接受 lucide 线条图标、字母头像或占位图。细则见 [设置页设计约定](../design/settings.md#图标)。
+**上架图标（硬性要求）：** 有品牌的服务优先使用有权使用的官方 SVG 或足够清晰的官方图像，记录来源与许可；非品牌功能（特别是新增独立栏目）提交原创全彩 SVG：`viewBox="0 0 64 64"`，圆角底板、清楚主体、路径简洁，不嵌位图，缩小仍可识别，主色贴合目录 `accent`。插件卡片、设置分组和独立栏目复用同源应用图标，具体侧栏样式遵循 [设置页约定](../design/settings.md)。未知开发包的通用线条回退不是正式上架磁贴；不接受无来源字母头像、占位图。见 `src/assets/plugins/`、`src/assets/brands/`。
 
-**Listing icon (required):** A plugin that asks to be listed and opens its own page in the settings sidebar must include a full-colour app icon in the PR: an SVG with `viewBox="0 0 64 64"`, its own gradient tile with 14px corners and a white main mark, simple paths, no embedded bitmaps, still recognisable at 16px, main colour close to the catalog `accent`. The same file is used on the plugin card, the settings group title and the sidebar entry, in the same style as the built-in colour tiles in the sidebar (see `src/assets/settings/` and `src/assets/plugins/`). Branded services use the official brand mark with its source noted. Lucide line icons, letter avatars and placeholders are not accepted. Details: [settings design notes](../design/settings.md#图标).
+**Listing icon (required):** Prefer licensed official brand assets. Unbranded features, especially standalone settings pages, supply an original full-colour 64×64 SVG tile with a clear mark and palette aligned to the catalog. Reuse the asset across market, settings and sidebar according to the settings design; generic developer fallbacks are not market artwork.
 
 新增宿主 UI（需单独讨论）继续用 lucide-react、语义颜色 token、现有字体/圆角和组件。图标规范参见岛屿文档（16/14px，1.5 描边）；颜色只表达数据/状态，不给插件制造第二套主题。错误、等待、运行、完成沿用宿主灯色，不在 title 中塞彩色方块或状态 emoji。
 
@@ -59,9 +61,9 @@ All text rendered on the island (built-in features, native plugins and host-rend
 
 ## 额度、会话与消息 / Quota, sessions and messages
 
-额度一律传**剩余**百分比，外内环含义需在 PR/插件说明中讲清。按量钱包没有可靠分母时显示余额，不捏造百分比；未知百分比为 null，空 balance 用 null。传真实重置时间，过期后更新而非等宿主抹去旧数据。当前 hover card 只支持 API 列出的内容，不能附加营销说明或完整账单。
+额度一律传**剩余**百分比，说明上/下弧的真实窗口含义；按量钱包没有可靠分母时传余额，不捏造百分比，未知为 null。宿主统一使用 24px 上下双弧和中心图标；原生来源通常是 5 小时/周，也支持实际周期、余额/积分，悬停可显示重置倒计时；独立包提示只显示余额或百分比/未知，尚不显示 resetsAt 倒计时。真实重置后更新而非等宿主替插件抹去旧数据。未知不等于耗尽，不用营销说明或完整账单挤占提示。
 
-Send **remaining** percentages and explain outer/inner meanings in the PR/plugin notes. For metered wallets without a reliable denominator use balance rather than invented percentages. Unknown percentages and absent balances are null. Refresh expired reset data yourself. Hover cards support only documented data, not promotions or full billing statements.
+Send **remaining** percentages; explain primary/secondary arc meanings. Use balance for metered wallets without a denominator and null for unknowns. The host uses 24px upper/lower arcs. Native quota hints may show reset countdowns, while downloadable-plugin hints display balance, remaining percentages or unknowns, not resetsAt countdowns. Refresh expired data yourself.
 
 会话 title 用简短可识别任务名；项目路径放 cwd，不把完整 transcript 塞进标题。running 表示确实运行，waiting 表示确实等待用户，completed 表示该轮已结束；不能用 v1 没有的 failed 字段。时间用实际会话事件或文件修改时间，保留稳定身份，使排序、已读、归档和提示去重正常。action 仅在用户点击后打开该会话或聚焦相应程序，不自动抢焦点。
 
@@ -83,8 +85,8 @@ Quiet behavior combines plugin collection policy with host presentation. v1 **ha
 - 游戏/全屏、用户正在使用展开岛、托盘隐藏等场景按宿主既有逻辑走，不伪造时间戳强行重现预览，不在用户回到桌面后补播积压的提示。/ Honor host behavior during full-screen/game DND, active island use and tray hiding. Do not force previews with fresh timestamps or replay an alert backlog on return.
 - 关闭插件即停止采集与后台任务；没有自动唤起登录、置顶、修改小岛窗口、强制切页或周期抢焦点。/ Disabling ends collection/background work. No automatic sign-in windows, always-on-top changes, host-window manipulation, forced navigation or periodic focus stealing.
 
-## 录屏应检查的状态 / States to verify on video
+## 收起位、真实预览与验收 / Collapsed slots and live preview
 
-在真实小岛演示启用、真实数据、用户点击动作、停用；另外自测明暗配色、中英文、独立设置窗口最小 560×420 与岛内设置、长标题/路径、无账号/离线、游戏模式与进程退出。确认文字换行、不撑宽，不新增重复导航或无意义的设置。录屏须遮住账号、路径中敏感部分、凭据和第三方私人消息。
+新增独立收起状态位须能在「外观 → 岛上的排列」拖动、隐藏和恢复；视觉设置使用真实岛预览，贴边时露出后恢复，不改变安装态。AI 工具卡的状态只在真实确认时显示，开关不触发展开，空分区不渲染，搜索按工具和行定位，不自动更改偏好。参照 [Agent 设计](../design/agent.md) 与 [设置页约定](../design/settings.md)。所有可操作控件键盘可达、焦点清楚，尊重减少动效设置（已确定的岛屿形态动画例外）。
 
-Record enabling, real data, user actions and disabling inside the actual island. Also self-test light/dark, both languages, the minimum 560×420 settings window and embedded settings, long titles/paths, unsigned-in/offline behavior, game DND and process exit. Check wrapping without horizontal overflow or duplicate navigation/settings. Redact accounts, sensitive paths, credentials and private third-party messages.
+New collapsed slots participate in Appearance ordering/hiding. Visual settings preview the real island, restoring its tucked state. AI cards show evidence-based status and do not auto-toggle settings during search. Keep controls keyboard-accessible and honor reduced-motion preferences. Test wrapping and narrow windows, theme, font, state and quiet behavior; see the [single review checklist](specification.md#72-外部贡献者准入) for required recordings and tests.

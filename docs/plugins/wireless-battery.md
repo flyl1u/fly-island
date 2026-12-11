@@ -1,6 +1,6 @@
 # 无线设备电量 / Wireless Battery
 
-详见 [源码及维护者构建发布说明](../../plugins/wireless-battery/README.md)。独立 API v1 插件，宿主提供设置归类、图标、设备仪表盘及 SDK 异步发布支持，使用既有统一打包脚本和市场批准流程。
+详见 [源码及维护者构建发布说明](../../plugins/wireless-battery/README.md)。独立 API 1 插件，0.2.8 已发布（最低 Fly Island 3.3.0）。v3.6.8 曾暂缓新装；#226 已在主线恢复市场安装，已装用户可继续启停、更新、卸载。当前在「设置 → 插件」安装，启用后在「功能 → 无线设备电量」配置；宿主提供图标、设备仪表盘、音频适配及 SDK 异步发布支持。
 
 作者 / Authors：[@zloghs](https://github.com/zloghs)、[flyliu](https://github.com/flyl1u)。
 
@@ -16,7 +16,7 @@
 
 ## English
 
-A single-EXE API v1 native panel with configurable low-battery alerts. Users install maintainer-built packages and require no build tools. Runtime upstream updating and network permission have been removed; legacy update pointers no longer override the embedded reader. Maintainers refresh upstream, bump versions, build/test and publish through the existing plugin channel after approval. Version 0.2.2 registers standalone settings and an original full-colour icon, adds reader cancellation on shutdown/EOF and ten-second notification throttling, and pages through cached data. Maintainers publish the approved market packages to flyl1u/fly-island with `pnpm release:plugins` on clean, up-to-date main with green CI (see [release gate](../updater.md#可下载功能插件)). The host follows its existing independent release process. Real-device, visual, DND and performance acceptance remains required.
+A single-EXE API 1 downloadable plugin with a host-rendered dashboard and low-battery alerts (published 0.2.8, minimum host 3.3.0). New installs resume in main after #226; installed users retain management. Install from Settings → Plugins and configure in the standalone Wireless Battery page. Users require no build tools. Runtime upstream updating and network permission have been removed; legacy update pointers do not override the embedded reader. Maintainers follow the [release gate](../updater.md#可下载功能插件). Real-device, visual, DND and performance acceptance remains required.
 
 ## 0.2.4 音频切换 / Audio switching
 

@@ -1,14 +1,14 @@
 # 时间与天气 / Clock & Weather
 
-时间与天气是一个默认未安装的内置插件。插件市场启用的版本中，在「设置 → 插件」安装后，可以独立开关「在岛上显示时间」和「在岛上显示天气」。初次安装和重新安装均默认打开两个开关，重新安装保留上次选择的城市。卸载立即隐藏两个状态位，保留设置和缓存以便下次恢复。
+时间与天气是内置原生插件。当前新用户首启已预装，默认显示天气、关闭时间；其他用户在「设置 → 插件」按需安装。启用后在「设置 → 功能 → 时间与天气」独立开关「在岛上显示时间」和「在岛上显示天气」。手动初次安装和重新安装均打开两个开关，重新安装保留上次选择的城市。卸载立即隐藏两个状态位，保留设置和缓存以便下次恢复。
 
 时间显示本机时区的 24 小时制 `HH:mm`，由叶子组件在整分钟更新；展开或贴边隐藏时暂停，重新显示时校准。数字预留固定宽度，不随分钟变化改变岛的大小。
 
 天气需要先搜索并选择城市。没有城市时显示「选择城市后显示天气」，不请求天气、不占用岛上位置。搜索只在按搜索按钮或回车时提交；点击「定位」才会请求 Windows 位置权限，失败时使用网络大致位置。城市名称和坐标保存在本机。
 
-天气在岛上显示 lucide 图标和取整摄氏温度（例如 `23°`），悬停和读屏标签包含城市、天气描述及 ℃。每 30 分钟刷新，失败不弹通知，继续显示有效缓存；观测或获取时间中更早的一项超过三小时即隐藏。切换城市不会混用旧城市的数据。所有文案支持简体中文和英文。
+天气在岛上显示宿主手绘双色天气图标（`WeatherIcon.tsx`）和取整摄氏温度（例如 `23°`），悬停和读屏标签包含城市、天气描述及 ℃。每 30 分钟刷新，失败不弹通知，继续显示有效缓存；观测或获取时间中更早的一项超过三小时即隐藏。切换城市不会混用旧城市数据。宿主文案支持五种界面语言。
 
-点岛上的天气会展开预报页。顶部显示体感、湿度、风力、紫外线、日出日落和穿衣建议，下面列出最多 15 天的天气、降水概率和高低温。预报页打开时按需读取数据，开启降雨提醒时才在后台共享这份预报。预报每 30 分钟刷新，断网时保留上一份可读数据。
+点岛上的天气会展开预报页。顶部显示当前天气、穿衣建议、体感等可用信息与日出日落，下面列出最多 15 天的天气、降水概率和高低温，以共享温度尺度绘制区间色带，今天有当前温度标记。窄布局优先保留重要信息；预报页打开时按需读取数据，开启降雨提醒时才在后台共享这份预报。预报每 30 分钟刷新，断网时保留上一份可读数据。
 
 降雨提醒默认关闭。在「时间与天气」打开后，所选城市未来两小时内的预计降水概率达到 60% 且有降水量时，收起岛会显示提醒。点提醒进入预报页，12 秒后自动收起。连续的降水小时只提醒一次。游戏模式、勿扰、贴边、已展开或正在预览消息时不显示提醒。
 
@@ -30,11 +30,11 @@
 
 启动启用保留功能的回归 Vite 后可查看：
 - `/tests/regression/settings.html?page=appearance&clockWeather=1`：排列编辑器，含两个示例位。
-- `/tests/regression/settings.html?page=plugins&clockWeather=1`：已安装插件与城市设置。
+- `/tests/regression/settings.html?page=clockWeather&clockWeather=1`：独立时间与天气设置与城市选择。
 - `/tests/regression/island-tour.html?test=1&clockWeather=1&notch=1&font=120&features=enabled`：自动跑天气后继续全岛验收。
 
 回归页使用模拟天气。真实 Open-Meteo 可达性、WebView2 多窗口同步、桌面缩放和拖动手感仍须在 Windows 应用中验收。
 
 ## English
 
-Install **Clock & Weather** in Settings → Plugins when the built-in market is available. Time and weather have independent switches, both on after installation. Pick a city before weather appears; the plugin never locates you automatically. It shows local 24-hour time and Celsius weather, refreshes weather every 30 minutes, and quietly retains valid cached observations for up to three hours. Uninstalling hides both slots while preserving preferences. Installed slots can be reordered in Appearance, with disabled slots dimmed. Network requests run in Rust against Open-Meteo. Clicking Locate first asks Windows for a position; if that is unavailable, `ipwho.is` supplies an approximate network location and Nominatim turns it into a city name. Coordinates are sent only to those geocoding/weather services and are not recorded separately. Preferences and one cached reading stay in localStorage.
+**Clock & Weather** is a native plugin, preinstalled for new profiles (weather on, time off). Install it in Settings → Plugins if needed; manual installation enables both switches. Configure it in its standalone Features page. Pick a city before weather appears; it never locates you automatically. Local 24-hour time, custom weather icons, Celsius readings, a 15-day forecast and optional rain alerts use low-frequency refresh and valid cached data. Uninstalling hides both reorderable slots but preserves preferences. Rust requests fixed weather/geocoding services; Locate first requests Windows position and can fall back to approximate network location. Preferences and caches stay locally; weather data is not recorded separately by Rust.

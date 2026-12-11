@@ -1,6 +1,8 @@
 # 玻璃材质的真实背景模糊与收起掉帧（v3.2.6，issue #74）
 
-> **壁纸方案已被否决并删除（2026-11-18）**，现在的实时背景模糊见 [glass-live-backdrop.md](glass-live-backdrop.md)。本文的 atrium 摘要和「收起掉帧的处理」仍然有效。
+> **历史档案**：保留当时的方案、测量、任务和未验收记录；不作为当前操作手册。现行入口见 [档案索引](../README.md)。
+
+> **壁纸方案已被否决并删除（2026-11-18）**，现在的实时背景模糊见 [glass-live-backdrop.md](../../investigations/glass-live-backdrop.md)。本文的 atrium 摘要和「收起掉帧的处理」仍然有效。
 
 ## 问题
 
