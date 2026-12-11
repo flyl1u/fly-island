@@ -84,6 +84,15 @@ try {
     "Picking a result opens the page that holds the setting");
   check(!!document.querySelector(".editor-panel .settings-row--found"), "The found row is brought into view and marked");
 
+  await typeInto(input(), "图标栏最多显示");
+  await waitFor(() => [...document.querySelectorAll(".settings-search__item")].some((item) => item.textContent?.includes("图标栏最多显示")), "icon-bar maximum search result");
+  const barResult = [...document.querySelectorAll<HTMLElement>(".settings-search__item")].find((item) => item.textContent?.includes("图标栏最多显示"))!;
+  await act(async () => barResult.click());
+  await settle();
+  check(element(".settings-sidebar__item--active").getAttribute("data-category") === "appearance"
+    && document.querySelector(".settings-row--found .settings-row__title")?.textContent === "图标栏最多显示",
+  "Searching the new maximum-count setting opens and marks its row");
+
   await typeInto(input(), "没有这个设置项");
   await waitFor(() => document.querySelector(".settings-search__empty")?.textContent === "没有找到相关设置", "empty state");
   check(element(".settings-search__empty").textContent === "没有找到相关设置", "An unmatched query says so");

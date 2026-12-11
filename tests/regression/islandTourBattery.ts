@@ -143,7 +143,7 @@ export async function runBatteryTour(
       await act(async () => hideWhenFull.click());
       check(!hideWhenFull.checked && saved().batteryHideWhenFull === false, "Turning off full-charge hiding is saved");
       await click(".island__collapse-target");
-      check(shown() === t.fullCharge, "Turning off full-charge hiding restores the full reading");
+      check(island().classList.contains("island--collapsed") && shown() === t.fullCharge, "Turning off full-charge hiding restores the full reading");
     }
     const low = fixture === "low";
     const charging = fixture === "charging";
@@ -324,9 +324,10 @@ export async function runBatteryTour(
     await click(".island-settings-button");
     await click(".settings-sidebar__item[data-category='battery']");
     // The page title already says "电池": the group names what it holds instead of repeating it.
-    check(group() && t.groupTitle !== t.name && group()!.querySelectorAll(".settings-row").length === 4
+    check(group() && t.groupTitle !== t.name && group()!.querySelectorAll(".settings-row").length === 5
       && !group()!.querySelector(".settings-row--indent, [role='spinbutton'], [role='combobox']"),
       "Installed, the plugin has a settings page of its own, whose group names its contents instead of repeating the page title");
+    check(!toggle(t.hideFullInBar).checked, "Existing battery profiles keep their expanded bar icon independent of the collapsed readout");
     const displayRow = group()!.querySelector<HTMLElement>(".settings-row")!;
     check(displayRow.querySelector(".settings-row__description")?.textContent === t.displayModeDescription
       && displayRow.querySelector("[role='group']")?.getAttribute("aria-label") === t.displayMode,

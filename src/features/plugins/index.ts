@@ -1,4 +1,4 @@
-export { refreshPlugins, usePlugins } from "./usePlugins";
+export { refreshPlugins, usePlugins, usePluginsReady } from "./usePlugins";
 export { hasAudioOutputSettings } from "./audioOutputs";
 export { usePluginAudioOutputs } from "./usePluginAudioOutputs";
 export { islandPanelActions } from "./panelActions";

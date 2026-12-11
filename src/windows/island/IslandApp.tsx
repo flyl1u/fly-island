@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { panelPreviewPage, previewCollapsedWidth } from "./panelPreviewPlan";
 import { useIslandScreenshot } from "./useIslandScreenshot";
 import { visibleCollapsedSlots } from "../../features/appearance/collapsedLayout";
+import { useIslandPageBar } from "./useIslandPageBar";
 // First: the message panels it loads bring CSS that must come before the page panels' and the shell's.
 import { useLowBatteryAlert } from "../../features/device-battery/useLowBatteryAlert";
 import { quotaAlertText } from "../../features/agent-status/QuotaAlertPopup";
@@ -228,8 +229,6 @@ export function IslandApp() {
     () => getIslandStageStyle(shapedSettings(settings), colors, collapsedIslandWidth, expandedIslandHeight, notice.size?.height),
     [collapsedIslandWidth, colors, expandedIslandHeight, settings, notice.size?.height],
   );
-
-
   const {
     isPositionDetached,
     nativeGlassState,
@@ -266,22 +265,16 @@ export function IslandApp() {
     collapseIsland,
   );
 
-  useHeaderWheelPages({
-    enabled: settings.headerWheelPages,
-    mode,
-    page,
-    pages: wheelPageOrder(settings.pageOrder, features, settings.clipboardDetached),
-    onPageChange: setPage,
+  const { openTranslator, shortcutAvailable } = useIslandTranslation(settings.translationEnabled, features.translation, mode, page, openIslandPage, collapseIsland);
+  const pageBar = useIslandPageBar(settings, setSettings, features, {
+    translationShortcutAvailable: shortcutAvailable,
+    shelfCount: fileShelf.items.length, battery: battery.snapshot, collapsedWeatherVisible: statusFit.weather,
+    activePage: mode === "expanded" ? page : undefined,
   });
-
-  const { openTranslator } = useIslandTranslation(
-    settings.translationEnabled,
-    features.translation,
-    mode,
-    page,
-    openIslandPage,
-    collapseIsland,
-  );
+  useHeaderWheelPages({
+    enabled: settings.headerWheelPages, mode, page, onPageChange: setPage,
+    pages: wheelPageOrder([...pageBar.bar, ...pageBar.drawer], features, settings.clipboardDetached),
+  });
 
   return (
     <main className={`stage stage--font-${settings.fontFamily}`} data-tone={colors.tone} data-live-width={liveWidth || undefined} style={stageStyle}>
@@ -332,9 +325,8 @@ export function IslandApp() {
         batteryReadoutStyle={settings.batteryReadoutStyle}
         collapsedCover={collapsedCover}
         lyricsSettings={settings}
-        pageOrder={settings.pageOrder}
+        pageBar={pageBar}
         pageButtonStyle={settings.pageButtonStyle}
-        onPageOrderChange={(pageOrder) => setSettings({ ...settings, pageOrder })}
         agentSession={peekedAgent ?? agentSession}
         activeAgentSessionCount={activeAgentSessionCount}
         mediaState={media.mediaState}
@@ -357,7 +349,7 @@ export function IslandApp() {
         onReveal={tuckedHover.hoverTucked}
         clickTuckedToOpen={game.browserOnIslandMonitor && settings.browserAutoTuckClickToOpen}
         onClickTucked={tuckedHover.clickTucked}
-        onPageChange={setPage}
+        onPageChange={(target) => target === "clipboard" && settings.clipboardDetached ? openEnabledPage(target) : setPage(target)}
       >
         <IslandPages
           page={page}
@@ -367,7 +359,7 @@ export function IslandApp() {
           detachedSettings={detachedSettings}
           onDetachedSettingsChange={(value) => void changePresentation(value)}
           onSettingsHeight={reportSettingsHeight}
-          features={features}
+          features={features} barState={pageBar.state}
           battery={battery.snapshot}
           batteryHistory={battery.history}
           batteryEstimate={battery.estimate}

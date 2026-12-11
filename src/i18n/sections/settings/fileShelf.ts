@@ -3,9 +3,15 @@ export type SettingsFileShelfText = {
   cleanupNever: string;
   cleanupDays: (days: number) => string;
   cleanupHint: string;
+  barMode: string;
+  barAlways: string;
+  barWhenFiles: string;
 };
 
 export const zhCN: SettingsFileShelfText = {
+  barMode: "在图标栏显示文件中转",
+  barAlways: "一直显示",
+  barWhenFiles: "有文件时显示",
   autoCleanup: "自动清理",
   cleanupNever: "从不",
   cleanupDays: (days) => (days === 1 ? "1 天后" : `${days} 天后`),
@@ -13,6 +19,9 @@ export const zhCN: SettingsFileShelfText = {
 };
 
 export const en: SettingsFileShelfText = {
+  barMode: "Show file shelf in the icon bar",
+  barAlways: "Always",
+  barWhenFiles: "When files present",
   autoCleanup: "Auto clean up",
   cleanupNever: "Never",
   cleanupDays: (days) => (days === 1 ? "After 1 day" : `After ${days} days`),

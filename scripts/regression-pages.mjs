@@ -85,6 +85,8 @@ export const PAGES = [
   "island-tour.html?test=1&musicWaveform=1",
   "island-tour.html?test=1&pageButtons=iconLabel",
   "island-tour.html?test=1&pageButtons=iconLabel&lang=en",
+  "island-tour.html?test=1&barVisibility=1",
+  "island-tour.html?test=1&barDrawer=1",
   // Both ends of the expanded size slider: every page still inside the (scaled) island. They also
   // cover the line and hidden tucked looks.
   "island-tour.html?test=1&scale=0.85&tuck=line&shoulders=1",

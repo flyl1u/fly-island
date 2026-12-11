@@ -294,6 +294,8 @@ const es: Translations = {
       forecast: "Clima",
     },
     agentPage: "AI Agent",
+    drawer: "Cajón",
+    drawerEmpty: "Arrastra iconos aquí para guardarlos",
     collapsedLyricsLabel: "Letras",
     calendar: "Calendario",
     shelfCount: (count) => (count === 1 ? "1 archivo en el estante" : `Archivos ${count} en el estante`),
@@ -315,7 +317,9 @@ const es: Translations = {
       badge: "Translúcido",
     },
     hideWhenFull: "Ocultar con carga completa",
-    hideWhenFullDescription: "Oculta la lectura de la isla contraída con carga completa y corriente conectada; vuelve por debajo del 98% o al desconectar el cargador. Los detalles siguen disponibles al expandirla.",
+    hideWhenFullDescription: "Oculta la lectura de la isla contraída con carga completa y corriente conectada; vuelve por debajo del 98% o al desconectar el cargador.",
+    hideFullInBar: "Ocultar icono con carga completa",
+    hideFullInBarDescription: "Oculta el botón de batería con corriente conectada y carga completa, o al 80% o más si ya no se está cargando. Vuelve al desconectar el cargador.",
     historyTitle: "Historial de carga",
     historyDescription: "Muestra la evolución de la carga en las últimas 24 horas en la página Batería del portátil; solo se guarda en memoria y se borra al salir.",
     noBattery: "No se detectó ninguna batería interna; Batería del portátil no se mostrará en la isla.",
@@ -1200,6 +1204,9 @@ const es: Translations = {
       startupFailed: "La recuperación de la configuración no pudo finalizar. Reinicie Fly Island y vuelva a intentarlo.",
     },
     fileShelf: {
+      barMode: "Mostrar archivos en la barra de iconos",
+      barAlways: "Siempre",
+      barWhenFiles: "Con archivos",
       autoCleanup: "limpieza automática",
       cleanupNever: "nunca",
       cleanupDays: (days) => (days === 1 ? "Después de 1 día" : `Después de días ${days}`),
@@ -1292,6 +1299,8 @@ const es: Translations = {
     },
     plugins: {
       clockWeather: {
+        showInBar: "Mostrar el tiempo en la barra de iconos",
+        barRequired: "El tiempo no aparece en la isla contraída. Su botón permanece en la barra de iconos.",
         showClock: "Hora del espectáculo en la isla.",
         showWeather: "Mostrar el tiempo en la isla.",
         city: "ciudad",
@@ -1556,6 +1565,9 @@ const es: Translations = {
     },
     translation: {
       serviceTitle: "Servicio de traducción",
+      showInBar: "Mostrar traducción en la barra de iconos",
+      showInBarDescription: (shortcut) => `Si se desactiva, abre la traducción con ${shortcut}.`,
+      barRequired: "El atajo de traducción está desactivado. El botón permanece visible.",
     },
     position: {
       title: "Posición",
@@ -1765,6 +1777,12 @@ const es: Translations = {
       collapsedScale: "Tamaño colapsado",
       expandedScale: "Tamaño ampliado",
       pageButtons: "Botones de página",
+      pageBar: {
+        title: "Máximo de iconos en la barra", description: "Solo cuentan los iconos permanentes. Agent, los condicionales y el cajón no cuentan.",
+        unlimited: "Sin límite", bar: "Barra de iconos", emptyBar: "Arrastra aquí para mostrar", emptyDrawer: "Arrastra aquí para guardar",
+        conditional: "Bajo demanda, no cuenta", unavailable: "No disponible ahora",
+        moveLabel: (name) => `Mover "${name}": arrastra, o usa arriba y abajo para ordenar y las flechas laterales para cambiar de lista`,
+      },
       capsules: "Cápsulas",
       icons: "Iconos",
       iconsAndLabels: "Iconos y etiquetas",

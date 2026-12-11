@@ -34,6 +34,10 @@ export type SettingsAppearanceText = {
   collapsedScale: string;
   expandedScale: string;
   pageButtons: string;
+  pageBar: {
+    title: string; description: string; unlimited: string; bar: string; emptyBar: string; emptyDrawer: string;
+    conditional: string; unavailable: string; moveLabel: (name: string) => string;
+  };
   capsules: string;
   icons: string;
   iconsAndLabels: string;
@@ -118,6 +122,12 @@ export const zhCN: SettingsAppearanceText = {
   collapsedScale: "收起时的大小",
   expandedScale: "展开后的大小",
   pageButtons: "页面按钮",
+  pageBar: {
+    title: "图标栏最多显示", description: "仅计算常驻图标；Agent、按需图标与收纳盒不占名额。",
+    unlimited: "不限制", bar: "图标栏", emptyBar: "拖到这里显示", emptyDrawer: "拖到这里收纳",
+    conditional: "按需显示，不计名额", unavailable: "当前不可用",
+    moveLabel: (name) => `移动“${name}”：拖动，或按上下方向键排序、左右方向键在两段之间移动`,
+  },
   capsules: "胶囊",
   icons: "图标",
   iconsAndLabels: "图标加文字",
@@ -198,6 +208,12 @@ export const en: SettingsAppearanceText = {
   collapsedScale: "Collapsed size",
   expandedScale: "Expanded size",
   pageButtons: "Page buttons",
+  pageBar: {
+    title: "Maximum icons in the bar", description: "Only permanent icons count. Agent, conditional icons and the drawer are excluded.",
+    unlimited: "Unlimited", bar: "Icon bar", emptyBar: "Drag here to show", emptyDrawer: "Drag here to store",
+    conditional: "On demand; not counted", unavailable: "Currently unavailable",
+    moveLabel: (name) => `Move "${name}": drag, or use up and down to reorder and left and right to move between lists`,
+  },
   capsules: "Capsules",
   icons: "Icons",
   iconsAndLabels: "Icons & labels",

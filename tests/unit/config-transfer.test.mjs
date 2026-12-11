@@ -80,6 +80,16 @@ test("MiniMax quota visibility round trips and a backup predating the switch def
   assert.equal(normalizeSettings(old).agentShowMinimaxQuota, true);
 });
 
+test("icon bar preferences transfer with island settings", () => {
+  const settings = JSON.stringify({ translationShowInBar: false, fileShelfBarMode: "whenFiles", weatherShowInBar: false, batteryHideWhenFullInBar: true,
+    barMaxIcons: 4, pageOrder: ["todo", "qq", "plugin:one"], pageDrawer: ["clipboard", "plugin:other"] });
+  const data = mockStorage({ "fly-island-settings": settings });
+  const exported = collectConfigStorage(false);
+  applyConfigStorage({});
+  applyConfigStorage(parseBackup(JSON.stringify({ ...backup(), localStorage: exported })).localStorage);
+  assert.equal(data.get("fly-island-settings"), settings);
+});
+
 test("failed writes roll the app keys back", () => {
   const initial = { "fly-island-old": "original", "fly-island-position": "here" };
   const data = mockStorage(initial, "fly-island-new");

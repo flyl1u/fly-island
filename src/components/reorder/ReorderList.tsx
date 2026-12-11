@@ -30,7 +30,7 @@ export function ReorderList<T extends string>({
   rowAction?: (row: ReorderRow<T>) => ReactNode;
 }) {
   const order = rows.map((row) => row.id);
-  const { containerRef, itemProps, draggingId } = usePointerReorder(order, onReorder, "y");
+  const { containerRef, containerProps, itemProps, draggingId } = usePointerReorder(order, onReorder, "y");
 
   const moveWithKeys = (id: T, event: KeyboardEvent) => {
     const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
@@ -41,7 +41,7 @@ export function ReorderList<T extends string>({
   };
 
   return (
-    <ol className="reorder-list" ref={(node) => { containerRef.current = node; }}>
+    <ol className="reorder-list" ref={(node) => { containerRef.current = node; }} {...containerProps}>
       {rows.map((row, index) => (
         <li
           key={row.id}

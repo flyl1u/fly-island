@@ -46,6 +46,12 @@ label.settings-row__title {
   line-height: 1.5;
 }
 
+.settings-row__warning {
+  display: block;
+  margin-top: var(--space-sm);
+  color: var(--color-warning);
+}
+
 .settings-row__control {
   flex: none;
   display: flex;

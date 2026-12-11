@@ -3,19 +3,17 @@ import { isPageEnabled, type IslandFeatures } from "./features.ts";
 import type { IslandPage } from "./types";
 
 /**
- * The pages the wheel steps through, in the header's order: the Agent page, the page dots
+ * The pages the wheel steps through: the Agent page, the visible bar pages, then the drawer
  * (translation only while it opens inside the island, a detached clipboard not at all, since
- * both open a window of their own), installed plugin pages, then messages.
+ * both open a window of their own).
  */
-export function wheelPageOrder(pageOrder: PageDot[], features: IslandFeatures, clipboardDetached: boolean): IslandPage[] {
+export function wheelPageOrder(visiblePages: PageDot[], features: IslandFeatures, clipboardDetached: boolean): IslandPage[] {
   const pages: IslandPage[] = [];
   if (features.agents) pages.push("agents");
-  for (const dot of pageOrder) {
+  for (const dot of visiblePages) {
     if (dot === "clipboard" && clipboardDetached) continue;
-    if (features[dot]) pages.push(dot);
+    if (isPageEnabled(dot, features)) pages.push(dot);
   }
-  pages.push(...(features.pluginPages ?? []).map((info) => info.page));
-  if (isPageEnabled("qq", features)) pages.push("qq");
   return pages;
 }
 
