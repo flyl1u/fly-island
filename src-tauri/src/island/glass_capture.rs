@@ -26,7 +26,9 @@ use crate::win32::desktop_duplication::{Duplication, Frame, Readback, ScreenRect
 /// At most this often a frame goes to the page.
 const FRAME_INTERVAL: Duration = Duration::from_millis(33);
 /// How long one wait for a desktop frame lasts: also how soon a moved window is noticed.
-const FRAME_WAIT_MS: u32 = 50;
+const FRAME_WAIT_MS: u32 = 16;
+/// Poll interval while a shell animation holds the duplication released.
+const ANIMATION_POLL: Duration = Duration::from_millis(20);
 /// Before trying a failed duplication again, and between checks while paused for a full-screen app.
 const RETRY: Duration = Duration::from_millis(1000);
 /// Blur radius at full strength, in backdrop pixels (a quarter of screen pixels): about 80 screen
@@ -149,7 +151,13 @@ fn pause(duration: Duration) {
     let _ = WAKE.wait_timeout(control, duration).unwrap_or_else(PoisonError::into_inner);
 }
 
+/// Interrupts the capture thread's waits when a shell animation starts (win32/shell_events.rs).
+pub(crate) fn wake_capture_thread() {
+    WAKE.notify_all();
+}
+
 fn run() {
+    crate::win32::shell_events::start_watch(wake_capture_thread);
     let mut duplication: Option<Duplication> = None;
     // What the page last got: the region and blur, and whether it is showing a frame at all.
     let mut sent: Option<(ScreenRect, u8)> = None;
@@ -163,6 +171,17 @@ fn run() {
     let mut last_take = Instant::now() - FRAME_INTERVAL;
     loop {
         let job = wait_for_job();
+        if crate::win32::shell_events::animations_running() {
+            // A held duplication makes DWM compose every present through a slower path, even
+            // with no frame taken. The shell's switch / minimize / restore animations run
+            // exactly then, so let go of the duplication until they finish; the page keeps
+            // its last picture and gets a fresh frame when capture resumes.
+            if duplication.take().is_some() {
+                sent = None;
+            }
+            pause(ANIMATION_POLL);
+            continue;
+        }
         if job.resend {
             sent = None;
         }

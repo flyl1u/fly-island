@@ -32,6 +32,7 @@ pub(crate) mod process_memory;
 pub(crate) mod process_times;
 pub(crate) mod process_tree;
 pub(crate) mod registry;
+pub(crate) mod shell_events;
 pub(crate) mod shell_hook;
 pub(crate) mod shell_open;
 pub(crate) mod std_handle;
