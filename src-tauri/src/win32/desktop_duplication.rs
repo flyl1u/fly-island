@@ -418,6 +418,18 @@ mod tests {
         assert!(!build_supports_exclusion(None));
     }
 
+    /// Holds a duplication session and never takes a frame, to isolate the session's own cost
+    /// on DWM's window animations (docs/investigations/glass-live-backdrop.md):
+    /// cargo test --manifest-path src-tauri/Cargo.toml hold_duplication_only -- --ignored
+    /// Run a minimize / restore animation while it holds and compare DWM's GPU use with no
+    /// session at all.
+    #[test]
+    #[ignore]
+    fn hold_duplication_only() {
+        let _duplication = Duplication::open((1, 1)).unwrap();
+        std::thread::sleep(std::time::Duration::from_secs(30));
+    }
+
     /// Manual measurement for docs/investigations/glass-live-backdrop.md:
     /// cargo test --release --manifest-path src-tauri/Cargo.toml capture_cost -- --ignored --nocapture
     /// Reads an 840×460 region at the top centre of the primary monitor for 10 s each: once

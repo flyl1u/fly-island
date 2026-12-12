@@ -266,3 +266,47 @@ fn paint_click(context: &ID3D11DeviceContext, target: &ID3D11Texture2D, bounds: 
         }
     }
 }
+
+#[cfg(test)]
+mod diagnostics {
+    use super::*;
+    use crate::win32::com::{ComApartment, WinRtApartment};
+
+    /// Holds a monitor Windows Graphics Capture session and never takes a frame, to compare its
+    /// cost on DWM's window animations with Desktop Duplication's (glass-live-backdrop.md):
+    /// cargo test --manifest-path src-tauri/Cargo.toml hold_graphics_capture_only -- --ignored
+    #[test]
+    #[ignore]
+    fn hold_graphics_capture_only() {
+        let _com = ComApartment::multithreaded().unwrap();
+        let _winrt = WinRtApartment::multithreaded().unwrap();
+        assert!(GraphicsCaptureSession::IsSupported().unwrap());
+        let mut device = None;
+        let mut context = None;
+        // SAFETY: out pointers are live locals; the default adapter is requested.
+        unsafe {
+            D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, Default::default(),
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT, None, D3D11_SDK_VERSION,
+                Some(&mut device), None, Some(&mut context)).unwrap();
+        }
+        let device = device.unwrap();
+        let dxgi = device.cast::<IDXGIDevice>().unwrap();
+        // SAFETY: the DXGI interface comes from the live device.
+        let runtime: IDirect3DDevice = unsafe { CreateDirect3D11DeviceFromDXGIDevice(&dxgi) }.unwrap().cast().unwrap();
+        let interop = windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>().unwrap();
+        // SAFETY: the point lies on the primary monitor; this caller owns no handle.
+        let monitor = unsafe { MonitorFromPoint(POINT { x: 1, y: 1 }, MONITOR_DEFAULTTONULL) };
+        assert!(!monitor.is_invalid());
+        // SAFETY: the factory receives a live monitor and the matching interface ID.
+        let item: GraphicsCaptureItem = unsafe { interop.CreateForMonitor(monitor) }.unwrap();
+        let size = item.Size().unwrap();
+        let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
+            &runtime, DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, size).unwrap();
+        let session = pool.CreateCaptureSession(&item).unwrap();
+        let _ = session.SetIsBorderRequired(false);
+        session.StartCapture().unwrap();
+        std::thread::sleep(Duration::from_secs(30));
+        let _ = session.Close();
+        let _ = pool.Close();
+    }
+}

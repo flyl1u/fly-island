@@ -4,7 +4,7 @@
 
 ## 做法（参照 atrium-desktop `native/core/render/capture.cpp`）
 
-- **采集**：`win32/desktop_duplication.rs` 在岛屿所在显示器上开 DXGI Desktop Duplication，D3D11 设备建在驱动这块显示器的适配器上。每来一帧（只有鼠标移动的帧 `LastPresentTime == 0` 直接放掉）在 GPU 上把整张桌面 `CopyResource` 到自己的纹理里。这样岛屿移动、展开高度变化时，即使屏幕静止没有新帧，也能从这份副本重新读取区域。
+- **采集**：`win32/desktop_duplication.rs` 在岛屿所在显示器上开 DXGI Desktop Duplication，D3D11 设备建在驱动这块显示器的适配器上。每来一帧（只有鼠标移动的帧 `LastPresentTime == 0` 直接放掉）在 GPU 上把整张桌面 `CopyResource` 到自己的纹理里；采集本身也按 30 帧/秒限速（见「全系统掉帧」）。这样岛屿移动、展开高度变化时，即使屏幕静止没有新帧，也能从这份副本重新读取区域。
 - **只读岛屿身后**：区域取窗口宽度乘以展开后的岛屿高度（物理像素，也包含消息预览的尺寸）。先用 `CopySubresourceRegion` 拷进一张三级 mip 纹理，再用 `GenerateMips` 让 GPU 缩小，把第 2 级（宽高各 1/4）拷到 staging 纹理读回。展开 560×306、150% 缩放时，读回的是 210×115 的 BGRA，约 96 KB。
 - **有变化才发帧**：按帧的 move / dirty 矩形判断变化是否落在区域内。区域或模糊强度变了也会重发。最多 30 帧/秒（`FRAME_INTERVAL` 33ms）；`AcquireNextFrame` 每次最多等 50ms，超时就什么都不做。
 - **模糊**在 Rust 里做：小图上做三遍盒式模糊（「背景模糊」0–100 对应半径 0–7 像素，按 1/4 尺寸算，约等于屏幕上 0–28px），饱和度 ×1.18（vibrancy），转成不透明的 RGBA。消息格式：24 字节头（相对窗口左上角的矩形 4×i32，像素宽高 2×u32），后接像素；空消息表示暂停。通过 Tauri `Channel` 以原始字节发给页面。
@@ -30,6 +30,28 @@
 - 每帧 96 KB，最坏约 2.2 MB/s 经 IPC 送进页面。
 - 页面侧（WebView2 收消息 + `putImageData`）和 GPU 占用**未单独测量**：要运行完整应用，而本机的单实例插件会把新进程交给已安装的小岛。GPU 侧的工作只是一次整屏拷贝加一次小区域 mip 生成，量级远小于桌面合成本身。待人工验收时用任务管理器对比「经典 / 玻璃」两种材质的 CPU 与 GPU。
 - 结论：采集端的开销可以接受，所以保留实时模糊，没有退回不模糊的方案。
+
+## 全系统掉帧（2026-12-12）
+
+- **现象**：高刷新率机器上运行小岛时，切换应用、最小化 / 还原窗口时整个系统掉帧；退出小岛立刻恢复。磨砂 / 液态玻璃才会触发（经典材质不采集）。
+- **原因**：Desktop Duplication 会话本身。采集循环原来只在「发给页面」时限速 30 帧/秒，`AcquireNextFrame` 对每个桌面帧都取——每帧在 GPU 上整屏 `CopyResource` 一次（2560×1600 约 16 MB）。窗口最小化 / 还原 / 切换时桌面每个刷新周期都在变，180 Hz 屏幕上就是每秒最多 180 次整屏复制（约 2.9 GB/s）。
+- **更深一层（实测隔离）**：用一个只打开 `DuplicateOutput`、**完全不取帧**的测试进程重复同一段最小化 / 还原动画，DWM 的核显 3D 引擎占用从 11.9%（没有采集）升到 29.0%。也就是说只要会话挂着，DWM 就会对每次呈现走更慢的合成路径；取帧多寡只是叠加在它上面的另一层成本。客户端限速无法消除这部分。
+- **修复**：
+  1. 取桌面帧按 `FRAME_INTERVAL`（33 ms）限速，最多 30 帧/秒（`island/glass_capture.rs`），去掉每秒 180 次整屏复制。
+  2. `win32/shell_events.rs` 用 `SetWinEventHook` 监听 `EVENT_SYSTEM_FOREGROUND`…`EVENT_SYSTEM_MINIMIZEEND`（覆盖应用切换、Alt+Tab、最小化 / 还原）。这些信号出现时采集线程立刻释放 duplication，动画结束（600 ms 尾随；Alt+Tab 以开关为准）后重新打开并补发一帧。期间页面保留最后一张画面，不闪空。回调同时唤醒采集线程，不用等 16 ms 的取帧超时。
+- **实测**（RTX 5060 Laptop + Intel UHD，2560×1600 @ 180 Hz，175% 缩放，磨砂玻璃）：
+
+| 场景 | 修复前 | 修复后 |
+|---|---|---|
+| 空闲，`fly-island.exe` 占核显 3D 引擎 | 29%–42% | 5%–8% |
+| 空闲，DWM 占核显 3D 引擎 | 20.4% | 0.8%–13%（随桌面活动） |
+| 最小化 / 还原动画，DWM 占核显 3D 引擎 | 53.2% | 12.8%（关闭小岛时 11.9%） |
+| 只挂 DDA 会话、不取帧，动画时 DWM | 29.0% | — |
+| 只挂 WGC 会话、不取帧，动画时 DWM | 21.2% | — |
+
+- 两个「只挂会话」的数字用 ignored 测试复现：`cargo test --manifest-path src-tauri/Cargo.toml hold_duplication_only -- --ignored`（`win32/desktop_duplication.rs`）与 `hold_graphics_capture_only`（`win32/recording/video.rs`）；测试挂着会话的 30 秒内跑一遍最小化 / 还原动画，对比任务管理器或 GPU Engine 计数器里的 DWM。
+
+- 还剩「始终置顶的透明岛屿窗口本身在动画期间的合成」这一小块成本；WGC 会话的实验说明换成 WGC 只能把会话成本从 +17 降到 +9 个百分点，不能消除，所以仍然采用「动画期间释放会话」。
 
 ## 文字清晰度（同批反馈）
 
