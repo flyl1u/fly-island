@@ -49,6 +49,20 @@ test("发薪日倒计时按自然日计算，可提前到工作日", () => {
   assert.equal(paydayInfo(new Date(2026, 10, 20), { ...base, payday: 12, paydayAdjust: "next" }).date, "2026-12-14");
 });
 
+test("月底发薪遇周末顺延，跨月后仍倒计时到实际发薪日", () => {
+  const settings = { ...base, payday: 31, paydayAdjust: "next" };
+  // 1 月 31 日是周六，顺延至 2 月 2 日周一。
+  assert.deepEqual(paydayInfo(new Date(2026, 1, 1), settings), { days: 1, date: "2026-02-02" });
+  assert.deepEqual(paydayInfo(new Date(2026, 1, 2, 18), settings), { days: 0, date: "2026-02-02" });
+});
+
+test("下月发薪日提前到本月，发放后不再显示过期日期", () => {
+  const settings = { ...base, payday: 1, paydayAdjust: "previous" };
+  // 11 月 1 日是周日，提前至 10 月 30 日周五。
+  assert.deepEqual(paydayInfo(new Date(2026, 9, 30, 18), settings), { days: 0, date: "2026-10-30" });
+  assert.deepEqual(paydayInfo(new Date(2026, 9, 31), settings), { days: 31, date: "2026-12-01" });
+});
+
 test("下班倒计时只在当天工作时间里走，休息日为 0", () => {
   assert.equal(secondsToOffWork(new Date(2026, 0, 5, 10, 0), base), 8 * 3600);
   assert.equal(secondsToOffWork(new Date(2026, 0, 5, 19, 0), base), 0);

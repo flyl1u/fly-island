@@ -4,6 +4,7 @@ import { coveredYears, holidayOn, yearPlan } from "../todos/calendar-marks/holid
 import type { CountdownSnapshot, WorkCountdownPhase, WorkCountdownSettings } from "./types.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_PAYDAY_SHIFT_DAYS = 31;
 
 /** Local calendar day, so a day near midnight never shifts to the neighbouring date. */
 export function dateKey(date: Date): string {
@@ -138,17 +139,22 @@ function paydayOfMonth(year: number, month: number, settings: WorkCountdownSetti
   const step = settings.paydayAdjust === "previous" ? -1 : 1;
   let shifted = target;
   // Cap the search so a corrupt holiday table can never loop forever.
-  for (let tries = 0; tries < 31 && !isWorkday(shifted, settings); tries += 1) {
+  for (let tries = 0; tries < MAX_PAYDAY_SHIFT_DAYS && !isWorkday(shifted, settings); tries += 1) {
     shifted = addDays(shifted, step);
   }
   return shifted;
 }
 
 export function paydayInfo(now: Date, settings: WorkCountdownSettings): { days: number; date: string } {
-  const thisMonth = paydayOfMonth(now.getFullYear(), now.getMonth(), settings);
-  const target = thisMonth.getTime() >= new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-    ? thisMonth
-    : paydayOfMonth(now.getFullYear(), now.getMonth() + 1, settings);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  // A deferred payday may belong to an earlier month; an advanced one may already have passed.
+  const first = settings.paydayAdjust === "next" ? addDays(today, -MAX_PAYDAY_SHIFT_DAYS) : today;
+  let month = first.getMonth();
+  let target = paydayOfMonth(first.getFullYear(), month, settings);
+  while (target < today) {
+    month += 1;
+    target = paydayOfMonth(first.getFullYear(), month, settings);
+  }
   return { days: daysBetween(now, target), date: dateKey(target) };
 }
 
