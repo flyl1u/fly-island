@@ -156,6 +156,11 @@ fn run() {
     let mut showing = false;
     let mut pending = false;
     let mut last_send = Instant::now() - FRAME_INTERVAL;
+    // Every desktop frame taken copies the whole monitor on the GPU, and the page only shows
+    // 30 frames a second. On a 180 Hz display the loop used to take every presented frame,
+    // which competed with DWM exactly while windows were switched, minimized or restored
+    // (the desktop presents on every refresh then) and made the whole system drop frames.
+    let mut last_take = Instant::now() - FRAME_INTERVAL;
     loop {
         let job = wait_for_job();
         if job.resend {
@@ -200,6 +205,12 @@ fn run() {
             sent = None;
         }
         let Some(current) = duplication.as_mut() else { continue };
+        if last_take.elapsed() < FRAME_INTERVAL {
+            // Waits on WAKE too, so a paused/tucked island and new regions are not delayed.
+            pause(FRAME_INTERVAL - last_take.elapsed());
+            continue;
+        }
+        last_take = Instant::now();
         match current.next_frame(FRAME_WAIT_MS, region) {
             Ok(Frame::New { touches: true }) => pending = true,
             Ok(_) => {}
