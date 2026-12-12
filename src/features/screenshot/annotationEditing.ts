@@ -93,6 +93,16 @@ export function resizeAnnotation(item: Annotation, handle: string, dx: number, d
   if (item.kind === "arrow") return handle === "from"
     ? { ...item, from: { x: item.from.x + dx, y: item.from.y + dy } }
     : { ...item, to: { x: item.to.x + dx, y: item.to.y + dy } };
+  if (item.kind === "number") {
+    const sx = handle.includes("e") ? 1 : handle.includes("w") ? -1 : 0;
+    const sy = handle.includes("s") ? 1 : handle.includes("n") ? -1 : 0;
+    if (sx === 0 && sy === 0) return item;
+    const delta = sx !== 0 && sy !== 0 ? (sx * dx + sy * dy) / 2 : sx * dx + sy * dy;
+    const nextSize = Math.max(12, Math.min(120, Math.round(item.size + delta)));
+    const x = sx < 0 ? item.at.x + item.size - nextSize : item.at.x;
+    const y = sy < 0 ? item.at.y + item.size - nextSize : item.at.y;
+    return { ...item, at: { x, y }, size: nextSize };
+  }
   if (!("from" in item)) return item;
   let left = Math.min(item.from.x, item.to.x), right = Math.max(item.from.x, item.to.x);
   let top = Math.min(item.from.y, item.to.y), bottom = Math.max(item.from.y, item.to.y);

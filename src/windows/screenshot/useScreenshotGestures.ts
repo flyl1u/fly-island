@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { fitScreenSelection } from "../../features/screenshot/geometry";
 import { ensureMinimum, moveSelection, rectFromPoints, resizeSelection } from "../../features/screenshot/selection";
-import type { Point } from "../../features/screenshot/annotations";
+import { nextNumberValue, type Point } from "../../features/screenshot/annotations";
 import { isBlur, MAX_BLUR_SIZE } from "../../features/screenshot/blurGeometry";
 import { hitAnnotation, moveAnnotation, resizeAnnotation, wheelAnnotation } from "../../features/screenshot/annotationEditing";
 import type { ScreenRect } from "../../features/screenshot/api";
@@ -136,10 +136,9 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
     const style = { color: editor.color, width: editor.strokeWidth, dash: editor.dash };
     if (editor.tool === "pen") editor.setDraft({ kind: "pen", ...style, points: [at] });
     else if (editor.tool === "number") {
-      const nextNumber = editor.counters.current[editor.numberStyle]++;
       editor.setItems((value) => [
         ...value,
-        { kind: "number", color: editor.color, size: editor.numberSize, at, value: nextNumber, style: editor.numberStyle },
+        { kind: "number", color: editor.color, size: editor.numberSize, at, value: nextNumberValue(value, editor.numberStyle), style: editor.numberStyle },
       ]);
       editor.drag.current = null;
       editor.setDragging(false);

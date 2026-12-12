@@ -70,6 +70,15 @@ export const COLORS = [
   "#FFFFFF",
 ];
 
+/** Next sequence number for `style`, derived from current annotations so undo and delete stay in sync. */
+export function nextNumberValue(items: readonly Annotation[], style: NumberStyle): number {
+  let max = 0;
+  for (const item of items) {
+    if (item.kind === "number" && item.style === style && item.value > max) max = item.value;
+  }
+  return max + 1;
+}
+
 /** 每个工具默认的线宽/字号（CSS 像素）。 */
 export function defaultWidth(tool: Tool): number {
   return tool === "text" || tool === "number" ? 18 : tool === "blur" ? 12 : 3;
@@ -216,7 +225,7 @@ export function drawAnnotation(
       context.font = `bold ${Math.round(radius)}px system-ui, sans-serif`;
       context.textAlign = "center";
       context.textBaseline = "middle";
-      context.fillText(formatNumber(item.value, item.style), center.x, center.y);
+      context.fillText(formatNumber(item.value, item.style), center.x, center.y, radius * 1.65);
       break;
     }
   }
@@ -333,12 +342,24 @@ export function measureHeight(value: string, size: number): number {
   return lines * size * 1.4;
 }
 
-/** 选中标注的节点位置（相对选区左上角）：箭头两端，封闭图形四角及四边中点。 */
+/** 选中标注的节点位置（相对选区左上角）：箭头两端，序号四角，封闭图形四角及四边中点。 */
 export function nodePoints(item: Annotation): { key: string; point: Point }[] {
   if (item.kind === "arrow") {
     return [
       { key: "from", point: item.from },
       { key: "to", point: item.to },
+    ];
+  }
+  if (item.kind === "number") {
+    const left = item.at.x;
+    const top = item.at.y;
+    const right = left + item.size;
+    const bottom = top + item.size;
+    return [
+      { key: "nw", point: { x: left, y: top } },
+      { key: "ne", point: { x: right, y: top } },
+      { key: "se", point: { x: right, y: bottom } },
+      { key: "sw", point: { x: left, y: bottom } },
     ];
   }
   if (item.kind === "rect" || item.kind === "ellipse" || (isBlur(item) && "from" in item)) {
