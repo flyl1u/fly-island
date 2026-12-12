@@ -56,6 +56,6 @@ export function ScrollPreview({ progress, placement }: {
   }, []);
   useEffect(() => enqueue.current({ progress, width: pixelWidth, height: pixelHeight }), [progress, pixelWidth, pixelHeight]);
   return <div className="screenshot-scroll-preview" style={{ left: placement.left, bottom, width: placement.width, height }}>
-    <canvas ref={canvas} style={{ width, height }} />
+    <canvas ref={canvas} style={{ width: pixelWidth / dpr, height: pixelHeight / dpr, imageRendering: "pixelated" }} />
   </div>;
 }

@@ -35,10 +35,14 @@ export async function paintDocument(canvas:HTMLCanvasElement,info:DocumentInfo,r
     const source = document.createElement("canvas");
     const padded = padDocumentRegion(info, region, padding);
     await paintDocument(source, info, padded, scale, [], scaleY);
-    context.drawImage(source, (padded.x - region.x) * scale, (padded.y - region.y) * scaleY);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(source, Math.round((padded.x - region.x) * scale), Math.round((padded.y - region.y) * scaleY));
     paintDocumentMarks(canvas, region, scale, items, source, scaleY, padded);
     return;
   }
+  const exactCopy = Math.abs(scale - 1) < 1e-6 && Math.abs(scaleY - 1) < 1e-6 && Number.isInteger(region.x) && Number.isInteger(region.y);
+  context.imageSmoothingEnabled = !exactCopy;
+  if (!exactCopy) context.imageSmoothingQuality = "high";
   context.fillStyle="#fff";context.fillRect(0,0,canvas.width,canvas.height);
   for(const tile of info.tiles){
     const top=Math.max(tile.y,region.y),bottom=Math.min(tile.y+tile.height,region.y+region.height);

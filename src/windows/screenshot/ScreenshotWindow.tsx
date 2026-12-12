@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { currentMonitor, type Monitor } from "@tauri-apps/api/window";
 import { dismissScreenshot, type ArmPayload, type RawFrame, type ScreenRect } from "../../features/screenshot/api";
 import { isFullScreen } from "../../features/screenshot/selection";
+import { cropPhysicalRect } from "../../features/screenshot/imageQuality";
 import { hitAnnotation } from "../../features/screenshot/annotationEditing";
 import { arrowEndpointCursor } from "../../features/screenshot/arrowGeometry";
 import { drawAnnotation, hitText, nodePoints, redraw, type Point } from "../../features/screenshot/annotations";
@@ -165,8 +166,12 @@ export function ScreenshotWindow() {
     const canvas = canvasRef.current;
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
-    const width = rect ? Math.max(1, Math.round(rect.width * capture.scale)) : 1;
-    const height = rect ? Math.max(1, Math.round(rect.height * capture.scaleY)) : 1;
+    const source = backdropRef.current ?? undefined;
+    const crop = rect && source
+      ? cropPhysicalRect(rect, capture.scale, capture.scaleY, source.width, source.height)
+      : null;
+    const width = crop ? crop.width : rect ? Math.max(1, Math.round(rect.width * capture.scale)) : 1;
+    const height = crop ? crop.height : rect ? Math.max(1, Math.round(rect.height * capture.scaleY)) : 1;
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
@@ -174,7 +179,6 @@ export function ScreenshotWindow() {
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.setTransform(1, 0, 0, capture.scaleY / capture.scale, 0, 0);
-    const source = backdropRef.current ?? undefined;
     const offset = rect ? { x: rect.x, y: rect.y } : undefined;
     // 正在编辑的那条不画：文本框已经显示它，否则会出现两行一样的字。
     const visibleItems = editing && editing.index !== null ? items.filter((_, index) => index !== editing.index) : items;
@@ -240,7 +244,12 @@ export function ScreenshotWindow() {
             } as React.CSSProperties}
           >
             <span className="screenshot-size">
-              {Math.round(highlight.width * capture.scale)} x {Math.round(highlight.height * capture.scaleY)}
+              {backdropRef.current
+                ? (() => {
+                    const box = cropPhysicalRect(highlight, capture.scale, capture.scaleY, backdropRef.current.width, backdropRef.current.height);
+                    return `${box.width} x ${box.height}`;
+                  })()
+                : `${Math.round(highlight.width * capture.scale)} x ${Math.round(highlight.height * capture.scaleY)}`}
             </span>
             {rect ? <>{HANDLES.map((handle) => (
               <span key={handle} className={`screenshot-handle screenshot-handle-${handle}`} onPointerDown={gestures.startResize(handle)} />

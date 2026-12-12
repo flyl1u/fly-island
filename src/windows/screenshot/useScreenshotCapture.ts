@@ -22,6 +22,7 @@ import {
 } from "../../features/screenshot/api";
 import { useTranslation } from "../../i18n";
 import { overlayWindows } from "../../features/screenshot/geometry";
+import { cropPhysicalRect } from "../../features/screenshot/imageQuality";
 import { waitForScreenshotViewport } from "../../features/screenshot/displayMetrics";
 import { drawAnnotation, measureHeight, measureText, type Point } from "../../features/screenshot/annotations";
 import type { Editing } from "./useScreenshotEditor";
@@ -165,14 +166,14 @@ export function useScreenshotCapture({
   const cropRaw = useCallback((): string | null => {
     const backdrop = backdropRef.current;
     if (!rect || !backdrop) return null;
-    const width = Math.max(1, Math.round(rect.width * scale));
-    const height = Math.max(1, Math.round(rect.height * scaleY));
+    const crop = cropPhysicalRect(rect, scale, scaleY, backdrop.width, backdrop.height);
     const output = document.createElement("canvas");
-    output.width = width;
-    output.height = height;
+    output.width = crop.width;
+    output.height = crop.height;
     const context = output.getContext("2d");
     if (!context) return null;
-    context.drawImage(backdrop, Math.round(rect.x * scale), Math.round(rect.y * scaleY), width, height, 0, 0, width, height);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(backdrop, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height);
     return output.toDataURL("image/png").split(",")[1] ?? null;
   }, [backdropRef, rect, scale, scaleY]);
 
@@ -181,16 +182,16 @@ export function useScreenshotCapture({
     const annotation = canvasRef.current;
     const backdrop = backdropRef.current;
     if (!rect || !annotation || !backdrop) return null;
-    const width = Math.max(1, Math.round(rect.width * scale));
-    const height = Math.max(1, Math.round(rect.height * scaleY));
+    const crop = cropPhysicalRect(rect, scale, scaleY, backdrop.width, backdrop.height);
     const output = document.createElement("canvas");
-    output.width = width;
-    output.height = height;
+    output.width = crop.width;
+    output.height = crop.height;
     const context = output.getContext("2d");
     if (!context) return null;
-    context.drawImage(backdrop, Math.round(rect.x * scale), Math.round(rect.y * scaleY), width, height, 0, 0, width, height);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(backdrop, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height);
     if (translation.active && translationCanvasRef.current) {
-      context.drawImage(translationCanvasRef.current, 0, 0, width, height);
+      context.drawImage(translationCanvasRef.current, 0, 0, crop.width, crop.height);
     }
     context.drawImage(annotation, 0, 0);
     if (editing?.value.trim()) {

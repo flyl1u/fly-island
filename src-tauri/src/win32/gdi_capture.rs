@@ -12,8 +12,29 @@ use windows::{
             GetDIBits, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
             CAPTUREBLT, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ, SRCCOPY,
         },
+        UI::HiDpi::{
+            SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT,
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        },
     },
 };
+
+/// Ensures GDI reads true physical pixels on this thread even if the caller thread was not
+/// created with Per-Monitor V2 DPI awareness (prevents silent 96-DPI virtualization blur).
+struct PerMonitorV2Guard(DPI_AWARENESS_CONTEXT);
+impl PerMonitorV2Guard {
+    fn enter() -> Option<Self> {
+        // SAFETY: updates only the calling thread's DPI awareness context; restored on drop.
+        let previous = unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+        (!previous.0.is_null()).then_some(Self(previous))
+    }
+}
+impl Drop for PerMonitorV2Guard {
+    fn drop(&mut self) {
+        // SAFETY: restores the context returned by SetThreadDpiAwarenessContext on this thread.
+        let _ = unsafe { SetThreadDpiAwarenessContext(self.0) };
+    }
+}
 
 /// A screen rectangle in physical pixels: left, top, right, bottom.
 pub(crate) type ScreenRect = (i32, i32, i32, i32);
@@ -105,6 +126,7 @@ impl Drop for SelectGuard {
 /// Reads a screen rectangle as rows of BGRA with no padding, the same layout Desktop Duplication
 /// returns. The caller swaps the channels to RGBA when it needs to.
 pub(crate) fn capture_region(region: ScreenRect) -> windows::core::Result<(u32, u32, Vec<u8>)> {
+    let _dpi = PerMonitorV2Guard::enter();
     let width = region.2 - region.0;
     let height = region.3 - region.1;
     if width <= 0 || height <= 0 {

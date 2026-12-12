@@ -19,7 +19,7 @@ export function ScreenshotDocumentWindow(){
   const {screenshot:t}=useTranslation(),s=t.scroll,preferences=useScreenshotSettings();
   const editor=useScreenshotEditor(),crop=useDocumentCrop(editor),actions=useDocumentActions(editor,crop.crop);
   const {snapshot,pinned,busy,error}=actions;const [zoom,setZoom]=useState(.7);const fitted=useRef(false);
-  useEffect(()=>{if(snapshot&&!fitted.current){fitted.current=true;setZoom(Math.min(1,Math.max(.01,(innerWidth-70)/snapshot.original.width)));}},[snapshot]);
+  useEffect(()=>{if(snapshot&&!fitted.current){fitted.current=true;const nativeZoom=1/Math.max(1,window.devicePixelRatio||1);setZoom(Math.min(nativeZoom,Math.max(.01,(innerWidth-70)/snapshot.original.width)));}},[snapshot]);
   const keyHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
   keyHandlerRef.current = (event: KeyboardEvent) => {
     if(actions.saveOpen){if(event.key==='Escape'){event.preventDefault();actions.setSaveOpen(false);}return;}

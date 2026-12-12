@@ -1,6 +1,7 @@
 // 截图选区内原位翻译状态：缓存结果、切换显示/原图、选区变化丢弃、关闭时取消排队请求。
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ocrScreenshotLines, type ScreenRect } from "../../features/screenshot/api";
+import { cropPhysicalRect } from "../../features/screenshot/imageQuality";
 import { naturalTextLines } from "../../features/screenshot/ocrDocument";
 import { translateImageLines, type TranslatedImageLine } from "../../features/screenshot/translation";
 import {
@@ -116,16 +117,15 @@ export function useInlineTranslation({
 
     const token = ++generation.current;
     const cancelled = () => generation.current !== token;
-    const cropX = Math.round(rect.x * scale);
-    const cropY = Math.round(rect.y * scaleY);
-    const width = Math.max(1, Math.round(rect.width * scale));
-    const height = Math.max(1, Math.round(rect.height * scaleY));
+    const crop = cropPhysicalRect(rect, scale, scaleY, backdrop.width, backdrop.height);
+    const { x: cropX, y: cropY, width, height } = crop;
 
     const offscreen = document.createElement("canvas");
     offscreen.width = width;
     offscreen.height = height;
     const offCtx = offscreen.getContext("2d");
     if (!offCtx) return;
+    offCtx.imageSmoothingEnabled = false;
     offCtx.drawImage(backdrop, cropX, cropY, width, height, 0, 0, width, height);
     const pixels = offCtx.getImageData(0, 0, width, height).data;
     const png = offscreen.toDataURL("image/png").split(",")[1];

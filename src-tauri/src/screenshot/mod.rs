@@ -36,6 +36,39 @@ pub(crate) mod window;
 
 use image::GenericImageView;
 
+#[derive(Clone, Copy)]
+struct PinPlacement {
+    origin: Option<(i32, i32)>,
+    physical_size: Option<(u32, u32)>,
+}
+
+/// Computes exact physical window dimensions `(win_w, win_h, glow_phys)` for a pinned image.
+/// Normal screenshots that fit the monitor stay strictly 1:1 physical pixels for razor-sharp rendering;
+/// only oversized captures (e.g. long screenshots taller than the screen) are scaled to 90% of the monitor.
+fn pin_physical_dimensions(
+    image_w: u32,
+    image_h: u32,
+    monitor_w: u32,
+    monitor_h: u32,
+    scale_factor: f64,
+) -> (u32, u32, u32) {
+    let glow_phys = (8.0 * scale_factor.max(0.1)).round().max(1.0) as u32;
+    let img_w = image_w.max(1);
+    let img_h = image_h.max(1);
+    let (target_w, target_h) = if img_w <= monitor_w && img_h <= monitor_h {
+        (img_w, img_h)
+    } else {
+        let max_w = (f64::from(monitor_w) * 0.9).max(1.0);
+        let max_h = (f64::from(monitor_h) * 0.9).max(1.0);
+        let fit = (max_w / f64::from(img_w)).min(max_h / f64::from(img_h)).min(1.0);
+        (
+            (f64::from(img_w) * fit).round().max(1.0) as u32,
+            (f64::from(img_h) * fit).round().max(1.0) as u32,
+        )
+    };
+    (target_w + glow_phys * 2, target_h + glow_phys * 2, glow_phys)
+}
+
 /// Register lightweight state only. Installation enables hotkeys; capture resources load on demand.
 pub(crate) fn init(app: &tauri::AppHandle) {
     use tauri::{Emitter as _, Manager};
@@ -45,9 +78,9 @@ pub(crate) fn init(app: &tauri::AppHandle) {
     // 贴图窗口 label → 本地图片路径。窗口 URL 只带 window=pinned-image 一个参数
     // （见 window.rs：查询串带额外参数会被资产解析丢掉），路径由前端用命令取。
     app.manage(std::sync::Mutex::new(std::collections::HashMap::<String, String>::new()));
-    // 贴图窗口 label → 框选位置（逻辑坐标）。隐藏窗口 show 时 Windows 可能重定位，
-    // 显示前强制 set_position 回这个坐标，保证「框在哪贴哪」不挪动。
-    app.manage(std::sync::Mutex::new(std::collections::HashMap::<String, (f64, f64)>::new()));
+    // 贴图窗口 label → 精确物理坐标与尺寸。隐藏窗口 show 时 Windows 可能重定位或按旧 DPI 缩放，
+    // 显示前强制 set_position + set_size 回目标物理像素，保证 1:1 清晰显示且「框在哪贴哪」不挪动。
+    app.manage(std::sync::Mutex::new(std::collections::HashMap::<String, PinPlacement>::new()));
     // 贴图右键用系统原生菜单（DOM 菜单在小窗口里会被裁掉）。记录菜单属于哪张贴图，
     // 点击后把动作 emit 回那张贴图窗口，由前端执行复制/保存/关闭等。
     app.manage(std::sync::Mutex::new(Option::<(String, tauri::menu::Menu<tauri::Wry>)>::None));
@@ -97,15 +130,22 @@ pub async fn screenshot_save_png(png_base64: String) -> Result<String, String> {
         .map(|path| path.to_string_lossy().into_owned())
 }
 
-/// 把标注合成后的 PNG 写到用户指定的路径（保存弹窗用）。
+/// 把标注合成后的 PNG 写到用户指定的路径（保存弹窗用）。可选 `width`/`height` 在原生侧以 Lanczos3 缩放。
 #[tauri::command]
-pub async fn screenshot_save_png_to(png_base64: String, path: String, quality: Option<u8>) -> Result<String, String> {
+pub async fn screenshot_save_png_to(
+    png_base64: String,
+    path: String,
+    quality: Option<u8>,
+    width: Option<u32>,
+    height: Option<u32>,
+) -> Result<String, String> {
     use base64::Engine as _;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(png_base64.as_bytes())
         .map_err(|error| format!("图片数据无法解码：{error}"))?;
     let target = std::path::PathBuf::from(&path);
-    tauri::async_runtime::spawn_blocking(move || capture::save_image_to(&bytes, &target, quality))
+    let resize = width.zip(height);
+    tauri::async_runtime::spawn_blocking(move || capture::save_image_to(&bytes, &target, quality, resize))
         .await.map_err(|error| format!("保存任务失败：{error}"))??;
     let target = std::path::PathBuf::from(&path);
     Ok(target.to_string_lossy().into_owned())
@@ -230,42 +270,42 @@ pub(crate) async fn screenshot_pin_image(
     // 图片路径存进托管状态，贴图窗口用 screenshot_pinned_src 取。
     let is_ocr = recognition.unwrap_or(false);
     let url = if is_ocr { "index.html?window=screenshot-ocr" } else { "index.html?window=pinned-image" };
-    // PNG 的像素是物理像素（抓屏时乘过 DPI），而 WebviewWindow 的 inner_size 收的是
-    // 逻辑像素。不除 scale_factor 的话，150% 缩放屏上贴图会凭空放大 1.5 倍——
-    // 用户说的「框选多大贴上去就大一圈」。除回去才能 1:1 还原框选区域。
+    // PNG 的像素是物理像素（抓屏时乘过 DPI），这里直接按目标显示器的精确物理尺寸建窗，
+    // 避免 125%/150%/175% 缩放下逻辑像素换算差 1px 触发 WebView 双线性拉伸模糊。
     let monitor = window.current_monitor().ok().flatten().or_else(|| app.primary_monitor().ok().flatten());
     let scale_factor = monitor.as_ref().map(|m| m.scale_factor()).unwrap_or(1.0).max(0.1);
-    let logical_w = image_w as f64 / scale_factor;
-    let logical_h = image_h as f64 / scale_factor;
-    let max_w = monitor.as_ref().map(|m| m.size().width as f64 / scale_factor * 0.8).unwrap_or(1280.0);
-    let max_h = monitor.as_ref().map(|m| m.size().height as f64 / scale_factor * 0.8).unwrap_or(800.0);
-    let fit = (max_w / logical_w).min(max_h / logical_h).min(1.0);
-    // 窗口比图片大一圈透明边距，用来画 PixPin 那种图片「外侧」光晕；
-    // 图片本身仍是框选的原始 1:1 尺寸，视觉大小不变。
-    let glow = 8.0;
-    let width = if is_ocr { 1080.0_f64.min(max_w) } else { (logical_w * fit).max(1.0) + glow * 2.0 };
-    let height = if is_ocr { 720.0_f64.min(max_h) } else { (logical_h * fit).max(1.0) + glow * 2.0 };
+    let monitor_w = monitor.as_ref().map(|m| m.size().width).unwrap_or(1920);
+    let monitor_h = monitor.as_ref().map(|m| m.size().height).unwrap_or(1080);
+    let max_ocr_w = f64::from(monitor_w) / scale_factor * 0.8;
+    let max_ocr_h = f64::from(monitor_h) / scale_factor * 0.8;
+    let (pin_phys_w, pin_phys_h, glow_phys) = pin_physical_dimensions(image_w, image_h, monitor_w, monitor_h, scale_factor);
+    let width = if is_ocr { 1080.0_f64.min(max_ocr_w) } else { f64::from(pin_phys_w) / scale_factor };
+    let height = if is_ocr { 720.0_f64.min(max_ocr_h) } else { f64::from(pin_phys_h) / scale_factor };
+    let target_physical_size = (!is_ocr).then_some((pin_phys_w, pin_phys_h));
     // 贴图必须钉在框选的那个位置：origin 是框选区左上角的逻辑坐标；
-    // builder.position 也收逻辑坐标（内部按 DPI 换算成物理位置）。
-    // 窗口外扩了 glow，左上角要相应上移/左移，图片才正好落在框选位置。
+    // 窗口外扩了 glow_phys，左上角按精确物理像素左移/上移并四舍五入，图片正好落在原像素网格上。
     let physical_origin = if is_ocr {
         monitor.as_ref().map(|monitor| (
-            monitor.position().x as f64 + (monitor.size().width as f64 - width * scale_factor) / 2.0,
-            monitor.position().y as f64 + (monitor.size().height as f64 - height * scale_factor) / 2.0,
+            (f64::from(monitor.position().x) + (f64::from(monitor.size().width) - width * scale_factor) / 2.0).round() as i32,
+            (f64::from(monitor.position().y) + (f64::from(monitor.size().height) - height * scale_factor) / 2.0).round() as i32,
         ))
     } else {
         let position = window.inner_position().map_err(|error| error.to_string())?;
-        origin.map(|value| (position.x as f64 + (value.x - glow) * scale_factor,
-                            position.y as f64 + (value.y - glow) * scale_factor))
+        origin.map(|value| (
+            (f64::from(position.x) + value.x * scale_factor - f64::from(glow_phys)).round() as i32,
+            (f64::from(position.y) + value.y * scale_factor - f64::from(glow_phys)).round() as i32,
+        )).or_else(|| monitor.as_ref().map(|monitor| (
+            (f64::from(monitor.position().x) + (f64::from(monitor.size().width) - f64::from(pin_phys_w)) / 2.0).round() as i32,
+            (f64::from(monitor.position().y) + (f64::from(monitor.size().height) - f64::from(pin_phys_h)) / 2.0).round() as i32,
+        )))
     };
+    let placement = PinPlacement { origin: physical_origin, physical_size: target_physical_size };
     // Register before the WebView loads: its first IPC must already find the image.
     use tauri::Manager;
     app.state::<std::sync::Mutex<std::collections::HashMap<String, String>>>()
         .lock().map_err(|error| error.to_string())?.insert(label.clone(), path.clone());
-    if let Some(point) = physical_origin {
-        app.state::<std::sync::Mutex<std::collections::HashMap<String, (f64, f64)>>>()
-            .lock().map_err(|error| error.to_string())?.insert(label.clone(), point);
-    }
+    app.state::<std::sync::Mutex<std::collections::HashMap<String, PinPlacement>>>()
+        .lock().map_err(|error| error.to_string())?.insert(label.clone(), placement);
     // 窗口创建丢到主线程执行，结果用 channel 带回；带 10s 超时，绝不让前端干等。
     let (sender, receiver) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
     let app_for_build = app.clone();
@@ -284,12 +324,15 @@ pub(crate) async fn screenshot_pin_image(
             .shadow(is_ocr)
             // 先隐藏，等前端图片加载完再 show，避免「空白窗口闪一下再出图」。
             .visible(false);
-    let builder = if physical_origin.is_none() { builder.center() } else { builder };
+        let builder = if physical_origin.is_none() { builder.center() } else { builder };
         let result = builder
             .build()
             .map(|window| {
-                if let Some((x, y)) = physical_origin {
-                    let _ = window.set_position(tauri::PhysicalPosition::new(x as i32, y as i32));
+                if let Some((x, y)) = placement.origin {
+                    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+                }
+                if let Some((w, h)) = placement.physical_size {
+                    let _ = window.set_size(tauri::PhysicalSize::new(w, h));
                 }
             })
             .map_err(|error| format!("无法创建贴图窗口：{error}"));
@@ -304,7 +347,7 @@ pub(crate) async fn screenshot_pin_image(
     .map_err(|_| "创建贴图窗口超时".to_string())?;
     if let Err(error) = built {
         let _ = app.state::<std::sync::Mutex<std::collections::HashMap<String, String>>>().lock().map(|mut entries| entries.remove(&label));
-        let _ = app.state::<std::sync::Mutex<std::collections::HashMap<String, (f64, f64)>>>().lock().map(|mut entries| entries.remove(&label));
+        let _ = app.state::<std::sync::Mutex<std::collections::HashMap<String, PinPlacement>>>().lock().map(|mut entries| entries.remove(&label));
         let _ = std::fs::remove_file(path);
         return Err(error);
     }
@@ -324,19 +367,22 @@ pub(crate) fn screenshot_pinned_src(app: tauri::AppHandle, label: String) -> Res
         .ok_or_else(|| "贴图不存在或已关闭".to_string())
 }
 
-/// 图片就绪后显示贴图：先强制设回框选坐标（show 不会挪位），再显示+聚焦。
+/// 图片就绪后显示贴图：先强制设回框选坐标与精确物理尺寸（show 不会挪位或拉伸），再显示+聚焦。
 #[tauri::command]
 pub(crate) async fn screenshot_pin_reveal(app: tauri::AppHandle, label: String) -> Result<(), String> {
     use tauri::Manager;
     let window = app.get_webview_window(&label).ok_or_else(|| "贴图窗口不存在".to_string())?;
-    // 先把坐标拷出来（State 借用 app，不能直接跨 set_position 调用）。
-    let origin = {
-        let origins = app.state::<std::sync::Mutex<std::collections::HashMap<String, (f64, f64)>>>();
+    let placement = {
+        let origins = app.state::<std::sync::Mutex<std::collections::HashMap<String, PinPlacement>>>();
         origins.lock().ok().and_then(|entries| entries.get(&label).copied())
     };
-    if let Some((x, y)) = origin {
-        // set_position 收逻辑坐标；先定位再 show，避免窗口出现在默认位置再跳过去。
-        let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x: x as i32, y: y as i32 }));
+    if let Some(placement) = placement {
+        if let Some((x, y)) = placement.origin {
+            let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
+        }
+        if let Some((width, height)) = placement.physical_size {
+            let _ = window.set_size(tauri::Size::Physical(tauri::PhysicalSize { width, height }));
+        }
     }
     window.show().map_err(|error| format!("显示贴图失败：{error}"))?;
     let _ = window.set_focus();
@@ -435,7 +481,7 @@ pub(crate) async fn screenshot_pin_save_image(app: tauri::AppHandle, label: Stri
     let path = pinned_path(&app, &label)?;
     tauri::async_runtime::spawn_blocking(move || {
         let bytes = std::fs::read(&path).map_err(|error| format!("读取贴图失败：{error}"))?;
-        capture::save_image_to(&bytes, std::path::Path::new(&target), None)
+        capture::save_image_to(&bytes, std::path::Path::new(&target), None, None)
     })
     .await
     .map_err(|error| format!("保存任务失败：{error}"))?
@@ -506,7 +552,7 @@ pub(crate) async fn screenshot_pin_close(app: tauri::AppHandle, label: String) -
     {
         if let Some(path) = entries.remove(&label) { let _ = std::fs::remove_file(path); }
     }
-    let _ = app.state::<std::sync::Mutex<std::collections::HashMap<String, (f64, f64)>>>().lock().map(|mut entries| entries.remove(&label));
+    let _ = app.state::<std::sync::Mutex<std::collections::HashMap<String, PinPlacement>>>().lock().map(|mut entries| entries.remove(&label));
     Ok(())
 }
 
@@ -522,7 +568,7 @@ pub(crate) async fn screenshot_pin_destroy(app: tauri::AppHandle, label: String)
     if let Some(window) = app.get_webview_window(&label) {
         window.close().map_err(|error| format!("无法关闭贴图：{error}"))?;
     }
-    let _ = app.state::<std::sync::Mutex<std::collections::HashMap<String, (f64, f64)>>>().lock().map(|mut entries| entries.remove(&label));
+    let _ = app.state::<std::sync::Mutex<std::collections::HashMap<String, PinPlacement>>>().lock().map(|mut entries| entries.remove(&label));
     if let Some(path) = path {
         // 先关窗再删文件；删失败不影响关闭。
         let _ = std::fs::remove_file(&path);
@@ -596,8 +642,34 @@ pub(crate) fn cleanup_pin(app: &tauri::AppHandle, label: &str) {
     if let Ok(mut entries) = app.state::<std::sync::Mutex<std::collections::HashMap<String, String>>>().lock() {
         if let Some(path) = entries.remove(label) { let _ = std::fs::remove_file(path); }
     }
-    let _ = app.state::<std::sync::Mutex<std::collections::HashMap<String, (f64, f64)>>>().lock().map(|mut entries| entries.remove(label));
+    let _ = app.state::<std::sync::Mutex<std::collections::HashMap<String, PinPlacement>>>().lock().map(|mut entries| entries.remove(label));
     if let Ok(mut menu) = app.state::<std::sync::Mutex<Option<(String, tauri::menu::Menu<tauri::Wry>)>>>().lock() {
         if menu.as_ref().is_some_and(|(target, _)| target == label) { *menu = None; }
+    }
+}
+
+#[cfg(test)]
+mod pin_size_tests {
+    use super::pin_physical_dimensions;
+
+    #[test]
+    fn normal_captures_pin_at_exact_physical_1to1_on_hidpi() {
+        // 2560x1600 @ 150% DPI: even a 90% capture stays strictly 1:1 physical pixels.
+        let (w, h, glow) = pin_physical_dimensions(2300, 1400, 2560, 1600, 1.5);
+        assert_eq!(glow, 12);
+        assert_eq!((w, h), (2324, 1424));
+
+        // Odd physical dimensions stay exact without 1px rounding blur.
+        let (w, h, glow) = pin_physical_dimensions(601, 401, 2560, 1600, 1.5);
+        assert_eq!(glow, 12);
+        assert_eq!((w, h), (625, 425));
+    }
+
+    #[test]
+    fn oversized_long_screenshots_scale_to_fit_monitor() {
+        let (w, h, glow) = pin_physical_dimensions(900, 6000, 2560, 1600, 1.5);
+        assert_eq!(glow, 12);
+        assert_eq!(h, 1440 + 24);
+        assert_eq!(w, 216 + 24);
     }
 }

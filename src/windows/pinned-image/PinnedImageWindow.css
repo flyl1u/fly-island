@@ -19,7 +19,7 @@ html, body, #root { margin: 0; width: 100%; height: 100%; background: transparen
   /* PixPin 同款：细蓝边 + 一圈柔和淡蓝光晕，不要粗边和大范围发光。 */
   box-shadow: 0 0 0 1px #4d96ff, 0 0 5px 1px rgba(77, 150, 255, 0.55);
 }
-.pin-image { position: absolute; inset: 0; max-width: none; max-height: none; width: 100%; height: 100%; object-fit: contain; user-select: none; pointer-events: none; }
+.pin-image { position: absolute; inset: 0; display: block; max-width: none; max-height: none; width: 100%; height: 100%; image-rendering: pixelated; user-select: none; pointer-events: none; }
 /* OCR 透明文字层：保留文字可选中，位置尺寸与识别行对齐。 */
 .pin-text-layer { position: absolute; inset: 0; }
 .pin-text-line {

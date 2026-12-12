@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ClipboardEvent, type MouseEvent } fro
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, Pin, X } from "lucide-react";
 import { useTranslation } from "../../i18n";
+import { fitDisplaySize } from "../../features/screenshot/imageQuality";
 import { ScreenshotTooltips } from "../screenshot/ScreenshotTooltips";
 import { populateOcrEditor, readOcrEditorText, readSelectedOcrText } from "./ocrEditorText";
 import { useOcrDocument } from "./useOcrDocument";
@@ -47,12 +48,16 @@ export function ScreenshotOcrWindow() {
   }, [doc.busy, doc.rows]);
 
   const pad = paneSize.height < 180 ? 12 : 32;
-  const fit = Math.min(
-    Math.max(1, paneSize.width - pad) / Math.max(1, doc.natural.width),
-    Math.max(1, paneSize.height - pad) / Math.max(1, doc.natural.height),
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const frameFit = fitDisplaySize(
+    doc.natural.width,
+    doc.natural.height,
+    Math.max(1, paneSize.width - pad),
+    Math.max(1, paneSize.height - pad),
+    dpr,
   );
-  const frameWidth = Math.max(1, Math.floor(doc.natural.width * fit));
-  const frameHeight = Math.max(1, Math.floor(doc.natural.height * fit));
+  const frameWidth = frameFit.width;
+  const frameHeight = frameFit.height;
 
   const windowAction = (action: () => Promise<void>) => void action().catch((cause) => doc.setError(String(cause)));
 
@@ -138,6 +143,7 @@ export function ScreenshotOcrWindow() {
                   src={doc.src}
                   alt={t.originalImage}
                   draggable={false}
+                  style={{ imageRendering: frameFit.isNative ? "pixelated" : undefined }}
                   onLoad={(event) => {
                     doc.setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight });
                     doc.reveal();

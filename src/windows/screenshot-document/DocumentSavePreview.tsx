@@ -26,7 +26,9 @@ export function DocumentSavePreview({info,region,items}:{info:DocumentInfo;regio
         if(!alive)return;
         target.width=canvas.width;target.height=canvas.height;
         Object.assign(target.style,{left:`${left}px`,top:`${top}px`,width:`${width}px`,height:`${height}px`});
-        target.getContext('2d')?.drawImage(canvas,0,0);setError("");
+        const targetCtx = target.getContext('2d');
+        if (targetCtx) { targetCtx.imageSmoothingEnabled = false; targetCtx.drawImage(canvas, 0, 0); }
+        setError("");
       }}catch(cause){if(alive)setError(String(cause));}
       finally{running=false;}
     };
@@ -35,5 +37,5 @@ export function DocumentSavePreview({info,region,items}:{info:DocumentInfo;regio
     host.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);schedule();
     return()=>{alive=false;cancelAnimationFrame(frame);resize.disconnect();host.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);};
   },[info,region,items]);
-  return <><canvas ref={ref} style={{position:'absolute',boxShadow:'none'}}/>{error?<span role="alert">{error}</span>:null}</>;
+  return <><canvas ref={ref} style={{position:'absolute',boxShadow:'none',imageRendering:'pixelated'}}/>{error?<span role="alert">{error}</span>:null}</>;
 }
