@@ -20,10 +20,14 @@
   --island-tuck-fade-out-duration: 280ms;
 }
 
-/* The window slides partly above its monitor. Clip that part even when another display is
- * above it and would otherwise draw the rest of the capsule on its taskbar. */
+/* Keep the tucked edge's bottom rim visible so the collapsed island retains its rounded corners.
+ * The radius is capped by the visible rim; this also softens the corner at higher display scales. */
 .island.island--tuck-edge {
-  clip-path: inset(max(0px, calc(100% - var(--island-tuck-edge-height, 10px))) -120px -32px);
+  --island-tuck-corner-radius: min(var(--island-shape-radius-collapsed), var(--island-tuck-edge-height, 10px));
+  border-bottom-left-radius: var(--island-tuck-corner-radius);
+  border-bottom-right-radius: var(--island-tuck-corner-radius);
+  filter: blur(0.4px);
+  clip-path: inset(max(0px, calc(100% - var(--island-tuck-edge-height, 10px))) -120px 0);
 }
 
 /*
