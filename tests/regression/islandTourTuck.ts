@@ -30,8 +30,12 @@ export async function checkTuckMorph({ tuckStyle, island, check, settle, interac
   checkShapeMotion(0.38);
   check(interaction().isTucked === true, "贴边收起请求保留位置动画");
   if (!morphs) {
+    const style = getComputedStyle(island());
     check(interaction().tuckStyle === "edge" && island().classList.contains("island--tuck-edge")
-      && getComputedStyle(island()).clipPath.startsWith("inset("), "露边只绘制屏幕内的可见条，避免盖在上方显示器");
+      && style.clipPath.startsWith("inset("), "露边只绘制屏幕内的可见条，避免盖在上方显示器");
+    check(style.borderBottomLeftRadius === style.borderBottomRightRadius
+      && style.borderBottomLeftRadius !== "0px" && style.filter === "blur(0.4px)",
+    `露边保留底部圆角并平滑高缩放边缘（${style.borderBottomLeftRadius} / ${style.filter}）`);
     await settle(450);
     check(getComputedStyle(island().querySelector(".island__material")!).clipPath === "none", "默认贴边样式也隐藏肩膀");
     await click(".island__open-button");
