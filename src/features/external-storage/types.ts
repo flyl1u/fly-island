@@ -143,7 +143,11 @@ export function deviceTitle(
  * Extensions that run code when opened. A program on a card is a real attack
  * vector, so opening one asks first.
  */
-const RISKY_EXTENSIONS = [".exe", ".msi", ".bat", ".cmd", ".com", ".ps1", ".vbs", ".js", ".scr", ".lnk", ".jar", ".reg", ".hta"];
+const RISKY_EXTENSIONS = [
+  ".exe", ".msi", ".bat", ".cmd", ".com", ".ps1", ".psm1", ".vbs", ".vbe",
+  ".js", ".jse", ".wsf", ".scr", ".lnk", ".url", ".jar", ".reg", ".hta",
+  ".cpl", ".pif", ".scf", ".msc", ".chm", ".appx", ".msix", ".application",
+];
 
 export function isRiskyFile(name: string): boolean {
   const dot = name.lastIndexOf(".");

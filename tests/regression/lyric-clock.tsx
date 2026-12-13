@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { CollapsedLyric } from "../../src/features/media/CollapsedLyric";
 import { DEFAULT_MEDIA_STATE } from "../../src/features/media/mediaState";
-import { useLyrics } from "../../src/features/media/lyrics/useLyrics";
+import { setLyricsRetryDelaysForTest, useLyrics } from "../../src/features/media/lyrics/useLyrics";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 const root = createRoot(document.getElementById("fixture")!);
@@ -20,15 +20,17 @@ let finishSlow: ((value: unknown) => void) | undefined;
 let finishOnline: ((value: unknown) => void) | undefined;
 let retryReady = false;
 let probeNotFound = false;
+let probeFailed = false;
 const checkedAt = new Map<string, number[]>();
 const calls: string[] = [];
 const fallbacks: { title: string; at: number }[] = [];
 const localCalls: string[] = [];
 const visitFallbacks: ((value: unknown) => void)[] = [];
 const lrc = "[00:01.00]first\n[00:05.00]second\n[00:09.00]third";
+setLyricsRetryDelaysForTest([40, 80]);
 mockIPC((command, payload) => {
   if (command !== "get_lyrics") return null;
-  const { title, lxEnabled, lxFallback, trackId } = (payload as { query: { title: string; lxEnabled?: boolean; lxFallback?: boolean; trackId?: string } }).query;
+  const { title, durationMs, lxEnabled, lxFallback, trackId } = (payload as { query: { title: string; durationMs?: number; lxEnabled?: boolean; lxFallback?: boolean; trackId?: string } }).query;
   calls.push(title);
   if (title === "lx-race" && calls.filter((value) => value === title).length === 1) return new Promise((resolve) => { finishLx = resolve; });
   if (lxFallback) {
@@ -50,7 +52,10 @@ mockIPC((command, payload) => {
   if (title === "lx-loading" && calls.filter((value) => value === title).length === 1) return null;
   if (title === "lx-empty" || title === "lx-cancelled" || title === "lx-offline") return null;
   if (title === "late") return new Promise((resolve) => { finish = resolve; });
-  if (title === "failed") return Promise.reject(new Error("lookup failed fixture"));
+  if (title === "not-found") return null;
+  if (title === "miss-then-duration") return durationMs === 240_000 ? { source: "qqmusic", lrc } : null;
+  if (title === "flaky-recover") return calls.filter((value) => value === title).length === 1 ? Promise.reject(new Error("transient")) : { source: "qqmusic", lrc };
+  if (title === "failed-always" || title === "failed-cancel") return Promise.reject(new Error("lookup failed fixture"));
   return { source: title.startsWith("lx-") ? "lxmusic" : "lrclib", lrc, translation: title.endsWith("translated") ? "[00:01.00]译一\n[00:05.00]译二\n[00:09.00]译三" : null };
 });
 async function render(title: string, active: boolean, durationMs = 0, lx = false, additional = false) {
@@ -65,6 +70,7 @@ function Probe({ title, trackId, lxEnabled, online }: { title: string; trackId?:
   const result = useLyrics({ ...DEFAULT_MEDIA_STATE, title, trackId, artist: "artist", sourceApp: "cn.toside.music.desktop.netease" },
     { lyricsFolder: "", lyricsOnline: online, lyricsLxEnabled: lxEnabled });
   probeNotFound = result.notFound;
+  probeFailed = result.failed;
   return <span>{result.lines?.[0]?.text ?? "loading"}</span>;
 }
 async function probe(title: string, waitMs = 0, trackId?: string, lxEnabled = true, online = true) {
@@ -86,14 +92,31 @@ try {
   now += 3000;
   await act(async () => { finish?.({ lrc }); });
   check(text() === "third", "歌词迟到时读取当前时间，不退回歌名或旧句");
-  await render("failed", false);
+  await render("not-found", false);
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 160)); });
   await render("prefetched", false);
-  await render("failed", true);
-  check(calls.filter((title) => title === "failed").length === 1, "失败结果 60 秒内复用");
+  await render("not-found", true);
+  check(calls.filter((title) => title === "not-found").length === 1, "权威空结果 60 秒内复用且不自动轮询");
   now += 60_001;
   await render("prefetched", false);
-  await render("failed", false);
-  check(calls.filter((title) => title === "failed").length === 2, "失败缓存过期后可重试");
+  await render("not-found", false);
+  check(calls.filter((title) => title === "not-found").length === 2, "权威空结果缓存过期后可重查");
+  await render("miss-then-duration", true, 0);
+  check(calls.filter((title) => title === "miss-then-duration").length === 1 && text() !== "third", "初始 0 时长未命中时保持空状态");
+  await render("miss-then-duration", true, 240_000);
+  check(calls.filter((title) => title === "miss-then-duration").length === 2 && text() === "third", "空结果在真实时长到达后自动重查一次并恢复歌词");
+  await render("flaky-recover", true);
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 120)); });
+  check(calls.filter((title) => title === "flaky-recover").length === 2 && text() === "third", "停留同一首歌时瞬态失败按退避自动重试并恢复");
+  await probe("failed-always", 260, undefined, false, true);
+  const failedCalls = calls.filter((title) => title === "failed-always").length;
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 180)); });
+  check(failedCalls === 3 && calls.filter((title) => title === "failed-always").length === 3 && probeFailed && !probeNotFound,
+    "瞬态失败达重试上限后停止请求并暴露失败状态");
+  await render("failed-cancel", true);
+  await render("prefetched", true);
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 160)); });
+  check(calls.filter((title) => title === "failed-cancel").length === 1, "切歌立即取消上一首歌待触发的退避重试定时器");
   await render("lx-loading", true, 0, true);
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
   check(calls.filter((title) => title === "lx-loading").length === 2 && text() === "third", "LX 空结果自动重试，歌词加载后显示");
@@ -224,6 +247,7 @@ try {
   results.dataset.result = "failed";
   results.textContent = `${passed.join("\n")}\nFAIL ${String(error)}`;
 } finally {
+  setLyricsRetryDelaysForTest();
   await act(async () => root.unmount());
   Date.now = originalNow;
 }

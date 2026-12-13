@@ -13,6 +13,8 @@ export type BatteryText = {
   readoutStyleOptions: Record<BatteryReadoutStyle, string>;
   hideWhenFull: string;
   hideWhenFullDescription: string;
+  hideFullInBar: string;
+  hideFullInBarDescription: string;
   historyTitle: string;
   historyDescription: string;
   noBattery: string;
@@ -53,7 +55,9 @@ export const zhCN: BatteryText = {
   readoutStyleDescription: "「经典反色」在电量填充边缘反色显示；「半透明底」以半透明底槽配纯色数字，不随填充边界变色。",
   readoutStyleOptions: { inverted: "经典反色", badge: "半透明底" },
   hideWhenFull: "满电时隐藏",
-  hideWhenFullDescription: "接通电源且满电时隐藏收起态的电池读数，降到 98% 以下或拔掉电源后恢复；展开岛屿仍可查看电池详情。",
+  hideWhenFullDescription: "接通电源且满电时隐藏收起态的电池读数，降到 98% 以下或拔掉电源后恢复。",
+  hideFullInBar: "充满电时隐藏图标",
+  hideFullInBarDescription: "接通电源且充满，或达到 80% 且不再充电时，隐藏图标栏的电池入口。拔掉电源后恢复。",
   historyTitle: "电量曲线",
   historyDescription: "在笔记本电池页绘制最近 24 小时的电量变化，仅保存在内存中，退出后清除。",
   noBattery: "未检测到内置电池，岛上将不显示笔记本电池。",
@@ -94,7 +98,9 @@ export const en: BatteryText = {
   readoutStyleDescription: "Inverted flips text color at the fill edge; Translucent pairs a tinted track with solid, uniform text.",
   readoutStyleOptions: { inverted: "Inverted", badge: "Translucent" },
   hideWhenFull: "Hide when fully charged",
-  hideWhenFullDescription: "Hide the collapsed battery reading at full charge on AC; it comes back below 98% or once unplugged. Details are still available on the expanded island.",
+  hideWhenFullDescription: "Hide the collapsed battery reading at full charge on AC; it comes back below 98% or once unplugged.",
+  hideFullInBar: "Hide icon when fully charged",
+  hideFullInBarDescription: "Hide the battery button on AC at full charge, or at 80% or above when no longer charging. It returns when unplugged.",
   historyTitle: "Charge history",
   historyDescription: "Chart charge changes over the last 24 hours on the Laptop Battery page; kept in memory only and cleared on exit.",
   noBattery: "No built-in battery detected; Laptop Battery will not appear on the island.",

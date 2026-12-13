@@ -18,6 +18,9 @@ let tucked = false;
 let autoExpand = false;
 let gameShowNotices = false;
 let batteryNotice: PluginNotification | null = null;
+const pluginKeys = ["fly-island-native-plugins", "fly-island-native-plugins-disabled", "fly-island-office-im-enabled", "fly-island-telegram-notifications-enabled"];
+const originalPluginKeys = pluginKeys.map((key) => localStorage.getItem(key));
+["[\"dingtalk\",\"telegram\"]", "[]", "{\"dingtalk\":true}", "true"].forEach((value, i) => localStorage.setItem(pluginKeys[i], value));
 const calls: string[] = [];
 const realNow = Date.now;
 const realTimeout = window.setTimeout;
@@ -36,11 +39,19 @@ const wechat = (pending = false) => ({ revision: ++revision, enabled: true, stat
   lastAttentionAt: pending ? now : null, error: null, previewEnabled: false, previewStatus: "off", hideMinimizedTaskbar: false, messages: [] });
 const mail = (id = "") => ({ revision: ++revision, email: "test@qq.com", configured: true, enabled: true, syncing: false,
   status: "connected", unreadCount: id ? 1 : 0, items: id ? [{ id, uid: revision, sender: "Mail", subject: id, receivedAt: now, unread: true }] : [], lastSyncedAt: now, error: null });
+const office = (pending = false) => {
+  const off = { enabled: false, status: "disabled", pending: false, lastAttentionAt: null, error: null };
+  return { revision: ++revision, dingtalk: { ...off, enabled: true, status: "listening", pending, lastAttentionAt: pending ? now : null }, feishu: off, wecom: off };
+};
+const telegram = (id = "") => ({ revision: ++revision, enabled: true, status: "listening", error: null,
+  items: id ? [{ id, title: "Telegram", body: "test", createdAt: now }] : [] });
 mockIPC((command) => {
   calls.push(command);
   if (command === "set_qq_notifications_enabled") return { revision: ++revision, enabled: true, status: "listening", items: [], error: null };
   if (command === "set_wechat_reminders_enabled") return wechat();
   if (command === "get_qq_mail_state") return [mail()];
+  if (command === "get_office_im_state" || command === "set_office_im_enabled") return office();
+  if (command === "get_telegram_notification_state" || command === "set_telegram_notifications_enabled") return telegram();
   if (command === "request_qq_notification_access") return "allowed";
   if (command === "get_plugins") return { registry: { developerMode: false, indexUrl: "", installed: { "wireless-battery": { enabled: true, manifest: { id: "wireless-battery" } } } }, live: { "wireless-battery": { status: "running", quota: [], sessions: [], notifications: batteryNotice ? [batteryNotice] : [] } } };
   return null;
@@ -52,11 +63,11 @@ function Fixture() {
 }
 const root = createRoot(document.getElementById("root")!);
 const render = () => act(async () => root.render(<I18nProvider><Fixture /></I18nProvider>));
-async function notify() {
+async function notify(source?: "qq" | "wechat" | "mail") {
   await act(async () => {
-    await emit("qq-notifications-changed", { snapshot: { revision: ++revision, enabled: true, status: "listening", items: [{ id: String(now), title: "QQ", body: "test", createdAt: now }], error: null }, newestId: String(now), windowVisible: true });
-    await emit("wechat-reminder-changed", { snapshot: wechat(true), windowVisible: true });
-    await emit("qq-mail-changed", { snapshot: mail(String(now)), newestId: String(now), windowVisible: true });
+    if (!source || source === "qq") await emit("qq-notifications-changed", { snapshot: { revision: ++revision, enabled: true, status: "listening", items: [{ id: String(now), title: "QQ", body: "test", createdAt: now }], error: null }, newestId: String(now), windowVisible: true });
+    if (!source || source === "wechat") await emit("wechat-reminder-changed", { snapshot: wechat(true), windowVisible: true });
+    if (!source || source === "mail") await emit("qq-mail-changed", { snapshot: mail(String(now)), newestId: String(now), windowVisible: true });
   });
 }
 const shown = () => [!!notice.qqNotifications.preview, !!notice.wechatReminders.preview, !!notice.qqMail.preview];
@@ -72,12 +83,16 @@ try {
   await render();
   await notify();
   check(shown().every(Boolean), "all three sources accept a preview");
+  check(notice.hasUnseenMessages, "a new preview marks an unseen message");
   await advance(5000);
   check(shown().every(Boolean), "ten-second previews remain after the old five-second deadline");
   await advance(4999);
   check(shown().every(Boolean), "all sources remain until ten seconds");
   await advance(1);
   check(shown().every(value => !value), "all sources restore other content at ten seconds");
+  check(notice.hasUnseenMessages, "expiry does not imply viewing");
+  await act(async () => notice.markMessagesSeen());
+  check(!notice.hasUnseenMessages, "viewing clears the marker");
   await advance(1);
   await notify();
   await advance(9000);
@@ -106,8 +121,22 @@ try {
   await act(async () => { await emit("island-hover-changed", false); });
   check(notice.preview === null && !notice.hasMessagePreview, "the kept preview goes once the cursor leaves");
   quiet = true; tucked = true;
-  await render(); await notify();
-  check(shown().every(value => !value), "quiet mode blocks notices by default");
+  await render();
+  const silentArrival = async (source: string, arrive: () => Promise<void>) => {
+    await act(async () => notice.markMessagesSeen());
+    await advance(5);
+    await arrive();
+    check(!notice.hasMessagePreview && notice.preview === null && notice.hasUnseenMessages, `${source}: quiet mode hides the preview but records the arrival`);
+  };
+  for (const source of ["qq", "wechat", "mail"] as const) await silentArrival(source, () => notify(source));
+  await silentArrival("DingTalk", () => act(async () => { await emit("office-im-changed", office(true)); }));
+  await silentArrival("Telegram", () => act(async () => { await emit("telegram-notifications-changed", { snapshot: telegram(String(now)), newestId: String(now) }); }));
+  await silentArrival("Plugin", () => act(async () => {
+    batteryNotice = { id: "quiet-plugin", sourceId: "test", appName: "Plugin", icon: "plugin", title: "Test", body: "test", receivedAt: now, action: null };
+    await refreshPlugins();
+  }));
+  batteryNotice = null;
+  await act(async () => { await refreshPlugins(); });
   gameShowNotices = true;
   // A new reminder carries a new time; the blocked one above had the same lastAttentionAt.
   await advance(1); await render(); await notify(); await advance(1_999);
@@ -155,5 +184,6 @@ try {
   Date.now = realNow;
   window.setTimeout = realTimeout;
   window.clearTimeout = realClear;
+  pluginKeys.forEach((key, i) => originalPluginKeys[i] === null ? localStorage.removeItem(key) : localStorage.setItem(key, originalPluginKeys[i]!));
   document.getElementById("results")!.textContent = checks.join("\n");
 }

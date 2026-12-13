@@ -44,3 +44,16 @@ test("a blank query has no results and the limit is respected", () => {
   assert.deepEqual(searchSettings(entries, "   "), []);
   assert.equal(searchSettings(entries, "字体", 1).length, 1);
 });
+
+test("identical quota rows stay distinct and can be found by the tool, section or hidden field label", () => {
+  const entries = [
+    { ...entry("a", "在 Agent 页显示额度环", "row", "agents", "Claude Code · 额度"), anchor: "builtin:claudeCode", rowAnchor: "quota" },
+    { ...entry("b", "在 Agent 页显示额度环", "row", "agents", "MiniMax Code · 额度"), anchor: "package:minimax", rowAnchor: "quota" },
+    { ...entry("c", "第三方中转站", "row", "agents", "第三方中转站 · 连接"), anchor: "native:relay", rowAnchor: "accounts", keywords: ["剩余额度 JSON 路径"] },
+  ];
+  assert.deepEqual(searchSettings(entries, "MiniMax 额度").map((item) => item.anchor), ["package:minimax"]);
+  assert.equal(searchSettings(entries, "JSON 路径")[0].rowAnchor, "accounts");
+  assert.equal(searchSettings(entries, "额度").filter((item) => item.rowAnchor === "quota").length, 2);
+  const permission = { ...entry("permission", "权限", "row", "agents", "MiniMax Code"), anchor: "package:minimax", rowAnchor: "permissions", keywords: ["额度"] };
+  assert.equal(searchSettings([permission, ...entries], "额度")[0].rowAnchor, "quota", "a quota switch outranks an exact permission tag alias");
+});

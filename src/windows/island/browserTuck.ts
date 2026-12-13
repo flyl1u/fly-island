@@ -10,6 +10,7 @@ export type BrowserTuckState = {
   isHovering: boolean;
   gameHolds: boolean;
   hasMessagePreview: boolean;
+  keepVisibleForUnseenMessages: boolean;
   isPreviewing: boolean;
 };
 
@@ -24,13 +25,14 @@ type BrowserLeaveState = Pick<
   | "isHovering"
   | "gameHolds"
   | "hasMessagePreview"
+  | "keepVisibleForUnseenMessages"
   | "isPreviewing"
 >;
 
 export function browserCollapsedLeaveTuck(state: BrowserLeaveState) {
   return state.enabled && state.browserOnIslandMonitor && state.collapseOnLeave
     && state.mode === "collapsed" && !state.isTucked && state.tuckSource !== "manual"
-    && !state.isHovering && !state.gameHolds && !state.hasMessagePreview && !state.isPreviewing;
+    && !state.isHovering && !state.gameHolds && !state.hasMessagePreview && !state.keepVisibleForUnseenMessages && !state.isPreviewing;
 }
 
 export function browserTuckDecision(state: BrowserTuckState, tuckedSinceBrowserCameFront = false) {
@@ -42,6 +44,7 @@ export function browserTuckDecision(state: BrowserTuckState, tuckedSinceBrowserC
   if (!active) return state.enabled ? "revealed_browser_left" : "revealed_disabled";
   if (state.hasMessagePreview) return "blocked_message_preview";
   if (state.tuckSource === "manual") return "skipped_already_tucked";
+  if (state.keepVisibleForUnseenMessages) return "blocked_unseen_message";
   if (state.isTucked) {
     if (ownsTuck) return "tucked";
     return state.tuckSource === "idle" ? "took_over_idle_tuck" : "skipped_already_tucked";

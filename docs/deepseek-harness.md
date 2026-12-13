@@ -4,26 +4,26 @@ DSH 会话、宿主标识、余额环和来源开关接入 Agent 页。会话完
 
 ## 本地来源
 
-2026-11-13 纠正：%APPDATA%/dsh-desktop/harness 是 DataElement 社区端的独立引擎根，不能称为“旧版官方端”。官方仓库有 Electron 桌面源码，但全部 38 个 GitHub Release 均无附件，未确认公开官方 Windows 安装包。本机是 DataElement DSH Desktop 0.12.1。
+%APPDATA%/dsh-desktop/harness 是 DataElement 社区端的独立引擎根，不能称为“旧版官方端”。Fly Island 兼容官方源码 Desktop 和已识别社区宿主；当时各发行与本机版本的盘点见 [历史调研](archive/investigations/deepseek-harness-integration.md)，不作为当前第三方发布状态。
 
 同时读取 DataElement 独立库、共享 ~/.dsh、anywhere Beta ~/.dsh-beta 和社区端保存的目录选择；按原始会话 ID 去重，保留最新检查点，不再要求 Desktop profile。共享库不能判断最初创建程序，按当前兼容宿主或通用 DSH 展示。
 
-| 支持程序 / GitHub | Stars（2026-11-13） | Windows exe | 引擎数据 |
-|---|---:|---|---|
-| [官方源码 Desktop](https://github.com/deepseek-ai/deepseek-harness) | 279,782 | DeepSeek Harness.exe | ~/.dsh |
-| [DataElement](https://github.com/dataelement/dsh-desktop) | 18,424 | DSH Desktop.exe | %APPDATA%/dsh-desktop/harness |
-| [anywhere-labs Stable/Beta/NEXT](https://github.com/anywhere-labs/dsh-desktop) | 35,860 | DSH Desktop.exe / DSH Desktop Beta.exe / DSH NEXT.exe | ~/.dsh / ~/.dsh-beta；支持已保存绝对目录选择 |
+| 支持程序 / GitHub | Windows exe | 引擎数据 |
+|---|---|---|
+| [官方源码 Desktop](https://github.com/deepseek-ai/deepseek-harness) | DeepSeek Harness.exe | ~/.dsh |
+| [DataElement](https://github.com/dataelement/dsh-desktop) | DSH Desktop.exe | %APPDATA%/dsh-desktop/harness |
+| [anywhere-labs Stable/Beta/NEXT](https://github.com/anywhere-labs/dsh-desktop) | DSH Desktop.exe / DSH Desktop Beta.exe / DSH NEXT.exe | ~/.dsh / ~/.dsh-beta；支持已保存绝对目录选择 |
 
-余额从所有有会话的目录里，选最新有模型选择的检查点所在的目录（正在用的那个 DSH）读取凭据（2026-11-14 起，见[排查记录](investigations/dsh-balance-sessions-2026-11.md)）。仅通过其他进程环境变量配置的任意目录不自动发现。完整源码依据、凭据、窗口和限制见 [调研记录](investigations/deepseek-harness-integration.md)。
+余额从所有有会话的目录里，选最新有模型选择的检查点所在的目录（正在用的那个 DSH）读取凭据（2026-11-14 起，见[排查记录](archive/investigations/dsh-balance-sessions-2026-11.md)）。仅通过其他进程环境变量配置的任意目录不自动发现。完整源码依据、凭据、窗口和限制见 [调研记录](archive/investigations/deepseek-harness-integration.md)。
 
 | 文件 | 用途 |
 |---|---|
-| `sessions/<项目分片>/session-<UUID>/session.v<N>.jsonl.zstd`（目前 v3、v4） | 官方追加式、Zstandard 压缩 JSONL 会话日志（每次写入追加一个 zstd 帧）。只为未退出的会话读取工具审批：首次整读、之后只解码新追加的完整帧，只解析 `approval/asked`、`approval/decided`、`turn/start`、`turn/end` 四种事件，其余行不解析；超过 64 MiB 的日志跳过 |
+| `sessions/<项目分片>/session-<UUID>/session.v<N>.jsonl.zstd`（支持符合已知格式的 N ≥3） | 官方追加式、Zstandard 压缩 JSONL 会话日志（每次写入追加一个 zstd 帧）。只为未退出的会话读取工具审批：首次整读、之后只解码新追加的完整帧，只解析 `approval/asked`、`approval/decided`、`turn/start`、`turn/end` 四种事件，其余行不解析；超过 64 MiB 的日志跳过 |
 | `storages/session_projcache/sessions/session-<UUID>.json` | 会话投影检查点，形如 `{version, record: {identity, rows: {<投影>: {ver, seq, val}}}}`；读取标题、初始目录、模型、最近一轮摘要、状态和上下文 token 数 |
 | `profiles/web/desktop-storage.json` | 仅判断 `dsh.sessions.current` 中的 `sessionId`，避免 DSH 在前台时把所有会话都标记为已看过 |
 | `.credentials.yaml` | 仅余额查询在进程内读取，详见下节 |
 
-接受投影域版本 ≥3、会话格式 ≥3；各投影接受已知 `ver` 及更新版本，并逐个校验需要的字段类型，字段形状变了的跳过；空白会话、已删除的源日志、超大或损坏文件安静跳过。每个检查点限 512 KiB，每次最多处理最新 512 个；按文件长度和修改时间缓存解析结果，缓存有容量上限。沿用 Agent 页的时间范围、排序、最多 12 条、隐藏已退出会话、归档和三种显示方式。
+接受投影域版本 ≥3、会话格式 ≥3；各投影接受已知 `ver` 及更新版本，并逐个校验需要的字段类型，字段形状变了的跳过；空白会话、已删除的源日志、超大或损坏文件安静跳过。每个检查点限 512 KiB，每次最多处理最新 512 个；按文件长度和修改时间缓存解析结果，缓存有容量上限。沿用 Agent 页的 2 小时时间范围、排序/分组、最多 12 条与归档；已退出会话在时间窗口内保留。
 
 状态判定：
 
@@ -31,11 +31,11 @@ DSH 会话、宿主标识、余额环和来源开关接入 Agent 页。会话完
 - 桌面进程存在，且会话日志里有 `approval/asked` 还没有对应 id 的 `approval/decided`（其后也没有 `turn/end` / `turn/start`）：等待用户审批，当前工具显示审批的 `toolName`，更新时间取提问时间。2026-11-14 起；此前审批等待会一直显示“运行中”。
 - `turnBoundary.openTurnStartSeq` 非空：运行；检查点长期没有更新则沿用现有的“可能已中断”阈值。
 - `openTurnStartSeq` 为空：本轮结束。
-- 找不到 DSH 桌面进程：标记已退出、本轮结束；默认的“隐藏已退出”会隐藏它。
+- 找不到 DSH 桌面进程：标记已退出、本轮结束，按既有时间窗口留在完成列表。
 
 更新时间表示检查点写入时间。投影按事件数/时间间隔节流，并在创建会话、`turn/end` 和卸载会话时写入，因此会比实时状态晚一个写入周期。检查点没有可靠的错误结局字段，不能区分正常结束、取消和失败；不根据摘要文字猜测失败。
 
-`closed` 是桌面进程级判断：桌面端仍开着时，离线缓存无法确认每个会话当前是否仍附着在 Host 上。“隐藏已退出”能识别桌面端整体退出，不能精确识别仍开着的桌面端中单独释放的会话。
+`closed` 是桌面进程级判断：桌面端仍开着时，离线缓存无法确认每个会话当前是否仍附着在 Host 上。能识别桌面端整体退出，不能精确识别仍开着的桌面端中单独释放的会话。
 
 官方依据：[投影缓存与写入时机](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/session/session-projection-cache/src/index.ts)、[缓存域版本](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/session/session-projection-cache/src/spec.ts)、[轮次状态投影](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/agent/src/projection.ts)、[用户提问投影](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/interaction/user-questions/src/projection.ts)、[官方会话列表](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/api/session-controller/src/list.ts)。
 
@@ -54,7 +54,7 @@ DSH 官方账户采用充值与赠送钱包；没有查到本地持久化的余�
 
 凭据只在请求期间保存在 Rust 进程内，不发送到前端，不复制到岛屿数据目录，不写入日志、测试或报告。网络只访问以上固定 HTTPS 地址，不跟随重定向；连接超时 4 秒、总超时 8 秒，连接失败或超时重试一次，响应最多 64 KiB。成功结果只在内存缓存 5 分钟；失败至少隔 1 分钟再试，暂保留同一凭据的旧结果并按现有规则标记过期；更换或删除凭据会清除上一身份的缓存。离线或接口失败不会当作余额为零，也不会刷错误日志。
 
-余额环沿用现有 22px 同心环，DSH 用青绿色：外圈实心表示余额可用，空圈表示不足；内圈实心表示存在赠送余额。环旁显示币种和余额；悬停与读屏给出各币种的充值/赠送余额、来源、更新时间及环的含义，**不显示虚构的已用百分比**，不同货币不相加。API key 来源优先使用服务器的 `is_available`；账户钱包来源以余额是否大于零判断可用。
+余额环用 24px 玫红色上下双弧与中央 DeepSeek 标志，两弧表示余额是否可用（不是分别表示充值/赠送余额）。悬停显示真实余额，币种分列；读屏提供各币种的充值与赠送信息。**不显示虚构的已用百分比**，不同货币不相加。读不到时暗弧及原因，不等于余额耗尽。API key 来源优先使用服务器的 `is_available`；账户钱包来源以余额是否大于零判断可用。（`DshQuotaRing.tsx`、`dshUsage.ts`。）
 
 额度提醒打开时，仅在可用→不足、以及不足→恢复可用的变化时提醒。首次启动、过期数据和请求失败不触发；没有分母，所以不使用 80% 等订阅阈值，阈值开关仍决定是否启用余额提醒。
 
@@ -74,16 +74,14 @@ DSH 官方账户采用充值与赠送钱包；没有查到本地持久化的余�
 
 ## 设置与人工验收
 
-“设置 → AI Agent → AI 会话 → 会话来源”可开关 DSH，默认开启。关闭后 DSH 不参与会话列表、小岛标题、会话数、提示音/弹出提醒和余额查询。
+DSH 是随应用提供的内置功能。「设置 → AI 工具 → DeepSeek Harness」卡头来源开关默认开启；关闭不参与会话列表、标题、计数与相应提醒，原独立额度选择仍保留。展开卡的「额度」控制余额环；原生余额告警可按来源和自身需求独立读取，环显示不等同于关闭所有查询。
 
-需要在实际桌面端确认：运行/结束后的缓存更新延迟；普通和限时用户提问；最小化/后台/多窗口时聚焦；使用账户登录后的钱包读取；窄岛、中英文、离线与切换来源的显示。默认只显示最近 2 小时且未退出的会话，历史会话数量不能直接当作当前可见数量。
+需要在实际桌面端确认：运行/结束后的缓存更新延迟；普通和限时用户提问；最小化/后台/多窗口时聚焦；使用账户登录后的钱包读取；窄岛、语言、离线与切换来源。默认显示最近 2 小时有更新的会话（含已结束或退出），历史会话数不等于运行数。
 
-## 本机只读核对
-
-2026-11-13 注册表、exe 版本和 Electron 包清单交叉确认：本机为 DataElement DSH Desktop 0.12.1。核对时无 DSH 进程；生产解析得到 5 个会话，全部已结束、已退出，宿主 DataElement。不输出标题、正文、用户名或凭据，不再次请求余额。临时核对测试已移除。
+早期本机版本识别、只读解析样本与测试结果见 [DSH 接入历史档案](archive/investigations/deepseek-harness-integration.md)，不作为当前支持版本的上限。
 
 ## English
 
-DeepSeek Harness desktop sessions are read offline from its versioned projection checkpoints, with DeepSeek's own mark on a light tile, the existing session cards and source settings. DSH uses prepaid wallets rather than subscription windows: its teal rings indicate balance/bonus availability and show currency amounts, never an invented percentage. Balance queries reuse the default saved DSH credential in native memory, use fixed official HTTPS endpoints, and cache only sanitized amounts in memory. Credentials and conversation contents are not copied into diagnostics or fixtures.
+DeepSeek Harness is built in. Sessions are read offline; use **AI Tools → DeepSeek Harness** for its source switch and separate quota display. DSH uses prepaid wallets rather than subscription windows: its rose-red upper/lower arcs indicate balance availability, not a bonus-wallet percentage. Hints show real amounts and unknowns, never invented percentages. Balance queries reuse the default saved credential in native memory, use fixed official HTTPS endpoints and cache only sanitized amounts. Credentials and conversation contents are not copied into diagnostics or fixtures.
 
-Official source Desktop and DataElement / anywhere-labs community clients are distinguished by executable paths and Electron package metadata. Shared and isolated stores are merged by session ID. The official repository contains Desktop source, but its 38 inspected releases have no installer assets. Clicking a session focuses its running owner or the frontmost DSH main window; no stable external conversation deep link was found. Environment-only custom directories and real multi-client window behavior require manual verification.
+Official source Desktop and DataElement / anywhere-labs community clients are distinguished by executable paths and Electron package metadata; shared and isolated stores are merged by session ID. Clicking a session focuses its running owner or frontmost DSH main window; no stable external conversation deep link is supported. Environment-only custom directories and real multi-client behavior require manual verification.

@@ -113,10 +113,15 @@ pub(crate) fn eject_volume(letter: char, keep_reader: bool) -> Result<(), String
     } else if let Err(reason) = &candidates {
         refusals.push(reason.clone());
     }
-    // Refused: another program still holds a file, or the driver wants the volume
-    // out of the way first. Releasing it drops those handles, so the request is
-    // repeated afterwards.
-    let released = dismount(letter).err();
+    // Refused: try locking the volume first. If another program still holds a file,
+    // locking fails — do NOT force-dismount over live writers, and report the refusal
+    // (including any veto process name) just like Windows "Safely Remove Hardware".
+    if let Err(lock_error) = lock_and_dismount(letter) {
+        if !refusals.contains(&lock_error) {
+            refusals.push(lock_error);
+        }
+        return Err(refusals.join(" — "));
+    }
     let mut removed = false;
     if let Ok(nodes) = &candidates {
         removed = request_eject_from(nodes, EJECT_ATTEMPTS, &mut refusals);
@@ -133,7 +138,6 @@ pub(crate) fn eject_volume(letter: char, keep_reader: bool) -> Result<(), String
         return Ok(());
     }
     let _ = remount(letter);
-    refusals.extend(released);
     refusals.push("The device is still connected".to_string());
     Err(refusals.join(" — "))
 }
@@ -208,19 +212,16 @@ fn control_media(handle: &DeviceHandle, allow_out: &PREVENT_MEDIA_REMOVAL) -> wi
     }
 }
 
-/// Releases the volume so PnP may remove its device: unlock the media, lock the
-/// volume, dismount it, then let go of the handle — PnP refuses the eject while
-/// this process still holds one.
-///
-/// Every step is best effort; drivers that do not need them reject them, and a
-/// locked, dismounted volume is exactly what the eject request wants.
-fn dismount(letter: char) -> Result<(), String> {
+/// Locks the volume and, only if the lock succeeds (proving no open handles remain),
+/// dismounts it so PnP may remove the device.
+fn lock_and_dismount(letter: char) -> Result<(), String> {
     let handle = open_volume(letter, GENERIC_READ.0 | GENERIC_WRITE.0)?;
     let allow_out = PREVENT_MEDIA_REMOVAL {
         PreventMediaRemoval: false,
     };
     let _ = control_media(&handle, &allow_out);
-    let _ = control(&handle, FSCTL_LOCK_VOLUME);
+    control(&handle, FSCTL_LOCK_VOLUME)
+        .map_err(|error| format!("The device is currently in use: {error}"))?;
     control(&handle, FSCTL_DISMOUNT_VOLUME)
         .map_err(|error| format!("The volume could not be released: {error}"))
 }
@@ -232,7 +233,8 @@ fn media_eject(letter: char) -> Result<(), String> {
         PreventMediaRemoval: false,
     };
     let _ = control_media(&handle, &allow_out);
-    let _ = control(&handle, FSCTL_LOCK_VOLUME);
+    control(&handle, FSCTL_LOCK_VOLUME)
+        .map_err(|error| format!("The device is currently in use: {error}"))?;
     control(&handle, IOCTL_STORAGE_EJECT_MEDIA)
         .map_err(|error| format!("The device could not be ejected: {error}"))
 }
@@ -347,40 +349,67 @@ fn is_usb_device(id: &str) -> bool {
     id.to_uppercase().starts_with("USB\\VID_") && !is_hub(id)
 }
 
+/// Maximum parent hops when climbing from a disk devnode to its USB device.
+const MAX_ANCESTOR_HOPS: usize = 8;
+
+/// Walks up the devnode parent chain looking for a removable `USB\VID_…` device
+/// (never a hub). This covers both `USBSTOR\…` sticks and UASP drives whose disk
+/// node enumerates as `SCSI\Disk&Ven_…` under a USB bridge.
+fn usb_device_ancestor(node: u32) -> Option<u32> {
+    let mut current = node;
+    for _ in 0..MAX_ANCESTOR_HOPS {
+        let mut parent = 0u32;
+        // SAFETY: `parent` is a single out-parameter owned by this frame.
+        if unsafe { CM_Get_Parent(&mut parent, current, 0) } != CR_SUCCESS || parent == current {
+            return None;
+        }
+        let id = device_id(parent);
+        if is_usb_device(&id) {
+            return Some(parent);
+        }
+        if id.is_empty() || is_hub(&id) || id.to_uppercase().starts_with("HTREE\\") {
+            return None;
+        }
+        current = parent;
+    }
+    None
+}
+
 /// Devnodes to ask, nearest first: the disk, then the USB device carrying it.
 ///
-/// A stick may refuse to eject the disk node — its driver answers
+/// A stick or UASP drive may refuse to eject the disk node — its driver answers
 /// `PNP_VetoIllegalDeviceRequest` — while accepting the same request for the USB
 /// device above it, which is what "safely remove" ends up removing.
 fn removal_candidates(letter: char) -> Result<Vec<u32>, String> {
-    let disk = storage_node(letter)?;
+    let (disk, usb_ancestor) = storage_node(letter)?;
     let mut nodes = vec![disk];
-    let mut parent = 0u32;
-    // SAFETY: `parent` is a single out-parameter owned by this frame.
-    if unsafe { CM_Get_Parent(&mut parent, disk, 0) } == CR_SUCCESS {
-        if is_usb_device(&device_id(parent)) {
-            nodes.push(parent);
-        }
+    if let Some(parent) = usb_ancestor {
+        nodes.push(parent);
     }
     Ok(nodes)
 }
 
-/// The storage devnode that exposes the volume mounted at `letter`.
+/// The storage devnode (and optional USB device ancestor) that exposes `letter`.
 ///
 /// A disk can carry several partitions, and a partition's volume reports the same
-/// device number as the disk it lives on, so the first match is the disk itself.
-fn storage_node(letter: char) -> Result<u32, String> {
+/// device number as the disk it lives on, so matching by device number pairs both
+/// classic `USBSTOR`/`SD`/`MMC` disks and UASP `SCSI\Disk&Ven_…` external SSDs.
+fn storage_node(letter: char) -> Result<(u32, Option<u32>), String> {
     let target = device_number(&format!(r"\\.\{letter}:"))
         .ok_or_else(|| "This volume does not report its disk".to_string())?;
     for interface in disk_interfaces()? {
-        let Some(id) = instance_id(&interface).filter(|id| is_storage(id)) else {
+        let Some(id) = instance_id(&interface) else {
             continue;
         };
         let disk = device_number(&interface);
         if disk.is_none_or(|disk| disk.DeviceNumber != target.DeviceNumber) {
             continue;
         }
-        return locate(&id);
+        let node = locate(&id)?;
+        let usb = usb_device_ancestor(node);
+        if is_storage(&id) || usb.is_some() {
+            return Ok((node, usb));
+        }
     }
     Err("This volume is not exposed by a removable device".to_string())
 }

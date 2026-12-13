@@ -18,7 +18,7 @@ export type SettingsPluginsText = {
 
 export type SettingsPluginMarketText = {
   title: string; hint: string; officeHint: (name: string) => string; install: string; uninstall: string; installed: string;
-  inDevelopment: string;
+  inDevelopment: string; comingSoon: string;
   installNamed: (name: string) => string; uninstallNamed: (name: string) => string; enableNamed: (name: string) => string;
   cancel: string; cancelNamed: (name: string) => string;
   authors: string; operationFailed: (name: string) => string;
@@ -43,7 +43,7 @@ export const zhCN: SettingsPluginsText = {
   market: {
     title: "插件市场", officeHint: (name) => `${name}的任务栏图标闪动时在岛上提醒，看不到消息内容；点提醒回到${name}。`,
     hint: "装上后，插件会出现在对应的小岛功能里。卡片上的开关可随时停用插件并保留设置。",
-    install: "安装", uninstall: "卸载", installed: "已安装", inDevelopment: "开发中",
+    install: "安装", uninstall: "卸载", installed: "已安装", inDevelopment: "开发中", comingSoon: "即将上线",
     installNamed: (name) => `安装 ${name}`, uninstallNamed: (name) => `卸载 ${name}`, enableNamed: (name) => `启用 ${name}`,
     cancel: "取消", cancelNamed: (name) => `取消安装 ${name}`,
     authors: "作者", operationFailed: (name) => `未能完成 ${name} 的操作，请重试。`,
@@ -72,8 +72,9 @@ export const zhCN: SettingsPluginsText = {
     items: {
       "externalStorage": { name: "外部存储", description: "插入 U 盘或移动硬盘时在岛上询问是否读取，直接浏览、管理并把文件拖到资源管理器或聊天窗口。" },
       appleMusicLyrics: { name: "Apple Music 官方歌词", description: "为 Apple Music 播放的歌曲显示官方逐字歌词和翻译。" },
+      "window-topmost": { name: "窗口置顶", description: "按快捷键切换当前窗口置顶，关闭窗口后自动结束。" },
       screenshot: { name: "截图", description: "截图、标注、识别文字、翻译与桌面贴图；支持自定义快捷键。" },
-      minimax: { name: "MiniMax Code", description: "在 AI 会话和消息页查看额度、任务进度和待审批提醒。" },
+      minimax: { name: "MiniMax Code", description: "在 Agent 页和消息页查看额度、任务进度和待审批提醒。" },
       "eye-care": { name: "护眼提醒", description: "在岛上查看用眼倒计时，休息时在各显示器上收到提醒。" },
       "doubao-sessions": { name: "豆包会话", description: "在岛上查看豆包桌面端当前会话，点一下回到豆包。" },
       "wireless-battery": { name: "无线设备电量", description: "查看支持的无线设备电量，自定义低电量提醒阈值。" },
@@ -87,10 +88,10 @@ export const zhCN: SettingsPluginsText = {
       feishu: { name: "飞书", description: "飞书有新消息时岛上提醒，消息页多一个飞书标签，点一下回到飞书。" },
       wecom: { name: "企业微信", description: "企业微信有新消息时岛上提醒，消息页多一个企业微信标签。" },
       telegram: { name: "Telegram", description: "在岛上显示 Telegram Desktop 的 Windows 通知，消息页多一个 TG 标签，点一下打开对应对话。" },
-      cursor: { name: "Cursor", description: "在 AI 会话里显示 Cursor Agent 的运行、等待与完成状态。" },
+      cursor: { name: "Cursor", description: "在 Agent 页显示 Cursor Agent 的运行、等待与完成状态。" },
       kimiCode: { name: "Kimi Code", description: "显示 Kimi Code 的会话状态和套餐剩余额度。" },
-      codebuddy: { name: "CodeBuddy", description: "在 AI 会话里显示 CodeBuddy CLI 的运行、完成与关闭状态，点一下回到运行它的终端。" },
-      antigravity: { name: "Antigravity", description: "在 AI 会话里显示 Google Antigravity 的运行与完成状态，并按模型显示剩余额度。" },
+      codebuddy: { name: "CodeBuddy", description: "在 Agent 页显示 CodeBuddy CLI 的运行、完成与关闭状态，点一下回到运行它的终端。" },
+      antigravity: { name: "Antigravity", description: "在 Agent 页显示 Google Antigravity 的运行与完成状态，并按模型显示剩余额度。" },
       zcode: { name: "Z Code", description: "显示 Z Code 的套餐剩余额度和重置时间。" },
       relay: { name: "第三方中转站", description: "读取 New API、Sub2API 或自定义中转站的账户余额与花费，在 Agent 页显示金额环。" },
       hermes: { name: "Hermes", description: "显示 Nous Research Hermes Agent 的本地会话。" },
@@ -111,7 +112,7 @@ export const en: SettingsPluginsText = {
   market: {
     title: "Plugin market", officeHint: (name) => `Get a heads-up when ${name} flashes in the taskbar; message text is not read. Click the reminder to switch to the app.`,
     hint: "Installed plugins appear where you use them on the island. Use the switch on a card to turn its plugin off and keep its settings.",
-    install: "Get", uninstall: "Remove", installed: "Installed", inDevelopment: "In development",
+    install: "Get", uninstall: "Remove", installed: "Installed", inDevelopment: "In development", comingSoon: "Coming soon",
     installNamed: (name) => `Install ${name}`, uninstallNamed: (name) => `Remove ${name}`, enableNamed: (name) => `Enable ${name}`,
     cancel: "Cancel", cancelNamed: (name) => `Cancel installing ${name}`,
     authors: "Authors", operationFailed: (name) => `Could not complete the action for ${name}. Please try again.`,
@@ -140,6 +141,7 @@ export const en: SettingsPluginsText = {
     items: {
       "externalStorage": { name: "External Storage", description: "Ask before reading an inserted USB drive or external disk, browse and manage files on the island, and drag them into Explorer or a chat." },
       appleMusicLyrics: { name: "Apple Music lyrics", description: "Show official word-synced lyrics and translations for Apple Music." },
+      "window-topmost": { name: "Always On Top", description: "Pin the active window with a shortcut. The pin ends when the window closes." },
       screenshot: { name: "Screenshot", description: "Capture, annotate, recognize, translate and pin images, with a customizable shortcut." },
       minimax: { name: "MiniMax Code", description: "See quota, session progress and pending approvals on the island." },
       "eye-care": { name: "Eye Care", description: "Track screen time on the island and get break reminders on each display." },
@@ -155,7 +157,7 @@ export const en: SettingsPluginsText = {
       feishu: { name: "Feishu", description: "Get a heads-up on the island for new Feishu messages, with a Feishu tab in Messages." },
       wecom: { name: "WeCom", description: "Get a heads-up on the island for new WeCom messages, with a WeCom tab in Messages." },
       telegram: { name: "Telegram", description: "Show Telegram Desktop's Windows notifications on the island, with a TG tab in Messages. Click one to open its chat." },
-      cursor: { name: "Cursor", description: "Show Cursor Agent sessions as running, waiting or done in AI sessions." },
+      cursor: { name: "Cursor", description: "Show Cursor Agent sessions as running, waiting or done on the Agent page." },
       kimiCode: { name: "Kimi Code", description: "Show Kimi Code sessions and how much of your plan is left." },
       codebuddy: { name: "CodeBuddy", description: "Show CodeBuddy CLI sessions, running or finished, and open the terminal running one." },
       antigravity: { name: "Antigravity", description: "Show Google Antigravity sessions, running or finished, and how much quota each model has left." },

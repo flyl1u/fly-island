@@ -2,9 +2,9 @@
 
 作者 / Author [Anobod1119](https://github.com/Anobod1119) · [Fly Island #106](https://github.com/flyl1u/fly-island/pull/106)
 
-插件市场中显示「开发中」，暂未开放安装。启用后，展开岛屿打开设备页，在设置 → 设备中选择扬声器和耳机。切换后会读取实际输出，保留通讯设备和麦克风设置。低电量提醒使用当前且已确认的读数。支持范围见 [设备型号](MODELS.md)。
+独立下载插件 0.2.0 已发布（最低 Fly Island 3.3.0），在「设置 → 插件」安装并启用。展开岛屿打开设备页，在独立「设备电量与音频」设置页选择扬声器和耳机。切换后会读取实际输出，保留通讯设备和麦克风设置。低电量提醒使用当前且已确认的读数。支持范围见 [设备型号](MODELS.md)。
 
-Listed as In development in the Fly Island plugin market; installation is unavailable. When enabled, open Devices on the expanded island and bind speakers and headphones in Settings → Devices. Output switches are verified against the current default and preserve the communications and recording defaults. The collapsed island uses current, confirmed battery readings for low-battery alerts.
+The approved downloadable package 0.2.0 (minimum host 3.3.0) is available from Settings → Plugins. When enabled, open Devices on the expanded island and bind speakers/headphones on its standalone settings page. Output switching confirms the default while preserving communications and recording defaults. Low-battery alerts use current, confirmed readings.
 
 ## 组成 / Layout
 
@@ -55,10 +55,12 @@ The package builder downloads the upstream source archive at that commit and ver
 cargo test --manifest-path plugins/Cargo.toml -p device-battery-engine
 ```
 
-打包（需要能访问 GitHub 以下载固定版本的上游源码）：
+本地开发打包（需要能访问 GitHub 以下载固定版本的上游源码）：
 
 ```powershell
-pnpm release:plugins --no-upload
+powershell -NoProfile -File scripts/release/build-plugins.ps1 -Ids device-battery
 ```
+
+正式市场包按[插件发布流程](../../docs/updater.md#可下载功能插件)执行：源码或影响构建的共享库改动先升插件版本，经 `check` 成功的 PR squash 合入 `main`，再在最新、干净且 CI 全绿的 `main` 运行 `pnpm release:plugins --no-upload` 验证、`pnpm release:plugins` 发布。
 
 引擎目录：`engine/src/providers/` 每个读取器一个模块（协议常量、纯解析函数、单元测试），`engine/src/engine/` 是调度和快照，`engine/src/hid/` 是 HID 访问与拓扑，`unsafe` 只在 `engine/src/win32/`。

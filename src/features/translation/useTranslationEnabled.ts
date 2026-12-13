@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { hideTranslationWindow, setTranslationEnabled, setTranslationShortcut, setTranslationTarget } from "./api";
-import { loadSettings } from "./storage";
+import { hasTranslationShortcut, loadSettings } from "./storage";
 import { useTranslationSettings } from "./useTranslationSettings";
 
 /**
@@ -12,7 +12,7 @@ import { useTranslationSettings } from "./useTranslationSettings";
  * "enabled" flag gates nothing but the shortcut, so it is on when both are.
  */
 export function useTranslationEnabled(enabled: boolean, inIsland: boolean) {
-  const shortcutEnabled = useTranslationSettings()[0].shortcutEnabled;
+  const shortcutEnabled = hasTranslationShortcut(useTranslationSettings()[0]);
   useEffect(() => {
     void setTranslationEnabled(enabled && shortcutEnabled)
       .then(() => {
@@ -28,4 +28,5 @@ export function useTranslationEnabled(enabled: boolean, inIsland: boolean) {
         console.error("Failed to switch quick translation", error);
       });
   }, [enabled, inIsland, shortcutEnabled]);
+  return shortcutEnabled;
 }

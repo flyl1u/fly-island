@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isNativePluginPage, isPluginPage, standalonePages, type PlacedPlugin } from "../../features/plugins/placement.ts";
 import type { SettingsCategory } from "./categories";
+import { pluginToolAnchor } from "./agentToolPlacement";
+import type { SettingsSearchTarget } from "./useSettingsSearch";
 
 /**
  * A plugin's own page goes away with the plugin. A page that was open then returns to Plugins; a
@@ -21,7 +23,7 @@ export function useAvailableCategory(
 }
 
 /** Opens the page a plugin declared and, on a shared page, scrolls to its group. */
-export function useOpenPluginSettings(setCategory: (category: SettingsCategory) => void) {
+export function useOpenPluginSettings(setCategory: (category: SettingsCategory) => void, revealAgent: (target: SettingsSearchTarget) => void) {
   const [anchor, setAnchor] = useState<string | null>(null);
   useEffect(() => {
     if (anchor === null) return;
@@ -36,8 +38,12 @@ export function useOpenPluginSettings(setCategory: (category: SettingsCategory) 
     return () => cancelAnimationFrame(frame);
   }, [anchor]);
   return useCallback((plugin: PlacedPlugin) => {
+    if (plugin.category === "agents") {
+      revealAgent({ category: "agents", kind: "group", title: plugin.id, anchor: pluginToolAnchor(plugin) });
+      return;
+    }
     setCategory(plugin.category);
     // A standalone page is the plugin's own, so it opens from the top.
     setAnchor(plugin.standalone ? null : plugin.id);
-  }, [setCategory]);
+  }, [setCategory, revealAgent]);
 }

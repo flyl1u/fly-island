@@ -200,7 +200,7 @@ fn download_policy_and_file_limits_are_enforced() {
         ("http://127.0.0.1/a", true, true), ("http://127.0.0.1/a", false, false),
         ("https://user:password@example.com/a", false, false), ("file:///C:/a", false, false),
     ] { assert_eq!(download::network_source_allowed(&reqwest::Url::parse(url).unwrap(), dev), allowed, "{url}"); }
-    let fetch = |url: &str, local, limit| tauri::async_runtime::block_on(download::fetch(url, local, limit, Default::default(), false));
+    let fetch = |url: &str, local, limit| tauri::async_runtime::block_on(download::fetch(url, local, limit, Default::default()));
     let root = temporary("local-bound");
     let path = root.join("file"); std::fs::write(&path, [1; 32]).unwrap();
     assert!(fetch(path.to_str().unwrap(), true, 16).is_err());
@@ -219,7 +219,7 @@ fn redirects_cannot_escape_the_local_http_policy() {
         let mut request = [0; 2048]; let _ = stream.read(&mut request).unwrap();
         stream.write_all(b"HTTP/1.1 302 Found\r\nLocation: http://example.com/not-local\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
     });
-    let error = tauri::async_runtime::block_on(download::fetch(&url, true, 1024, Default::default(), false)).unwrap_err();
+    let error = tauri::async_runtime::block_on(download::fetch(&url, true, 1024, Default::default())).unwrap_err();
     server.join().unwrap();
     assert_eq!(error.code, download::REFUSED);
     assert!(!error.detail.contains("example.com"), "URL omitted from diagnostics: {}", error.detail);
@@ -245,9 +245,6 @@ fn market_install_errors_report_the_failing_stage() {
     registry.index_url = index.to_string_lossy().into_owned();
     host.persist(registry).unwrap();
     let install_error = || tauri::async_runtime::block_on(host.install("example-hello", false)).unwrap_err();
-    assert_eq!(install_error(), "plugin_index_unavailable");
-    std::fs::write(&index, b"not JSON").unwrap();
-    assert_eq!(install_error(), "plugin_index_incompatible");
     std::fs::write(&index, b"[]").unwrap();
     assert_eq!(install_error(), "plugin_not_listed");
     let mut bundle = entry(b"not ZIP", archive.to_string_lossy().into_owned());
@@ -557,8 +554,160 @@ fn market_host_only_exposes_approved_non_development_packages() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+#[test]
+fn source_resolution_respects_market_boundary_and_dev_priority() {
+    let root = temporary("source-priority");
+    let exe_dir = root.join("bin");
+    let local_dir = exe_dir.join("local-plugins");
+    let local_index = local_dir.join("plugins-index.json");
+    std::fs::create_dir_all(&local_dir).unwrap();
+    std::fs::write(&local_index, b"[]").unwrap();
+
+    // Production market host must never load env, manual, or sibling local indexes.
+    let market = Host::market(root.join("market-data"), None).unwrap();
+    let mut market_registry = market.snapshot().registry;
+    market_registry.developer_mode = true;
+    market_registry.index_url = "http://127.0.0.1:8080/manual.json".into();
+    market.persist(market_registry).unwrap();
+    let (url, local) = market.source_with(Some("http://127.0.0.1:8080/env.json".into()), Some(&exe_dir));
+    assert!(!local && url.ends_with("/releases/download/plugins-channel/plugins-index.json"));
+
+    // Dev/preview host: env > manual index_url (when developer_mode on) > sibling local-plugins > default.
+    let dev = Host::new(root.join("dev-data"), None, true).unwrap();
+    let mut dev_registry = dev.snapshot().registry;
+    dev_registry.developer_mode = true;
+    dev_registry.index_url = "http://127.0.0.1:8080/manual.json".into();
+    dev.persist(dev_registry.clone()).unwrap();
+
+    assert_eq!(
+        dev.source_with(Some("http://127.0.0.1:8080/env.json".into()), Some(&exe_dir)),
+        ("http://127.0.0.1:8080/env.json".into(), true)
+    );
+    assert_eq!(
+        dev.source_with(None, Some(&exe_dir)),
+        ("http://127.0.0.1:8080/manual.json".into(), true)
+    );
+    // An explicitly selected remote HTTPS index is also a development source, not
+    // a signed official channel. Market-only builds cannot select it.
+    dev_registry.index_url = "https://example.com/developer-index.json".into();
+    dev.persist(dev_registry.clone()).unwrap();
+    assert_eq!(dev.source_with(None, Some(&exe_dir)), (dev_registry.index_url.clone(), true));
+
+    // Without developer_mode (typical double-click preview), sibling local-plugins/plugins-index.json wins.
+    dev_registry.developer_mode = false;
+    dev.persist(dev_registry).unwrap();
+    assert_eq!(
+        dev.source_with(None, Some(&exe_dir)),
+        (local_index.to_string_lossy().into_owned(), true)
+    );
+
+    // A directory at the index path is ignored, and missing file falls back to DEFAULT_INDEX.
+    std::fs::remove_file(&local_index).unwrap();
+    std::fs::create_dir(&local_index).unwrap();
+    let (fallback_dir_url, fallback_dir_local) = dev.source_with(None, Some(&exe_dir));
+    assert!(!fallback_dir_local && fallback_dir_url.ends_with("/releases/download/plugins-channel/plugins-index.json"));
+
+    let (fallback_url, fallback_local) = dev.source_with(None, Some(&root.join("missing-bin")));
+    assert!(!fallback_local && fallback_url.ends_with("/releases/download/plugins-channel/plugins-index.json"));
+
+    drop(market);
+    drop(dev);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn developer_index_failures_retry_official_catalog_without_local_permissions() {
+    let root = temporary("index-fallback");
+    let dev = Host::new(root.join("dev-data"), None, true).unwrap();
+    let exe_dir = root.join("bin");
+    let sibling = exe_dir.join("local-plugins/plugins-index.json");
+    std::fs::create_dir_all(sibling.parent().unwrap()).unwrap();
+    std::fs::write(&sibling, b"[]").unwrap();
+    let missing = root.join("missing-worktree/plugins-index.json");
+    let mut registry = dev.snapshot().registry;
+    registry.developer_mode = true;
+    registry.index_url = missing.to_string_lossy().into_owned();
+    dev.persist(registry.clone()).unwrap();
+    let official = || std::future::ready(Ok(vec![entry(b"package", "https://example.com/plugin.zip".into())]));
+    let assert_fallback = |source| {
+        let (entries, local) = tauri::async_runtime::block_on(dev.resolve_catalog_with(source, official())).unwrap();
+        assert!(!local, "official packages must use the official download policy");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].url, "https://example.com/plugin.zip");
+    };
+    // A stale explicitly configured file wins over the sibling at selection time, but
+    // must never prevent the official channel from being read.
+    assert_fallback(dev.source_with(None, Some(&exe_dir)));
+    let missing_file_url = reqwest::Url::from_file_path(&missing).unwrap().to_string();
+    assert_fallback(dev.source_with(Some(missing_file_url), Some(&exe_dir)));
+
+    // The selected local index may exist and fail JSON parsing or schema validation.
+    registry.developer_mode = false;
+    dev.persist(registry).unwrap();
+    for bytes in [b"not JSON".as_slice(), b"[{}]"] {
+        std::fs::write(&sibling, bytes).unwrap();
+        assert_fallback(dev.source_with(None, Some(&exe_dir)));
+    }
+    let log = std::fs::read_to_string(dev.root.join("plugin-logs/catalog.log")).unwrap();
+    for code in ["plugin_index_unavailable", "plugin_index_incompatible"] {
+        assert!(log.contains(&format!("{code}: Development index: ")), "{log}");
+        assert!(log.contains(&format!("plugin_index_fallback: {code}; falling back")), "{log}");
+    }
+    assert!(log.contains("line 1 column"), "The parse failure should explain the cause: {log}");
+
+    // If the fallback fails, surface the official failure, not the stale local one.
+    for code in ["plugin_index_unavailable", "plugin_index_incompatible"] {
+        let error = tauri::async_runtime::block_on(dev.resolve_catalog_with(
+            dev.source_with(None, Some(&exe_dir)), std::future::ready(Err(code.into())),
+        )).unwrap_err();
+        assert_eq!(error, code);
+    }
+    // A valid empty index is intentional; it must not silently substitute market packages.
+    std::fs::write(&sibling, b"[]").unwrap();
+    let (entries, local) = tauri::async_runtime::block_on(dev.resolve_catalog_with(
+        dev.source_with(None, Some(&exe_dir)), async { panic!("Valid development index must not fetch the official one") },
+    )).unwrap();
+    assert!(entries.is_empty() && local);
+
+    // The automatic sibling path is optional, so a plain preview exe uses the official
+    // catalog immediately; the market-only host does the same even with a local index present.
+    std::fs::remove_file(&sibling).unwrap();
+    assert_fallback(dev.source_with(None, Some(&exe_dir)));
+    std::fs::write(&sibling, b"[]").unwrap();
+    let market = Host::market(root.join("market-data"), None).unwrap();
+    let (entries, local) = tauri::async_runtime::block_on(market.resolve_catalog_with(
+        market.source_with(Some(sibling.to_string_lossy().into_owned()), Some(&exe_dir)), official(),
+    )).unwrap();
+    assert_eq!(entries.len(), 1);
+    assert!(!local);
+    drop(market);
+    drop(dev);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn official_catalog_and_install_reject_a_missing_public_key() {
+    let root = temporary("official-missing-key");
+    let host = Host::market(root.clone(), None).unwrap();
+    let mut registry = host.snapshot().registry;
+    let index = root.join("index.json");
+    std::fs::write(&index, b"[]").unwrap();
+    registry.developer_mode = true;
+    registry.index_url = index.to_string_lossy().into_owned();
+    host.persist(registry).unwrap();
+    assert_eq!(tauri::async_runtime::block_on(host.catalog()).unwrap_err(), "plugin_index_unavailable");
+    assert_eq!(tauri::async_runtime::block_on(host.install("doubao-sessions", true)).unwrap_err(), "plugin_index_unavailable");
+    assert!(host.snapshot().registry.installed.is_empty());
+    assert!(std::fs::read_dir(root.join("plugins")).unwrap().next().is_none(), "No package may be downloaded");
+    let log = std::fs::read_to_string(root.join("plugin-logs/catalog.log")).unwrap();
+    assert!(log.contains("Missing embedded updater public key"), "{log}");
+    drop(host);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 /// Real packages from the published `plugins-channel`, installed into a temporary directory and
 /// removed again. Reads the release only. Run by hand:
+/// Set TAURI_UPDATER_PUBKEY to the existing release public key (no private key needed).
 /// `cargo test --manifest-path src-tauri/Cargo.toml published_market_packages -- --ignored --nocapture`
 #[test]
 #[ignore = "downloads the published packages from GitHub"]
@@ -580,7 +729,8 @@ fn published_market_packages_install() {
     keyring::Entry::store_status().as_ref().unwrap();
     keyring_core::set_default_store(keyring_core::mock::Store::new().unwrap());
     let root = temporary("published-market");
-    let host = Host::market(root.clone(), None).unwrap();
+    let key = std::env::var("TAURI_UPDATER_PUBKEY").expect("Set the existing release public key for the live package test");
+    let host = Host::market(root.clone(), None).unwrap().with_index_public_key(key);
     let entries = tauri::async_runtime::block_on(host.catalog()).unwrap();
     assert!(!entries.is_empty(), "the published index lists no approved package");
     let mut failed = Vec::new();

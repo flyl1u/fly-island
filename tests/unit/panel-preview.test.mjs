@@ -18,6 +18,9 @@ test("appearance controls preview their affected shape, with no requests for unc
     assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, ...patch }), "expanded");
   }
   assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, collapsedLayout: [...DEFAULT_SETTINGS.collapsedLayout] }), null);
+  assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, pageOrder: [...DEFAULT_SETTINGS.pageOrder].reverse() }), null);
+  assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, pageDrawer: ["music"] }), null);
+  assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, barMaxIcons: 4 }), null);
   assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, autoTuck: false }), null);
   assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, tuckStyle: "edge" }), "tucked");
   assert.equal(appearancePreviewMode(DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, tuckEdgeHeight: DEFAULT_SETTINGS.tuckEdgeHeight + 1 }), "tucked");
@@ -68,6 +71,8 @@ test("feature appearance requests target their own content without duplicating l
     ["musicWaveformPlayingOnly", !DEFAULT_SETTINGS.musicWaveformPlayingOnly, "collapsed"],
     ["lyricMarquee", !DEFAULT_SETTINGS.lyricMarquee, "lyrics"],
     ["messageExpandMaxWidth", DEFAULT_SETTINGS.messageExpandMaxWidth + 20, "message"],
+    ["translationShowInBar", false, "expanded"],
+    ["fileShelfBarMode", "whenFiles", "expanded"],
     ["collapsedLyricsWidth", 340, undefined],
     ["messageExpandSeconds", DEFAULT_SETTINGS.messageExpandSeconds + 1, undefined],
   ]) {

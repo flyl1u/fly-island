@@ -7,9 +7,9 @@ import { SettingsSidebar } from "../../src/windows/settings/SettingsSidebar";
 import { PluginPageGroups } from "../../src/windows/settings/PluginSettingsGroup";
 import type { PlacedPlugin } from "../../src/features/plugins/placement";
 import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
-import { PLUGIN_PROGRESS_EVENT, type InstalledPlugin, type PluginIndexEntry, type PluginInstallProgress, type PluginManifest } from "../../src/features/plugins/api";
+import { PLUGIN_PROGRESS_EVENT, type InstalledPlugin, type PluginIndexEntry, type PluginInstallProgress } from "../../src/features/plugins/api";
 import { checkInstallCancel, checkInstallProgress } from "./pluginInstallProgress";
-import { checkPluginAuthors } from "./pluginAuthors";
+import { checkPluginAuthors, mockPluginAuthorAvatars } from "./pluginAuthors";
 import { PLUGIN_MARKET_ENABLED, PLUGINS_ENABLED } from "../../src/features/releaseFlags.ts";
 import { DISABLED_NATIVE_PLUGINS_KEY, NATIVE_PLUGINS, NATIVE_PLUGINS_KEY } from "../../src/features/plugins/native";
 import { CLOCK_WEATHER_KEY } from "../../src/features/weather/storage";
@@ -17,18 +17,18 @@ import { DEFAULT_SETTINGS } from "../../src/features/appearance/settings";
 import type { IslandSettings } from "../../src/features/appearance/types";
 import { OFFICE_IM_ENABLED_KEY } from "../../src/features/messages/office-im/storage";
 import { MARKET_PACKAGES, PACKAGED_MARKET_PLUGINS } from "../../src/features/plugins/native/catalog";
-import eyeCareManifest from "../../plugins/eye-care/fly-island-plugin.json";
+import { checkPackagedMarketAvailability, marketPluginFixtures } from "./pluginMarketPackages";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import "../../src/windows/settings/LayoutEditor.css";
-
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
+mockPluginAuthorAvatars();
 const locale = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh-CN";
 localStorage.setItem(LOCALE_STORAGE_KEY, locale);
 const t = TRANSLATIONS[locale].settings.plugins;
 const stored = "D:\\CodexBuild\\plugins\\plugins-index.json";
-const manifest: PluginManifest = { ...eyeCareManifest, settings: eyeCareManifest.settings.map((s) => ({ ...s, options: s.options ?? [] })) } as PluginManifest;
-const eyeCare: InstalledPlugin = { manifest, enabled: true, directory: "D:\\plugins\\eye-care", development: false, settings: {} };
+const eyeCare = marketPluginFixtures["eye-care"];
+const manifest = eyeCare.manifest;
 const registry = {
   installed: PLUGINS_ENABLED ? { "eye-care": eyeCare } : {} as Record<string, InstalledPlugin>,
   developerMode: PLUGINS_ENABLED, indexUrl: PLUGINS_ENABLED ? stored : "",
@@ -54,7 +54,11 @@ mockIPC((command, payload) => {
     : new Promise((resolve) => { resolveRegistry = () => resolve(snapshot()); });
   if (command === "install_plugin") {
     if (installFailure) throw installFailure;
-    const apply = () => { registry.installed["eye-care"] = { ...eyeCare, enabled: args.enable === true }; };
+    const apply = () => {
+      const plugin = marketPluginFixtures[String(args.id)];
+      if (!plugin) throw new Error(`Unexpected mock package ${args.id}`);
+      registry.installed[plugin.manifest.id] = { ...plugin, enabled: args.enable === true };
+    };
     if (holdInstall) return new Promise((resolve, reject) => {
       finishInstall = () => { apply(); hostJobs = []; resolve(null); };
       rejectInstall = (reason) => { hostJobs = []; reject(reason); };
@@ -65,10 +69,10 @@ mockIPC((command, payload) => {
   if (command === "get_plugin_installs") return structuredClone(hostJobs);
   if (command === "cancel_plugin_install") { rejectInstall?.("plugin_install_cancelled"); return true; }
   if (command === "set_plugin_enabled") {
-    registry.installed["eye-care"].enabled = Boolean(args.enabled);
+    registry.installed[String(args.id)].enabled = Boolean(args.enabled);
     return null;
   }
-  if (command === "uninstall_plugin") { delete registry.installed["eye-care"]; return null; }
+  if (command === "uninstall_plugin") { delete registry.installed[String(args.id)]; return null; }
   if (command === "get_plugins_index") return new Promise<PluginIndexEntry[]>((resolve, reject) => requests.push({ resolve, reject }));
   if (command === "configure_plugins") { registry.developerMode = Boolean(args.developerMode); registry.indexUrl = String(args.indexUrl); return null; }
   if (command === "plugin:opener|open_url") {
@@ -192,20 +196,10 @@ try {
     await act(async () => document.querySelector<HTMLButtonElement>(`button[aria-label='${market.uninstallNamed(batteryName)}']`)!.click());
   }
   if (!PLUGINS_ENABLED) {
-    if (PLUGIN_MARKET_ENABLED) {
-      const packageInstall = (id: "doubao-sessions" | "wireless-battery") =>
-        document.querySelector<HTMLButtonElement>(`button[aria-label='${t.market.installNamed(t.market.items[id].name)}']`);
-      check(packageInstall("doubao-sessions")?.disabled === false && packageInstall("wireless-battery")?.disabled === false && MARKET_PACKAGES.length === PACKAGED_MARKET_PLUGINS.length, "所有正式包都已开放安装，豆包会话与无线设备电量有安装入口");
-      for (const { id } of PACKAGED_MARKET_PLUGINS) {
-        if (MARKET_PACKAGES.some((entry) => entry.id === id)) continue;
-        const name = t.market.items[id].name;
-        const card = cards.find((item) => item.querySelector("h3")?.textContent === name);
-        const preview = card?.querySelector<HTMLButtonElement>("button");
-        check(preview?.disabled && preview.textContent?.trim() === t.market.inDevelopment, `${name} 显示不可点击的开发中按钮`);
-        await act(async () => { preview?.click(); });
-      }
-      check(!hostCalls.includes("install_plugin"), "开发中卡片不会触发安装请求");
-    }
+    if (PLUGIN_MARKET_ENABLED) await checkPackagedMarketAvailability({
+      cards, market: t.market, installed: registry.installed, check, wait,
+      installCalls: () => hostCalls.filter((command) => command === "install_plugin").length,
+    });
     if (PLUGIN_MARKET_ENABLED && MARKET_PACKAGES.some(({ id }) => id === "eye-care")) {
       const market = t.market;
       const name = market.items["eye-care"].name;

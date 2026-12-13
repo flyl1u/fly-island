@@ -32,9 +32,19 @@ export function useTodoArchives() {
     [],
   );
 
+  const updateArchiveNote = useCallback((date: string, nextDailyNote: string) => {
+    setArchives((currentArchives) =>
+      currentArchives.map((item) =>
+        item.date === date
+          ? { ...item, dailyNote: nextDailyNote, savedAt: Date.now() }
+          : item,
+      ),
+    );
+  }, []);
+
   useEffect(() => {
     saveTodoArchives(archives);
   }, [archives]);
 
-  return { archives, upsertArchive };
+  return { archives, upsertArchive, updateArchiveNote };
 }

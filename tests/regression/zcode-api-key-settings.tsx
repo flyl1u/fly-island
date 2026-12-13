@@ -122,14 +122,18 @@ try {
     "A saved key is represented by a mask in an empty field");
   const narrowDialog = dialog()!;
   narrowDialog.style.width = "260px";
+  narrowDialog.style.maxHeight = "180px";
+  narrowDialog.querySelector<HTMLElement>(".select-control__trigger")!.scrollIntoView({ block: "nearest" });
   await click(text.platform);
   const menu = narrowDialog.querySelector<HTMLElement>("[role=listbox]")!;
   const bounds = narrowDialog.getBoundingClientRect();
   check(bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth && narrowDialog.scrollWidth <= narrowDialog.clientWidth
     && menu.getBoundingClientRect().left >= bounds.left && menu.getBoundingClientRect().right <= bounds.right
+    && menu.getBoundingClientRect().top >= bounds.top && menu.getBoundingClientRect().bottom <= bounds.bottom
     && narrowDialog.querySelector("footer")!.scrollWidth <= narrowDialog.querySelector("footer")!.clientWidth,
     "The platform menu, fields and actions fit a narrow dialog");
   await click(text.platform);
+  narrowDialog.style.maxHeight = "";
 
   usageError = "zcode_usage:auth";
   await click(text.save);

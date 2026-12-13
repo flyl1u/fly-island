@@ -38,6 +38,8 @@ export type MediaState = {
   thumbnail: string | null;
   /** A song id a player plugin gives (`NCM-<id>`, `QQ-<id>`); missing from older builds. */
   trackId?: string | null;
+  /** Frontend-only identity for a player that publishes each live lyric in SMTC Title. */
+  smtcLyricTrackTitle?: string;
   positionMs: number;
   durationMs: number;
   hasTimeline?: boolean;

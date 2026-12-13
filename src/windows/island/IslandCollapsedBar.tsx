@@ -82,11 +82,8 @@ type IslandCollapsedBarProps = {
   collapsedCover: string | null;
   lyricsSettings: LyricsSettings & { lyricsOffsetMs: number };
   agentSession: AgentSession | null;
-  /**
-   * Agent sessions still working, shown where the tuck dot was; null while the AI Agent switch
-   * is off, which keeps the tuck dot.
-   */
-  agentSessionCount: number | null;
+  /** Agent sessions still working, or zero when the AI Agent switch is off. */
+  agentSessionCount: number;
   mediaState: MediaState;
   /** False while music is switched off, which hides the waveform button. */
   showMusic: boolean;
@@ -99,12 +96,12 @@ type IslandCollapsedBarProps = {
   agentVisualState: AgentVisualState;
   onOpenPage: (page: IslandPage) => void;
   onOpenMessages: (source: MessageSource) => void;
+  onPreviewViewed?: () => void;
   /** Quick translation line; it takes the place of the agent or todo text while shown. */
   onWindowDragStart: () => void;
-  onTuck: () => void;
 };
 
-/** The collapsed island: agent pulse, todo or message summary, mail badge, music button and tuck handle. */
+/** The collapsed island: status light, summary and controls for enabled features. */
 export function IslandCollapsedBar({
   qqMail,
   qqNotifications,
@@ -146,9 +143,8 @@ export function IslandCollapsedBar({
   quotaAlert = null, batteryAlert = null, rainAlert = null,
   agentVisualState,
   onOpenPage,
-  onOpenMessages,
+  onOpenMessages, onPreviewViewed,
   onWindowDragStart,
-  onTuck,
 }: IslandCollapsedBarProps) {
   const t = useTranslation();
   const offWork = useWorkCountdownSettings();
@@ -177,6 +173,7 @@ export function IslandCollapsedBar({
   const shownAgent = collapsedItem === "agent" ? agentSession : null;
   // Opens where the previewed message lives: the mail reader, or QQ / WeChat (else their page).
   const openPreview = (shown: MessagePreview) => {
+    onPreviewViewed?.();
     const source = shown.source;
     if (source === "plugin") { onOpenMessages(source); return; }
     if (source === "telegram") {
@@ -275,7 +272,7 @@ export function IslandCollapsedBar({
               <span className="island__agent-session" key={`${shownAgent.label}:${shownAgent.title}`}>
                 {showTitle && <span className="island__agent-session-separator">·</span>}
                 {shownAgent.provider ? (
-                  <AgentProviderIcon provider={shownAgent.provider} size={16} />
+                  <AgentProviderIcon provider={shownAgent.provider} pluginId={shownAgent.pluginId} size={16} />
                 ) : (
                   <Bot className="island__agent-session-bot" size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
                 )}
@@ -306,7 +303,7 @@ export function IslandCollapsedBar({
           </CollapsedMessageContent>
         </button>
         {!isExpanded && !isTucked && preview?.source === "qqMail" && preview.otpCode && <MailOtpCode
-          key={preview.otpCode} code={preview.otpCode} copied={qqMail.copiedOtp === preview.otpCode} onCopy={qqMail.copyOtp} />}
+          key={preview.otpCode} code={preview.otpCode} copied={qqMail.copiedOtp === preview.otpCode} onCopy={(code) => { onPreviewViewed?.(); return qqMail.copyOtp(code); }} />}
       </div>
     ),
     mail: qqMail.preview !== null && (
@@ -341,17 +338,7 @@ export function IslandCollapsedBar({
         onOpen={() => onOpenPage("battery")}
       />
     ),
-    agents: agentSessionCount === null ? (
-      <button
-        className="island__quiet-button"
-        type="button"
-        aria-label={t.island.collapseIsland}
-        onClick={(event) => {
-          event.stopPropagation();
-          onTuck();
-        }}
-      />
-      ) : agentSessionCount > 0 ? (
+    agents: agentSessionCount > 0 && (
       <button
         className="island-agent-count"
         type="button"
@@ -363,7 +350,7 @@ export function IslandCollapsedBar({
       >
         {agentSessionCount}
       </button>
-      ) : null,
+    ),
   };
 
   const textIndex = collapsedOrder.indexOf("text");

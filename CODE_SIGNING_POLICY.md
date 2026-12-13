@@ -2,6 +2,8 @@
 
 Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). Signing is planned and depends on Foundation approval. Check the Windows digital signature on a specific release asset to verify its publisher.
 
+The current updater and plugin publishing process is separate from this planned Authenticode workflow; releases follow the [release gate](docs/updater.md#发布前门槛).
+
 [Fly Island](https://github.com/flyl1u/fly-island) is licensed under the [GNU General Public License v3.0](LICENSE).
 
 ## Scope and approvals

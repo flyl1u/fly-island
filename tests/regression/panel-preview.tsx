@@ -33,7 +33,7 @@ function Harness() {
     collapsedAutoWidth: true, collapsedAutoWidthMin: 170, collapsedAutoWidthMax: 700, collapsedLyricsWidth: 350 };
   const game = useGameMode(settings, nav);
   useIslandTucking({ settings, navigation: nav, hasMessagePreview: message,
-    activity: { agentVisualState: "idle", activeAgentSessionCount: 0, collapsedItem: null, songPlaying: false, activeTodoId: null, timer: null },
+    activity: { agentVisualState: "idle", activeAgentSessionCount: 0, collapsedItem: null, songPlaying: false, activeTodoId: null, timer: null, hasUnseenMessages: false },
     gameHolds: game.quiet || game.tuck });
   usePanelPreview({ navigation: nav, quiet: game.quiet, hasMessagePreview: message });
   const widthPreview = previewCollapsedWidth(nav.previewRequest, settings);

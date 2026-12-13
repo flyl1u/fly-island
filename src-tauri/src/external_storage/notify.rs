@@ -55,6 +55,7 @@ enum Signal {
     Stop,
 }
 
+static LIFECYCLE: Mutex<()> = Mutex::new(());
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static SIGNALS: Mutex<Option<Sender<Signal>>> = Mutex::new(None);
 static WINDOW: Mutex<Option<isize>> = Mutex::new(None);
@@ -102,6 +103,7 @@ impl WindowMessages for DeviceWindow {
 
 /// Starts the listener once; later calls only refresh the device list.
 pub(crate) fn start(app: AppHandle) -> Result<(), String> {
+    let _lifecycle = lock(&LIFECYCLE);
     *lock(&APP) = Some(app);
     if lock(&LISTENER).is_some() {
         emit_snapshot();
@@ -120,6 +122,7 @@ pub(crate) fn start(app: AppHandle) -> Result<(), String> {
 
 /// Stops the listener; safe to call even when it was never started.
 pub(crate) fn stop() -> Result<(), String> {
+    let _lifecycle = lock(&LIFECYCLE);
     // Wake the scan thread even if the window was never created.
     signal(Signal::Stop);
     *lock(&APP) = None;

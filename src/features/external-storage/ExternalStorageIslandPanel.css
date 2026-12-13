@@ -59,7 +59,7 @@
 .ext-storage-error { margin: 0; line-height: 1.4; }
 .ext-storage-hint,
 .ext-storage-error { color: var(--text-3); font-size: 0.9em; }
-.ext-storage-error { color: color-mix(in srgb, #b5541c calc(var(--is-light) * 100%), #ffc7a1); }
+.ext-storage-error { color: var(--color-error-text); }
 
 .ext-storage-actions {
   display: flex;
@@ -118,7 +118,7 @@
   color: var(--text-1);
 }
 
-.ext-storage-button--danger { color: color-mix(in srgb, #b5541c calc(var(--is-light) * 100%), #ffc7a1); }
+.ext-storage-button--danger { color: var(--color-error-text); }
 .ext-storage-icon-button { width: 24px; height: 24px; padding: 0; }
 .ext-storage-count { margin-left: auto; }
 

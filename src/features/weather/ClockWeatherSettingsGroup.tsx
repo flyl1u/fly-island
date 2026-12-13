@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LocateFixed } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
@@ -15,7 +15,7 @@ import { useCenteredClock } from "../centered-clock";
 import type { WeatherLocation } from "./model";
 import "./ClockWeatherSettingsGroup.css";
 
-export function ClockWeatherSettingsGroup({ onPreview }: { onPreview: () => void }) {
+export function ClockWeatherSettingsGroup({ onPreview, barRow }: { onPreview: () => void; barRow: ReactNode }) {
   const { installed, settings } = useClockWeather();
   const centeredClock = useCenteredClock();
   const t = useTranslation().settings.plugins.clockWeather;
@@ -97,6 +97,7 @@ export function ClockWeatherSettingsGroup({ onPreview }: { onPreview: () => void
     }
     <SettingsToggleRow title={t.showWeather} checked={settings.showWeather}
       onChange={(showWeather) => { if (setClockWeatherSettings({ showWeather })) onPreview(); }} />
+    {settings.showWeather && barRow}
     {settings.showWeather && <SettingsToggleRow title={tForecast.rainAlerts} checked={settings.rainAlerts}
       onChange={(rainAlerts) => { setClockWeatherSettings({ rainAlerts }); }} />}
     <SettingsRow title={t.city} description={<span className="clock-weather-settings__current">

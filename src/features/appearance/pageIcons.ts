@@ -1,8 +1,12 @@
-import { Clipboard, CloudSun, FolderInput, History, Languages, ListChecks, Music2, Timer, type LucideIcon } from "lucide-react";
+import { Bell, Clipboard, CloudSun, FolderInput, History, Languages, LayoutGrid, ListChecks, Music2, Puzzle, Timer, type LucideIcon } from "lucide-react";
 import { NotebookBatteryIcon } from "../battery/NotebookBatteryIcon";
-import type { PageDot } from "./types";
+import { HardDiskIcon } from "../external-storage/DeviceIcons";
+import { PLUGIN_PANEL_ICONS } from "../plugins/panel";
+import type { LocaleCode, Translations } from "../../i18n";
+import { isPluginBarPage, type BarPluginPage } from "./barRegistry";
+import type { BuiltinPageDot, PageDot } from "./types";
 
-export const PAGE_ICONS: Record<PageDot, LucideIcon> = {
+export const PAGE_ICONS: Record<BuiltinPageDot, LucideIcon> = {
   todo: ListChecks,
   music: Music2,
   clipboard: Clipboard,
@@ -14,4 +18,26 @@ export const PAGE_ICONS: Record<PageDot, LucideIcon> = {
   offWorkCountdown: Timer,
   history: History,
   forecast: CloudSun,
+  qq: Bell,
 };
+
+export const DRAWER_ICON = LayoutGrid;
+type PluginVisual = Pick<BarPluginPage, "page" | "name" | "icon">;
+
+export function barPageClass(page: PageDot) {
+  return page === "qq" ? "messages" : isPluginBarPage(page) ? "plugin" : page;
+}
+
+export function barPageVisual(page: PageDot, plugins: readonly PluginVisual[], t: Translations, locale: LocaleCode) {
+  if (isPluginBarPage(page)) {
+    const plugin = plugins.find((item) => item.page === page);
+    const label = plugin
+      ? (locale === "zh-CN" ? plugin.name["zh-CN"] : (plugin.name[locale] ?? plugin.name.en))
+      : page.slice("plugin:".length);
+    const Icon = page === "plugin:externalStorage"
+      ? HardDiskIcon
+      : (plugin ? PLUGIN_PANEL_ICONS[plugin.icon] : Puzzle);
+    return { Icon, label };
+  }
+  return { Icon: PAGE_ICONS[page], label: page === "qq" ? t.messages.title : t.island.pageNames[page] };
+}

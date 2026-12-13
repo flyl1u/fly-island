@@ -7,7 +7,8 @@ import type { BatteryAlert } from "../../features/device-battery/lowBattery";
 import type { QuotaAlert } from "../../features/agent-status/quotaAlerts";
 import type { RainAlert } from "../../features/weather";
 import type { AgentVisualState } from "../../features/agent-status/status";
-import type { CollapsedItem, CollapsedSlot, IslandCornerShape, IslandShape, Material, PageButtonStyle, PageDot, TuckStyle } from "../../features/appearance/types";
+import type { CollapsedItem, CollapsedSlot, IslandCornerShape, IslandShape, Material, PageButtonStyle, TuckStyle } from "../../features/appearance/types";
+import type { PageBarControls } from "../../features/appearance/barLayout";
 import type { MediaState } from "../../features/media/api";
 import type { MessagePreview, MessageSource } from "../../features/messages/messagePreview";
 import type { MailController } from "../../features/messages/mail/MailPanel";
@@ -46,6 +47,7 @@ type IslandShellProps = {
   wechatReminders: WeChatRemindersController;
   telegram?: TelegramNotificationsController;
   onOpenMessages: (source: MessageSource) => void;
+  onPreviewViewed?: () => void;
   /** The newest message preview to show on the collapsed island (useIslandNotices), or null. */
   preview: MessagePreview | null;
   /** The size the adaptive preview grew the island to (useMessageNotice), or null. */
@@ -57,6 +59,7 @@ type IslandShellProps = {
   material: Material;
   nativeGlassState: NativeGlassState;
   isTucked: boolean;
+  breatheTuckedLine?: boolean;
   /** How the island looks while tucked: its own rim (edge), a short line, or nothing. */
   tuckStyle: TuckStyle;
   topEdgeShoulders: boolean;
@@ -95,12 +98,11 @@ type IslandShellProps = {
   /** Where the collapsed island's lyric line comes from. */
   lyricsSettings: LyricsSettings & { lyricsOffsetMs: number };
   /** Order of the header's page dots, and saving a new one after a drag. */
-  pageOrder: PageDot[];
+  pageBar: PageBarControls;
   pageButtonStyle: PageButtonStyle;
-  onPageOrderChange: (order: PageDot[]) => void;
   /** Running agent session shown in place of the todo, or null. */
   agentSession: AgentSession | null;
-  /** Agent sessions still working, shown in place of the tuck dot while the AI Agent switch is on. */
+  /** Agent sessions still working, displayed while the AI Agent switch is on. */
   activeAgentSessionCount: number;
   mediaState: MediaState;
   agentVisualState: AgentVisualState;
@@ -122,7 +124,6 @@ type IslandShellProps = {
   onOpenTranslator: (() => void) | null;
   /** One line from the selection shortcut, shown on the collapsed island, or null. */
   onOpenSettings: () => void;
-  onTuck: () => void;
   /** Right click on the collapsed island: tucks it to the edge like the minus button (tuckRules.ts). */
   onContextTuck: () => void;
   onReveal: () => void;
@@ -146,7 +147,7 @@ export function IslandShell({
   qqNotifications,
   wechatReminders,
   telegram,
-  onOpenMessages,
+  onOpenMessages, onPreviewViewed,
   preview,
   notice,
   mode,
@@ -154,7 +155,7 @@ export function IslandShell({
   expandedHeight,
   material,
   nativeGlassState,
-  isTucked,
+  isTucked, breatheTuckedLine = false,
   tuckStyle,
   topEdgeShoulders,
   positionLocked,
@@ -184,9 +185,8 @@ export function IslandShell({
   collapsedOrder,
   collapsedCover,
   lyricsSettings,
-  pageOrder,
+  pageBar,
   pageButtonStyle,
-  onPageOrderChange,
   agentSession,
   activeAgentSessionCount,
   mediaState,
@@ -203,7 +203,6 @@ export function IslandShell({
   onMinimize,
   onOpenTranslator,
   onOpenSettings,
-  onTuck,
   onContextTuck,
   onReveal,
   clickTuckedToOpen = false,
@@ -235,6 +234,7 @@ export function IslandShell({
     isDetached || islandShape === "capsule" ? "island--detached" : "island--docked",
     islandShape === "capsule" ? "island--capsule" : "",
     isTucked ? "island--tucked" : "",
+    breatheTuckedLine ? "island--unseen-breathing" : "",
     tuckMorphClass,
     topEdgeShoulders && islandShape !== "capsule" ? "island--shoulders" : "",
     glass ? `island--glass-${nativeGlassState}` : "",
@@ -341,7 +341,7 @@ export function IslandShell({
             collapsedCover={collapsedCover}
             lyricsSettings={lyricsSettings}
             agentSession={agentSession}
-            agentSessionCount={features.agents ? activeAgentSessionCount : null}
+            agentSessionCount={features.agents ? activeAgentSessionCount : 0}
             mediaState={mediaState}
             showMusic={features.music}
             shelfCount={shelfCount}
@@ -349,8 +349,8 @@ export function IslandShell({
             agentVisualState={agentVisualState}
             onOpenPage={onOpenPage}
             onOpenMessages={onOpenMessages}
+            onPreviewViewed={onPreviewViewed}
             onWindowDragStart={onWindowDragStart}
-            onTuck={onTuck}
           />
 
           <div
@@ -365,9 +365,8 @@ export function IslandShell({
               isExpanded={isExpanded && !isTucked}
               page={page}
               features={features}
-              pageOrder={pageOrder}
+              pageBar={pageBar}
               pageButtonStyle={pageButtonStyle}
-              onPageOrderChange={onPageOrderChange}
               showTitle={showTitle}
               isDetached={isDetached}
               agentVisualState={agentVisualState}

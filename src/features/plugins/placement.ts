@@ -7,7 +7,7 @@ import {
 import type { InstalledPlugin, PluginManifest } from "./api";
 
 /** The settings page a placement leads to. */
-export type PluginPageCategory = "agents" | "agentConnect" | "messages" | "clockWeather" | "devices" | "battery" | "music" | "centeredClock" | "screenshot" | `plugin:${string}`;
+export type PluginPageCategory = "agents" | "messages" | "clockWeather" | "devices" | "battery" | "music" | "centeredClock" | "screenshot" | `plugin:${string}`;
 
 export type PlacedPlugin = {
   id: string;
@@ -22,7 +22,7 @@ export type PlacedPlugin = {
 /** A plugin the catalog does not know (loaded in developer mode) goes by what its manifest contributes. */
 export function fallbackPlacement(manifest: Pick<PluginManifest, "contributes">): PluginSettingsPlacement {
   const contributes = (name: string) => manifest.contributes.includes(name);
-  if (contributes("quota") || contributes("sessions")) return { placement: "agentSessions" };
+  if (contributes("quota") || contributes("sessions")) return { placement: "agentTools" };
   if (contributes("notifications")) return { placement: "messages" };
   return { placement: "standalone" };
 }
@@ -34,8 +34,7 @@ export function externalPlacement(id: string, manifest: Pick<PluginManifest, "co
 }
 
 function pageFor(id: string, placement: PluginSettingsPlacementName, settings: PluginSettingsPlacement): PluginPageCategory {
-  if (placement === "agentSessions") return "agents";
-  if (placement === "agentConnect") return "agentConnect";
+  if (placement === "agentTools") return "agents";
   if (placement === "messages") return "messages";
   if (placement === "music") return "music";
   return settings.category ?? `plugin:${id}`;
@@ -51,23 +50,24 @@ function destinations(id: string, settings: PluginSettingsPlacement) {
 }
 
 /**
- * Every plugin that is installed, switched on and has settings, in catalog order (built-in ones,
- * then packaged ones, then those loaded in developer mode).
+ * Enabled plugins with settings, plus installed AI tools even while disabled so their cards stay
+ * visible. Other pages keep their previous lifecycle.
  */
 export function placedPlugins(
   enabledNative: Readonly<Record<NativePluginId, boolean>>,
   installed: Readonly<Record<string, InstalledPlugin>>,
+  installedNative: Readonly<Record<NativePluginId, boolean>> = enabledNative,
 ): PlacedPlugin[] {
-  const placed: PlacedPlugin[] = NATIVE_PLUGINS.flatMap((plugin) => plugin.settings && enabledNative[plugin.id]
+  const placed: PlacedPlugin[] = NATIVE_PLUGINS.flatMap((plugin) => plugin.settings && (enabledNative[plugin.id] || (plugin.settings.placement === "agentTools" && installedNative[plugin.id]))
     ? [{ ...destinations(plugin.id, plugin.settings), native: plugin.id }]
     : []);
   const listed: readonly string[] = PACKAGED_MARKET_PLUGINS.map((plugin) => plugin.id);
   const ids = [...listed, ...Object.keys(installed).filter((id) => !listed.includes(id)).sort()];
   for (const id of ids) {
     const external = installed[id];
-    if (!external?.enabled) continue;
+    if (!external) continue;
     const settings = externalPlacement(id, external.manifest);
-    if (settings) placed.push({ ...destinations(id, settings), external });
+    if (settings && (external.enabled || settings.placement === "agentTools")) placed.push({ ...destinations(id, settings), external });
   }
   return placed;
 }

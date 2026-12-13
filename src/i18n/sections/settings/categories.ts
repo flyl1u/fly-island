@@ -18,9 +18,8 @@ export type SettingsCategoriesText = {
   translation: string;
   /** The file shelf's group on the Clipboard page. */
   shelf: string;
-  /** The AI Agent group's pages. */
+  /** The AI tools page. */
   agents: string;
-  agentConnect: string;
   plugins: string;
   about: string;
 };
@@ -42,8 +41,7 @@ export const zhCN: SettingsCategoriesText = {
   clipboard: "剪贴板与文件",
   translation: "翻译",
   shelf: "文件中转",
-  agents: "AI 会话",
-  agentConnect: "接入 AI 工具",
+  agents: "AI 工具",
   plugins: "插件",
   about: "关于",
 };
@@ -65,8 +63,7 @@ export const en: SettingsCategoriesText = {
   clipboard: "Clipboard & files",
   translation: "Translation",
   shelf: "File shelf",
-  agents: "AI sessions",
-  agentConnect: "Connect AI tools",
+  agents: "AI Tools",
   plugins: "Plugins",
   about: "About",
 };

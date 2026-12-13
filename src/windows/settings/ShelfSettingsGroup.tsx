@@ -1,4 +1,5 @@
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
+import { SettingsChoice } from "../../components/settings/SettingsChoice";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsSelect } from "../../components/settings/SettingsSelect";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
@@ -29,6 +30,14 @@ export function ShelfSettingsGroup({
     <SettingsGroup title={t.settings.categories.shelf} footer={settings.shelfEnabled ? labels.cleanupHint : t.settings.modules.hint}>
       <SettingsToggleRow title={t.settings.modules.shelf} checked={settings.shelfEnabled} onChange={(shelfEnabled) => update({ shelfEnabled })} />
       {settings.shelfEnabled && (
+        <>
+        <SettingsRow title={labels.barMode} indent control={
+          <SettingsChoice<IslandSettings["fileShelfBarMode"]> ariaLabel={labels.barMode}
+            value={settings.fileShelfBarMode} options={[
+              { value: "always", label: labels.barAlways },
+              { value: "whenFiles", label: labels.barWhenFiles },
+            ]} onChange={(fileShelfBarMode) => update({ fileShelfBarMode })} />
+        } />
         <SettingsRow
           indent
           title={labels.autoCleanup}
@@ -41,6 +50,7 @@ export function ShelfSettingsGroup({
             />
           }
         />
+        </>
       )}
     </SettingsGroup>
   );

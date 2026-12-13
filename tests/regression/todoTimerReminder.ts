@@ -2,6 +2,7 @@ import { act } from "react";
 import { emit } from "@tauri-apps/api/event";
 import type { TodoTimer } from "../../src/features/todos/timer";
 import { TODO_TIMER_STORAGE_KEY } from "../../src/features/todos/storage";
+import { rightClickCollapsedIsland } from "./islandTourGestures";
 
 type Actions = {
   mount: () => Promise<void>; open: () => Promise<void>; choose: (id: string) => Promise<void>;
@@ -72,6 +73,7 @@ export async function checkTodoReminders(actions: Actions, check: (condition: un
   for (const id of ["reminder", "second"]) { await choose(id); await pick(10); await go(); }
   await advance(5 * 60_000);
   check(document.querySelectorAll(".todo-item--ending").length === 2, "多项独立计时同时到提醒点，各自进入警示状态");
-  await click(".island__quiet-button");
+  await click(".island__collapse-target");
+  await rightClickCollapsedIsland();
   check(document.querySelector(".todo-rotation__row.island__active-task--ending .todo-countdown--warning"), "待办轮换的计时胶囊也显示红色提醒状态");
 }

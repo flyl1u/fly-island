@@ -92,15 +92,15 @@ try {
     "Pages sit in three named groups (Plugins and About after them), set apart by space rather than visible headings");
   check(host.querySelector(".settings-search-field__input") && !host.querySelector("button[aria-expanded]"),
     "The sidebar starts with a search field and has nothing to fold");
-  check(listed().join() === "general,appearance,todos,music,translation,clipboard,messages,agents,agentConnect,plugins,about",
+  check(listed().join() === "general,appearance,todos,music,translation,clipboard,messages,agents,plugins,about",
     "Every page is listed once, in sidebar order");
   const listGroups = [...host.querySelectorAll<HTMLElement>(".settings-sidebar__list .settings-sidebar__group")];
   const lastGroup = listGroups[listGroups.length - 1];
   // Plugins now shares the final untitled group with About; the author link still follows.
   check(!host.querySelector(".settings-sidebar__footer") && !lastGroup?.getAttribute("aria-label")
     && [...lastGroup.querySelectorAll<HTMLElement>("[data-category]")].map(item => item.dataset.category).join() === "plugins,about"
-    && lastGroup.previousElementSibling?.querySelector("li:last-child [data-category='agentConnect']"),
-    "Plugins then About share the final untitled group below Connection, not pinned to a footer");
+    && lastGroup.previousElementSibling?.querySelector("li:last-child [data-category='agents']"),
+    "Plugins then About share the final untitled group below AI Tools, not pinned to a footer");
   check(settingsCategoryFor("plugins") === "plugins" && settingsCategoryFor("clockWeather") === "clockWeather"
     && settingsCategoryFor("centeredClock") === "centeredClock", "Plugin routes remain available, including optional clock pages");
   check(element(".settings-sidebar__item--active").dataset.category === "general", "The open page is marked");
@@ -143,7 +143,7 @@ try {
 
   await act(async () => { saveLegacySettingsUi(true); });
   check(localStorage.getItem(LEGACY_SETTINGS_UI_KEY) === "true" && Boolean(host.querySelector(".settings-sidebar--legacy"))
-    && items().length === 15
+    && items().length === 14 // Ten fixed entries after the AI pages merge, plus four installed plugins.
     && items().every((item) => Boolean(item.querySelector(":scope > svg")) && !item.querySelector(".settings-category-icon"))
     && items().every((item) => item.dataset.category === "plugins" || !item.querySelector(":scope > svg.lucide-puzzle"))
     && Boolean(host.querySelector(".settings-sidebar__item--link > svg:not(.settings-sidebar__external)")),

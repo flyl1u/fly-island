@@ -1,6 +1,8 @@
 import type { AgentQuotaSource } from "../../../features/appearance/types";
+import { aiTools, type AiToolsText } from "./aiTools.ts";
 
 export type SettingsAgentText = {
+  tools: AiToolsText;
   title: string;
   install: string;
   installing: string;
@@ -80,6 +82,7 @@ export type SettingsAgentText = {
 };
 
 export const zhCN: SettingsAgentText = {
+  tools: aiTools["zh-CN"],
   title: "AI Agent 状态灯",
   install: "安装/修复",
   installing: "安装中",
@@ -211,7 +214,7 @@ export const zhCN: SettingsAgentText = {
   approval: {
     title: "在岛上审批",
     onIsland: "在岛上允许或拒绝 Agent 的操作",
-    hint: "Claude Code 或 Codex 要运行命令、改文件时，岛上弹出卡片，可以允许、拒绝或交回终端（快捷键 Ctrl+Alt+Y / N / T）。卡片显示期间终端里不出审批框；2 分钟没处理、游戏模式勿扰时自动交回终端。需要先点下方的“安装/修复”。Codex 还要在它的 /hooks 里信任新钩子。auto 模式自己批准的操作不会弹出。",
+    hint: "Claude Code 或 Codex 要运行命令、改文件时，岛上弹出卡片，可以允许、拒绝或交回终端（快捷键 Ctrl+Alt+Y / N / T）。卡片显示期间终端里不出审批框；2 分钟没处理、游戏模式勿扰时自动交回终端。需要先在对应工具卡的连接分区点“安装/修复”。Codex 还要在它的 /hooks 里信任新钩子。auto 模式自己批准的操作不会弹出。",
   },
   replyMarker: {
     title: "回复状态标记",
@@ -221,10 +224,11 @@ export const zhCN: SettingsAgentText = {
     preview: "查看将写入的内容",
   },
   hooksOutdated: "已安装的钩子是旧版本，“等待确认”状态等新功能不会生效。请点“安装/修复”，然后重启 Codex 和 Claude Code。",
-  hooksMissing: "还没有安装钩子。点“安装/修复”后重启 Codex 和 Claude Code，状态灯和会话标题才会工作。",
+  hooksMissing: "还没有安装钩子。点“安装/修复”后重启 Codex 和 Claude Code，状态灯的钩子功能才会工作。会话标题不依赖钩子。",
 };
 
 export const en: SettingsAgentText = {
+  tools: aiTools.en,
   title: "AI Agent status light",
   install: "Install/repair",
   installing: "Installing",
@@ -356,7 +360,7 @@ export const en: SettingsAgentText = {
   approval: {
     title: "Approve on the island",
     onIsland: "Allow or deny agent actions on the island",
-    hint: "When Claude Code or Codex wants to run a command or change a file, a card on the island lets you allow, deny or hand it back to the terminal (Ctrl+Alt+Y / N / T). The terminal shows no prompt while the card is up; after 2 minutes, or while game mode keeps the island quiet, it goes back to the terminal. Click Install/repair below first, and trust the new hook in Codex's /hooks. Actions auto mode approves by itself don't show up.",
+    hint: "When Claude Code or Codex wants to run a command or change a file, a card on the island lets you allow, deny or hand it back to the terminal (Ctrl+Alt+Y / N / T). The terminal shows no prompt while the card is up; after 2 minutes, or while game mode keeps the island quiet, it goes back to the terminal. Click Install/repair in the tool's Connection section first, and trust the new hook in Codex's /hooks. Actions auto mode approves by itself don't show up.",
   },
   replyMarker: {
     title: "Reply status marker",
@@ -366,5 +370,5 @@ export const en: SettingsAgentText = {
     preview: "See what will be written",
   },
   hooksOutdated: "The installed hooks are from an older version, so newer features such as the waiting-for-you state won't work. Click Install/repair, then restart Codex and Claude Code.",
-  hooksMissing: "No hooks installed yet. Click Install/repair, then restart Codex and Claude Code, for the status light and session titles to work.",
+  hooksMissing: "No hooks installed yet. Click Install/repair, then restart Codex and Claude Code for the hook-based status light features. Session titles do not require hooks.",
 };

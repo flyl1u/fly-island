@@ -93,7 +93,6 @@ export function ZcodeApiKeySettingsRow({ polling }: { polling: boolean }) {
 
   return (
     <SettingsRow
-      indent
       title={text.title}
       description={<span className="zcode-api-key__summary" role="status">
         {summary}{summary && message && " · "}

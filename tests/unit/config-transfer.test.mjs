@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { filterStorage, isTransferableKey, parseBackup, validateBackup } from "../../src/features/config-transfer/format.ts";
 import { applyConfigStorage, collectConfigStorage } from "../../src/features/config-transfer/storage.ts";
 import { legacyBackupAppValue, legacyStorageKey } from "../../src/shared/storage/legacyMigration.ts";
+import { normalizeSettings } from "../../src/features/appearance/settings.ts";
 
 const backup = () => ({ app: "fly-island", formatVersion: 1, exportedAt: "2026-11-19T00:00:00Z", appVersion: "3.2.8", localStorage: {}, files: {} });
 
@@ -53,6 +54,40 @@ test("restore replaces raw values, clears missing app keys and preserves this de
   applyConfigStorage({ "fly-island-new": "{raw}", "fly-island-position": "there", foreign: "bad" });
   assert.deepEqual(Object.fromEntries(data), { "fly-island-position": "here", foreign: "keep", "fly-island-new": "{raw}" });
   assert.deepEqual(collectConfigStorage(false), { "fly-island-new": "{raw}" });
+});
+
+test("unseen-message preferences round trip in the existing settings object", () => {
+  const settings = JSON.stringify({ keepVisibleWhileUnseenMessages: true, breatheTuckedLineForUnseen: false });
+  const data = mockStorage({ "fly-island-settings": settings });
+  const exported = collectConfigStorage(false);
+  assert.deepEqual(exported, { "fly-island-settings": settings });
+  applyConfigStorage({});
+  applyConfigStorage(parseBackup(JSON.stringify({ ...backup(), localStorage: exported })).localStorage);
+  assert.equal(data.get("fly-island-settings"), settings);
+});
+
+test("MiniMax quota visibility round trips and a backup predating the switch defaults on", () => {
+  const old = { agentQuotaSources: ["codex"], agentShowAntigravity: false, agentShowClaudeCode: false };
+  const saved = { ...old, agentShowMinimaxQuota: false };
+  const data = mockStorage({ "fly-island-settings": JSON.stringify(saved) });
+  const exported = collectConfigStorage(false);
+  applyConfigStorage({});
+  applyConfigStorage(parseBackup(JSON.stringify({ ...backup(), localStorage: exported })).localStorage);
+  const restored = normalizeSettings(JSON.parse(data.get("fly-island-settings")));
+  assert.equal(restored.agentShowMinimaxQuota, false);
+  assert.deepEqual(restored.agentQuotaSources, ["codex"]);
+  assert.equal(restored.agentShowClaudeCode, false);
+  assert.equal(normalizeSettings(old).agentShowMinimaxQuota, true);
+});
+
+test("icon bar preferences transfer with island settings", () => {
+  const settings = JSON.stringify({ translationShowInBar: false, fileShelfBarMode: "whenFiles", weatherShowInBar: false, batteryHideWhenFullInBar: true,
+    barMaxIcons: 4, pageOrder: ["todo", "qq", "plugin:one"], pageDrawer: ["clipboard", "plugin:other"] });
+  const data = mockStorage({ "fly-island-settings": settings });
+  const exported = collectConfigStorage(false);
+  applyConfigStorage({});
+  applyConfigStorage(parseBackup(JSON.stringify({ ...backup(), localStorage: exported })).localStorage);
+  assert.equal(data.get("fly-island-settings"), settings);
 });
 
 test("failed writes roll the app keys back", () => {

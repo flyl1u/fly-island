@@ -13,12 +13,14 @@ import "./calendar-marks/calendar-marks.css";
 export function TodoCalendar({
   today,
   dayTodos,
+  dayNotes,
   scheduledReminders = false,
   onAddTodoForDay,
   onDeleteScheduled,
 }: {
   today: string;
   dayTodos: Map<string, CalendarTodo[]>;
+  dayNotes?: Map<string, string>;
   scheduledReminders?: boolean;
   onAddTodoForDay: (title: string, date: string, time?: string) => void;
   onDeleteScheduled: (id: string) => void;
@@ -39,6 +41,7 @@ export function TodoCalendar({
   const marksEnabled = useNativePlugins().calendarMarks && locale === "zh-CN";
   const selectedMark = marksEnabled ? calendarMarkOn(selected, t.notebook.calendarMarks) : null;
   const selectedTodos = dayTodos.get(selected) ?? [];
+  const selectedNote = dayNotes?.get(selected);
   const selectedLabel = dayHeading(selected, today, t.notebook);
   const canAdd = selected >= today;
   const openToday = new Set(dayTodos.get(today)?.filter((todo) => !todo.completed).map((todo) => todo.title.trim()));
@@ -92,6 +95,7 @@ export function TodoCalendar({
             const outside = monthOf(date) !== month;
             const dayLabel = t.notebook.dayTodos(dayHeading(date, today, t.notebook), items.length);
             const dots = dayDots(items);
+            const hasNoteOnly = dots.length === 0 && Boolean(dayNotes?.has(date));
             const className = [
               "todo-calendar__day",
               outside ? "todo-calendar__day--outside" : "",
@@ -118,6 +122,10 @@ export function TodoCalendar({
                   <span className="todo-calendar__dots" aria-hidden="true">
                     {dots.map((dot, index) => <span key={index} className={`todo-calendar__dot todo-calendar__dot--${dot}`} />)}
                   </span>
+                ) : hasNoteOnly ? (
+                  <span className="todo-calendar__dots" aria-hidden="true">
+                    <span className="todo-calendar__dot todo-calendar__dot--note" />
+                  </span>
                 ) : null}
               </button>
             );
@@ -128,6 +136,7 @@ export function TodoCalendar({
         date={selected}
         today={today}
         calendarNote={selectedMark?.detail}
+        dailyNote={selectedNote}
         summary={selectedTodos.length > 0 ? t.notebook.doneOf(
           selectedTodos.filter((todo) => todo.completed).length, selectedTodos.length,
         ) : undefined}

@@ -4,11 +4,12 @@ import { normalizeBatteryPreferences } from "../battery/preferences.ts";
 import { normalizeTodoIcon } from "../todos/index.ts";
 import { DEFAULT_SETTINGS } from "./settingsDefaults.ts";
 import { normalizeOrder } from "../../utils/order.ts";
-import { AUTO_COLLAPSE_SECONDS, BROWSER_AUTO_TUCK_DELAY_SECONDS, TUCK_DELAY_SECONDS, TUCK_EDGE_HEIGHT, COLLAPSED_ITEMS, PAGE_DOTS, SHELF_CLEANUP_DAYS, oneOf } from "./settingsLimits.ts";
+import { AUTO_COLLAPSE_SECONDS, BROWSER_AUTO_TUCK_DELAY_SECONDS, TUCK_DELAY_SECONDS, TUCK_EDGE_HEIGHT, COLLAPSED_ITEMS, SHELF_CLEANUP_DAYS, oneOf } from "./settingsLimits.ts";
+import { normalizePageBarSettings } from "./barLayout.ts";
 import type { IslandSettings, LegacyIslandSettings } from "./types";
 import { normalizeCollapsedHidden, normalizeCollapsedLayout } from "./collapsedLayout.ts";
 import { normalizeIdleText, normalizeTodoPendingDisplay } from "./idleText.ts";
-import { TODO_ROTATION_SECONDS, TODO_SCROLL_SPEED, MESSAGE_PREVIEW_SECONDS, MESSAGE_EXPAND_MAX_WIDTH, MESSAGE_EXPAND_MAX_HEIGHT, MESSAGE_EXPAND_SECONDS, GAME_NOTICE_SECONDS } from "./settingsLimits.ts";
+import { TODO_ROTATION_SECONDS, TODO_SCROLL_SPEED, MESSAGE_PREVIEW_SECONDS, MESSAGE_EXPAND_MAX_WIDTH, MESSAGE_EXPAND_MAX_HEIGHT, MESSAGE_EXPAND_SECONDS, GAME_NOTICE_SECONDS, UNSEEN_BREATHE_SECONDS } from "./settingsLimits.ts";
 
 /** Todos, tucking and opening, module switches, the file shelf and lyrics. */
 export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null | undefined) {
@@ -88,12 +89,25 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
     collapsedShowCover: settings?.collapsedShowCover !== false,
     collapsedLayout: normalizeCollapsedLayout(settings?.collapsedLayout),
     collapsedHidden: normalizeCollapsedHidden(settings?.collapsedHidden),
-    pageOrder: normalizeOrder(settings?.pageOrder, PAGE_DOTS),
+    ...normalizePageBarSettings(settings),
+    translationShowInBar: settings?.translationShowInBar !== false,
+    fileShelfBarMode: oneOf(["always", "whenFiles"] as const, settings?.fileShelfBarMode, DEFAULT_SETTINGS.fileShelfBarMode),
+    batteryHideWhenFullInBar: settings?.batteryHideWhenFullInBar === true,
+    weatherShowInBar: settings?.weatherShowInBar !== false,
     // Selected activities pause automatic tucking only with an explicit boolean setting.
     keepVisibleWhileAgentRunning: typeof settings?.keepVisibleWhileAgentRunning === "boolean"
       ? settings.keepVisibleWhileAgentRunning : DEFAULT_SETTINGS.keepVisibleWhileAgentRunning,
     keepVisibleWhileLyrics: typeof settings?.keepVisibleWhileLyrics === "boolean"
       ? settings.keepVisibleWhileLyrics : DEFAULT_SETTINGS.keepVisibleWhileLyrics,
+    keepVisibleWhileUnseenMessages: typeof settings?.keepVisibleWhileUnseenMessages === "boolean"
+      ? settings.keepVisibleWhileUnseenMessages : DEFAULT_SETTINGS.keepVisibleWhileUnseenMessages,
+    breatheTuckedLineForUnseen: typeof settings?.breatheTuckedLineForUnseen === "boolean"
+      ? settings.breatheTuckedLineForUnseen : DEFAULT_SETTINGS.breatheTuckedLineForUnseen,
+    unseenBreatheSeconds: steppedSeconds(
+      settings?.unseenBreatheSeconds,
+      UNSEEN_BREATHE_SECONDS,
+      UNSEEN_BREATHE_SECONDS.default,
+    ),
     keepVisibleWhileTodoRunning: typeof settings?.keepVisibleWhileTodoRunning === "boolean"
       ? settings.keepVisibleWhileTodoRunning : DEFAULT_SETTINGS.keepVisibleWhileTodoRunning,
   } satisfies Partial<IslandSettings>;

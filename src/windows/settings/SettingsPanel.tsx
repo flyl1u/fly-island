@@ -3,7 +3,6 @@ import { AppearanceSettingsPage } from "./AppearanceSettingsPage";
 import { DEFAULT_SETTINGS_CATEGORY, settingsGroups, type SettingsCategory } from "./categories";
 import { GeneralSettingsPage } from "./GeneralSettingsPage";
 import { AgentSettingsPage } from "./AgentSettingsPage";
-import { AgentConnectSettingsPage } from "./AgentConnectSettingsPage";
 import { ClipboardSettingsPage } from "./ClipboardSettingsPage";
 import { LayoutEditor } from "./LayoutEditor";
 import { MusicSettingsPage } from "./MusicSettingsPage";
@@ -16,6 +15,7 @@ import { PluginPageGroups } from "./PluginSettingsGroup";
 import { useAvailableCategory, useOpenPluginSettings } from "./usePluginPageNavigation";
 import { ClockWeatherSettingsPage } from "./ClockWeatherSettingsPage";
 import { CenteredClockSettingsPage } from "./CenteredClockSettingsPage";
+import { WindowTopmostSettingsPage } from "./WindowTopmostSettingsPage";
 import { ScreenshotPluginSettings } from "./ScreenshotPluginSettings";
 import { OffWorkCountdownSettingsPage } from "./OffWorkCountdownSettingsPage";
 import { ExternalStorageSettingsGroup } from "../../features/external-storage";
@@ -31,17 +31,20 @@ import { DEFAULT_SETTINGS, withAppearanceFrom } from "../../features/appearance/
 import { ResetAppearanceButton } from "../../features/appearance/ResetAppearanceButton";
 import { withColorBackup } from "../../features/appearance/storage";
 import type { IslandSettings } from "../../features/appearance/types";
+import type { BarPageState } from "../../features/appearance/barPages";
 import type { QQNotificationsController } from "../../features/messages/qq-notifications/QQNotifications";
 import type { WeChatRemindersController } from "../../features/messages/wechat/WeChatReminders";
 import { useSaveDirectorySetting } from "../../features/todos/useSaveDirectorySetting";
 import { useLocale, useTranslation } from "../../i18n";
 import { useCategoryTitle } from "./useCategoryTitle";
 import { useSettingsSearch, type SettingsSearchTarget } from "./useSettingsSearch";
+import { builtinToolAnchor, hookRepairTarget, pluginToolAnchor } from "./agentToolPlacement";
 
 type PluginSettingsPageProps = {
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings | ((current: IslandSettings) => IslandSettings)) => void;
   onPreview: RequestPanelPreview;
+  liveBarState?: BarPageState;
 };
 
 /** Plugin pages with controls of their own; a packaged plugin's manifest settings follow below. */
@@ -49,13 +52,14 @@ const STANDALONE_SETTINGS_PAGES: Partial<Record<SettingsCategory, ComponentType<
   clockWeather: ClockWeatherSettingsPage,
   centeredClock: CenteredClockSettingsPage,
   screenshot: ScreenshotPluginSettings,
+  "plugin:window-topmost": WindowTopmostSettingsPage,
   "plugin:offWorkCountdown": OffWorkCountdownSettingsPage,
   "plugin:externalStorage": () => <ExternalStorageSettingsGroup />,
   devices: DeviceBatterySettings,
   battery: ({ settings, onSettingsChange, onPreview }) => <BatterySettings preferences={settings}
     onChange={(patch) => {
       onSettingsChange((current) => ({ ...current, ...patch }));
-      onPreview(patch.batteryHistoryEnabled === undefined ? "collapsed" : "batteryPanel");
+      onPreview(patch.batteryHideWhenFullInBar !== undefined ? "expanded" : patch.batteryHistoryEnabled === undefined ? "collapsed" : "batteryPanel");
     }} />,
 };
 
@@ -72,6 +76,7 @@ export function SettingsPanel({
   standalone = false,
   onDetachedChange,
   onContentHeight,
+  liveBarState,
 }: {
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings | ((current: IslandSettings) => IslandSettings)) => void;
@@ -83,6 +88,7 @@ export function SettingsPanel({
   onDetachedChange: (detached: boolean) => void;
   /** As a page of the island: told the height the open page needs, to size the island to it. */
   onContentHeight?: (height: number) => void;
+  liveBarState?: BarPageState;
 }) {
   const { locale, setLocale } = useLocale();
   const t = useTranslation();
@@ -104,9 +110,13 @@ export function SettingsPanel({
     () => settingsGroups(pluginPages.map((plugin) => plugin.category as SettingsCategory)).flatMap((group) => group.categories),
     [pluginPages],
   );
-  const openPluginSettings = useOpenPluginSettings(setCategory);
+  const revealSetting = useCallback((target: SettingsSearchTarget) => {
+    setSearchTarget(target);
+    setCategory(target.category);
+  }, []);
+  const openPluginSettings = useOpenPluginSettings(setCategory, revealSetting);
 
-  const pageFor = (entry: SettingsCategory) => {
+  const pageFor = (entry: SettingsCategory, indexing = false) => {
     const pluginPage = pluginPages.find((plugin) => plugin.category === entry);
     const CustomPage = STANDALONE_SETTINGS_PAGES[entry];
     return (
@@ -122,7 +132,8 @@ export function SettingsPanel({
           />
         )}
         {entry === "appearance" && (
-          <AppearanceSettingsPage settings={settings} onSettingsChange={setSettings} standalone={standalone} onPreview={onPreview} />
+          <AppearanceSettingsPage settings={settings} onSettingsChange={setSettings} standalone={standalone} onPreview={onPreview} liveBarState={liveBarState}
+            messagesOn={qqNotifications.snapshot.enabled || wechatReminders.snapshot.enabled} />
         )}
         {entry === "todos" && (
           <TodosSettingsPage
@@ -135,12 +146,13 @@ export function SettingsPanel({
         {entry === "messages" && (
           <MessagesSettingsPage settings={settings} qqNotifications={qqNotifications} wechatReminders={wechatReminders} onSettingsChange={updateFeatureSettings} />
         )}
-        {entry === "translation" && <TranslationSettingsPage settings={settings} onSettingsChange={setSettings} />}
-        {entry === "clipboard" && <ClipboardSettingsPage settings={settings} onSettingsChange={setSettings} />}
+        {entry === "translation" && <TranslationSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} onPreview={onPreview} />}
+        {entry === "clipboard" && <ClipboardSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} />}
         {entry === "music" && <MusicSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} standalone={standalone} />}
-        {entry === "agents" && <AgentSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} onOpenConnect={() => setCategory("agentConnect")} />}
-        {entry === "agentConnect" && <AgentConnectSettingsPage />}
-        {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} onPreview={onPreview} />}
+        {entry === "agents" && <AgentSettingsPage settings={settings} onSettingsChange={updateFeatureSettings}
+          placed={placed} target={indexing ? null : searchTarget} indexing={indexing}
+          onReveal={revealSetting} onOpenMarket={() => changeCategory("plugins")} />}
+        {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} onPreview={onPreview} liveBarState={liveBarState} />}
         {pluginPage && <PluginPageGroups page={pluginPage.category} />}
         {entry === "plugins" && <PluginsSettingsPage settings={settings} onSettingsChange={setSettings} onOpenSettings={openPluginSettings} />}
         {entry === "about" && <AboutSettingsPage />}
@@ -148,15 +160,17 @@ export function SettingsPanel({
     );
   };
 
+  // Live status changes do not invalidate the search index; installation and manifest changes do.
+  const pluginRevision = JSON.stringify(placed.map((plugin) => [plugin.id, plugin.category, plugin.native,
+    plugin.external?.manifest, plugin.external?.enabled]));
+  const searchRevision = useMemo(() => ({ settings, pluginRevision }), [settings, pluginRevision]);
   const search = useSettingsSearch({
     renderPage: pageFor,
     categories: categoryList,
     titleFor: categoryTitle,
-    revision: settings,
-    onOpen: (target) => {
-      setSearchTarget(target);
-      setCategory(target.category);
-    },
+    revision: searchRevision,
+    pageKeywords: { agents: [t.settings.agent.tools.legacySessions, t.settings.agent.tools.legacyConnect] },
+    onOpen: revealSetting,
   });
   const clearSearch = search.clear;
 
@@ -184,13 +198,29 @@ export function SettingsPanel({
     if (section === "mail") changeCategory("messages");
     if (section === "updates") changeCategory("about");
     if (section === "plugins") changeCategory("plugins");
+    if (section === "agents") changeCategory("agents");
+    if (section === "agentConnect") {
+      clearSearch();
+      revealSetting({ category: "agents", kind: "row", title: t.settings.agent.tools.hooks,
+        anchor: builtinToolAnchor(hookRepairTarget(settings)), rowAnchor: "hooks" });
+    }
+    if (section === "agentAlerts" || section === "sounds" || section === "agentApprovals") {
+      clearSearch();
+      revealSetting({ category: "agents", kind: "group", title: t.settings.agent.tools.alertsApproval, anchor: "ai:alerts" });
+    }
     if (section === "shelf") {
       clearSearch();
       setSearchTarget({ category: "clipboard", kind: "group", title: t.settings.categories.shelf });
       setCategory("clipboard");
     }
-    if (isPluginSettingsFocus(section)) changeCategory(section);
-  }, [changeCategory, clearSearch, focusSavePath, t.settings.categories.shelf]);
+    if (isPluginSettingsFocus(section)) {
+      const tool = placed.find((plugin) => plugin.category === "agents" && plugin.id === section.slice("plugin:".length));
+      if (tool) {
+        clearSearch();
+        revealSetting({ category: "agents", kind: "group", title: tool.id, anchor: pluginToolAnchor(tool) });
+      } else changeCategory(section);
+    }
+  }, [changeCategory, clearSearch, focusSavePath, t.settings.categories.shelf, t.settings.agent.tools, revealSetting, placed, settings]);
 
   useEffect(() => {
     focusRequestedSection();

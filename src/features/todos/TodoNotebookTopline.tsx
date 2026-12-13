@@ -1,4 +1,4 @@
-import { CalendarClock } from "lucide-react";
+import { CalendarClock, History } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { TodoViewSwitch, type TodoView } from "./TodoViewSwitch";
 import type { TodoPageMode } from "./types";
@@ -9,6 +9,9 @@ export function TodoNotebookTopline({
   scheduledCount,
   completed,
   total,
+  noteHistoryCount = 0,
+  showingNoteHistory = false,
+  onToggleNoteHistory,
   onSelectView,
   onShowToday,
   onShowUpcoming,
@@ -17,6 +20,9 @@ export function TodoNotebookTopline({
   scheduledCount: number;
   completed: number;
   total: number;
+  noteHistoryCount?: number;
+  showingNoteHistory?: boolean;
+  onToggleNoteHistory?: () => void;
   onSelectView: (view: TodoView) => void;
   onShowToday: () => void;
   onShowUpcoming: () => void;
@@ -29,6 +35,23 @@ export function TodoNotebookTopline({
       <div className="todo-notebook__title-group">
         <TodoViewSwitch pageMode={pageMode} onSelect={onSelectView} />
       </div>
+      {(pageMode === "daily" || pageMode === "noteHistory") && onToggleNoteHistory && (
+        <div className="todo-notebook__title-group">
+          <button
+            className={`todo-note-history-toggle${showingNoteHistory ? " todo-note-history-toggle--active" : ""}`}
+            type="button"
+            aria-pressed={showingNoteHistory}
+            aria-label={showingNoteHistory ? t.notebook.backToDailyNote : t.notebook.openNoteHistory}
+            onClick={onToggleNoteHistory}
+          >
+            <History size={13} strokeWidth={2.2} aria-hidden="true" />
+            <span>{showingNoteHistory ? t.notebook.backToDailyNote : t.notebook.noteHistory}</span>
+            {!showingNoteHistory && noteHistoryCount > 0 && (
+              <span className="todo-note-history-toggle__count">{noteHistoryCount}</span>
+            )}
+          </button>
+        </div>
+      )}
       {(pageMode === "today" || isUpcomingMode) && (
         <div className="todo-notebook__title-group">
           {(isUpcomingMode || scheduledCount > 0) && (

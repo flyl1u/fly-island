@@ -79,7 +79,7 @@ export function MusicPlayerPanel({
   const onLyricPosition = !hasTimeline(mediaState) ? onCalibrate : mediaState.canSeek ? onSeek : undefined;
   const isPlaying = mediaState.playbackStatus === "playing";
   const hasTrack = Boolean(mediaState.title);
-  const { lines: lyrics, notFound, durationMs: lyricsDurationMs } = useLyrics(mediaState, lyricsSettings);
+  const { lines: lyrics, notFound, failed: lyricsFailed, durationMs: lyricsDurationMs, retry: retryLyrics } = useLyrics(mediaState, lyricsSettings);
   const chineseHint = suggestsChineseSources(mediaState, lyricsSettings, notFound);
   const [songOffsetMs, setSongOffsetMs] = useSongOffset(lyrics ? songOffsetKey(mediaState) : null);
   const tint = useArtworkTint(mediaState.thumbnail);
@@ -103,7 +103,11 @@ export function MusicPlayerPanel({
       <MusicEqualizer playing={isPlaying && isOpen} />
     </>
   );
-  const detail = chineseHint ? (
+  const detail = lyricsFailed ? (
+    <button className="music-player__lyrics-hint music-player__lyrics-retry" type="button" aria-label={t.music.lyricsRetry.label} onClick={retryLyrics}>
+      {t.music.lyricsRetry.text}
+    </button>
+  ) : chineseHint ? (
     <button className="music-player__lyrics-hint" type="button" aria-label={t.music.lyricsChineseHint.label} onClick={onOpenSettings}>
       {t.music.lyricsChineseHint.text}
     </button>

@@ -112,14 +112,12 @@ fn device_by_id(device_id: &str) -> Result<ExternalDevice, String> {
         .ok_or_else(|| "The external storage is no longer connected".to_string())
 }
 
-/// Splits `relative` into a canonical parent inside the volume and a bare name.
+/// Splits `relative` into a canonical parent inside `root` and a bare name.
 ///
 /// This is the form destructive operations use: `canonicalize` runs on the parent
 /// only, so the final component is whatever the volume actually holds — a link
 /// stays a link.
-fn locate(device_id: &str, relative: &str) -> Result<Located, String> {
-    let device = device_by_id(device_id)?;
-    let root = canonical_root(&device)?;
+fn locate_under(root: &Path, relative: &str) -> Result<Located, String> {
     let relative = normalize_relative(relative)?;
     let Some(name) = relative.file_name().map(|name| name.to_os_string()) else {
         return Err("The root folder cannot be changed".into());
@@ -129,10 +127,16 @@ fn locate(device_id: &str, relative: &str) -> Result<Located, String> {
         .join(parent_relative)
         .canonicalize()
         .map_err(|error| format!("The path is not available: {error}"))?;
-    if !parent.starts_with(&root) {
+    if !parent.starts_with(root) {
         return Err("Paths outside the external storage are not allowed".into());
     }
     Ok(Located { parent, name })
+}
+
+fn locate(device_id: &str, relative: &str) -> Result<Located, String> {
+    let device = device_by_id(device_id)?;
+    let root = canonical_root(&device)?;
+    locate_under(&root, relative)
 }
 
 /// Resolves a relative path to a canonical path inside the still-connected volume.
@@ -304,9 +308,11 @@ pub(crate) fn delete_entries(
     hwnd: Option<windows::Win32::Foundation::HWND>,
     permanent: bool,
 ) -> Result<(), String> {
+    let device = device_by_id(device_id)?;
+    let root = canonical_root(&device)?;
     let mut targets = Vec::with_capacity(relatives.len());
     for relative in relatives {
-        let located = locate(device_id, relative)?;
+        let located = locate_under(&root, relative)?;
         let target = located.target();
         if fs::symlink_metadata(&target).is_err() {
             // Already gone (another window removed it): treat as done.

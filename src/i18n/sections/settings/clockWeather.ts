@@ -1,4 +1,5 @@
 export type ClockWeatherText = {
+  showInBar: string; barRequired: string;
   showClock: string; showWeather: string; city: string; currentCity: (name: string) => string;
   noCity: string; cityPlaceholder: string; otherCityPlaceholder: string;
   search: string; searching: string; noCities: string; searchFailed: string; saveFailed: string; privacy: string; clockReplaced: string;
@@ -9,6 +10,8 @@ export type ClockWeatherText = {
   conditions: Record<"clear" | "partlyCloudy" | "cloudy" | "fog" | "drizzle" | "rain" | "freezingRain" | "snow" | "showers" | "snowShowers" | "thunderstorm" | "unknown", string>;
 };
 export const zhCN: ClockWeatherText = {
+  showInBar: "在图标栏显示天气入口",
+  barRequired: "收起的小岛没有显示天气，入口会保留在图标栏",
   showClock: "在岛上显示时间", showWeather: "在岛上显示天气", city: "城市",
   currentCity: (name) => `当前：${name}`, noCity: "未选择", cityPlaceholder: "搜索城市", otherCityPlaceholder: "搜索其他城市",
   search: "搜索", searching: "正在搜索城市…",
@@ -26,6 +29,8 @@ export const zhCN: ClockWeatherText = {
     rain: "雨", freezingRain: "冻雨", snow: "雪", showers: "阵雨", snowShowers: "阵雪", thunderstorm: "雷雨", unknown: "天气" },
 };
 export const en: ClockWeatherText = {
+  showInBar: "Show weather in the icon bar",
+  barRequired: "Weather is not shown on the collapsed island. Its button stays in the icon bar.",
   showClock: "Show time on the island", showWeather: "Show weather on the island", city: "City",
   currentCity: (name) => `Current: ${name}`, noCity: "No city selected", cityPlaceholder: "Search for a city", otherCityPlaceholder: "Search for another city",
   search: "Search", searching: "Searching cities…",

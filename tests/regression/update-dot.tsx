@@ -52,7 +52,7 @@ function Fixture() {
   const [page, changePage] = useState<IslandPage>("todo");
   const [expanded, changeExpanded] = useState(false);
   const [style, changeStyle] = useState<PageButtonStyle>("icon");
-  const [order, changeOrder] = useState<PageDot[]>(["todo", "music", "clipboard", "shelf", "translation"]);
+  const [order, changeOrder] = useState<PageDot[]>(["todo", "music", "clipboard", "shelf", "translation", "qq"]);
   setPage = changePage;
   setExpanded = changeExpanded;
   setStyle = changeStyle;
@@ -60,8 +60,9 @@ function Fixture() {
   const visibleTodo = syncUpdateTodo([], { ...state, hasVersion: state.nextVersion !== "" }, "Update").length > 0;
   return <>
     <IslandHeader isExpanded={expanded} page={page} features={{ todo: true, music: true, clipboard: true, shelf: true,
-      pluginPages: [], agents: true, translation: true, qq: true, wechat: true, qqMail: true }} pageOrder={order}
-      pageButtonStyle={style} onPageOrderChange={changeOrder} showTitle={false} isDetached={false} agentVisualState="idle"
+      pluginPages: [], agents: true, translation: true, qq: true, wechat: true, qqMail: true }}
+      pageBar={{ bar: order, drawer: [], hasDrawer: false, onReorder: changeOrder, onMove: () => {} }}
+      pageButtonStyle={style} showTitle={false} isDetached={false} agentVisualState="idle"
       agentStatusLabel="Agent" qqNotificationCount={2} wechatPending={false} officePending={null} onPageChange={changePage} onCollapse={() => changeExpanded(false)}
       onOpenSettings={() => {}} onOpenMessages={() => changePage("qq")} onOpenTranslator={() => changePage("translation")} onResetPosition={() => {}}
       minimizesToTray={false} onMinimize={() => {}} />
@@ -129,7 +130,7 @@ async function checkPageButtonLabels() {
   const source = shelf.getBoundingClientRect();
   const midpoint = target.left + target.width / 2;
   const fire = (type: string, x: number) => shelf.dispatchEvent(new PointerEvent(type, {
-    bubbles: true, button: 0, pointerId: 9, clientX: x, clientY: source.top + source.height / 2,
+    bubbles: true, button: 0, buttons: type === "pointerup" ? 0 : 1, pointerId: 9, clientX: x, clientY: source.top + source.height / 2,
   }));
   await act(async () => { fire("pointerdown", source.left + source.width / 2); });
   await act(async () => { fire("pointermove", midpoint - 1); });

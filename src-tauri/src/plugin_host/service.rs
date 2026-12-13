@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, path::{Path, PathBuf}, sync::{Arc, Mutex, PoisonError}};
+use std::{collections::BTreeMap, future::Future, path::{Path, PathBuf}, sync::{Arc, Mutex, PoisonError}};
 use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::Emitter;
@@ -26,6 +26,7 @@ pub struct Host {
     pub operation: tokio::sync::Mutex<()>,
     pub jobs: Jobs,
     pub limits: download::Limits,
+    index_public_key: Option<String>,
     app: Option<tauri::AppHandle>,
 }
 
@@ -36,13 +37,20 @@ impl Host {
             std::fs::create_dir_all(root.join("plugin-logs")).map_err(|e| e.to_string())?;
             storage::load(&root)
         } else { Registry::default() };
-        Ok(Self { enabled, approved: None, device_battery: Mutex::new(None), root, registry: Mutex::new(registry), workers: Mutex::new(Default::default()), live: Arc::new(Mutex::new(Default::default())), operation: tokio::sync::Mutex::new(()), jobs: Jobs::new(app.clone()), limits: Default::default(), app })
+        let index_public_key = app.as_ref().and_then(index_signature::public_key);
+        Ok(Self { enabled, approved: None, device_battery: Mutex::new(None), root, registry: Mutex::new(registry), workers: Mutex::new(Default::default()), live: Arc::new(Mutex::new(Default::default())), operation: tokio::sync::Mutex::new(()), jobs: Jobs::new(app.clone()), limits: Default::default(), index_public_key, app })
     }
 
     pub fn market(root: PathBuf, app: Option<tauri::AppHandle>) -> Result<Self, String> {
         let mut host = Self::new(root, app, true)?;
         host.approved = Some(serde_json::from_str(include_str!("../../../plugins/market-packages.json")).map_err(|error| error.to_string())?);
         Ok(host)
+    }
+
+    #[cfg(test)]
+    pub(super) fn with_index_public_key(mut self, key: String) -> Self {
+        self.index_public_key = Some(key);
+        self
     }
 
     pub fn allows_development(&self) -> bool { self.enabled && self.approved.is_none() }
@@ -181,10 +189,22 @@ impl Host {
     }
 
     pub fn source(&self) -> (String, bool) {
+        let exe_dir = std::env::current_exe().ok().and_then(|path| path.parent().map(Path::to_path_buf));
+        self.source_with(std::env::var("FLY_ISLAND_PLUGINS_INDEX").ok(), exe_dir.as_deref())
+    }
+
+    pub(super) fn source_with(&self, env_index: Option<String>, exe_dir: Option<&Path>) -> (String, bool) {
         if !self.allows_development() { return (DEFAULT_INDEX.into(), false); }
-        let r = self.registry.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Ok(url) = std::env::var("FLY_ISLAND_PLUGINS_INDEX") { return (url, true); }
-        if r.developer_mode && !r.index_url.is_empty() { (r.index_url.clone(), true) } else { (DEFAULT_INDEX.into(), false) }
+        if let Some(url) = env_index.filter(|value| !value.is_empty()) { return (url, true); }
+        let manual = {
+            let r = self.registry.lock().unwrap_or_else(PoisonError::into_inner);
+            (r.developer_mode && !r.index_url.is_empty()).then(|| r.index_url.clone())
+        };
+        if let Some(url) = manual { return (url, true); }
+        if let Some(local) = exe_dir.map(|dir| dir.join("local-plugins").join("plugins-index.json")).filter(|path| path.is_file()) {
+            return (local.to_string_lossy().into_owned(), true);
+        }
+        (DEFAULT_INDEX.into(), false)
     }
 
     fn failure(&self, id: Option<&str>, code: &str, detail: &str) -> String {
@@ -194,26 +214,46 @@ impl Host {
     }
 
     async fn catalog_entries(&self, url: &str, local: bool) -> Result<Vec<IndexEntry>, String> {
-        let unavailable = |error: download::Failure| self.failure(None, "plugin_index_unavailable", &error.detail);
-        let fetched = download::fetch(url, local, packages::INDEX_LIMIT, self.limits, false).await.map_err(unavailable)?;
-        // An index that came through a mirror counts only with the release signature; without it
-        // (not published yet, or altered on the way) it is read again from GitHub itself.
-        let bytes = if fetched.origin || self.index_signed(url, &fetched.bytes).await { fetched.bytes } else {
-            download::fetch(url, local, packages::INDEX_LIMIT, self.limits, true).await.map_err(unavailable)?.bytes
+        let source = if local { "Development index" } else { "Official index" };
+        // Explicit development overrides (including remote HTTPS) are opt-in and unsigned.
+        // The official channel must always authenticate its bytes before parsing any entries.
+        let bytes = if local {
+            download::fetch(url, true, packages::INDEX_LIMIT, self.limits).await
+                .map_err(|error| self.failure(None, "plugin_index_unavailable", &format!("{source}: {}", error.detail)))?
+        } else {
+            index_signature::fetch_verified(url, self.index_public_key.as_deref(), self.limits, &self.root.join("plugin-logs/catalog.log")).await?
         };
-        packages::parse_index(&bytes).map_err(|error| self.failure(None, "plugin_index_incompatible", &error))
+        packages::parse_index(&bytes).map_err(|error| self.failure(None, "plugin_index_incompatible", &format!("{source}: {error}")))
     }
 
-    async fn index_signed(&self, url: &str, index: &[u8]) -> bool {
-        let Some(key) = self.app.as_ref().and_then(index_signature::public_key) else { return false };
-        let signature = download::fetch(&format!("{url}.sig"), false, 4096, self.limits, false).await;
-        signature.is_ok_and(|signature| index_signature::signed(index, &signature.bytes, &key))
+    async fn resolved_catalog(&self) -> Result<(Vec<IndexEntry>, bool), String> {
+        self.resolve_catalog_with(self.source(), self.catalog_entries(DEFAULT_INDEX, false)).await
+    }
+
+    /// The development index may outlive the preview build or worktree that supplied it.
+    /// Keep a valid override (even an empty index); on read/parse failure retry the official
+    /// channel. Return the actual source's policy with its entries so a fallback never gives
+    /// official packages the development download permissions.
+    pub(super) async fn resolve_catalog_with(
+        &self, (url, local): (String, bool),
+        official: impl Future<Output = Result<Vec<IndexEntry>, String>>,
+    ) -> Result<(Vec<IndexEntry>, bool), String> {
+        if local {
+            match self.catalog_entries(&url, true).await {
+                Ok(entries) => return Ok((entries, true)),
+                Err(code) => {
+                    process::log_catalog(&self.root.join("plugin-logs/catalog.log"), "index",
+                        "plugin_index_fallback", &format!("{code}; falling back to the official plugin channel"), &[]);
+                }
+            }
+        }
+        official.await.map(|entries| (entries, false))
     }
 
     pub async fn catalog(&self) -> Result<Vec<IndexEntry>, String> {
         if !self.enabled { return Ok(Vec::new()); }
-        let (url, local) = self.source();
-        Ok(self.catalog_entries(&url, local).await?.into_iter()
+        let (entries, _) = self.resolved_catalog().await?;
+        Ok(entries.into_iter()
             .filter(|entry| self.allows(&entry.id) && entry.compatible()).collect())
     }
 
@@ -250,8 +290,8 @@ impl Host {
     }
 
     async fn fetch_package(&self, id: &str, archive: &Path, job: &Job<'_>) -> Result<IndexEntry, String> {
-        let (url, local) = self.source();
-        let entry = self.catalog_entries(&url, local).await?.into_iter().find(|entry| entry.id == id)
+        let (entries, local) = self.resolved_catalog().await?;
+        let entry = entries.into_iter().find(|entry| entry.id == id)
             .ok_or_else(|| self.failure(Some(id), "plugin_not_listed", "Package is missing from the index"))?;
         if !entry.compatible() {
             return Err(self.failure(Some(id), "plugin_index_incompatible", &format!("Requires Fly Island {}", entry.min_app_version)));

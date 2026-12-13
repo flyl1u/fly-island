@@ -36,16 +36,16 @@ pub(super) fn load(app: &AppHandle) -> Option<SavedBounds> {
 
 /// Saves where the window is now. A minimized or maximized window is skipped so the
 /// last normal size and place are kept.
-pub(super) fn save(window: &WebviewWindow) {
+pub(super) fn save(window: &WebviewWindow) -> bool {
     if window.is_minimized().unwrap_or(true) || window.is_maximized().unwrap_or(true) {
-        return;
+        return false;
     }
     let (Ok(position), Ok(size), Ok(scale)) = (
         window.outer_position(),
         window.inner_size(),
         window.scale_factor(),
     ) else {
-        return;
+        return false;
     };
     let size = size.to_logical::<f64>(scale);
     let bounds = SavedBounds {
@@ -55,14 +55,14 @@ pub(super) fn save(window: &WebviewWindow) {
         height: size.height,
     };
     let Ok(directory) = window.app_handle().path().app_data_dir() else {
-        return;
+        return false;
     };
     let Ok(json) = serde_json::to_string(&bounds) else {
-        return;
+        return false;
     };
-    if fs::create_dir_all(&directory).is_ok() {
-        let _ = fs::write(directory.join(BOUNDS_FILE_NAME), json);
-    }
+    fs::create_dir_all(&directory)
+        .and_then(|()| fs::write(directory.join(BOUNDS_FILE_NAME), json))
+        .is_ok()
 }
 
 /// The screen a saved window goes back to: the one its title bar is on. None when

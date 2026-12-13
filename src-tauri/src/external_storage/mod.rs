@@ -96,8 +96,6 @@ pub(crate) async fn external_storage_delete_entries(
     // shell as an owner window for its own dialog.
     let raw = hwnd.0 as isize;
     blocking(move || {
-        // The shell expects a single-threaded apartment for its file operations.
-        let _apartment = win32::com::SingleThreadedApartment::new();
         let hwnd = windows::Win32::Foundation::HWND(raw as *mut core::ffi::c_void);
         entries::delete_entries(&device_id, &paths, Some(hwnd), permanent)
     })

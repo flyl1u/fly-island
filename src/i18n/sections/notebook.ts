@@ -42,6 +42,15 @@ export type NotebookText = {
   calendarGoToToday: string;
   dayTodos: (date: string, count: number) => string;
   noTodosOnDay: string;
+  noteHistory: string;
+  openNoteHistory: string;
+  backToDailyNote: string;
+  noNoteHistory: string;
+  dayNoteLabel: string;
+  copyNote: string;
+  copiedNote: string;
+  editNote: string;
+  doneEditingNote: string;
 };
 
 const zhTaskCount = (count: number) => `${count} 项待办`;
@@ -88,6 +97,15 @@ export const zhCN: NotebookText = {
   calendarGoToToday: "回到今天",
   dayTodos: (date, count) => (count > 0 ? `${date}，${zhTaskCount(count)}` : date),
   noTodosOnDay: "这天没有待办",
+  noteHistory: "笔记历史",
+  openNoteHistory: "查看笔记历史",
+  backToDailyNote: "今日笔记",
+  noNoteHistory: "还没有历史笔记",
+  dayNoteLabel: "当日笔记",
+  copyNote: "复制笔记",
+  copiedNote: "已复制",
+  editNote: "编辑笔记",
+  doneEditingNote: "完成编辑",
 };
 
 export const en: NotebookText = {
@@ -131,4 +149,13 @@ export const en: NotebookText = {
   calendarGoToToday: "Back to today",
   dayTodos: (date, count) => (count > 0 ? `${date}, ${enTaskCount(count)}` : date),
   noTodosOnDay: "No tasks on this day",
+  noteHistory: "History",
+  openNoteHistory: "View note history",
+  backToDailyNote: "Today's note",
+  noNoteHistory: "No past notes yet",
+  dayNoteLabel: "Daily note",
+  copyNote: "Copy note",
+  copiedNote: "Copied",
+  editNote: "Edit note",
+  doneEditingNote: "Done editing",
 };

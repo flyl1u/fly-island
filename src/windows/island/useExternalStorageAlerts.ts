@@ -3,7 +3,7 @@ import { useExternalStorage } from "../../features/external-storage";
 import { pluginPageId, type IslandFeatures } from "./features";
 import { isIslandVisible } from "./api";
 import type { IslandModeReason } from "./diagnosticMode";
-import type { IslandPage } from "./types";
+import type { IslandMode, IslandPage } from "./types";
 
 /**
  * A newly inserted volume opens the External Storage page once. Unlike a plugin alert this never
@@ -18,6 +18,7 @@ import type { IslandPage } from "./types";
 export function useExternalStorageAlerts(
   features: IslandFeatures,
   quiet: boolean,
+  mode: IslandMode,
   currentPage: IslandPage | null,
   openIslandPage: (page: ReturnType<typeof pluginPageId>, reason?: IslandModeReason) => void,
 ) {
@@ -34,8 +35,8 @@ export function useExternalStorageAlerts(
     }
     if (announced.current === id) return;
     if (quiet) return;
-    if (currentPage !== null && currentPage !== target) {
-      // Someone is already reading another page; mark it announced so leaving that
+    if (mode === "expanded" && currentPage !== null && currentPage !== target) {
+      // Someone is actively viewing another expanded page; mark it announced so leaving that
       // page later does not switch under them.
       announced.current = id;
       return;
@@ -44,5 +45,5 @@ export function useExternalStorageAlerts(
     void isIslandVisible()
       .then((visible) => { if (visible) openIslandPage(target, "plugin_alert"); })
       .catch(() => {});
-  }, [enabled, quiet, currentPage, target, state.pendingIds, state.preferences.autoOpen, openIslandPage]);
+  }, [enabled, quiet, mode, currentPage, target, state.pendingIds, state.preferences.autoOpen, openIslandPage]);
 }

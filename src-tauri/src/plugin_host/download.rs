@@ -2,7 +2,7 @@
 //! request: a large package on a slow link keeps going as long as bytes keep arriving.
 //! A dropped transfer is retried, resuming with a Range request when the server allows it.
 //! A GitHub address also falls back sequentially through the mirrors (system/github_sources.rs);
-//! the next route is tried when one fails. The index's SHA-256 checks what a mirror delivers.
+//! the next route is tried when one fails. Packages must match the authenticated index's SHA-256.
 
 use std::{fs::File, io::{Read, Write}, path::Path, time::{Duration, Instant}};
 use reqwest::{header, StatusCode, Url};
@@ -122,10 +122,10 @@ fn client(local: bool, limits: Limits, route: Option<&Route>) -> Result<reqwest:
 /// One place to download from: an address, and the route's proxy when a race chose it.
 struct Attempt { url: Url, route: Option<Route> }
 
-/// A GitHub address and its mirrors (only the address itself with `origin_only`), tried one by one.
-fn attempts(url: &Url, local: bool, origin_only: bool) -> Vec<Attempt> {
+/// A GitHub address and its mirrors, tried one by one.
+fn attempts(url: &Url, local: bool) -> Vec<Attempt> {
     if local || !github_sources::is_github(url.as_str()) { return vec![Attempt { url: url.clone(), route: None }]; }
-    let urls = if origin_only { vec![url.to_string()] } else { github_sources::mirrored(url.as_str()) };
+    let urls = github_sources::mirrored(url.as_str());
     let proxy = crate::system::updater::get_updater_proxy();
     github_sources::sequential_routes(&urls, proxy.as_deref())
         .into_iter()
@@ -177,10 +177,10 @@ async fn attempt(client: &reqwest::Client, url: &Url, limit: u64, sink: &mut dyn
     Ok(())
 }
 
-/// Tries each route in turn; returns whether the bytes came straight from the address (not a mirror).
-async fn transfer(url: &Url, local: bool, limit: u64, limits: Limits, sink: &mut dyn Sink, complete: Option<u64>, origin_only: bool) -> Result<bool, Failure> {
+/// Tries each route in turn.
+async fn transfer(url: &Url, local: bool, limit: u64, limits: Limits, sink: &mut dyn Sink, complete: Option<u64>) -> Result<(), Failure> {
     let mut last = Failure::new(FAILED, "No download source");
-    for (index, attempt) in attempts(url, local, origin_only).into_iter().enumerate() {
+    for (index, attempt) in attempts(url, local).into_iter().enumerate() {
         if index > 0 { sink.restart()?; }
         let result = async {
             let client = client(local, limits, attempt.route.as_ref())?;
@@ -188,7 +188,7 @@ async fn transfer(url: &Url, local: bool, limit: u64, limits: Limits, sink: &mut
             sink.finished()
         }.await;
         match result {
-            Ok(()) => return Ok(!github_sources::is_mirror(attempt.url.as_str())),
+            Ok(()) => return Ok(()),
             // Cancelled, or the disk refused the bytes: no other route changes that.
             Err(failure) if matches!(failure.code, CANCELLED | DISK_FULL | INSTALL_FAILED) => return Err(failure),
             Err(failure) => last = failure,
@@ -223,20 +223,29 @@ impl Sink for Memory {
     fn write(&mut self, chunk: &[u8]) -> Result<(), Failure> { self.0.extend_from_slice(chunk); Ok(()) }
 }
 
-/// A small file kept in memory, and whether it came straight from its address rather than a mirror.
-#[derive(Debug)]
-pub struct Fetched { pub bytes: Vec<u8>, pub origin: bool }
-
-/// The small plugin index or its signature. `origin_only` leaves the mirrors out.
-pub async fn fetch(url: &str, local: bool, limit: u64, limits: Limits, origin_only: bool) -> Result<Fetched, Failure> {
+/// A small development index. Official indexes are fetched and authenticated together with
+/// their signatures, one route at a time, in index_signature.rs.
+pub async fn fetch(url: &str, local: bool, limit: u64, limits: Limits) -> Result<Vec<u8>, Failure> {
     match source(url, local)? {
-        Source::Local(path) => read_local(&path, limit).map(|bytes| Fetched { bytes, origin: true }),
+        Source::Local(path) => read_local(&path, limit),
         Source::Network(url) => {
             let mut sink = Memory(Vec::new());
-            let origin = transfer(&url, local, limit, limits, &mut sink, None, origin_only).await?;
-            Ok(Fetched { bytes: sink.0, origin })
+            transfer(&url, local, limit, limits, &mut sink, None).await?;
+            Ok(sink.0)
         }
     }
+}
+
+/// Fetch one official index asset without silently switching routes. Both the index and its
+/// signature need to use the selected route so a failed pair can be discarded as a whole.
+pub(super) async fn fetch_route(route: &Route, limit: u64, limits: Limits) -> Result<Vec<u8>, Failure> {
+    let Source::Network(url) = source(&route.url, false)? else {
+        return Err(Failure::new(REFUSED, "Official plugin index requires HTTPS"));
+    };
+    let client = client(false, limits, Some(route))?;
+    let mut sink = Memory(Vec::new());
+    retrying(&client, &url, limit, limits, &mut sink, None).await?;
+    Ok(sink.0)
 }
 
 fn read_local(path: &Path, limit: u64) -> Result<Vec<u8>, Failure> {
@@ -321,7 +330,7 @@ async fn write_package(
             if bytes.len() as u64 > limit { return Err(Failure::new(INTEGRITY, "Plugin SHA-256 or size mismatch")); }
             sink.write(&bytes)?;
         }
-        Source::Network(url) => { transfer(&url, local, limit, limits, &mut sink, Some(entry.size), false).await?; }
+        Source::Network(url) => { transfer(&url, local, limit, limits, &mut sink, Some(entry.size)).await?; }
     }
     progress(sink.received);
     verifying();

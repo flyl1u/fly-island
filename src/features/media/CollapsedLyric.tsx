@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import type { MediaState } from "./api";
 import { songOffsetKey, wordFill, type LyricLine, type LyricWord } from "./lyrics/lrc";
+import { formatFallbackLyric } from "./lyrics/lyricClean";
 import { lyricClockAt } from "./lyrics/lyricClock";
 import { lyricLineDurationMs } from "./lyrics/lyricMarquee";
 import { useLyricClock } from "./lyrics/useLyricClock";
@@ -79,11 +80,12 @@ export function CollapsedLyric({
   const containerRef = useRef<HTMLSpanElement>(null);
   const trackRef = useRef<HTMLSpanElement>(null);
   const loaded = useLyrics(mediaState, lyricsSettings, suppliedLines === undefined);
-  const lines = suppliedLines === undefined ? loaded.lines : suppliedLines;
+  const streaming = mediaState.smtcLyricTrackTitle !== undefined;
+  const lines = streaming ? null : suppliedLines === undefined ? loaded.lines : suppliedLines;
   const [songOffsetMs] = useSongOffset(lines ? songOffsetKey(mediaState) : null);
   const offsetMs = lyricsSettings.lyricsOffsetMs + songOffsetMs;
   const { index, playing } = useLyricClock(lines, mediaState, offsetMs, active);
-  const song = previewText ?? [mediaState.title, mediaState.artist].filter(Boolean).join(" · ");
+  const song = previewText ?? (streaming ? mediaState.title ?? "" : formatFallbackLyric(mediaState.title, mediaState.artist, false));
   const line = lines && index >= 0 ? lines[index] : null;
   const additional = lyricsSettings.collapsedAdditionalLyrics && line?.text ? line.translation?.trim() : "";
   const words = lyricsSettings.lyricWordFill === true && line?.text ? line.words : undefined;

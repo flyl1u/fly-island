@@ -5,7 +5,7 @@ import { MAIL_OTP_ENABLED } from "../../src/features/releaseFlags.ts";
 
 const GROUPS: Record<string, string[]> = {
   general: ["启动与语言", "展开与收起", "快捷键", "位置", "贴边隐藏", "游戏模式", "备份与迁移", "设置窗口"],
-  appearance: ["主题", "颜色", "文字", "大小", "圆角", "岛上的排列", "岛屿展示优先级", "贴边隐藏", "外观预设"],
+  appearance: ["主题", "颜色", "文字", "大小", "圆角", "岛上的排列", "图标栏", "岛屿展示优先级", "贴边隐藏", "外观预设"],
   todos: ["任务", "番茄钟", "折叠岛屿", "任务显示", "保存路径"],
   clipboard: ["记录内容", "显示与窗口", "存储位置", "文件中转"],
 };
@@ -71,20 +71,20 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
     check(game().length === 1, "General: game-mode notifications hide while game mode is off");
     await act(async () => quiet.click());
     check(titles(rowsOf(panel, "贴边隐藏")).join().endsWith("待办计时时不贴边,浏览器打开时自动贴边"), "General: browser tuck is off by default and its dwell rows are hidden");
-    const browserSwitch = rowsOf(panel, "贴边隐藏")[6].querySelector<HTMLInputElement>("[role='switch']")!;
+    const browserSwitch = rowsOf(panel, "贴边隐藏")[9].querySelector<HTMLInputElement>("[role='switch']")!;
     check(!browserSwitch.checked, "General: browser auto-tuck defaults off");
     await act(async () => browserSwitch.click());
     const tuck = rowsOf(panel, "贴边隐藏");
-    check(titles(tuck).join() === "永远不自动贴边,闲置时贴边隐藏,收起后贴边,Agent 运行时不贴边,播放音乐时不贴边,待办计时时不贴边,浏览器打开时自动贴边,鼠标停留后展开,点击贴边岛屿展开,鼠标移开后贴边"
+    check(titles(tuck).join() === "永远不自动贴边,闲置时贴边隐藏,收起后贴边,Agent 运行时不贴边,播放音乐时不贴边,有未查看的消息时不贴边,收成线时用呼吸灯提示未查看消息,呼吸灯闪烁周期,待办计时时不贴边,浏览器打开时自动贴边,鼠标停留后展开,点击贴边岛屿展开,鼠标移开后贴边"
       && !tuck[1]?.classList.contains("settings-row--indent")
-      && tuck.slice(2, 6).every((row) => row.classList.contains("settings-row--indent"))
-      && !tuck[6]?.classList.contains("settings-row--indent")
-      && tuck.slice(7).every((row) => row.classList.contains("settings-row--indent")), "General: never-tuck, idle tuck with its keep-visible rows, then browser tuck with its dwell, click-to-open and leave-to-tuck");
-    const slider = tuck[7].querySelector<HTMLInputElement>("input[type='range']")!;
-    const number = tuck[7].querySelector<HTMLInputElement>("[role='spinbutton']")!;
+      && tuck.slice(2, 9).every((row) => row.classList.contains("settings-row--indent"))
+      && !tuck[9]?.classList.contains("settings-row--indent")
+      && tuck.slice(10).every((row) => row.classList.contains("settings-row--indent")), "General: never-tuck, idle tuck with its keep-visible and unseen-message rows, then browser tuck with its dwell, click-to-open and leave-to-tuck");
+    const slider = tuck[10].querySelector<HTMLInputElement>("input[type='range']")!;
+    const number = tuck[10].querySelector<HTMLInputElement>("[role='spinbutton']")!;
     check(slider.min === "0" && slider.max === "10" && slider.step === "0.01"
       && slider.value === "0.65" && number.value === "0.65"
-      && tuck[7].querySelectorAll(".number-stepper__button").length === 2,
+      && tuck[10].querySelectorAll(".number-stepper__button").length === 2,
       "General: browser dwell slider and number stepper both show 0.65 s at hundredth-second precision");
     const setInput = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
     await act(async () => number.focus());
@@ -94,18 +94,18 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
     check(number.value === "3.47", `General: typed dwell is committed to the number field (${number.value})`);
     check(slider.value === "3.47", `General: typed dwell updates the slider (${slider.value})`);
     check(savedDelay === 3.47, `General: typed dwell is saved (${savedDelay})`);
-    const reset = tuck[7].querySelector<HTMLButtonElement>(".settings-slider__reset")!;
+    const reset = tuck[10].querySelector<HTMLButtonElement>(".settings-slider__reset")!;
     await act(async () => reset.click());
     check(slider.value === "0.65" && number.value === "0.65"
       && JSON.parse(localStorage.getItem("fly-island-settings")!).browserAutoTuckDelaySeconds === 0.65,
       "General: browser dwell reset saves exactly 0.65 s");
-    const clickToOpen = tuck[8].querySelector<HTMLInputElement>("[role='switch']")!;
+    const clickToOpen = tuck[11].querySelector<HTMLInputElement>("[role='switch']")!;
     await act(async () => clickToOpen.click());
     check(slider.disabled && number.disabled
       && JSON.parse(localStorage.getItem("fly-island-settings")!).browserAutoTuckClickToOpen === true,
       "General: click-to-open saves on and disables the dwell controls");
     await act(async () => clickToOpen.click());
-    const collapseOnLeave = tuck[9].querySelector<HTMLInputElement>("[role='switch']")!;
+    const collapseOnLeave = tuck[12].querySelector<HTMLInputElement>("[role='switch']")!;
     check(collapseOnLeave.checked, "General: browser expanded-panel auto-tuck defaults on to preserve existing behavior");
     const dwellBeforeToggle = JSON.parse(localStorage.getItem("fly-island-settings")!).browserAutoTuckDelaySeconds;
     await act(async () => collapseOnLeave.click());
@@ -139,7 +139,18 @@ export async function checkGroups(category: string, panel: HTMLElement, check: (
     check(titles(rowsOf(panel, "文字")).join() === "字体,字号", "Appearance: the text group holds the font and its size");
     // The island shape row joins the front of the corners group once the capsule ships (islandShape.ts).
     check(titles(rowsOf(panel, "圆角")).join() === "展开圆角,收起圆角,圆角形状,贴边圆角", "Appearance: every corner setting is in one group");
-    check(titles(rowsOf(panel, "岛上的排列")).includes("页面按钮"), "Appearance: page buttons sit with the island's arrangement");
+    check(titles(rowsOf(panel, "图标栏")).join() === "页面按钮,图标栏最多显示", "Appearance: expanded page buttons and their maximum count share their own group after the collapsed arrangement");
+    const layoutSlots = () => [...panel.querySelectorAll<HTMLElement>(".collapsed-layout [data-slot]")].map((slot) => slot.dataset.slot);
+    const originalAgentIndex = layoutSlots().indexOf("agents");
+    const settingsBefore = localStorage.getItem("fly-island-settings")!;
+    const syncSettings = (value: string) => act(async () => {
+      localStorage.setItem("fly-island-settings", value);
+      window.dispatchEvent(new StorageEvent("storage", { key: "fly-island-settings", newValue: value }));
+    });
+    await syncSettings(JSON.stringify({ ...JSON.parse(settingsBefore), agentStatusEnabled: false }));
+    check(!layoutSlots().includes("agents"), "Appearance: disabling AI sessions removes its layout preview slot");
+    await syncSettings(settingsBefore);
+    check(originalAgentIndex >= 0 && layoutSlots().indexOf("agents") === originalAgentIndex, "Appearance: re-enabling AI sessions restores its saved layout position");
     const size = () => rowsOf(panel, "大小");
     check(titles(size()).join() === "收起时的大小,展开后的大小,根据内容自动调整长度,最短,最长,高度,两侧留白", "Appearance: every size is in one group; manual width hidden while automatic");
     const auto = size()[2].querySelector<HTMLInputElement>("[role='switch']")!;

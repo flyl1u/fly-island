@@ -46,8 +46,12 @@ mockIPC((command, payload) => {
     case "get_current_weather": return { temperature: 23, code: 2, observedAt: Date.now(), fetchedAt: Date.now() };
     case "get_notification_capture_config": return { enabled: false, captureSound: "off", apps: [] };
     case "get_captured_notifications":
-    case "get_notification_history":
-    case "list_notification_app_entries": return [];
+    case "get_notification_history": return [];
+    case "list_notification_app_entries": return [
+      { appId: "example.mail", name: "Example Mail" },
+      { appId: "example.long", name: "Microsoft.Windows.NotificationCapture.Example.".repeat(5) },
+      ...Array.from({ length: 12 }, (_, i) => ({ appId: `example.${i}`, name: `App ${i + 1}` })),
+    ];
     case "get_workbuddy_usage": {
       if (args.refreshNow) return setMockWorkbuddy({ status: "connected", usage: { remaining: 50, total: 500, updatedAt: Date.now() } }).then(() => workbuddy);
       return workbuddy;
@@ -84,6 +88,8 @@ mockIPC((command, payload) => {
       clipboardSettings = { ...clipboardSettings, ...(args.settings as object | undefined) };
       return { settings: clipboardSettings, items: [] };
     case "get_agent_status": return { codex: { phase: "idle", updatedAt: 0 }, claudeCode: { phase: "idle", updatedAt: 0 }, updatedAt: 0, statusPath: "C:\\Users\\demo\\AppData\\Roaming\\com.flyisland.app\\agent-status.json" };
+    case "list_agent_sessions":
+    case "get_relay_accounts": return [];
     case "get_zcode_api_key_settings": return zcodeApiKeySettings;
     case "save_zcode_api_key_settings":
       zcodeApiKeySettings = {

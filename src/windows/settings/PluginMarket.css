@@ -281,6 +281,7 @@
 }
 
 .plugin-card__action--preview {
+  padding-inline: var(--space-sm);
   color: var(--color-text-subtle);
   background: var(--color-white-a06);
   cursor: default;

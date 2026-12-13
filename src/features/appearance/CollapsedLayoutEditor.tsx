@@ -43,8 +43,7 @@ function slotsOn(settings: IslandSettings): Record<CollapsedSlot, boolean> {
  * Appearance → On the island: a collapsed island to arrange by hand. Hold the light, the text or a
  * status icon and drag it left or right (or press the arrow keys on it); icons left of the text sit
  * on the island's left. Dropped in the box below the island, a slot is taken off the island
- * (用户要求 2026-11-19), and dragged back it returns where it is dropped. Like the real island,
- * the agent count shows as the tuck dot while the AI Agent switch is off.
+ * (用户要求 2026-11-19), and dragged back it returns where it is dropped.
  */
 export function CollapsedLayoutEditor({
   children,
@@ -64,11 +63,13 @@ export function CollapsedLayoutEditor({
   const centeredClockActive = centeredClock.installed && (centeredClock.settings.showTime || centeredClock.settings.showDate);
   const { installed, enabled } = useNativePluginStates();
   const offWork = useWorkCountdownSettings();
-  // Plugin slots exist once their plugin is installed; until then they keep their saved places.
+  // Unavailable slots keep their saved places so the layout is restored when they come back.
+  const { agentStatusEnabled } = settings;
   const absent = useMemo<readonly CollapsedSlot[]>(
-    () => [...(installed.clockWeather ? [] : CLOCK_WEATHER_SLOTS), ...(installed.battery ? [] : ["battery" as const]),
+    () => [...(agentStatusEnabled ? [] : ["agents" as const]), ...(installed.clockWeather ? [] : CLOCK_WEATHER_SLOTS),
+      ...(installed.battery ? [] : ["battery" as const]),
       ...(installed.centeredClock ? [] : ["centeredClock" as const]), ...(installed.offWorkCountdown ? [] : ["offWorkCountdown" as const])],
-    [installed],
+    [agentStatusEnabled, installed],
   );
   const arrangement = useMemo<SlotArrangement>(() => ({
     shown: visibleCollapsedSlots(settings.collapsedLayout, settings.collapsedHidden).filter((slot) => !absent.includes(slot)),
@@ -121,7 +122,7 @@ export function CollapsedLayoutEditor({
     mail: <Mail size={15} strokeWidth={1.6} absoluteStrokeWidth />,
     shelf: <><Inbox size={13} strokeWidth={1.6} absoluteStrokeWidth />2</>,
     music: <AudioLines size={15} strokeWidth={1.6} absoluteStrokeWidth />,
-    agents: settings.agentStatusEnabled ? "1" : null,
+    agents: "1",
     clock: "12:34",
     weather: <><WeatherIcon code={2} />23°</>,
     battery: <BatteryReadout level={BATTERY_SAMPLE} value="72%" readoutStyle={settings.batteryReadoutStyle} />,
@@ -131,7 +132,6 @@ export function CollapsedLayoutEditor({
   const slotClass = (slot: CollapsedSlot) => [
     "collapsed-layout__slot",
     `collapsed-layout__slot--${slot}`,
-    slot === "agents" && !settings.agentStatusEnabled ? "collapsed-layout__slot--tuck" : "",
     on[slot] ? "" : "collapsed-layout__slot--off",
   ].filter(Boolean).join(" ");
   const slotButton = (slot: CollapsedSlot, label: string) => (

@@ -20,10 +20,14 @@
   --island-tuck-fade-out-duration: 280ms;
 }
 
-/* The window slides partly above its monitor. Clip that part even when another display is
- * above it and would otherwise draw the rest of the capsule on its taskbar. */
+/* Keep the tucked edge's bottom rim visible so the collapsed island retains its rounded corners.
+ * The radius is capped by the visible rim; this also softens the corner at higher display scales. */
 .island.island--tuck-edge {
-  clip-path: inset(max(0px, calc(100% - var(--island-tuck-edge-height, 10px))) -120px -32px);
+  --island-tuck-corner-radius: min(var(--island-shape-radius-collapsed), var(--island-tuck-edge-height, 10px));
+  border-bottom-left-radius: var(--island-tuck-corner-radius);
+  border-bottom-right-radius: var(--island-tuck-corner-radius);
+  filter: blur(0.4px);
+  clip-path: inset(max(0px, calc(100% - var(--island-tuck-edge-height, 10px))) -120px 0);
 }
 
 /*
@@ -51,6 +55,18 @@
     border-radius var(--island-tuck-out-duration) var(--island-spring-open),
     background-color var(--island-tuck-in-duration) ease,
     box-shadow var(--island-tuck-in-duration) ease;
+}
+
+/* The line is the island itself; after the closing spring, only its opacity breathes. */
+.island--tuck-line.island--unseen-breathing:not(.island--tucking-line) {
+  animation: island-unseen-breathe var(--island-unseen-breathe-duration, 3s) ease-in-out infinite;
+  will-change: opacity;
+}
+
+@keyframes island-unseen-breathe {
+  0% { opacity: 1; }
+  50% { opacity: 0.3; }
+  100% { opacity: 1; }
 }
 
 /* The bar is the shape itself: the glass layers inside it fade with the collapsed contents. */
@@ -110,6 +126,12 @@
 
 /* Product decision (2026-11-13): tucking and untucking play in full, like opening and closing. */
 @media (prefers-reduced-motion: reduce) {
+  .island--tuck-line.island--unseen-breathing:not(.island--tucking-line) {
+    animation: none;
+    opacity: 0.55;
+    will-change: auto;
+  }
+
   .island.island--tuck-line {
     transition-duration: var(--island-tuck-in-duration) !important;
   }

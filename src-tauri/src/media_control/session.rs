@@ -24,7 +24,7 @@ use windows::{
 
 use super::audio::{read_master_volume, read_system_audio_peak, AUDIO_ACTIVE_THRESHOLD};
 use super::service::*;
-use super::timeline::{self, TimelineSample};
+use super::timeline::{self, TimelineSample, TimelineTrack};
 use crate::win32;
 
 /// Covers are shrunk before they reach the page (`cover.rs`), so a large original is read once
@@ -395,9 +395,10 @@ pub(super) fn read_media_state_from_manager(
         .and_then(|value| value.Value().ok())
         .unwrap_or(1.0);
 
-    let now_ms = current_unix_millis();
-    let (position_ms, duration_ms) = read_timeline(&session, is_playing, playback_rate, now_ms);
     let Metadata { title, artist, album, thumbnail, track_id } = read_metadata(&session, source_app.as_deref());
+    let now_ms = current_unix_millis();
+    let track = TimelineTrack { title: title.clone(), artist: artist.clone(), track_id: track_id.clone() };
+    let (position_ms, duration_ms, has_timeline) = read_timeline(&session, &track, is_playing, playback_rate, now_ms);
 
     Ok(MediaState {
         available: true,
@@ -413,7 +414,7 @@ pub(super) fn read_media_state_from_manager(
         track_id,
         position_ms,
         duration_ms,
-        has_timeline: timeline_sample(&session).is_some_and(|sample| sample.has_timeline(now_ms)),
+        has_timeline,
         can_seek,
         can_next,
         can_previous,
@@ -479,17 +480,21 @@ impl MediaState {
     }
 }
 
-/// The elapsed time and length of the session's track at `now_ms` (see `timeline`).
+/// The elapsed time, length, and whether the session has a usable timeline for `track` at `now_ms`.
 pub(super) fn read_timeline(
     session: &MediaSession,
+    track: &TimelineTrack,
     is_playing: bool,
     playback_rate: f64,
     now_ms: i64,
-) -> (i64, i64) {
-    let Some(sample) = timeline_sample(session) else { return (0, 0); };
-    if !sample.has_timeline(now_ms) { return (0, 0); }
+) -> (i64, i64, bool) {
+    let Some(sample) = timeline_sample(session) else { return (0, 0, false); };
+    if !sample.has_timeline(now_ms) { return (0, 0, false); }
     let key = session_id(session).unwrap_or_default();
-    timeline::observe(&key, sample, is_playing, playback_rate, now_ms)
+    match timeline::observe(&key, track, sample, is_playing, playback_rate, now_ms) {
+        Some((position_ms, duration_ms)) => (position_ms, duration_ms, true),
+        None => (0, 0, false),
+    }
 }
 
 pub(super) fn timeline_sample(session: &MediaSession) -> Option<TimelineSample> {

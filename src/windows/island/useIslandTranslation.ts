@@ -20,7 +20,7 @@ export function useIslandTranslation(
   openIslandPage: (page: IslandPage) => void,
   collapseIsland: () => void,
 ) {
-  useTranslationEnabled(enabled, inIsland);
+  const shortcutAvailable = useTranslationEnabled(enabled, inIsland);
 
   const openTranslator = useCallback(() => {
     if (inIsland) openIslandPage("translation");
@@ -33,5 +33,5 @@ export function useIslandTranslation(
     else openIslandPage("translation");
   });
 
-  return { openTranslator };
+  return { openTranslator, shortcutAvailable };
 }

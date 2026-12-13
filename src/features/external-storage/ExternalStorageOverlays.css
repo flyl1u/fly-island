@@ -225,8 +225,13 @@
   border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
 
-.ext-storage-conflict__option--danger { color: color-mix(in srgb, #b5541c calc(var(--is-light) * 100%), #ffc7a1); }
-.ext-storage-conflict__option--danger .ext-storage-conflict__option-icon { background: rgba(181, 84, 28, 0.18); color: inherit; }
+.ext-storage-conflict__option:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.ext-storage-conflict__option--danger { color: var(--color-error-text); }
+.ext-storage-conflict__option--danger .ext-storage-conflict__option-icon { background: color-mix(in srgb, var(--color-error-text) 16%, transparent); color: inherit; }
 
 .ext-storage-conflict__label { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .ext-storage-conflict__label strong { font-weight: 600; }

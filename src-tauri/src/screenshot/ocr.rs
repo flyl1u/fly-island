@@ -56,7 +56,7 @@ pub(crate) fn recognize(png: &[u8]) -> Result<String, String> {
                 continue;
             };
             for engine in &engines {
-                let Ok(result) = engine.RecognizeAsync(&bitmap).and_then(|operation| operation.get()) else {
+                let Ok(result) = engine.RecognizeAsync(&bitmap).and_then(|operation| operation.join()) else {
                     continue;
                 };
                 let Ok(text) = result.Text() else { continue };
@@ -185,7 +185,7 @@ pub(crate) fn recognize_lines(png: &[u8]) -> Result<Vec<OcrLine>, String> {
     let mut best: Vec<OcrLine> = Vec::new();
     let mut best_score = i32::MIN;
     for engine in engines() {
-        let Ok(result) = engine.RecognizeAsync(&bitmap).and_then(|operation| operation.get()) else {
+        let Ok(result) = engine.RecognizeAsync(&bitmap).and_then(|operation| operation.join()) else {
             continue;
         };
         let Ok(lines) = result.Lines() else { continue };
@@ -314,7 +314,7 @@ mod tests {
                 }
                 let Ok(bitmap) = super::bitmap_from_bgra(&pixels, width * factor, height * factor) else { continue };
                 for engine in &engines {
-                    if let Ok(result) = engine.RecognizeAsync(&bitmap).and_then(|operation| operation.get()) {
+                    if let Ok(result) = engine.RecognizeAsync(&bitmap).and_then(|operation| operation.join()) {
                         if let Ok(text) = result.Text() {
                             println!("f={factor} t={threshold} => {}", text.to_string_lossy().replace('"', ""));
                         }

@@ -25,7 +25,8 @@ export function useHeaderWheelPages(options: HeaderWheelOptions) {
     let requestedPage: IslandPage | undefined;
     const handleWheel = (event: WheelEvent) => {
       const { page, pages, onPageChange } = optionsRef.current;
-      const overHeader = event.target instanceof Element && event.target.closest(".island__header");
+      const overHeader = event.target instanceof Element && event.target.closest(".island__header")
+        && !event.target.closest(".island-page-drawer");
       if (event.ctrlKey || !overHeader) {
         gesture = IDLE_WHEEL_GESTURE;
         return;

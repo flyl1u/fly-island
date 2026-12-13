@@ -7,6 +7,8 @@ import type { BatterySnapshot, ReadBatterySnapshot } from "./snapshot";
 const BACKGROUND_REFRESH_MS = 10_000;
 const VISIBLE_REFRESH_MS = 5_000;
 const ENERGY_REFRESH_MS = 3_000;
+// While the expanded bar is visible, react promptly to a charger coming off.
+const BAR_REFRESH_MS = 1_000;
 const UNAVAILABLE: BatterySnapshot = {
   percent: null,
   pluggedIn: null,
@@ -21,6 +23,7 @@ type BatteryObservation = {
   includeDetails: boolean;
   observing: boolean;
   recordHistory: boolean;
+  watchBar?: boolean;
 };
 
 type BatterySource = {
@@ -29,7 +32,7 @@ type BatterySource = {
 };
 
 export function useBatterySnapshot(
-  { enabled, paused, includeDetails, observing, recordHistory }: BatteryObservation,
+  { enabled, paused, includeDetails, observing, recordHistory, watchBar = false }: BatteryObservation,
   { read, isVisible }: BatterySource,
 ) {
   const [{ snapshot, history, energySamples }, setObservation] = useState({
@@ -90,7 +93,9 @@ export function useBatterySnapshot(
         }
       } finally {
         inFlight = false;
-        if (!disposed && (recording || (observing && !document.hidden))) timer = setTimeout(() => void refresh(), delay);
+        if (!disposed && (recording || (observing && !document.hidden))) {
+          timer = setTimeout(() => void refresh(), watchBar && !includeDetails && !paused && !document.hidden ? BAR_REFRESH_MS : delay);
+        }
       }
     };
     const resume = () => {
@@ -106,7 +111,7 @@ export function useBatterySnapshot(
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("focus", resume);
     };
-  }, [enabled, includeDetails, paused, observing, recording, read, isVisible]);
+  }, [enabled, includeDetails, paused, observing, recording, read, isVisible, watchBar]);
 
   return {
     snapshot: enabled ? snapshot : null,

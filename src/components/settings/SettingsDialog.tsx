@@ -32,6 +32,7 @@ export function SettingsDialog({
     <dialog
       ref={dialogRef}
       className="settings-dialog"
+      data-select-viewport
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

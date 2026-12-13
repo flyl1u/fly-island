@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { estimateAgentListHeight, measureVisibleAgentListHeight } from "../../src/features/agent-status/listHeight.ts";
-import { getExpandedIslandHeight } from "../../src/windows/island/expandedHeight.ts";
+import { getExpandedIslandHeight, getForecastExpandedHeight } from "../../src/windows/island/expandedHeight.ts";
 import { getAgentPageExpandedHeight } from "../../src/windows/island/layout.ts";
 
 const makeSession = (id, overrides = {}) => ({
@@ -210,4 +210,19 @@ test("getExpandedIslandHeight sizes the Agent page from measured or estimated co
   // Other pages keep their own heights unaffected.
   assert.equal(getExpandedIslandHeight(baseExpandedInput({ page: "music" })), 320);
   assert.equal(getExpandedIslandHeight(baseExpandedInput({ page: "qq", messageSource: "qqMail", isReadingMail: true })), 450);
+  // Forecast page grows with listed days and font scale, clamped to maxPanelHeight.
+  assert.equal(getForecastExpandedHeight(0), 163);
+  assert.equal(getForecastExpandedHeight(3), 163 + 7 + 3 * 37);
+  assert.ok(getForecastExpandedHeight(3, 1.2) > getForecastExpandedHeight(3, 1));
+  assert.equal(getExpandedIslandHeight(baseExpandedInput({ page: "forecast", forecastDays: 15, maxPanelHeight: 490 })), 490);
+  // Note history follows the todo list's height instead of the fixed daily-note height.
+  const sixTodos = Array.from({ length: 6 }, (_, index) => ({ id: `t${index}`, title: `Task ${index}`, completed: false, createdAt: 0 }));
+  assert.equal(
+    getExpandedIslandHeight(baseExpandedInput({ page: "todo", todoPageMode: "noteHistory", todos: sixTodos, todoVisibleRows: 8 })),
+    getExpandedIslandHeight(baseExpandedInput({ page: "todo", todoPageMode: "today", todos: sixTodos, todoVisibleRows: 8 })),
+  );
+  assert.equal(
+    getExpandedIslandHeight(baseExpandedInput({ page: "todo", todoPageMode: "noteHistory", todos: sixTodos, todoListHeight: 240, todoVisibleRows: 8 })),
+    getExpandedIslandHeight(baseExpandedInput({ page: "todo", todoPageMode: "today", todos: sixTodos, todoListHeight: 240, todoVisibleRows: 8 })),
+  );
 });

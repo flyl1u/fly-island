@@ -14,10 +14,11 @@ import "../clipboard/ClipboardSettingsSection.css";
  * here; keys taken by another island shortcut (`takenBy`) are refused before they
  * are registered.
  */
-export function TranslationShortcutRows({ settings, onSettingsChange, takenBy }: {
+export function TranslationShortcutRows({ settings, onSettingsChange, takenBy, onShortcutChanged }: {
   settings: TranslationSettings;
   onSettingsChange: Dispatch<SetStateAction<TranslationSettings>>;
   takenBy: (shortcut: string) => string | null;
+  onShortcutChanged?: () => void;
 }) {
   const t = useTranslation();
   const [error, setError] = useState("");
@@ -46,6 +47,7 @@ export function TranslationShortcutRows({ settings, onSettingsChange, takenBy }:
     void setTranslationShortcut(shortcut)
       .then((registered) => {
         onSettingsChange((current) => ({ ...current, shortcut: registered }));
+        onShortcutChanged?.();
         setError("");
       })
       .catch((failure) => {
@@ -64,6 +66,7 @@ export function TranslationShortcutRows({ settings, onSettingsChange, takenBy }:
       onChange={(shortcutEnabled) => {
         setError("");
         onSettingsChange((current) => ({ ...current, shortcutEnabled }));
+        onShortcutChanged?.();
       }}
     />
     <div className="shortcut-row">

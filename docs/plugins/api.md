@@ -1,8 +1,8 @@
 # API v1：协议与扩展点 / Protocol and extension points
 
-> **先看[插件开发规范](README.md)。** 本文是小岛内部已有的「外部数据接入」机制（把其他 AI 工具的额度、会话、消息接进 Agent 页，外部进程 + JSON-RPC）的技术说明，**不是插件的定义**。插件是对小岛源码的改造，只有当你的插件需要接入外部数据源时才需要参考本文。
+> **现行独立下载插件协议仍为 API 1。** 两类插件的术语、清单、设置归属、审核和发布见[插件规范 v2](specification.md)；v2 文档版本不意味着 wire API 升级。原生插件使用宿主源码接入，不需要实现 stdio。
 >
-> **Read the [plugin guide](README.md) first.** This page documents the island's existing external data adapter mechanism (an external process over JSON-RPC that feeds quota, sessions and messages into the Agent page). It is **not the definition of a plugin**: plugins change the island's source. Refer to it only if your plugin needs an external data source.
+> **The downloadable-plugin wire protocol is still API 1.** See the [v2 specification](specification.md) for the two plugin types, manifest schema, settings placement, review and release. Native plugins integrate through host source instead of stdio.
 
 [总览 / Overview](README.md) · [Manifest 与安全 / Manifest and security](specification.md) · [快速开始 / Quickstart](quickstart.md)
 
@@ -57,9 +57,9 @@ For failure send error instead of result:
 {"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"Action failed"}}
 ```
 
-清单 actions 生成设置页按钮；会话/消息 action 是插件选择的不透明字符串，必须在最近一次快照中仍存在。宿主仅允许这两类已知动作，传给插件的参数**只有 id**，不传路径、会话对象或其他 payload。插件在自身内存中映射 id 到安全目标，不把 id 当 shell 命令/任意 URL。无 action 的条目可展示但不能跳转。result 只完成调用，不更新设置或快照；需另行 publish。宿主不直接展示插件 error.message；SDK 将 action 错误归一为上述通用响应。
+静态 actions 在清单声明；没有 panel 的普通插件由宿主在归属设置页生成操作行（AI 包放连接区）。带 panel 的包不把全部动作再画成设置按钮；panel 当前动作在其页/专用窗口显示。会话/消息 action 是插件选择的不透明字符串，必须在最近一次快照中仍存在。宿主仅允许清单或当前快照认可的动作，传给插件的参数**只有 id**，不传路径、会话对象或其他 payload。插件在自身内存中映射 id 到安全目标，不把 id 当 shell 命令/任意 URL。无 action 的条目可展示但不能跳转。result 只完成调用，不更新设置或快照；需另行 publish。宿主一般不直接展示插件 error.message；SDK 将 action 错误归一为上述通用响应。已审核的宿主音频读取、展示回执和卸载清理是专用约定，见文末。
 
-Manifest actions create settings buttons. Session/message actions are opaque strings chosen by the plugin and must remain in its latest snapshot. Only manifest or current session/message actions are allowed. The host sends **only the action ID**, no path, object or extra payload. Keep a validated ID-to-target mapping inside the process; never interpret IDs as shell commands or arbitrary URLs. Entries without actions display but cannot navigate. A result completes the call without updating settings/snapshots; publish separately. The host does not surface plugin error.message directly; the SDK normalizes action failures to the generic response above.
+The host offers manifest actions on the appropriate settings page for ordinary non-panel plugins; AI packages put them in Connection. Panel packages do not duplicate every action in settings. Session/message actions are opaque strings in the latest snapshot. Only manifest or current snapshot actions are allowed. The host sends **only the action ID**, no path, object or extra payload. Keep a validated ID-to-target mapping; entries without actions cannot navigate. Publish separately after an action result. The SDK normalizes failures. Registered audio controls, visible-delivery receipts and uninstall cleanup are special host agreements below.
 
 长时间登录异步启动并立即返回，网络请求有超时。SDK poll/action 在同一个循环中执行，阻塞 poll 同样阻塞下一条 action/shutdown；耗时工作放到可取消 worker，poll 只读缓存。
 
@@ -71,9 +71,9 @@ Start long sign-in work asynchronously and respond immediately; bound network ti
 {"jsonrpc":"2.0","method":"publish","params":{"quota":[{"id":"account","label":"Example","remainingPercent":75,"secondaryPercent":50,"balance":null,"resetsAt":1800003600000,"updatedAt":1800000000000}],"sessions":[{"id":"session-42","title":"Review changes","cwd":"D:/work/demo","status":"running","updatedAt":1800000000000,"action":"open-session-42"}],"notifications":[{"id":"message-7","sourceId":"team","appName":"Example","icon":"plugin","title":"Review ready","body":"The requested review is complete.","receivedAt":1800000000000,"action":null}]}}
 ```
 
-示例请换成真实时间与数据。每次 publish **替换本插件全部三个数组**；缺省数组等于空数组，不是「保持旧值」。需保留的会话与消息也要发出。清空用 `{"quota":[],"sessions":[],"notifications":[]}`。非空数组必须在 manifest.contributes 与 permissions 中声明。各插件快照相互独立。
+示例请换成真实时间与数据。每次 publish **替换本插件四类完整贡献**：quota、sessions、notifications 数组和可选 panel 对象。省略数组等于空数组，省略或 null 的 panel 等于清空，不是「保持旧值」。需保留的会话与消息也要发出。清空用 `{"quota":[],"sessions":[],"notifications":[],"panel":null}`。非空数组或 panel 必须在 manifest.contributes 与 permissions 中声明。各插件快照独立，仅快照变化时通知前端，停用/停止时清除 live 数据。
 
-Replace example times/data with real values. Every publish **replaces all three arrays for this plugin**; omitted arrays mean empty, not unchanged. Include sessions/messages that should remain visible. Empty all three to clear. Nonempty arrays require matching contributions and permissions. Each plugin has its own snapshot.
+Replace example times/data with real values. Every publish **replaces all four contributions for this plugin**: quota, sessions, notifications and optional panel. Omitted arrays mean empty, omitted/null panel means cleared, never unchanged. Nonempty arrays or panel require matching contributions and permissions. The host notifies on changed snapshots and clears live data when stopped.
 
 所有扩展对象拒绝未知字段。下表 `?` 为允许 null 或省略的 Option 字段，建议显式发 null，其余字段必填。文本纯文本、每字段最多 4096 UTF-8 字节且无 NUL；每数组内 id 非空且唯一（不套用 manifest id 正则）。时间为带符号 64 位 Unix **毫秒**；宿主不自动修正秒或保证时间合理，必须保留真实事件时间。不发布凭据、请求头、完整 transcript 或伪造成功。
 
@@ -85,15 +85,15 @@ Contribution objects reject unknown fields. `?` below means an Option field acce
 | --- | --- | --- |
 | `id` | string | 稳定账号/窗口标识 / Stable account or quota-window identity |
 | `label` | string | 简短服务名或额度名 / Short service or quota name |
-| `remainingPercent` | number? | 外环剩余，有限 0–100 / Outer-ring remaining percentage, finite 0–100 |
-| `secondaryPercent` | number? | 内环剩余，有限 0–100 / Inner-ring remaining percentage, finite 0–100 |
+| `remainingPercent` | number? | 主额度剩余（上弧），有限 0–100 / Primary remaining percentage (upper arc), finite 0–100 |
+| `secondaryPercent` | number? | 次额度剩余（下弧），有限 0–100 / Secondary remaining percentage (lower arc), finite 0–100 |
 | `balance` | string? | 格式化金额/积分，含币种/单位 / Formatted balance/credits with currency/unit |
 | `resetsAt` | i64? | 重置时间，未知用 null / Reset time or null |
 | `updatedAt` | i64 | 数据真实更新时间 / Actual data update time |
 
-宿主用同心环。balance 非 null 时优先作主数字，否则显示外环剩余或「–」。内环未知时显示 label，否则显示内环百分比。悬停/键盘卡片显示 label、非空 balance、未来的本地重置时间和图例；v1 不显示自定义说明或 updatedAt 文案，也不自动在重置时清除旧百分比，插件须刷新/置 null。读取失败不是剩余 0：保留仍有效缓存，或用 null/移除条目。
+独立包使用宿主的上下双弧（中央为宿主插件来源图标）；悬停/键盘提示显示余额或主/次剩余及未知状态，相同提示合并。未知值是暗色完整弧，不是 0。当前外部环不使用 resetsAt 计算重置倒计时，不显示自定义说明/updatedAt 文案，也不在重置时替插件清除旧数据；插件须刷新/置 null。读取失败不是剩余 0：保留有效缓存，或用 null/移除条目。原生来源的详细重置和余额语义见 [Agent 设计](../design/agent.md)。MiniMax 由宿主 `agentShowMinimaxQuota` 独立筛选显示，关闭它的额度环不停止插件或改变会话/提醒；其他外部环不受此开关影响。
 
-Concentric rings show balance first when nonnull, otherwise outer remaining percent or “–”. Unknown inner quota shows the label; otherwise the inner percent appears. Hover/keyboard cards show label, nonempty balance, future reset time in local format and a legend. v1 does not display custom descriptions or updatedAt copy, or clear percentages at reset; refresh or null them yourself. Read failure is not zero remaining: retain valid cache, use null or remove the entry.
+Downloadable packages use the host's upper/lower arcs and plugin-provider mark. Hover/keyboard hints show the balance or remaining percentages and unknowns, deduplicating equal hints. Unknown draws a dim arc, not zero. External rings do not currently render a reset countdown, custom descriptions or updatedAt copy, or clear percentages at reset. Refresh or null stale data yourself. MiniMax has a host display-only quota switch; other package data and notifications are unaffected.
 
 ### Sessions：最多 200 条 / Up to 200 entries
 
@@ -106,9 +106,9 @@ Concentric rings show balance first when nonnull, otherwise outer remaining perc
 | `updatedAt` | i64 | 最后真实活动时间 / Last real session activity |
 | `action` | string? | 点击传回插件的动作 id / ID sent back on click |
 
-宿主身份为 `<plugin-id>/<session-id>`，复用时间窗口筛选、排序、归档、已读、列表/卡片/紧凑模式、标题与折叠计数。仅启用且 live.status 为 running 时参与；历史文件不能每轮变成「刚完成」。waiting 不是工具审批 API。v1 没有 failed、model、effort、lastMessage、自定义图标或进度字段；当前来源名取 manifest.name.en，并非所有内置字段都能提供。
+宿主身份为 `<plugin-id>/<session-id>`，复用时间窗口筛选、排序、归档、已读、列表、标题与折叠计数。仅启用且 live.status 为 running 时参与；历史文件不能每轮变成「刚完成」。waiting 不是工具审批 API。v1 没有 failed、model、effort、lastMessage、自定义图标或进度字段；当前来源名取 manifest.name.en，并非所有内置字段都能提供。AI 工具卡根据现有清单与快照由宿主适配，不接受新身份/分区或 toolStatus 字段。
 
-The adapter namespaces IDs as `<plugin-id>/<session-id>` and reuses time filtering, sorting, archive/read state, list/card/compact views, titles and collapsed counts. Only enabled plugins with running live status contribute. Never turn historical files into “just completed” sessions on each poll. waiting is not a tool-approval API. v1 has no failed/model/effort/lastMessage/custom-icon/progress fields; the current source name uses manifest.name.en. Plugins cannot supply every built-in field.
+The adapter namespaces IDs as `<plugin-id>/<session-id>` and reuses time filtering, sorting, archive/read state, the host list, titles and collapsed counts. Only enabled plugins with running live status contribute. Never turn historical files into “just completed” sessions on each poll. waiting is not a tool-approval API. v1 has no failed/model/effort/lastMessage/custom-icon/progress fields; the source name uses manifest.name.en. The host adapts the AI tool card from existing fields rather than accepting a new toolStatus or section declaration.
 
 ### Notifications：最多 100 条 / Up to 100 entries
 
@@ -123,9 +123,9 @@ The adapter namespaces IDs as `<plugin-id>/<session-id>` and reuses time filteri
 | `receivedAt` | i64 | 实际收到时间，旧消息不能每轮重写 / Actual arrival time, never rewritten on polling |
 | `action` | string? | 用户点击执行的动作 id / Action ID for a user click |
 
-消息页用现有 MessageCard，按 receivedAt 倒序。折叠预览共用 latestMessagePreview 仲裁，插件事件后 **8 秒**过期（当前固定值，与其他来源可调停留时长不同）。企业 IM 用宿主字母色块，不接受图片/URL 图标。重复发布保留原 id 和时间，不能轮询制造提醒，见[设计指南](design.md)。
+消息页用现有卡片、按 receivedAt 倒序；折叠预览共用来源仲裁和勿扰。普通插件预览 **8 秒**，自适应通知或游戏模式使用对应设置时长；非游戏模式悬停/选中文字可保留正在阅读的预览。无线设备电量的低电量事件由宿主另行排队，只在空闲消息位展示，实际可见后才回执（见专用适配）。企业 IM 用宿主字母色块，不接受图片/URL 图标。重复发布保留原 id 和时间，不能轮询制造提醒，见[设计指南](design.md)。
 
-Messages use MessageCard sorted by receivedAt. Collapsed previews share latestMessagePreview arbitration and expire **8 seconds** after a plugin event (currently fixed, separate from other sources' configurable duration). Enterprise IM uses host letter badges, not image/URL icons. Republished messages keep their ID/time; never manufacture alerts on polling. See [design integration](design.md).
+Messages are sorted by receivedAt. Ordinary plugin previews last **8 seconds**; adaptive and game-mode notifications use their configured duration. Host arbitration, DND and reading holds apply. Wireless battery notices wait for an available slot and are acknowledged only after actual visible delivery. Enterprise IM uses host letter badges, not image URLs. Keep event IDs/timestamps on republish.
 
 ## Rust SDK / Rust SDK
 
@@ -166,9 +166,9 @@ SDK 还提供 SHA-256、AES-GCM、DPAPI、Chromium v10 辅助函数，签名见�
 
 The SDK also has SHA-256, AES-GCM, DPAPI and Chromium v10 helpers; see source for signatures. They grant no additional permissions. A poll error produces a generic diagnostic and empty snapshot; an action schedules an immediate poll. Return still-valid cache explicitly when needed. Automatic truncation does not replace bounded collection or justify claims of complete history.
 
-## 本分支原生页面 / Native pages in this branch
+## Panel：宿主原生渲染 / Host-rendered panel
 
-manifest 声明 `panel` 权限、贡献与 `panel.icon` 后，publish 可带一个可空 `panel` 对象。旧 quota / sessions / notifications 契约保持兼容；未声明的 panel 被拒绝。宿主新增的是融入原有导航和设置的 React 页面，panel 数据不提供 HTML/CSS；护眼 0.2.0 的休息 WebView 由宿主按新版规范按需创建，见 [Eye Care](eye-care.md)。
+manifest 声明 `panel` 权限、贡献与 `panel.icon` 后，publish 可带一个可空 `panel` 对象。旧 quota / sessions / notifications 契约保持兼容；未声明的 panel 被拒绝。宿主渲染融入原有导航和设置的 React 页面，panel 数据不提供 HTML/CSS、图片或脚本。
 
 | 字段 / Field | 约束 / Constraint |
 | --- | --- |
@@ -177,21 +177,29 @@ manifest 声明 `panel` 权限、贡献与 `panel.icon` 后，publish 可带一�
 | row | id、title；detail 可空；percent 为 null 或 0–100；countdownTo 为 null 或正 Unix 毫秒；countUpFrom 为 null 或正 Unix 毫秒（正在累计的起点，与 countdownTo、durationMs 互斥）；durationMs 为 null 或非负毫秒数（宿主原样显示的固定时长：暂停时的剩余时间或到期后的累计值，和 countdownTo 互斥，两者都给会被拒绝）；totalMs 为 null 或正毫秒数（正在走的计时总长，只与 countdownTo 或 countUpFrom 同时出现；宿主用同一个整秒刷新数字和进度条）；tone 为 normal / warning / danger |
 | actions | 最多 4 个唯一的 manifest 已声明 id，只显示当前有效的阶段性动作 / At most 4 unique declared IDs for currently available actions |
 | islandActions | `actions` 的子集（最多 4 个唯一 id），岛内页面只显示这些；省略或 null 表示全部显示。给自家窗口用的动作留在 `actions` / Subset of `actions` shown on the island page (at most 4 unique IDs); omitted or null shows all. Keep window-only actions in `actions` |
-| attention | bool；点亮页按钮提示点，不弹通知；为真且 timer 行没有 `countdownTo` 时，宿主还会展开插件页并保持到它清除（护眼通知模式到点）/ Page-button indicator, no notification; with no deadline on the timer row it also opens the plugin page and keeps it open until cleared (Eye Care's notify mode) |
-| done | bool，缺省 false；页面的事件已经结束（护眼的休息跑满），页面留在原处、不再提供动作 / The page's event is over; the page stays on screen without actions |
+| attention | bool，缺省 false；点亮页按钮提示点，本身不等同于发送通知或展开岛 / Page-button indicator, defaults to false, not a notification or expansion command |
+| done | bool，缺省 false；页面的事件已经结束（护眼的休息跑满）/ The page's event is over (e.g. rest completed) |
 
 每次 publish 替换整个 panel；省略或 null 清空。文本最多 4096 UTF-8 字节且无 NUL，行 id 非空唯一。倒计时和累计都由宿主本地按秒更新，插件只提供期限或起点；`durationMs` 是宿主原样显示的固定时长（暂停时的剩余时间、到期后的累计值），不自行计时（护眼暂停时与「休息时间到」都这样），因此同样不需要每秒 publish。`totalMs` 给出正在走的计时总长，宿主用它和本地整秒一起算进度条，数字和进度条在同一秒变化，倒计时到 0 时进度条正好空、跑满时正好填满。主进程只在快照变化时发送 plugins-changed；panel 的错误字段或动作使该 publish 被拒绝。无 panel 的旧适配器不受影响。
 
 Every publish replaces the complete panel; omission/null clears it. Text is bounded to 4096 UTF-8 bytes without NUL and row IDs are unique/nonempty. The host ticks countdowns locally, publishes changes only when snapshots differ, and rejects undeclared/invalid fields or actions. `countUpFrom` anchors a running total the host ticks up from, `durationMs` is a fixed duration the host shows as it is instead of ticking it — a paused timer's remaining time or a finished round's total (Eye Care uses it for both) — and `totalMs` names the span of a running timer so the host moves the bar with the same whole seconds as the digits (exactly empty at zero, exactly full at the end); none of them needs a per-second publish. Legacy adapters without panels are unchanged.
 
-Eye Care 0.2.0 的窗口是固定宿主源码接入，不是插件可指定的通用 URL/HTML 窗口。仅支持带完整休息动作与 desktop-windows 权限的 eye-care 清单；由 attention、timer 行的累计起点（`countUpFrom`）与休息总长（`totalMs`）、`done` 和当前动作得到有界状态；`done` 为真时窗口留在原处、不给按钮，只显示结束说明。snooze_10 表示本轮可推迟，skip 表示可跳过。宿主初始化时临时提供 `_host-eye-care-windows` 能力标记。通知模式到点、以及通知模式下手动「现在休息」都没有截止时间：attention 为真且 timer 行不带 countdownTo 时不开窗口，改为把岛屿展开到插件页并保持在最前面，直到插件动作清掉 attention。其他适配器不受影响。
+## 已登记的宿主适配 / Registered host adapters
+
+这些是受审宿主源码的特定接入，并非任意插件可调用的新 API；详[总规范](specification.md#4-设置归属视觉与专用适配)。设备电量与音频包由 `plugin_host/service.rs` 交给原生桥接/引擎，不走通用 stdio 启动。MiniMax 卸载前宿主调用专门的解除接入流程，只清理插件所登记的钩子；普通插件不获得额外宿主动作。
+
+护眼的窗口是固定宿主源码接入，不是插件可指定的通用 URL/HTML 窗口。仅支持带完整休息动作与 desktop-windows 权限的 eye-care 清单；由 attention、timer 行的累计起点（`countUpFrom`）与休息总长（`totalMs`）、`done` 和当前动作得到有界状态；`done` 为真时窗口留在原处、不给按钮，只显示结束说明。snooze_10 表示本轮可推迟，skip 表示可跳过。宿主初始化时临时提供 `_host-eye-care-windows` 能力标记。通知模式到点、以及通知模式下手动「现在休息」都没有截止时间：attention 为真且 timer 行不带 countdownTo 时不开窗口，改为把岛屿展开到插件页并保持展开，直到插件动作清掉 attention。其他适配器不受影响。见 [Eye Care](eye-care.md)。
 
 Eye Care windows are a fixed host-source integration, not a general plugin-provided URL/HTML window. Supported manifests supply the running total's anchor and span, whether the break is done and the current action availability; the host derives snooze/skip state, injects the transient capability marker and owns all presentation. Legacy adapters remain compatible.
 
-## 已登记的音频设置适配 / Registered audio settings adapter
+### 音频设置适配 / Audio settings adapter
 
 宿主目录的 settings.audioOutputs 声明启用现有设置页内的音频控件，不是 manifest 新字段。适配要求 system-devices 权限、speaker-output / headset-output 两个 text 设置，以及 audio-outputs / switch-speaker / switch-headset 三个已声明动作。宿主仍只发送 action ID；audio-outputs 的 result 返回 { devices: [{ id, name }], currentId: string|null, error: string|null }，切换动作同样返回读回结果。宿主验证数量、长度和唯一 ID，不接受任意 HTML、路径或命令。绑定由 set_plugin_setting 保存，重启插件后经 initialize 传回。旧清单缺少完整声明时按原设置渲染，不发送音频动作。
 
 This is a catalog-declared host UI adapter using existing v1 settings/actions, not a new manifest or publish schema. Action IDs enumerate active outputs or switch an explicitly saved binding, returning the readback snapshot above. The host validates results and persists IDs through the existing settings command; plugins cannot initiate host API calls. Older manifests keep their original settings UI.
 
-wireless-battery 0.2.6 的宿主在 initialize.settings 临时注入 `_host-wireless-battery-receipts=true`，表示支持上文通知动态 action 的实际展示回执；不声明该能力的旧宿主使用兼容的一次性通知（action=null）。该能力不是可编辑或持久化的 manifest 设置。/ The wireless-battery host advertises visible-delivery receipts through the transient `_host-wireless-battery-receipts=true` initialize setting. Older hosts use legacy one-shot notifications with null actions. This capability is not a persisted or editable manifest setting.
+### 无线电量展示回执 / Wireless battery delivery receipts
+
+wireless-battery 0.2.6 起的宿主在 initialize.settings 临时注入 `_host-wireless-battery-receipts=true`。有能力时仅在通知成为实际可见帧/消息卡进入可视区域后发送当前通知的受审动态 action，不在读取快照、免打扰或普通消息占位时确认。旧宿主未声明能力则使用兼容的一次性通知（action=null）。该能力不是可编辑或持久化的 manifest 设置。见 [无线电量专题](wireless-battery.md) 及 [回执 hook](../../src/features/messages/usePluginNoticeReceipt.ts)。
+
+The wireless-battery host advertises visible-delivery receipts with transient `_host-wireless-battery-receipts=true`; it acknowledges only actual visible delivery, not parsing or suppressed notices. Older hosts use legacy one-shot notifications with null actions. This capability is not a persisted or editable manifest setting. These adapters, including the device bridge and MiniMax uninstall cleanup, are specific reviewed host integrations, not general extension points.

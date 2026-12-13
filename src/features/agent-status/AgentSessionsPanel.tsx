@@ -317,7 +317,7 @@ export function AgentSessionsPanel({
                       <span className="agent-session__host agent-session__host--unknown" aria-hidden="true" />
                     )}
                     {/* Last on the line, so the provider icons line up however long the status is. */}
-                    <AgentProviderIcon provider={session.provider} size={14} />
+                    <AgentProviderIcon provider={session.provider} pluginId={session.pluginId} size={14} />
                   </span>
                   {cardReply ? (
                     <span className="agent-session__message agent-session__message--card">{cardReply}</span>

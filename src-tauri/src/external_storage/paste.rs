@@ -30,6 +30,10 @@ const MAX_SUFFIXES: usize = 1000;
 /// Length limit for the suffix, which has to leave room for a name and an extension.
 const MAX_SUFFIX_LEN: usize = 32;
 
+/// Windows `ERROR_NOT_SAME_DEVICE`: the only `fs::rename` failure that should
+/// fall back to copy-then-delete.
+const ERROR_NOT_SAME_DEVICE: i32 = 17;
+
 /// Used when the UI sends no choice for a source.
 const ACTION_COPY: &str = "copy";
 const ACTION_REPLACE: &str = "replace";
@@ -131,6 +135,7 @@ pub(crate) fn paste_into(
     let (items, cut) = collect(&destination)?;
     let suffix = checked_suffix(copy_suffix);
     let mut outcome = PasteOutcome::default();
+    let mut cleanup_errors: Vec<String> = Vec::new();
     for item in items {
         let action = choices
             .get(&item.path.to_string_lossy().into_owned())
@@ -158,24 +163,64 @@ pub(crate) fn paste_into(
                 }
             }
         };
-        let result = if replace {
-            replace_with(&item.path, &target, cut)
-                .map(|()| if cut { outcome.moved += 1 } else { outcome.copied += 1 })
+        if replace {
+            match replace_with(&item.path, &target, cut) {
+                Ok(()) => {
+                    if cut {
+                        outcome.moved += 1;
+                    } else {
+                        outcome.copied += 1;
+                    }
+                }
+                Err(ReplaceError::SourceCleanupFailed(error)) => {
+                    outcome.copied += 1;
+                    cleanup_errors.push(format!(
+                        "{}: {error}",
+                        item.name.to_string_lossy()
+                    ));
+                }
+                Err(ReplaceError::RollbackFailed(message)) => {
+                    outcome.skipped += 1;
+                    cleanup_errors.push(format!(
+                        "{}: {message}",
+                        item.name.to_string_lossy()
+                    ));
+                }
+                Err(ReplaceError::Failed) => {
+                    outcome.skipped += 1;
+                }
+            }
         } else if cut {
-            move_path(&item.path, &target).map(|()| outcome.moved += 1)
+            match move_path(&item.path, &target) {
+                Ok(MoveOutcome::Moved) => outcome.moved += 1,
+                Ok(MoveOutcome::CopiedSourceRemains(error)) => {
+                    outcome.copied += 1;
+                    cleanup_errors.push(format!(
+                        "{}: {error}",
+                        item.name.to_string_lossy()
+                    ));
+                }
+                Err(_) => outcome.skipped += 1,
+            }
+        } else if copy_tree(&item.path, &target).is_ok() {
+            outcome.copied += 1;
         } else {
-            copy_tree(&item.path, &target).map(|()| outcome.copied += 1)
-        };
-        if result.is_err() {
+            let _ = remove_any(&target);
             outcome.skipped += 1;
         }
     }
 
-    if cut && outcome.moved > 0 && outcome.skipped == 0 {
+    if cut && outcome.moved > 0 && outcome.skipped == 0 && cleanup_errors.is_empty() {
         let _ = with_clipboard(|clipboard| {
             clipboard.clear();
             Ok(())
         });
+    }
+    if !cleanup_errors.is_empty() {
+        return Err(format!(
+            "Copied to destination, but some source files could not be deleted: {}",
+            cleanup_errors.join("; ")
+        ));
     }
     Ok(outcome)
 }
@@ -340,27 +385,71 @@ fn file_size(path: &Path) -> u64 {
         .unwrap_or(0)
 }
 
+#[derive(Debug)]
+enum MoveOutcome {
+    Moved,
+    /// Cross-volume copy succeeded, so the destination is complete, but removing the source failed.
+    CopiedSourceRemains(io::Error),
+}
+
+#[derive(Debug)]
+enum ReplaceError {
+    /// Replacement failed before the new target was committed; the backup was restored.
+    Failed,
+    /// Replacement failed and restoring the backup also failed; carries the backup name.
+    RollbackFailed(String),
+    /// Replacement succeeded and the backup was removed, but deleting the cut source failed.
+    SourceCleanupFailed(io::Error),
+}
+
 /// Replaces `target` with `source` without ever leaving the target missing.
 ///
 /// The old file is moved aside first and only deleted once the new one is in
 /// place, so a failed paste (unplugged drive, full disk) leaves the original.
-fn replace_with(source: &Path, target: &Path, cut: bool) -> io::Result<()> {
-    let backup = sibling(target, "old")?;
-    fs::rename(target, &backup)?;
-    let result = if cut {
-        move_path(source, target)
+/// For a cross-volume cut, once the copy succeeds the replacement is committed
+/// (backup removed) before removing the source — a source-delete failure must
+/// never roll back and delete the newly copied destination.
+fn replace_with(source: &Path, target: &Path, cut: bool) -> Result<(), ReplaceError> {
+    replace_with_strategy(source, target, cut, false)
+}
+
+fn replace_with_strategy(
+    source: &Path,
+    target: &Path,
+    cut: bool,
+    force_copy_move: bool,
+) -> Result<(), ReplaceError> {
+    let backup = sibling(target, "old").map_err(|_| ReplaceError::Failed)?;
+    fs::rename(target, &backup).map_err(|_| ReplaceError::Failed)?;
+    let _ = crate::win32::file_op::set_hidden(&backup);
+    let outcome = if cut {
+        move_path_inner(source, target, force_copy_move)
     } else {
-        copy_tree(source, target)
+        copy_tree(source, target).map(|()| MoveOutcome::Moved)
     };
-    match result {
-        Ok(()) => {
+    match outcome {
+        Ok(MoveOutcome::Moved) => {
             let _ = remove_any(&backup);
             Ok(())
         }
+        Ok(MoveOutcome::CopiedSourceRemains(error)) => {
+            // The new target is complete — commit by removing the backup and never roll back.
+            let _ = remove_any(&backup);
+            Err(ReplaceError::SourceCleanupFailed(error))
+        }
         Err(error) => {
             let _ = remove_any(target);
-            let _ = fs::rename(&backup, target);
-            Err(error)
+            if let Err(restore_error) = fs::rename(&backup, target) {
+                let backup_name = backup
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| backup.display().to_string());
+                return Err(ReplaceError::RollbackFailed(format!(
+                    "{error}; could not restore backup {backup_name}: {restore_error}"
+                )));
+            }
+            let _ = crate::win32::file_op::clear_hidden(target);
+            Err(ReplaceError::Failed)
         }
     }
 }
@@ -415,14 +504,27 @@ fn copy_entry(from: &Path, to: &Path, depth: usize, budget: &mut usize) -> io::R
     }
 }
 
-fn move_path(from: &Path, to: &Path) -> io::Result<()> {
-    match fs::rename(from, to) {
-        Ok(()) => Ok(()),
-        // Renaming across volumes fails; fall back to copy-then-delete.
-        Err(_) => {
-            copy_tree(from, to)?;
-            remove_any(from)
+fn move_path(from: &Path, to: &Path) -> io::Result<MoveOutcome> {
+    move_path_inner(from, to, false)
+}
+
+fn move_path_inner(from: &Path, to: &Path, force_copy_move: bool) -> io::Result<MoveOutcome> {
+    if !force_copy_move {
+        match fs::rename(from, to) {
+            Ok(()) => return Ok(MoveOutcome::Moved),
+            // Only fall back to copy-then-delete when crossing volumes (`ERROR_NOT_SAME_DEVICE`).
+            // Same-volume failures (e.g. a file locked by another app) must fail immediately.
+            Err(error) if error.raw_os_error() != Some(ERROR_NOT_SAME_DEVICE) => return Err(error),
+            Err(_) => {}
         }
+    }
+    if let Err(error) = copy_tree(from, to) {
+        let _ = remove_any(to);
+        return Err(error);
+    }
+    match remove_any(from) {
+        Ok(()) => Ok(MoveOutcome::Moved),
+        Err(error) => Ok(MoveOutcome::CopiedSourceRemains(error)),
     }
 }
 
@@ -439,114 +541,5 @@ fn remove_any(path: &Path) -> io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn scratch(tag: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("fly-island-paste-{tag}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    #[test]
-    fn duplicate_names_gain_the_copy_suffix() {
-        let root = scratch("names");
-        fs::write(root.join("report.pdf"), b"x").unwrap();
-        fs::write(root.join("report_副本.pdf"), b"x").unwrap();
-        fs::create_dir_all(root.join("photos")).unwrap();
-
-        let name = OsString::from("report.pdf");
-        assert_eq!(
-            unique_target(&root, &name, "_副本").unwrap(),
-            root.join("report_副本2.pdf")
-        );
-        let photos = OsString::from("photos");
-        assert_eq!(unique_target(&root, &photos, "_副本").unwrap(), root.join("photos_副本"));
-        let fresh = OsString::from("fresh.txt");
-        assert_eq!(unique_target(&root, &fresh, "_副本").unwrap(), root.join("fresh.txt"));
-        // An empty suffix still has to produce a different name.
-        assert_eq!(unique_target(&root, &name, "").unwrap(), root.join("report_copy.pdf"));
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    /// A suffix that cannot form a file name must not silently fall back to
-    /// overwriting the original.
-    #[test]
-    fn an_illegal_suffix_is_replaced_and_never_overwrites() {
-        let root = scratch("suffix");
-        fs::write(root.join("a.txt"), b"x").unwrap();
-        assert_eq!(checked_suffix("a/b"), FALLBACK_SUFFIX);
-        assert_eq!(checked_suffix(".."), FALLBACK_SUFFIX);
-        assert_eq!(checked_suffix("副本"), "副本");
-        // An unchecked suffix that cannot form a name is an error, never a
-        // fallback to the original path (which would overwrite it).
-        assert!(unique_target(&root, OsStr::new("a.txt"), "/").is_err());
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn folders_are_copied_recursively() {
-        let root = scratch("copy");
-        fs::create_dir_all(root.join("from/nested")).unwrap();
-        fs::write(root.join("from/nested/a.txt"), b"a").unwrap();
-        fs::write(root.join("from/b.txt"), b"b").unwrap();
-
-        copy_tree(&root.join("from"), &root.join("to")).unwrap();
-        assert_eq!(fs::read(root.join("to/nested/a.txt")).unwrap(), b"a");
-        assert_eq!(fs::read(root.join("to/b.txt")).unwrap(), b"b");
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    /// Replacing a file next to itself must keep the original content.
-    #[test]
-    fn replacing_a_file_with_itself_is_a_no_op() {
-        let root = scratch("self");
-        let file = root.join("note.txt");
-        fs::write(&file, b"keep me").unwrap();
-        assert!(same_item(&file, &file));
-        assert!(!same_item(&file, &root.join("other.txt")));
-        assert_eq!(fs::read(&file).unwrap(), b"keep me");
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    /// The case-insensitive comparison is what stops a self-copy on Windows.
-    #[test]
-    fn paths_compare_case_insensitively() {
-        let root = scratch("case");
-        fs::write(root.join("Report.TXT"), b"x").unwrap();
-        assert!(same_item(&root.join("Report.TXT"), &root.join("report.txt")));
-        assert!(contains(r"e:\a", r"e:\a"));
-        assert!(contains(r"e:\a", r"e:\a\b"));
-        assert!(!contains(r"e:\a", r"e:\ab"));
-    }
-
-    /// The old file survives a failed replacement.
-    #[test]
-    fn a_failed_replace_restores_the_original() {
-        let root = scratch("replace");
-        let target = root.join("target.txt");
-        fs::write(&target, b"old").unwrap();
-        let missing = root.join("missing.txt");
-        assert!(replace_with(&missing, &target, false).is_err());
-        assert_eq!(fs::read(&target).unwrap(), b"old");
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    /// A link must never be walked: it could point anywhere on the host.
-    #[test]
-    fn links_are_not_copied() {
-        let root = scratch("link");
-        fs::create_dir_all(root.join("dir")).unwrap();
-        fs::write(root.join("dir/real.txt"), b"x").unwrap();
-        #[cfg(windows)]
-        {
-            let link = root.join("dir/link.txt");
-            if std::os::windows::fs::symlink_file(root.join("dir/real.txt"), &link).is_ok() {
-                let error = copy_tree(&root.join("dir"), &root.join("copy")).unwrap_err();
-                assert!(error.to_string().contains("symbolic links"));
-            }
-        }
-        let _ = fs::remove_dir_all(&root);
-    }
-}
+#[path = "paste_tests.rs"]
+mod tests;

@@ -23,6 +23,7 @@ pub(super) struct Snapshot {
 
 enum Request {
     Event { body: String, at: Instant, startup: bool },
+    Shutdown { body: String, reply: Sender<()> },
     SetEnabled(bool, Sender<Result<(), String>>),
     Clear(Sender<Result<(), String>>),
     Snapshot(Sender<Snapshot>),
@@ -59,12 +60,22 @@ impl Buffer {
         }
         let line = format::line(timestamp, &body, std::mem::take(&mut self.repeated));
         self.expiry.push_back((at, body));
+        self.store(line, startup)
+    }
+
+    fn store(&mut self, line: String, startup: bool) -> Option<&Record> {
         self.sequence += 1;
         let record = Record { sequence: self.sequence, line };
         if startup && self.startup.len() < 256 { self.startup.push(record.clone()); }
         if self.recent.len() == RING_LIMIT { self.recent.pop_front(); }
         self.recent.push_back(record);
         self.recent.back()
+    }
+
+    fn shutdown(&mut self, timestamp: &str, body: &str) -> Option<&Record> {
+        // Do not coalesce exit diagnostics: a repeated cleanup should remain visible.
+        let line = format::line(timestamp, body, std::mem::take(&mut self.repeated));
+        self.store(line, false)
     }
 
     fn snapshot(&self) -> Snapshot {
@@ -132,6 +143,10 @@ pub(super) fn start(root: PathBuf, enabled: bool) -> std::io::Result<()> {
                 Request::Event { body, at, startup } => {
                     if let Some(record) = buffer.push(&local_timestamp(), body, at, startup) { output.write(record); }
                 }
+                Request::Shutdown { body, reply } => {
+                    if let Some(record) = buffer.shutdown(&local_timestamp(), &body) { output.write(record); }
+                    let _ = reply.send(());
+                }
                 Request::SetEnabled(enabled, reply) => { let _ = reply.send(output.set_enabled(enabled, &root, &buffer)); }
                 Request::Clear(reply) => {
                     output.file = None;
@@ -152,6 +167,16 @@ pub(super) fn event(body: String, category: Option<Category>) {
     let startup = matches!(category, Some(Category::Startup));
     let at = Instant::now();
     if queue.try_send(Request::Event { body, at, startup }).is_err() { DROPPED.fetch_add(1, Ordering::Relaxed); }
+}
+
+/// The process can exit immediately after the Exit callback. Give its final diagnostic
+/// a bounded chance to reach the log without allowing logging to block system shutdown.
+pub(super) fn record_shutdown(body: String) {
+    let Some(queue) = QUEUE.get() else { return };
+    let (send, receive) = mpsc::channel();
+    if queue.try_send(Request::Shutdown { body, reply: send }).is_ok() {
+        let _ = receive.recv_timeout(Duration::from_millis(500));
+    }
 }
 
 fn request<Value>(build: impl FnOnce(Sender<Value>) -> Request) -> Result<Value, String> {
@@ -199,6 +224,15 @@ mod tests {
         assert!(buffer.push("time", "[window] geometry".into(), now, false).is_none());
         let next = buffer.push("time", "[media] session".into(), now, false).unwrap();
         assert!(next.line.ends_with("repeated=1\n"));
+    }
+
+    #[test]
+    fn does_not_coalesce_shutdown_diagnostics() {
+        let mut buffer = Buffer::new();
+        let body = "[window] shutdown_complete bounds=saved plugin_host=stopped";
+        assert!(buffer.shutdown("time", body).is_some());
+        assert!(buffer.shutdown("time", body).is_some());
+        assert_eq!(buffer.snapshot().recent.matches(body).count(), 2);
     }
 
     #[test]

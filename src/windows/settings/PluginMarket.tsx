@@ -7,11 +7,13 @@ import { OFFICE_SOURCES } from "../../features/messages/messagePreview";
 import { useOfficeImEnabled } from "../../features/messages/office-im/useOfficeIm";
 import type { IslandSettings } from "../../features/appearance/types";
 import { setCenteredClockSettings, DEFAULT_CENTERED_CLOCK_SETTINGS } from "../../features/centered-clock";
+import { configureWindowTopmost } from "../../features/window-topmost/api";
+import { loadWindowTopmostPreferences } from "../../features/window-topmost/storage";
 import { configureScreenshotPlugin } from "../../features/screenshot/api";
 import { updateScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
 import { loadScreenshotSettings } from "../../features/screenshot/storage";
 import { setClockWeatherSettings } from "../../features/weather";
-import { isNativePluginId, MARKET_PACKAGES, PACKAGED_MARKET_PLUGINS, type PackagedMarketId } from "../../features/plugins/native/catalog";
+import { COMING_SOON_MARKET_IDS, isNativePluginId, MARKET_PACKAGES, PACKAGED_MARKET_PLUGINS, type PackagedMarketId } from "../../features/plugins/native/catalog";
 import { PluginIcon } from "../../features/plugins/PluginIcon";
 import type { PlacedPlugin } from "../../features/plugins/placement.ts";
 import { usePlacedPlugins } from "../../features/plugins/usePlacedPlugins";
@@ -26,6 +28,8 @@ import { listedMarketCards, orderMarketCards } from "../../features/plugins/mark
 import { useTranslation } from "../../i18n";
 import { PluginMarketCard } from "./PluginMarketCard";
 import "./PluginMarket.css";
+
+const TOPMOST_SETTINGS = { id: "window-topmost", native: "window-topmost", category: "plugin:window-topmost", actionsCategory: "plugin:window-topmost", standalone: true } as const;
 
 const MARKET_CARDS = [...NATIVE_PLUGINS, ...PACKAGED_MARKET_PLUGINS];
 type PluginMarketProps = {
@@ -91,6 +95,9 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: Plu
       }
     }
     setNativePluginInstalled(id, true);
+    if (id === "window-topmost") {
+      onOpenSettings(TOPMOST_SETTINGS);
+    }
     if (id === "screenshot") {
       const config = loadScreenshotSettings();
       void configureScreenshotPlugin(true, config.shortcutEnabled ? config.shortcut : "").catch((error: unknown) => {
@@ -131,6 +138,7 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: Plu
         const isInstalled = isCardInstalled(id);
         const isEnabled = isNative ? enabled[id] : isInstalled && p?.enabled === true;
         const inDevelopment = !isNative && !isInstalled && !MARKET_PACKAGES.some((plugin) => plugin.id === id);
+        const comingSoon = !isNative && !isInstalled && COMING_SOON_MARKET_IDS.includes(id);
         const status = live[id]?.status;
         const job = isNative ? undefined : jobs[id];
         // A disabled screenshot with an occupied shortcut still needs its repair actions.
@@ -142,8 +150,17 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: Plu
         const reason = failed ? (failure ? t.failure[failure] : t.operationFailed(item.name))
           : !isNative && isEnabled && (status === "failed" || status === "restarting") ? t.failure.plugin_start_failed : null;
         const toggle = (checked: boolean) => {
-          if (isNative) setNativePluginEnabled(id, checked);
-          else void switchPackage(id, checked);
+          if (isNative) {
+            setNativePluginEnabled(id, checked);
+            if (id === "window-topmost") {
+              const preferences = loadWindowTopmostPreferences();
+              if (checked && !preferences.shortcut) onOpenSettings(TOPMOST_SETTINGS);
+              void configureWindowTopmost(checked, preferences).catch(() => {
+                if (checked) onOpenSettings(TOPMOST_SETTINGS);
+                else { setNativePluginEnabled(id, true); onOpenSettings(TOPMOST_SETTINGS); }
+              });
+            }
+          } else void switchPackage(id, checked);
         };
         const changeInstallation = () => {
           if (!isNative) changePackage(id, isInstalled);
@@ -154,10 +171,10 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: Plu
           icon={<PluginIcon id={id} size={44} className="plugin-card__tile" />}
           onOpenSettings={target && isInstalled ? () => onOpenSettings(target) : undefined}
           update={!isNative && version ? { version, onUpdate: () => updatePackage(id) } : undefined}
-          installed={isInstalled} enabled={isEnabled} inDevelopment={inDevelopment}
-          job={isJobActive(job) ? job : undefined} switching={!isNative && switching === id}
-          reason={reason}
-          onRetry={!isNative && job?.phase === "failed" ? () => changePackage(id, job.error === "plugin_uninstall_failed") : undefined}
+          installed={isInstalled} enabled={isEnabled} inDevelopment={inDevelopment} comingSoon={comingSoon}
+          job={!comingSoon && isJobActive(job) ? job : undefined} switching={!isNative && switching === id}
+          reason={comingSoon ? null : reason}
+          onRetry={!comingSoon && !isNative && job?.phase === "failed" ? () => changePackage(id, job.error === "plugin_uninstall_failed") : undefined}
           onToggle={toggle} onChangeInstallation={changeInstallation} />;
       })}
     </ul>

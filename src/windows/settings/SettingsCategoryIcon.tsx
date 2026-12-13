@@ -1,5 +1,4 @@
 import aboutIcon from "../../assets/settings/about.svg";
-import agentConnectIcon from "../../assets/settings/agent-connect.svg";
 import agentsIcon from "../../assets/settings/agents.svg";
 import appearanceIcon from "../../assets/settings/appearance.svg";
 import authorIcon from "../../assets/settings/author.svg";
@@ -25,7 +24,6 @@ const ICONS = {
   clipboard: clipboardIcon,
   messages: messagesIcon,
   agents: agentsIcon,
-  agentConnect: agentConnectIcon,
   plugins: pluginsIcon,
   about: aboutIcon,
   author: authorIcon,

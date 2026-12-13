@@ -1,5 +1,6 @@
 import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
+import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
 
 const es: Translations = {
@@ -294,6 +295,8 @@ const es: Translations = {
       forecast: "Clima",
     },
     agentPage: "AI Agent",
+    drawer: "Cajón",
+    drawerEmpty: "Arrastra iconos aquí para guardarlos",
     collapsedLyricsLabel: "Letras",
     calendar: "Calendario",
     shelfCount: (count) => (count === 1 ? "1 archivo en el estante" : `Archivos ${count} en el estante`),
@@ -315,7 +318,9 @@ const es: Translations = {
       badge: "Translúcido",
     },
     hideWhenFull: "Ocultar con carga completa",
-    hideWhenFullDescription: "Oculta la lectura de la isla contraída con carga completa y corriente conectada; vuelve por debajo del 98% o al desconectar el cargador. Los detalles siguen disponibles al expandirla.",
+    hideWhenFullDescription: "Oculta la lectura de la isla contraída con carga completa y corriente conectada; vuelve por debajo del 98% o al desconectar el cargador.",
+    hideFullInBar: "Ocultar icono con carga completa",
+    hideFullInBarDescription: "Oculta el botón de batería con corriente conectada y carga completa, o al 80% o más si ya no se está cargando. Vuelve al desconectar el cargador.",
     historyTitle: "Historial de carga",
     historyDescription: "Muestra la evolución de la carga en las últimas 24 horas en la página Batería del portátil; solo se guarda en memoria y se borra al salir.",
     noBattery: "No se detectó ninguna batería interna; Batería del portátil no se mostrará en la isla.",
@@ -628,6 +633,15 @@ const es: Translations = {
     calendarGoToToday: "Volver a hoy",
     dayTodos: (date, count) => count > 0 ? date + ", " + count + (count === 1 ? " tarea" : " tareas") : date,
     noTodosOnDay: "No hay tareas en este día",
+    noteHistory: "Historial",
+    openNoteHistory: "Ver historial de notas",
+    backToDailyNote: "Nota de hoy",
+    noNoteHistory: "Aún no hay notas anteriores",
+    dayNoteLabel: "Nota del día",
+    copyNote: "Copiar nota",
+    copiedNote: "Copiado",
+    editNote: "Editar nota",
+    doneEditingNote: "Terminar edición",
   },
   archive: {
     noSavedLists: "Aún no hay listas guardadas",
@@ -709,6 +723,10 @@ const es: Translations = {
     lyricsChineseHint: {
       text: "Sin letras · prueba Kugou y NetEase",
       label: "No se encontraron letras para esta canción. Abra la configuración para preguntar también a Kugou y NetEase",
+    },
+    lyricsRetry: {
+      text: "Error al cargar la letra · reintentar",
+      label: "Error al cargar la letra. Haga clic para buscarla de nuevo",
     },
     lyricsOffset: {
       label: "Tiempo de la letra de esta canción.",
@@ -909,7 +927,6 @@ const es: Translations = {
     uvLevels: { low: "bajo", moderate: "moderado", high: "alto", veryHigh: "muy alto" },
     sunrise: (time) => `Amanecer ${time}`,
     sunset: (time) => `Atardecer ${time}`,
-    precipitation: (percent) => `${percent}% de lluvia`,
     clothing: {
       hot: "Camiseta y pantalón corto, sombra y agua",
       warm: "Camiseta o manga larga fina",
@@ -920,13 +937,13 @@ const es: Translations = {
       arctic: "Plumífero grueso, gorro y guantes",
     },
     clothingNotes: {
-      spread: "Gran salto entre día y noche, lleva chaqueta",
+      spread: "Gran salto entre día y noche",
       umbrella: "Se espera lluvia, lleva paraguas",
       windy: "Hace viento, abrígate",
     },
     noteChips: { spread: "Salto térmico", umbrella: "Paraguas", windy: "Viento" },
-    trendColder: (delta) => `Mañana baja ${delta}°, abrígate más`,
-    trendWarmer: (delta) => `Mañana sube ${delta}°, quítate una capa`,
+    trendColder: (delta) => `Mañana baja ${delta}°`,
+    trendWarmer: (delta) => `Mañana sube ${delta}°`,
     unavailable: "La previsión no está disponible; la isla reintenta en breve.",
     rainAlert: (minutes, condition) => `${condition} en unos ${minutes} min, lleva paraguas`,
     rainNow: (condition) => `${condition} ahora, lleva paraguas si sales`,
@@ -1198,6 +1215,9 @@ const es: Translations = {
       startupFailed: "La recuperación de la configuración no pudo finalizar. Reinicie Fly Island y vuelva a intentarlo.",
     },
     fileShelf: {
+      barMode: "Mostrar archivos en la barra de iconos",
+      barAlways: "Siempre",
+      barWhenFiles: "Con archivos",
       autoCleanup: "limpieza automática",
       cleanupNever: "nunca",
       cleanupDays: (days) => (days === 1 ? "Después de 1 día" : `Después de días ${days}`),
@@ -1284,13 +1304,14 @@ const es: Translations = {
       clipboard: "Portapapeles y archivos",
       translation: "Traducción",
       shelf: "estante de archivos",
-      agents: "Sesiones de IA",
-      agentConnect: "Conecte herramientas de IA",
+      agents: "Herramientas de IA",
       plugins: "Complementos",
       about: "Acerca de",
     },
     plugins: {
       clockWeather: {
+        showInBar: "Mostrar el tiempo en la barra de iconos",
+        barRequired: "El tiempo no aparece en la isla contraída. Su botón permanece en la barra de iconos.",
         showClock: "Hora del espectáculo en la isla.",
         showWeather: "Mostrar el tiempo en la isla.",
         city: "ciudad",
@@ -1398,6 +1419,7 @@ const es: Translations = {
         uninstall: "Quitar",
         installed: "Instalado",
         inDevelopment: "En desarrollo",
+        comingSoon: "Próximamente",
         installNamed: (name) => `Instalar ${name}`,
         uninstallNamed: (name) => `Quitar ${name}`,
         enableNamed: (name) => `Habilitar ${name}`,
@@ -1441,6 +1463,7 @@ const es: Translations = {
             name: "Letras de música de Apple",
             description: "Muestra letras y traducciones oficiales sincronizadas con palabras para Apple Music.",
           },
+          "window-topmost": { name: "Siempre visible", description: "Fija la ventana activa con un atajo. Al cerrarla, deja de estar fijada." },
           screenshot: {
             name: "Captura de pantalla",
             description: "Capture, anote, reconozca, traduzca y fije imágenes con un acceso directo personalizable.",
@@ -1549,10 +1572,16 @@ const es: Translations = {
       hint: "La isla permanece visible durante estas actividades y luego espera el tiempo establecido antes de llegar a la cima.",
       keepVisibleWhileAgentRunning: "Quédate afuera mientras un agente trabaja",
       keepVisibleWhileLyrics: "Quédate afuera mientras suena la música.",
+      keepVisibleWhileUnseenMessages: "No ocultar con mensajes sin ver",
+      breatheTuckedLineForUnseen: "Línea pulsante con mensajes sin ver",
+      unseenBreatheSeconds: "Ciclo de pulso",
       keepVisibleWhileTodoRunning: "Manténgase alejado mientras se cronometran las tareas pendientes",
     },
     translation: {
       serviceTitle: "Servicio de traducción",
+      showInBar: "Mostrar traducción en la barra de iconos",
+      showInBarDescription: (shortcut) => `Si se desactiva, abre la traducción con ${shortcut}.`,
+      barRequired: "El atajo de traducción está desactivado. El botón permanece visible.",
     },
     position: {
       title: "Posición",
@@ -1762,6 +1791,12 @@ const es: Translations = {
       collapsedScale: "Tamaño colapsado",
       expandedScale: "Tamaño ampliado",
       pageButtons: "Botones de página",
+      pageBar: {
+        title: "Máximo de iconos en la barra", description: "Solo cuentan los iconos permanentes. Agent, los condicionales y el cajón no cuentan.",
+        unlimited: "Sin límite", bar: "Barra de iconos", emptyBar: "Arrastra aquí para mostrar", emptyDrawer: "Arrastra aquí para guardar",
+        conditional: "Bajo demanda, no cuenta", unavailable: "No disponible ahora",
+        moveLabel: (name) => `Mover "${name}": arrastra, o usa arriba y abajo para ordenar y las flechas laterales para cambiar de lista`,
+      },
       capsules: "Cápsulas",
       icons: "Iconos",
       iconsAndLabels: "Iconos y etiquetas",
@@ -1923,6 +1958,7 @@ const es: Translations = {
       visibleRows: "Filas visibles",
     },
     agent: {
+      tools: aiTools.es,
       title: "Luz de estado del agente AI",
       install: "Instalar/reparar",
       installing: "Instalación",
@@ -2103,7 +2139,7 @@ const es: Translations = {
       approval: {
         title: "Aprobar en la isla",
         onIsland: "Permitir o denegar acciones de agentes en la isla.",
-        hint: "Cuando Claude Code o Codex quiere ejecutar un comando o cambiar un archivo, una tarjeta en la isla le permite permitirlo, rechazarlo o devolverlo al terminal (Ctrl+Alt+Y / N / T). El terminal no muestra ningún mensaje mientras la tarjeta está activa; después de 2 minutos, o mientras el modo juego mantiene la isla en silencio, regresa a la terminal. Primero haga clic en Instalar/reparar a continuación y confíe en el nuevo gancho en /hooks del Codex. Las acciones que el modo automático se aprueba por sí sola no aparecen.",
+        hint: "Cuando Claude Code o Codex quiere ejecutar un comando o cambiar un archivo, una tarjeta en la isla le permite permitirlo, rechazarlo o devolverlo al terminal (Ctrl+Alt+Y / N / T). El terminal no muestra ningún mensaje mientras la tarjeta está activa; después de 2 minutos, o mientras el modo juego mantiene la isla en silencio, regresa a la terminal. Primero haga clic en Instalar/reparar en la sección Conexión de la herramienta correspondiente y confíe en el nuevo gancho en /hooks de Codex. Las acciones que el modo automático aprueba por sí solo no aparecen.",
       },
       replyMarker: {
         title: "Marcador de estado de respuesta",
@@ -2113,7 +2149,7 @@ const es: Translations = {
         preview: "Mira lo que se escribirá.",
       },
       hooksOutdated: "Los ganchos instalados son de una versión anterior, por lo que las funciones más nuevas, como el estado de espera por usted, no funcionarán. Haga clic en Instalar/reparar, luego reinicie Codex y Claude Code.",
-      hooksMissing: "Aún no hay ganchos instalados. Haga clic en Instalar/reparar, luego reinicie Codex y Claude Code para que funcionen la luz de estado y los títulos de las sesiones.",
+      hooksMissing: "Aún no hay ganchos instalados. Haga clic en Instalar/reparar y reinicie Codex y Claude Code para activar las funciones de la luz de estado que dependen de ganchos. Los títulos de las sesiones no requieren ganchos.",
     },
     clipboard: {
       title: "lo que se guarda",

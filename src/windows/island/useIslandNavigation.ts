@@ -68,7 +68,7 @@ export function useIslandNavigation() {
     setTuckSource("game");
   }, [setIslandMode]);
 
-  /** Tucks because a browser came to the front (browser auto-tuck): not an idle tuck, so keep-visible does not undo it. */
+  /** Browser auto-tuck has its own owner: only the unseen-message keep-visible rule overrides it. */
   const tuckForBrowser = useCallback(() => {
     setIslandMode("collapsed", "browser");
     setIsTucked(true);

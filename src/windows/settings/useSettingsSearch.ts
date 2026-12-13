@@ -8,6 +8,8 @@ export type SettingsSearchTarget = {
   category: SettingsCategory;
   kind: SettingsSearchEntry["kind"];
   title: string;
+  anchor?: string;
+  rowAnchor?: string;
 };
 
 export type SettingsSearchController = {
@@ -27,11 +29,12 @@ export type SettingsSearchController = {
 };
 
 type SettingsSearchOptions = {
-  renderPage: (category: SettingsCategory) => ReactNode;
+  renderPage: (category: SettingsCategory, indexing?: boolean) => ReactNode;
   categories: readonly SettingsCategory[];
   titleFor: (category: SettingsCategory) => string;
   /** Built from these props; a new value rebuilds the index, so a module switched on is found. */
   revision?: unknown;
+  pageKeywords?: Partial<Record<SettingsCategory, readonly string[]>>;
   onOpen: (target: SettingsSearchTarget) => void;
 };
 
@@ -41,9 +44,10 @@ type SettingsSearchOptions = {
  * It is built on first use and kept for the session; a language switch builds it again.
  */
 async function buildIndex(
-  renderPage: (category: SettingsCategory) => ReactNode,
+  renderPage: SettingsSearchOptions["renderPage"],
   categories: readonly SettingsCategory[],
   titleFor: (category: SettingsCategory) => string,
+  pageKeywords?: SettingsSearchOptions["pageKeywords"],
 ): Promise<SettingsSearchEntry[]> {
   const { renderToStaticMarkup } = await import("react-dom/server");
   const entries: SettingsSearchEntry[] = [];
@@ -51,11 +55,11 @@ async function buildIndex(
   for (const category of categories) {
     const pageTitle = titleFor(category).trim();
     if (!pageTitle) continue;
-    entries.push({ id: `page:${category}`, kind: "page", category, title: pageTitle });
+    entries.push({ id: `page:${category}`, kind: "page", category, title: pageTitle, keywords: pageKeywords?.[category] });
 
     let markup = "";
     try {
-      markup = renderToStaticMarkup(createElement(I18nProvider, null, renderPage(category)));
+      markup = renderToStaticMarkup(createElement(I18nProvider, null, renderPage(category, true)));
     } catch (error) {
       console.error(`Failed to index the ${category} settings page`, error);
       continue;
@@ -65,20 +69,33 @@ async function buildIndex(
     const seen = new Set<string>();
     for (const group of doc.querySelectorAll(".settings-group")) {
       const groupTitle = textOf(group.querySelector(".settings-group__title"));
-      if (groupTitle && !seen.has(`group:${groupTitle}`)) {
-        seen.add(`group:${groupTitle}`);
-        entries.push({ id: `group:${category}:${groupTitle}`, kind: "group", category, title: groupTitle });
+      const anchor = group.getAttribute("data-settings-anchor") ?? undefined;
+      const groupKey = anchor ?? groupTitle;
+      if (groupTitle && !seen.has(`group:${groupKey}`)) {
+        seen.add(`group:${groupKey}`);
+        entries.push({ id: `group:${category}:${groupKey}`, kind: "group", category, title: groupTitle, anchor });
       }
-      for (const row of group.querySelectorAll(".settings-row")) {
-        const title = textOf(row.querySelector(".settings-row__title"));
-        if (!title || seen.has(`row:${groupTitle}:${title}`)) continue;
-        seen.add(`row:${groupTitle}:${title}`);
+      for (const row of group.querySelectorAll(".settings-row, [data-settings-search-title]")) {
+        const title = row.getAttribute("data-settings-search-title") ?? textOf(row.querySelector(".settings-row__title"));
+        const rowAnchor = row.closest("[data-settings-row]")?.getAttribute("data-settings-row") ?? undefined;
+        const rowKey = `row:${groupKey}:${rowAnchor ?? title}`;
+        if (!title || seen.has(rowKey)) continue;
+        seen.add(rowKey);
+        const section = row.closest("[data-settings-section]")?.getAttribute("data-settings-section");
+        // On the AI page, even conditional actions and fields inside a dialog are discoverable
+        // via their existing row. Other pages retain their title-only index.
+        const keywords = anchor ? [
+          ...searchLabels(row.closest("[data-settings-search-labels]")),
+          textOf(row.querySelector(".settings-row__description")),
+          textOf(row.querySelector(".settings-row__control")),
+        ].filter(Boolean) : undefined;
         entries.push({
-          id: `row:${category}:${groupTitle}:${title}`,
+          id: `row:${category}:${groupKey}:${rowAnchor ?? title}`,
           kind: "row",
           category,
           title,
-          group: groupTitle || undefined,
+          group: [groupTitle, section].filter(Boolean).join(" · ") || undefined,
+          anchor, rowAnchor, keywords,
         });
       }
     }
@@ -87,12 +104,21 @@ async function buildIndex(
   return entries;
 }
 
+function searchLabels(element: Element | null): string[] {
+  const raw = element?.getAttribute("data-settings-search-labels");
+  if (!raw) return [];
+  try {
+    const labels: unknown = JSON.parse(raw);
+    return Array.isArray(labels) ? labels.filter((label): label is string => typeof label === "string") : [];
+  } catch { return []; }
+}
+
 function textOf(node: Element | null) {
   return node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 }
 
 /** The search field, its results and the keyboard state, shared by the sidebar and the panel. */
-export function useSettingsSearch({ renderPage, categories, titleFor, revision, onOpen }: SettingsSearchOptions): SettingsSearchController {
+export function useSettingsSearch({ renderPage, categories, titleFor, revision, pageKeywords, onOpen }: SettingsSearchOptions): SettingsSearchController {
   const { locale } = useLocale();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState<{ locale: string; revision: unknown; entries: SettingsSearchEntry[] } | null>(null);
@@ -106,6 +132,8 @@ export function useSettingsSearch({ renderPage, categories, titleFor, revision, 
   categoriesRef.current = categories;
   const titleRef = useRef(titleFor);
   titleRef.current = titleFor;
+  const keywordsRef = useRef(pageKeywords);
+  keywordsRef.current = pageKeywords;
 
   const searching = query.trim().length > 0;
   const stale = index?.locale !== locale || index.revision !== revision;
@@ -113,7 +141,7 @@ export function useSettingsSearch({ renderPage, categories, titleFor, revision, 
   useEffect(() => {
     if (!searching || (index?.locale === locale && index.revision === revision)) return;
     let cancelled = false;
-    void buildIndex(renderRef.current, categoriesRef.current, titleRef.current)
+    void buildIndex(renderRef.current, categoriesRef.current, titleRef.current, keywordsRef.current)
       .then((entries) => {
         if (!cancelled) setIndex({ locale, revision, entries });
       })
@@ -146,7 +174,7 @@ export function useSettingsSearch({ renderPage, categories, titleFor, revision, 
   }, [results.length]);
 
   const open = useCallback((entry: SettingsSearchEntry) => {
-    onOpen({ category: entry.category, kind: entry.kind, title: entry.title });
+    onOpen({ category: entry.category, kind: entry.kind, title: entry.title, anchor: entry.anchor, rowAnchor: entry.rowAnchor });
     setQuery("");
     setActive(0);
   }, [onOpen]);

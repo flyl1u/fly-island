@@ -1,7 +1,7 @@
 // Builds, signs and publishes a release that in-app updates can pick up.
 //
 // Usage:
-//   pnpm release [--base-url <url>] [--no-upload]
+//   pnpm release [--base-url <url>] [--no-upload] [--check-only] [--skip-ci-gate]
 //
 // Explicit CI environment (otherwise the Windows local signing config is used):
 //   TAURI_SIGNING_PRIVATE_KEY           private key content (or its path)
@@ -9,8 +9,8 @@
 //   TAURI_UPDATER_PUBKEY                public key content, must match the private key
 //
 // The script refuses to run when the three version fields disagree, when the
-// release notes file is missing, or when the working tree has uncommitted
-// changes. Published versions are never overwritten.
+// release notes file is missing, or when main is dirty, out of sync or lacks
+// a successful CI check. Published versions are never overwritten.
 //
 // A pre-release version (0.3.1-beta.1) is published as a GitHub pre-release,
 // so the stable channel (GitHub's "latest" release) never offers it. Every
@@ -19,14 +19,42 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 import { BETA_CHANNEL_TAG, isPrerelease, shouldUpdateBetaManifest } from "./channel.mjs";
 import { msiNames, msiVersion } from "./msi-version.mjs";
 import { loadSigningEnvironment } from "./release-signing.mjs";
 import { cargoTargetDir } from "./cargo-target.mjs";
+import { checkReleaseGate } from "./release-gate.mjs";
 
 const CONFIG = "src-tauri/tauri.conf.json";
 const OVERLAY = "src-tauri/tauri.release.conf.json";
 const CARGO = "src-tauri/Cargo.toml";
+const REPO = "flyl1u/fly-island";
+const LEGACY_NAME_PATTERN = /focus[\s_-]?d(?![a-z])/i;
+
+let flags;
+try {
+  ({ values: flags } = parseArgs({ options: {
+    "base-url": { type: "string" }, "no-upload": { type: "boolean" },
+    "check-only": { type: "boolean" }, "skip-ci-gate": { type: "boolean" },
+  } }));
+} catch (error) {
+  fail(`用法：pnpm release [--base-url <url>] [--no-upload] [--check-only] [--skip-ci-gate]\n${error.message}`);
+}
+const baseUrl = flags["base-url"] ?? "";
+const upload = !flags["no-upload"];
+
+if (flags["base-url"] !== undefined && (!baseUrl || !URL.canParse(baseUrl) || new URL(baseUrl).protocol !== "https:")) {
+  fail("--base-url requires a valid HTTPS URL.");
+}
+
+const gateOptions = { skipCiGate: flags["skip-ci-gate"] };
+const revision = verifyRevision();
+if (flags["check-only"]) {
+  console.log("✓ --check-only：仅检查发版门槛，未构建、签名或上传。");
+  process.exit(0);
+}
+
 // Pinned for both the Tauri build and update manifest generation.
 process.env.CARGO_TARGET_DIR = cargoTargetDir();
 const RELEASE_DIR = resolve(process.env.CARGO_TARGET_DIR, "release").replaceAll("\\", "/");
@@ -34,17 +62,6 @@ const BUNDLE_DIR = `${RELEASE_DIR}/bundle/nsis`;
 const MSI_DIR = `${RELEASE_DIR}/bundle/msi`;
 const MSI_OVERLAY = `${RELEASE_DIR}/msi-version.conf.json`;
 const BETA_CHANNEL_DIR = `${RELEASE_DIR}/beta-channel`;
-const REPO = "flyl1u/fly-island";
-const LEGACY_NAME_PATTERN = /focus[\s_-]?d(?![a-z])/i;
-
-const args = process.argv.slice(2);
-const baseFlag = args.indexOf("--base-url");
-const baseUrl = baseFlag >= 0 ? args[baseFlag + 1] : "";
-const upload = !args.includes("--no-upload");
-
-if (baseFlag >= 0 && (!baseUrl || !URL.canParse(baseUrl) || new URL(baseUrl).protocol !== "https:")) {
-  fail("--base-url requires a valid HTTPS URL.");
-}
 try {
   Object.assign(process.env, loadSigningEnvironment());
 } catch (error) {
@@ -54,6 +71,11 @@ try {
 function fail(message) {
   console.error(`\n✗ ${message}`);
   process.exit(1);
+}
+
+function verifyRevision(expectedRevision) {
+  try { return checkReleaseGate({ ...gateOptions, expectedRevision }); }
+  catch (error) { fail(error.message); }
 }
 
 function run(command, commandArgs, options = {}) {
@@ -109,8 +131,6 @@ if (process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD === undefined) {
 }
 
 if (upload) {
-  const dirty = run("git", ["status", "--porcelain"], { capture: true }).stdout;
-  if (dirty.trim()) fail(`Working tree has uncommitted changes:\n${dirty}`);
   const auth = run("gh", ["auth", "status"], { capture: true, allowFailure: true });
   if (auth.status !== 0) fail("gh is not authenticated. Run `gh auth login` first.");
   const existing = run("gh", ["release", "view", tag, "--repo", REPO], { capture: true, allowFailure: true });
@@ -155,7 +175,7 @@ if (!upload) {
 }
 
 const assets = [...installers, ...installers.map((path) => `${path}.sig`), `${BUNDLE_DIR}/latest.json`, checksumPath];
-const revision = run("git", ["rev-parse", "HEAD"], { capture: true }).stdout.trim();
+verifyRevision(revision);
 const prerelease = isPrerelease(version);
 run("gh", [
   "release", "create", tag, "--repo", REPO, "--target", revision, "--draft",
@@ -173,6 +193,7 @@ for (const path of assets) {
     fail(`Uploaded asset verification failed for ${name}. The release remains a draft.`);
   }
 }
+verifyRevision(revision);
 run("gh", [
   "release", "edit", tag, "--repo", REPO, "--draft=false",
   ...(prerelease ? ["--prerelease", "--latest=false"] : ["--latest"]),

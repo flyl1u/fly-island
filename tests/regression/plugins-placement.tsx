@@ -78,6 +78,7 @@ const features = () => {
 };
 const title = () => one(".settings-page__title")?.textContent;
 const group = (id: string) => one(`.editor-panel [data-plugin-group='${id}']`);
+const tool = (id: string) => one<HTMLElement>(`[data-settings-anchor='native:${id}'], [data-settings-anchor='package:${id}']`);
 const groups = () => [...document.querySelectorAll<HTMLElement>(".editor-panel .settings-group")];
 const field = (label: string) => one(`.editor-panel [aria-label='${label}']`);
 const label = (manifest: PluginManifest, key: string) => manifest.settings.find((setting) => setting.key === key)!.label[locale];
@@ -138,26 +139,28 @@ if (!query.has("test")) {
   check(sidebar().filter((entry) => entry.startsWith("plugin:")).join() === "plugin:eye-care" && !field(region),
     "An Agent plugin adds no sidebar entry and nothing to the Plugins page");
   await openSettings("minimax");
-  check(title() === t.categories.agents && group("minimax")?.querySelector("h2")?.textContent === market.items.minimax.name
-    && appIcon(group("minimax")!.querySelector("h2 img"), "minimax") && Boolean(field(region)),
-    "MiniMax has a group titled with its icon and name on AI sessions");
+  check(title() === t.categories.agents && tool("minimax")?.querySelector(".agent-tool-card__name")?.textContent === market.items.minimax.name
+    && appIcon(tool("minimax")!.querySelector(".agent-tool-card__header img"), "minimax") && Boolean(field(region))
+    && tool("minimax")?.dataset.agentToolExpanded === "true",
+    "MiniMax market settings reveal its named and branded card on AI Tools");
   const panel = one(".editor-panel")!;
-  const offset = group("minimax")!.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-  check(offset >= 0 && offset < panel.clientHeight, "Open settings scrolls to the group");
+  const offset = tool("minimax")!.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+  check(offset >= 0 && offset < panel.clientHeight, "Open settings scrolls to the tool");
 
   await open("plugins");
   await install("cursor");
   await open("agents");
-  const order = groups().slice(-2).map((item) => item.dataset.pluginGroup).join();
-  check(order === "cursor,minimax", "Agent plugin groups follow the built-in groups, in catalog order");
-  check(group("cursor")!.textContent?.includes(t.agent.sources.showOnIsland), "A built-in Agent plugin's switch is in its own group");
+  const order = [...document.querySelectorAll<HTMLElement>(".agent-tool-card")].slice(-2).map((item) => item.dataset.settingsAnchor).join();
+  check(order === "native:cursor,package:minimax", "Agent plugins follow the four built-ins, sorted by name");
+  check(tool("cursor")!.querySelector(`.agent-tool-card__switch [aria-label="${market.items.cursor.name} · ${t.agent.sources.showOnIsland}"]`), "A native Agent plugin's old source switch sits in its header");
 
-  await open("agentConnect");
-  const connect = group("minimax");
+  await click("[data-settings-anchor='package:minimax'] .agent-tool-card__disclosure");
+  const connect = tool("minimax");
   const hook = minimaxManifest.actions[0];
-  check(groups()[groups().length - 1] === connect && connect?.textContent?.includes(hook.label[locale]) && !field(region),
-    "MiniMax's connection actions are a group at the end of Connect AI tools");
-  await click(`.editor-panel [data-plugin-group='minimax'] button[aria-label='${hook.label[locale]}']`);
+  check(connect?.textContent?.includes(hook.label[locale]) && field(region)
+    && connect.querySelector(".agent-tool-card__body")?.lastElementChild?.classList.contains("agent-tool-card__permissions"),
+    "MiniMax's connection actions and settings are in the same card, with permissions last");
+  await click(`.editor-panel [data-settings-anchor='package:minimax'] button[aria-label='${hook.label[locale]}']`);
   check(actions.join() === `minimax:${hook.id}`, "A plugin action runs from its group");
 
   await open("plugins");
@@ -204,9 +207,7 @@ if (!query.has("test")) {
   for (const id of ["eye-care", "minimax", "device-battery", "dingtalk", "telegram", "cursor", "calendarMarks"] as const) await uninstall(id);
   check(features().join() === fixed, "Uninstalling removes the sidebar entries");
   await open("agents");
-  check(!group("minimax") && !group("cursor"), "Uninstalling removes the Agent groups");
-  await open("agentConnect");
-  check(!group("minimax"), "Uninstalling removes the connection group");
+  check(!tool("minimax") && !tool("cursor") && !sidebar().includes("agentConnect"), "Uninstalling removes the entire Agent cards; no separate connection page remains");
   await open("messages");
   check(!group("dingtalk") && !group("telegram"), "Uninstalling removes the message groups");
 

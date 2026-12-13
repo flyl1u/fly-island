@@ -4,9 +4,19 @@
 //! display on a word-timed answer beats a line-timed one. The wait ends early at a sure answer
 //! from the preferred source, and never lasts past `DEADLINE`.
 
-use std::time::Duration;
+use std::{
+    future::Future,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, Mutex, OnceLock, PoisonError,
+    },
+    time::Duration,
+};
 
-use tokio::{sync::mpsc, time::Instant};
+use tokio::{
+    sync::{mpsc, watch},
+    time::Instant,
+};
 
 use super::found::FoundLyrics;
 use super::scoring::Playing;
@@ -104,35 +114,169 @@ async fn ask(source: &'static str, query: &LyricsQuery) -> Result<Option<(FoundL
     }
 }
 
-/// The best answer of the online sources. `Err` only when no source could be asked.
-pub(super) async fn fetch(query: &LyricsQuery) -> Result<Option<Answer>, String> {
-    let sources = source_order(query);
-    let deadline = Instant::now() + DEADLINE;
+struct ActiveGroup {
+    signature: String,
+    requests: Vec<(u64, watch::Sender<bool>)>,
+}
+
+/// Cancels an in-flight online lookup when a lookup for a different track starts. Concurrent
+/// lookups with the same signature share the slot without cancelling each other.
+struct CancelSlot {
+    next_id: AtomicU64,
+    active: Mutex<Option<ActiveGroup>>,
+}
+
+impl CancelSlot {
+    fn new() -> Self {
+        Self { next_id: AtomicU64::new(1), active: Mutex::new(None) }
+    }
+
+    fn register(&self, signature: String) -> (CancelGuard<'_>, watch::Receiver<bool>) {
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = watch::channel(false);
+        let mut stale = None;
+        {
+            let mut guard = self.active.lock().unwrap_or_else(PoisonError::into_inner);
+            match guard.as_mut() {
+                Some(group) if group.signature == signature => {
+                    group.requests.push((id, tx));
+                }
+                _ => {
+                    stale = guard.replace(ActiveGroup { signature, requests: vec![(id, tx)] });
+                }
+            }
+        }
+        if let Some(group) = stale {
+            for (_, sender) in group.requests {
+                let _ = sender.send(true);
+            }
+        }
+        (CancelGuard { slot: self, id }, rx)
+    }
+
+    fn unregister(&self, id: u64) {
+        let mut guard = self.active.lock().unwrap_or_else(PoisonError::into_inner);
+        let clear = if let Some(group) = guard.as_mut() {
+            group.requests.retain(|(entry_id, _)| *entry_id != id);
+            group.requests.is_empty()
+        } else {
+            false
+        };
+        if clear {
+            *guard = None;
+        }
+    }
+}
+
+struct CancelGuard<'a> {
+    slot: &'a CancelSlot,
+    id: u64,
+}
+
+impl Drop for CancelGuard<'_> {
+    fn drop(&mut self) {
+        self.slot.unregister(self.id);
+    }
+}
+
+struct AbortOnDrop(Vec<tauri::async_runtime::JoinHandle<()>>);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        for task in &self.0 {
+            task.abort();
+        }
+    }
+}
+
+static ACTIVE_FETCH: OnceLock<CancelSlot> = OnceLock::new();
+
+fn active_fetch_slot() -> &'static CancelSlot {
+    ACTIVE_FETCH.get_or_init(CancelSlot::new)
+}
+
+fn query_signature(query: &LyricsQuery) -> String {
+    format!(
+        "{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}",
+        query.title,
+        query.artist,
+        query.album,
+        query.duration_ms,
+        query.chinese,
+        query.apple_music,
+        query.word_fill,
+        query.source_app_id.as_deref().unwrap_or_default(),
+        query.track_id.as_deref().unwrap_or_default(),
+    )
+}
+
+fn is_exact_track_id_source(source: &str, track_id: Option<&str>) -> bool {
+    (source == "qqmusic" && qqmusic::track_id(track_id).is_some())
+        || (source == "netease" && netease::track_id(track_id).is_some())
+}
+
+async fn fetch_with<F, Fut>(
+    query: &LyricsQuery,
+    sources: &[&'static str],
+    deadline_duration: Duration,
+    slot: &CancelSlot,
+    ask_source: F,
+) -> Result<Option<Answer>, String>
+where
+    F: Fn(&'static str, LyricsQuery) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = Result<Option<(FoundLyrics, u32)>, String>> + Send + 'static,
+{
+    let (_guard, mut cancel_rx) = slot.register(query_signature(query));
+    if *cancel_rx.borrow() {
+        return Err("Lyrics lookup cancelled".to_string());
+    }
+    let deadline = Instant::now() + deadline_duration;
     let (sender, mut receiver) = mpsc::unbounded_channel::<Reply>();
-    let mut tasks = Vec::new();
+    let ask_source = Arc::new(ask_source);
+    let mut tasks = Vec::with_capacity(sources.len());
     for (index, source) in sources.iter().copied().enumerate() {
-        let (sender, query) = (sender.clone(), query.clone());
+        let (sender, query, ask_source) = (sender.clone(), query.clone(), Arc::clone(&ask_source));
         tasks.push(tauri::async_runtime::spawn(async move {
-            let _ = sender.send((index, source, ask(source, &query).await));
+            let _ = sender.send((index, source, ask_source(source, query).await));
         }));
     }
+    let _abort_tasks = AbortOnDrop(tasks);
     drop(sender);
-    let (mut best, mut pending, mut errors, mut answered) = (None::<Offer>, vec![true; sources.len()], Vec::new(), false);
+    let (mut best, mut pending, mut errors, mut cancelled) = (None::<Offer>, vec![true; sources.len()], Vec::new(), false);
     let mut summary = Vec::new();
     while pending.iter().any(|&waiting| waiting) {
-        let Ok(Some((index, source, result))) = tokio::time::timeout_at(deadline, receiver.recv()).await else { break };
+        if *cancel_rx.borrow() {
+            cancelled = true;
+            break;
+        }
+        let received = tokio::select! {
+            biased;
+            _ = cancel_rx.changed() => {
+                if *cancel_rx.borrow() {
+                    cancelled = true;
+                    break;
+                }
+                continue;
+            }
+            message = tokio::time::timeout_at(deadline, receiver.recv()) => message,
+        };
+        let Ok(Some((index, source, result))) = received else { break };
         pending[index] = false;
         match result {
             Ok(Some((found, score))) if fits_length(&found, query.duration_ms) => {
-                answered = true;
                 summary.push(format!("{source} {score}"));
                 let offer = Offer { index, source, found, score };
                 if best.as_ref().is_none_or(|current| offer.rank(query.word_fill) > current.rank(query.word_fill)) {
                     best = Some(offer);
                 }
             }
+            Ok(Some((_, score))) if score == 100 && is_exact_track_id_source(source, query.track_id.as_deref()) => {
+                // An exact track-id match rejected by duration points to stale/mismatched SMTC
+                // duration metadata; never turn it into an authoritative negative cache entry.
+                summary.push(format!("{source} length-mismatch"));
+                errors.push(format!("{source} exact track match outlasted track duration"));
+            }
             Ok(_) => {
-                answered = true;
                 summary.push(format!("{source} -"));
             }
             Err(error) => {
@@ -145,21 +289,32 @@ pub(super) async fn fetch(query: &LyricsQuery) -> Result<Option<Answer>, String>
             break;
         }
     }
-    for task in tasks {
-        task.abort();
-    }
+    drop(_abort_tasks);
     eprintln!(
         "[lyrics] {} - {}: {} -> {}",
         query.title,
         query.artist,
         summary.join(", "),
-        best.as_ref().map_or("none", |offer| offer.source)
+        if cancelled { "cancelled" } else { best.as_ref().map_or("none", |offer| offer.source) }
     );
+    if cancelled {
+        return Err("Lyrics lookup cancelled".to_string());
+    }
     match best {
         Some(offer) => Ok(Some((offer.source, offer.found))),
-        None if answered => Ok(None),
+        None if errors.is_empty() && pending.iter().all(|&waiting| !waiting) => Ok(None),
         None => Err(if errors.is_empty() { "No lyrics source answered in time".to_string() } else { errors.join("; ") }),
     }
+}
+
+/// The best answer of the online sources. Returns `Ok(None)` only when every asked source
+/// finished without errors and none had a matching lyric.
+pub(super) async fn fetch(query: &LyricsQuery) -> Result<Option<Answer>, String> {
+    let sources = source_order(query);
+    fetch_with(query, &sources, DEADLINE, active_fetch_slot(), |source, query| async move {
+        ask(source, &query).await
+    })
+    .await
 }
 
 #[cfg(test)]
@@ -224,6 +379,61 @@ mod tests {
         assert!(fits_length(&found(lrc), 0));
         assert!(!fits_length(&found(lrc), 200_000));
         assert!(fits_length(&found("no timestamps"), 100_000));
+    }
+
+    #[test]
+    fn partial_errors_timeouts_and_exact_id_length_mismatch_never_return_authoritative_none() {
+        let q = query("余香", true, None);
+        let sources = ["qqmusic", "kugou", "netease", "lrclib"];
+        // 1 Ok(None) (LRCLIB) + 3 Err -> Err, never Ok(None).
+        let partial_err = tauri::async_runtime::block_on(fetch_with(&q, &sources, Duration::from_secs(1), &CancelSlot::new(), |src, _| async move {
+            if src == "lrclib" { Ok(None) } else { Err(format!("{src} failed")) }
+        }));
+        assert!(partial_err.is_err());
+        // 1 Ok(None) + remaining timed out -> Err, never Ok(None).
+        let partial_timeout = tauri::async_runtime::block_on(fetch_with(&q, &sources, Duration::from_millis(40), &CancelSlot::new(), |src, _| async move {
+            if src == "lrclib" { Ok(None) } else { tokio::time::sleep(Duration::from_secs(5)).await; Ok(None) }
+        }));
+        assert!(partial_timeout.is_err());
+        // All 4 sources finished with Ok(None) and zero errors -> authoritative Ok(None).
+        let all_none = tauri::async_runtime::block_on(fetch_with(&q, &sources, Duration::from_secs(1), &CancelSlot::new(), |_, _| async move { Ok(None) }));
+        assert_eq!(all_none, Ok(None));
+        // Exact track_id hit (score 100) rejected by fits_length -> Err (suspect duration), not Ok(None).
+        let mut qq_q = query("晴天", true, Some("QQ-123"));
+        qq_q.duration_ms = 120_000;
+        let mismatch = tauri::async_runtime::block_on(fetch_with(&qq_q, &sources, Duration::from_secs(1), &CancelSlot::new(), |src, _| async move {
+            if src == "qqmusic" {
+                Ok(Some((FoundLyrics { lrc: "[03:50.00]long song".into(), translation: None, duration_ms: None }, 100)))
+            } else {
+                Ok(None)
+            }
+        }));
+        assert!(mismatch.is_err());
+    }
+
+    #[test]
+    fn newer_distinct_query_cancels_in_flight_lookup() {
+        tauri::async_runtime::block_on(async {
+            let slot = Arc::new(CancelSlot::new());
+            let q1 = query("Song A", true, Some("QQ-1"));
+            let q2 = query("Song B", true, Some("QQ-2"));
+            let slot1 = Arc::clone(&slot);
+            let first = tauri::async_runtime::spawn(async move {
+                fetch_with(&q1, &["qqmusic"], Duration::from_secs(5), &slot1, |_, _| async move {
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                    Ok(None)
+                })
+                .await
+            });
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            let second = fetch_with(&q2, &["qqmusic"], Duration::from_secs(1), &slot, |_, _| async move {
+                Ok(Some((FoundLyrics { lrc: "[00:01.00]B".into(), translation: None, duration_ms: None }, 100)))
+            })
+            .await;
+            assert!(matches!(second, Ok(Some(("qqmusic", _)))));
+            let first_result = tokio::time::timeout(Duration::from_millis(500), first).await.unwrap().unwrap();
+            assert!(first_result.is_err());
+        });
     }
 
     #[test]

@@ -31,6 +31,7 @@ export function getIslandStageStyle(
     "--collapsed-island-height": `${noticeHeight ?? settings.collapsedHeight}px`,
     "--collapsed-island-padding": `${settings.collapsedPadding}px`,
     "--island-tuck-edge-height": `${settings.tuckEdgeHeight}px`,
+    "--island-unseen-breathe-duration": `${settings.unseenBreatheSeconds}s`,
     "--expanded-island-height": `${expandedIslandHeight}px`,
     "--island-font-scale": settings.islandFontPercent / 100,
     // Unitless; IslandShell.css derives the collapsed, detached and inner panel radii from it.

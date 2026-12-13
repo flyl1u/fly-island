@@ -93,6 +93,18 @@ export async function runBatteryTour(
       return;
     }
 
+    // Let native-width motion and status-slot presence settle before reading their geometry.
+    const settleWidth = async () => {
+      for (let index = 0, stable = 0, previous = -1; index < 50; index++) {
+        await settle(80);
+        const width = island().getBoundingClientRect().width;
+        const animating = island().getAnimations().some((animation) => animation.playState === "running");
+        stable = !animating && Math.abs(width - previous) < 0.1 ? stable + 1 : 0;
+        if (stable >= 3) return;
+        previous = width;
+      }
+    };
+
     const full = fixture === "full";
     if (full) {
       const refresh = async (state: FullBatteryState, ready?: () => boolean) => {
@@ -103,6 +115,9 @@ export async function runBatteryTour(
         for (let waited = 0; ready && !ready() && waited < 3000; waited += 50) await settle(50);
       };
       check(!slot(), "A fully charged battery hides its collapsed reading by default");
+      // The initial lyrics -> agent shrink (120 ms delay + 400 ms transition) can outlast the
+      // mount settle on a slow runner; wait until the collapsed width stops moving before sampling.
+      await settleWidth();
       const hiddenWidth = island().getBoundingClientRect().width;
       const roomForReading = () => !!slot()?.title.includes(t.state.onBattery) && island().getBoundingClientRect().width > hiddenWidth + 20;
       await refresh("unplugged", roomForReading);
@@ -128,7 +143,7 @@ export async function runBatteryTour(
       await act(async () => hideWhenFull.click());
       check(!hideWhenFull.checked && saved().batteryHideWhenFull === false, "Turning off full-charge hiding is saved");
       await click(".island__collapse-target");
-      check(shown() === t.fullCharge, "Turning off full-charge hiding restores the full reading");
+      check(island().classList.contains("island--collapsed") && shown() === t.fullCharge, "Turning off full-charge hiding restores the full reading");
     }
     const low = fixture === "low";
     const charging = fixture === "charging";
@@ -171,16 +186,6 @@ export async function runBatteryTour(
       && !readout().hasAttribute("data-runtime-flow"),
     "Only a low battery changes colour; an ordinary discharge keeps the island's text colour");
 
-    // Let native-width motion and status-slot presence settle before reading their geometry.
-    const settleWidth = async () => {
-      for (let index = 0, stable = 0, previous = -1; index < 30; index++) {
-        await settle(80);
-        const width = island().getBoundingClientRect().width;
-        stable = Math.abs(width - previous) < 0.1 ? stable + 1 : 0;
-        if (stable >= 3) return;
-        previous = width;
-      }
-    };
     await settleWidth();
     // React can swallow a plugin-state write while it batches: the bar then keeps (or loses) the
     // slot and the island keeps its width, and two identical widths would look like a broken width.
@@ -319,9 +324,10 @@ export async function runBatteryTour(
     await click(".island-settings-button");
     await click(".settings-sidebar__item[data-category='battery']");
     // The page title already says "电池": the group names what it holds instead of repeating it.
-    check(group() && t.groupTitle !== t.name && group()!.querySelectorAll(".settings-row").length === 4
+    check(group() && t.groupTitle !== t.name && group()!.querySelectorAll(".settings-row").length === 5
       && !group()!.querySelector(".settings-row--indent, [role='spinbutton'], [role='combobox']"),
       "Installed, the plugin has a settings page of its own, whose group names its contents instead of repeating the page title");
+    check(!toggle(t.hideFullInBar).checked, "Existing battery profiles keep their expanded bar icon independent of the collapsed readout");
     const displayRow = group()!.querySelector<HTMLElement>(".settings-row")!;
     check(displayRow.querySelector(".settings-row__description")?.textContent === t.displayModeDescription
       && displayRow.querySelector("[role='group']")?.getAttribute("aria-label") === t.displayMode,

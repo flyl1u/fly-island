@@ -1,6 +1,8 @@
 //! QQ Music's anonymous desktop QRC endpoint, with the existing web LRC protocol as fallback.
 //! Search/LRC protocol reference: Renly1994/xiaotang-daozai src/lyrics.rs (MIT).
 //! Copyright (c) 2026 小唐的Token and Daozai contributors
+use std::future::Future;
+
 use super::{
     found::{browser_client, from_lines, lrc_lines, FoundLyrics},
     qrc_cipher,
@@ -39,6 +41,15 @@ async fn get(
         .map_err(|e| format!("QQ Music sent something unexpected: {e}"))
 }
 
+fn check_response_code(answer: &Value, allow_no_lyric: bool) -> Result<(), String> {
+    if let Some(code) = answer["code"].as_i64() {
+        if code != 0 && !(allow_no_lyric && code == -1901) {
+            return Err(format!("QQ Music returned error code {code}"));
+        }
+    }
+    Ok(())
+}
+
 async fn call(
     client: &reqwest::Client,
     module: &str,
@@ -47,6 +58,7 @@ async fn call(
 ) -> Result<Value, String> {
     let data = json!({"comm":{"ct":24,"cv":0,"format":"json"},"req":{"module":module,"method":method,"param":param}});
     let answer = get(client, MUSICU, &[("data", data.to_string())]).await?;
+    check_response_code(&answer, false)?;
     if answer["req"]["code"].as_i64() != Some(0) {
         return Err("QQ Music rejected the lyric request".into());
     }
@@ -55,11 +67,12 @@ async fn call(
 
 /// The songs a search lists: id is the song mid and the length in ms. A mid with anything but
 /// letters and digits is dropped, as it ends up in a request.
-fn candidates(search: &Value) -> Vec<Candidate<(String, i64)>> {
+fn candidates(search: &Value) -> Result<Vec<Candidate<(String, i64)>>, String> {
+    check_response_code(search, false)?;
     let Some(items) = search.pointer("/data/song/list").and_then(Value::as_array) else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
-    items
+    Ok(items
         .iter()
         .filter_map(|song| {
             let singers = song["singer"].as_array()?.iter().filter_map(|s| s["name"].as_str()).collect::<Vec<_>>().join(",");
@@ -73,7 +86,7 @@ fn candidates(search: &Value) -> Vec<Candidate<(String, i64)>> {
                 duration_ms: length,
             })
         })
-        .collect()
+        .collect())
 }
 
 fn decoded(text: &str) -> Option<String> {
@@ -135,7 +148,59 @@ async fn by_mid(
         ],
     )
     .await?;
+    check_response_code(&answer, true)?;
     Ok(lyrics_of(&answer, title))
+}
+
+async fn fetch_with<R, RFut, B, BFut, S, SFut>(
+    playing: &Playing<'_>,
+    id: Option<&str>,
+    mut resolve_mid: R,
+    mut load_by_mid: B,
+    search_keyword: S,
+) -> Result<Option<(FoundLyrics, u32)>, String>
+where
+    R: FnMut(u64) -> RFut,
+    RFut: Future<Output = Result<Option<String>, String>>,
+    B: FnMut(String) -> BFut,
+    BFut: Future<Output = Result<Option<FoundLyrics>, String>>,
+    S: FnMut(String) -> SFut,
+    SFut: Future<Output = Result<Vec<Candidate<(String, i64)>>, String>>,
+{
+    let mut last_error = None;
+    if let Some(id) = track_id(id) {
+        // SMTC's QQ- can carry a numeric songid; resolve it before using a songmid endpoint.
+        let mid = if id.bytes().all(|b| b.is_ascii_digit()) {
+            match id.parse::<u64>() {
+                Ok(song_id) => match resolve_mid(song_id).await {
+                    Ok(mid) => mid,
+                    Err(error) => {
+                        last_error = Some(error);
+                        None
+                    }
+                },
+                Err(_) => None,
+            }
+        } else {
+            Some(id.to_string())
+        };
+        if let Some(mid) = mid {
+            match load_by_mid(mid).await {
+                Ok(Some(found)) => return Ok(Some((found, 100))),
+                Ok(None) => {}
+                Err(error) => last_error = Some(error),
+            }
+        }
+    }
+    let top = search::find(playing, search_keyword).await?;
+    for (score, (mid, length)) in top.into_iter().take(search::TOP) {
+        match load_by_mid(mid).await {
+            Ok(Some(found)) => return Ok(Some((found.with_duration(length), score))),
+            Ok(None) => {}
+            Err(error) => last_error = Some(error),
+        }
+    }
+    last_error.map_or(Ok(None), Err)
 }
 
 /// Synced lyrics and the match score. A song id from the player is trusted (score 100); with
@@ -143,40 +208,30 @@ async fn by_mid(
 pub(super) async fn fetch(playing: &Playing<'_>, id: Option<&str>) -> Result<Option<(FoundLyrics, u32)>, String> {
     let title = playing.title;
     let client = browser_client()?;
-    if let Some(id) = track_id(id) {
-        // SMTC's QQ- can carry a numeric songid; resolve it before using a songmid endpoint.
-        let mid = if id.bytes().all(|b| b.is_ascii_digit()) {
-            let param = json!({"song_id":id.parse::<u64>().ok()});
-            call(&client, "music.pf_song_detail_svr", "get_song_detail_yqq", param)
-                .await
-                .ok()
-                .and_then(|data| data["track_info"]["mid"].as_str().map(str::to_string))
-        } else {
-            Some(id.to_string())
-        };
-        if let Some(mid) = mid {
-            if let Ok(Some(found)) = by_mid(&client, &mid, title).await {
-                return Ok(Some((found, 100)));
+    fetch_with(
+        playing,
+        id,
+        |song_id| {
+            let client = client.clone();
+            async move {
+                let param = json!({"song_id": song_id});
+                let data = call(&client, "music.pf_song_detail_svr", "get_song_detail_yqq", param).await?;
+                Ok(data["track_info"]["mid"].as_str().map(str::to_string))
             }
-        }
-    }
-    let top = search::find(playing, |keyword| {
-        let client = client.clone();
-        async move {
-            let query = [("w", keyword), ("format", "json".into()), ("p", "1".into()), ("n", "12".into())];
-            Ok(candidates(&get(&client, SEARCH, &query).await?))
-        }
-    })
-    .await?;
-    let mut last_error = None;
-    for (score, (mid, length)) in top.into_iter().take(search::TOP) {
-        match by_mid(&client, &mid, title).await {
-            Ok(Some(found)) => return Ok(Some((found.with_duration(length), score))),
-            Ok(None) => {}
-            Err(error) => last_error = Some(error),
-        }
-    }
-    last_error.map_or(Ok(None), Err)
+        },
+        |mid| {
+            let client = client.clone();
+            async move { by_mid(&client, &mid, title).await }
+        },
+        |keyword| {
+            let client = client.clone();
+            async move {
+                let query = [("w", keyword), ("format", "json".into()), ("p", "1".into()), ("n", "12".into())];
+                candidates(&get(&client, SEARCH, &query).await?)
+            }
+        },
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -191,9 +246,33 @@ mod tests {
             {"songmid":"ok","songname":"Track","singer":[{"name":"A"},{"name":"B"}],"albumname":"Album","interval":120},
             {"songmid":"bad&mid","songname":"Track","singer":[{"name":"A"}],"interval":120}
         ]}}});
-        let found = candidates(&search);
+        let found = candidates(&search).unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!((found[0].id.clone(), found[0].singer.as_str(), found[0].album.as_str()), (("ok".to_string(), 120_000), "A,B", "Album"));
+        assert!(candidates(&json!({"code": -1, "data": {}})).is_err());
+        assert!(check_response_code(&json!({"code": -1901}), true).is_ok());
+        assert!(check_response_code(&json!({"code": -1}), true).is_err());
+    }
+
+    #[test]
+    fn track_id_errors_are_not_swallowed_when_search_is_empty() {
+        let playing = Playing { title: "晴天", artist: "周杰伦", album: "", duration_ms: 269_000 };
+        let detail_err = tauri::async_runtime::block_on(fetch_with(
+            &playing,
+            Some("QQ-97773"),
+            |_| async { Err("detail rate limited".into()) },
+            |_| async { Ok(None) },
+            |_| async { Ok(Vec::new()) },
+        ));
+        assert!(detail_err.is_err());
+        let lyric_err = tauri::async_runtime::block_on(fetch_with(
+            &playing,
+            Some("QQ-0039MnYb0qxYhV"),
+            |_| async { Ok(None) },
+            |_| async { Err("lyric rate limited".into()) },
+            |_| async { Ok(Vec::new()) },
+        ));
+        assert!(lyric_err.is_err());
     }
     #[test]
     fn qrc_and_plain_fallback_keep_translation() {

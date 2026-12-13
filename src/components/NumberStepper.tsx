@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } fr
 import { Minus, Plus } from "lucide-react";
 import { useTranslation } from "../i18n";
 import { parseStepperInput, stepStepperValue } from "../utils/numberStepper";
+import { getCollapsedTextUnits } from "../utils/text";
 import "./NumberStepper.css";
 
 type NumberStepperProps = {
@@ -23,6 +24,10 @@ type NumberStepperProps = {
 export function NumberStepper({ id, ariaLabel, ariaLabelledBy, value, min, max, step = 1,
   variant = "settings", autoFocus, disabled = false, formatValue, onChange, onValuePreview }: NumberStepperProps) {
   const t = useTranslation();
+  const widthFor = (number: number) => {
+    const text = formatValue?.(number) ?? String(number);
+    return Math.max(text.length, getCollapsedTextUnits(text) / 0.55);
+  };
   const precision = String(step).split(".")[1]?.length ?? 0;
   const [draft, setDraft] = useState<string | null>(null);
   const repeat = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -88,10 +93,11 @@ export function NumberStepper({ id, ariaLabel, ariaLabelledBy, value, min, max, 
   return (
     <div className={`number-stepper number-stepper--${variant}`} role="group"
       aria-label={ariaLabel} aria-labelledby={ariaLabelledBy}
-      style={{ "--number-stepper-width": `${Math.max((formatValue?.(max) ?? String(max)).length, (formatValue?.(min) ?? String(min)).length) + 0.5}ch` } as CSSProperties}>
+      style={{ "--number-stepper-width": `${Math.max(widthFor(max), widthFor(min)) + 0.5}ch` } as CSSProperties}>
       {button(-1)}
       <input id={id} className="number-stepper__input" type="text" inputMode={precision ? "decimal" : "numeric"} role="spinbutton"
         aria-label={ariaLabel} aria-labelledby={ariaLabelledBy} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value}
+        aria-valuetext={formatValue?.(value)}
         autoFocus={autoFocus} disabled={disabled} value={draft ?? (formatValue?.(value) ?? String(value))}
         onChange={(event) => {
           const pattern = precision ? /^\d*(?:\.\d*)?$/ : /^\d*$/;

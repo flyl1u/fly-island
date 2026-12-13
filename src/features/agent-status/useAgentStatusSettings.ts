@@ -36,6 +36,7 @@ export function useAgentStatusSettings() {
       const snapshot = await getAgentStatus();
       setAgentStatus((current) =>
         current.statusPath === snapshot.statusPath &&
+        JSON.stringify(current.others ?? []) === JSON.stringify(snapshot.others ?? []) &&
         AGENT_PROVIDERS.every(
           (provider) =>
             current[provider].phase === snapshot[provider].phase &&

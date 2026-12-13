@@ -37,6 +37,10 @@ export const DEFAULT_SETTINGS: TranslationSettings = {
   autoTranslate: false,
 };
 
+export function hasTranslationShortcut(settings: Pick<TranslationSettings, "shortcut" | "shortcutEnabled">): boolean {
+  return settings.shortcutEnabled && settings.shortcut.trim().length > 0;
+}
+
 function normalizeModels(value: unknown): TranslationSettings["models"] {
   if (typeof value !== "object" || value === null) return {};
   return Object.fromEntries(
