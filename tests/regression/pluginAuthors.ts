@@ -22,6 +22,7 @@ const CONTRIBUTED: Readonly<Record<string, string>> = {
   centeredClock: "SeanWang114514",
   appleMusicLyrics: "YTC0408",
   screenshot: "Philipfanw",
+  "window-topmost": "Philipfanw",
   offWorkCountdown: "yiumanlenong",
   minimax: "YTC0408",
   "doubao-sessions": "Xiaoye450",

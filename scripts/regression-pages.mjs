@@ -33,6 +33,7 @@ export const PAGES = [
   "screenshot-translation.html?viewportWidth=455&viewportHeight=256&dpr=3&lang=en",
 
   "screenshot-plugin.html",
+  "window-topmost-settings.html",
   "screenshot-plugin.html?lang=en&theme=light",
   "screenshot-ocr.html",
   "screenshot-polish.html",
