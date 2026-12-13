@@ -14,6 +14,7 @@ import type { TodoText } from "./sections/todo";
 import type { ClipboardText } from "./sections/clipboard";
 import type { FileShelfText } from "./sections/fileShelf";
 import type { DeviceBatteryText } from "./sections/deviceBattery";
+import type { ExternalStorageText } from "./sections/externalStorage";
 import type { EyeCareText } from "./sections/eyeCare";
 import type { OffWorkCountdownText } from "./sections/offWorkCountdown";
 import type { ForecastText } from "./sections/forecast";
@@ -60,6 +61,7 @@ export type Translations = {
   deviceBattery: DeviceBatteryText;
   /** The weather page: now, what to wear and the next two weeks. */
   forecast: ForecastText;
+  externalStorage: ExternalStorageText;
   /** The off-work countdown plugin's panel, collapsed readout and settings. */
   offWorkCountdown: OffWorkCountdownText;
 

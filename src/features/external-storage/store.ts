@@ -1,0 +1,355 @@
+/** Shared store: the island page, the alert page and settings all read the same state. */
+import {
+  copyExternalEntries, deleteExternalEntries, ejectExternalDevice, listExternalDevices, listExternalEntries,
+  openExternalEntry, pasteExternalEntries, planExternalPaste, readExternalClipboard, renameExternalEntry,
+  revealExternalEntry, startExternalStorageDrag, stopExternalStorageMonitor,
+} from "./api";
+import {
+  STORAGE_KEYS, loadIgnored, loadPreferences, saveIgnored, savePreferences,
+} from "./storage";
+import {
+  answerLater, answerNo, answerYes, beginPasteConflict, cancelPasteConflict, initialState, resolvePasteConflict,
+  tick, transitionOnSnapshot, type ExternalState,
+} from "./state";
+import type {
+  ConflictAction, ExternalEntry, ExternalNotice, ExternalPreferences, ExternalSnapshot, PasteChoices,
+} from "./types";
+
+const NOTICE_MS = 1800;
+let state = initialState(loadPreferences(), loadIgnored());
+const listeners = new Set<() => void>();
+let loadToken = 0;
+let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+let noticeToken = 0;
+let pasteToken = 0;
+/** Suffix chosen by the last paste, reused when the clash dialog finally runs it. */
+let pasteSuffix = "_copy";
+
+function update(next: ExternalState) {
+  if (next === state) return;
+  state = next;
+  listeners.forEach((listener) => listener());
+}
+
+/** Shows a short "copied / cut / renamed" confirmation, then clears it again. */
+function notify(kind: ExternalNotice["kind"], count = 1, skipped = 0): void {
+  if (noticeTimer) clearTimeout(noticeTimer);
+  noticeToken += 1;
+  update({ ...state, error: null, notice: { token: noticeToken, kind, count, skipped } });
+  noticeTimer = setTimeout(() => {
+    noticeTimer = null;
+    update({ ...state, notice: null });
+  }, NOTICE_MS);
+}
+
+function fail(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+/**
+ * Re-reads the keys this feature owns. `storage` fires in *other* documents only,
+ * which is exactly what is wanted: the settings window and the island show the
+ * same preferences, and neither loops on its own write.
+ */
+function reloadShared(): void {
+  const preferenceText = JSON.stringify(state.preferences);
+  const ignored = loadIgnored();
+  const preferences = loadPreferences();
+  if (ignored.join("\u0000") === state.ignoredIds.join("\u0000")
+    && JSON.stringify(preferences) === preferenceText) return;
+  update({ ...state, ignoredIds: ignored, preferences });
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === null || STORAGE_KEYS.includes(event.key)) reloadShared();
+  });
+}
+
+export function getExternalStorageState(): ExternalState {
+  return state;
+}
+
+export function getExternalStorageServerState(): ExternalState {
+  return state;
+}
+
+/** Refreshes the device list without starting the native listener (used on window focus). */
+export async function refreshDevices(): Promise<void> {
+  try {
+    applySnapshot(await listExternalDevices());
+  } catch {
+    // The host may not be available in a web preview; keep the last good list.
+  }
+}
+
+export function applySnapshot(snapshot: ExternalSnapshot): void {
+  const next = transitionOnSnapshot(state, snapshot);
+  if (next.browsingId !== state.browsingId) loadToken += 1;
+  const previousIgnored = state.ignoredIds;
+  update(next);
+  if (next.ignoredIds !== previousIgnored) saveIgnored(next.ignoredIds);
+}
+
+export function tickNow(): void {
+  update(tick(state));
+}
+
+/** Re-reads the clipboard's file list so the Paste button reflects Explorer's state. */
+export async function refreshClipboard(): Promise<void> {
+  try {
+    const clipboard = await readExternalClipboard();
+    if (clipboard.count === state.clipboard.count && clipboard.cut === state.clipboard.cut) return;
+    update({ ...state, clipboard });
+  } catch {
+    // The host may be absent in a web preview; keep the last known clipboard.
+  }
+}
+
+let browseRefreshAt = 0;
+
+/**
+ * Reloads the current folder after the user has been away in Explorer. Throttled
+ * because it is also called on every pointer-enter of the island.
+ */
+export function refreshBrowsing(): void {
+  if (!state.browsingId) return;
+  const now = Date.now();
+  if (now - browseRefreshAt < 700) return;
+  browseRefreshAt = now;
+  void loadDirectory(state.path);
+}
+
+export function markDisconnected(): void {
+  if (state.connected) {
+    loadToken += 1;
+    update({ ...state, connected: false });
+  }
+}
+
+export function markConnected(): void {
+  if (!state.connected) update({ ...state, connected: true });
+}
+
+export async function resetMonitor(): Promise<void> {
+  loadToken += 1;
+  const wasConnected = state.connected;
+  if (!wasConnected) return;
+  markDisconnected();
+  try { await stopExternalStorageMonitor(); } catch { /* host may be absent */ }
+}
+
+export async function loadDirectory(path: string): Promise<void> {
+  const id = state.browsingId;
+  if (!id) return;
+  const token = ++loadToken;
+  update({ ...state, busy: true, error: null, path });
+  try {
+    const entries = await listExternalEntries(id, path);
+    if (token !== loadToken) return;
+    update({ ...state, entries, busy: false });
+  } catch (error) {
+    if (token !== loadToken) return;
+    if (state.path) {
+      // The folder went away (deleted in Explorer, or another volume was
+      // plugged into the same letter): fall back to the root instead of
+      // leaving the user staring at "path is not available".
+      await loadDirectory("");
+      return;
+    }
+    update({ ...state, busy: false, error: fail(error) });
+  }
+}
+
+export function acceptDevice(id: string): void {
+  update(answerYes(state, id));
+  void loadDirectory("");
+}
+
+export function ignoreDevice(id: string): void {
+  update(answerNo(state, id));
+  saveIgnored(state.ignoredIds);
+}
+
+export function setSnoozeOpen(open: boolean): void {
+  if (state.snoozeOpen === open) return;
+  update({ ...state, snoozeOpen: open });
+}
+
+export function snoozeDevice(id: string, minutes: number): void {
+  update(answerLater(state, id, minutes));
+}
+
+export function browseDevice(id: string): void {
+  update(answerYes(state, id));
+  void loadDirectory("");
+}
+
+export function enterFolder(entry: ExternalEntry): void {
+  if (!entry.isDir) return;
+  void loadDirectory(entry.path);
+}
+
+/** Back to the device list, which is where the root of a volume leads. */
+export function goHome(): void {
+  loadToken += 1;
+  update({ ...state, browsingId: null, path: "", entries: [], busy: false, pasteConflict: null });
+}
+
+export function goUp(): void {
+  if (!state.path) {
+    // At the root the parent is the list of connected volumes, but only when a
+    // second one exists: with a single device there is nothing to switch to.
+    if (state.devices.length > 1) goHome();
+    return;
+  }
+  const index = state.path.lastIndexOf("/");
+  void loadDirectory(index < 0 ? "" : state.path.slice(0, index));
+}
+
+export async function copySelection(paths: string[], cut: boolean): Promise<void> {
+  const id = state.browsingId;
+  if (!id || paths.length === 0) return;
+  try {
+    await copyExternalEntries(id, paths, cut);
+    notify(cut ? "cut" : "copy", paths.length);
+    void refreshClipboard();
+  } catch (error) {
+    update({ ...state, error: fail(error) });
+  }
+}
+
+/**
+ * Pastes the clipboard into the folder on screen. Duplicate names are asked about
+ * first; the actual copy only starts once every clash has an answer.
+ */
+export async function pasteIntoCurrent(copySuffix: string): Promise<void> {
+  const id = state.browsingId;
+  if (!id || state.busy || state.pasteConflict) return;
+  pasteSuffix = copySuffix;
+  update({ ...state, busy: true, error: null });
+  try {
+    const plan = await planExternalPaste(id, state.path, copySuffix);
+    if (plan.conflicts.length > 0) {
+      pasteToken += 1;
+      update(beginPasteConflict(state, plan, pasteToken));
+      return;
+    }
+    await runPaste(id, state.path, {}, copySuffix);
+  } catch (error) {
+    update({ ...state, busy: false, error: fail(error) });
+  }
+}
+
+/** Answers one clash; the last answer kicks off the real paste. */
+export async function answerPasteConflict(action: ConflictAction, applyAll: boolean): Promise<void> {
+  const next = resolvePasteConflict(state, action, applyAll);
+  if (next === state) return;
+  update(next);
+  const queue = next.pasteConflict;
+  const id = next.browsingId;
+  if (!id || !queue || queue.index < queue.entries.length) return;
+  await runPaste(id, next.path, queue.choices, pasteSuffix);
+}
+
+export function cancelPaste(): void {
+  update(cancelPasteConflict(state));
+}
+
+async function runPaste(
+  id: string,
+  path: string,
+  choices: PasteChoices,
+  copySuffix: string,
+): Promise<void> {
+  update({ ...state, pasteConflict: null, busy: true, error: null });
+  try {
+    const outcome = await pasteExternalEntries(id, path, choices, copySuffix);
+    await loadDirectory(path);
+    await refreshClipboard();
+    notify("paste", outcome.copied + outcome.moved, outcome.skipped);
+  } catch (error) {
+    update({ ...state, busy: false, error: fail(error) });
+  }
+}
+
+export async function ejectDevice(id: string): Promise<void> {
+  try {
+    await ejectExternalDevice(id);
+    await refreshDevices();
+    notify("eject");
+  } catch (error) {
+    update({ ...state, error: fail(error) });
+  }
+}
+
+/**
+ * `permanent` is Shift+Delete: the files skip the Recycle Bin.
+ *
+ * Returns false when nothing was deleted, so the caller can keep its confirmation
+ * open instead of closing it on a failed move to a drive without a Recycle Bin.
+ */
+export async function deleteSelection(paths: string[], permanent = false): Promise<boolean> {
+  const id = state.browsingId;
+  if (!id || paths.length === 0) return false;
+  try {
+    await deleteExternalEntries(id, paths, permanent);
+    // Drop the rows straight away; the reload below then confirms it against the disk.
+    const gone = new Set(paths);
+    update({ ...state, entries: state.entries.filter((entry) => !gone.has(entry.path)) });
+    await loadDirectory(state.path);
+    notify(permanent ? "purge" : "delete", paths.length);
+    return true;
+  } catch (error) {
+    update({ ...state, error: fail(error), busy: false });
+    return false;
+  }
+}
+
+export async function renameSelection(path: string, newName: string): Promise<boolean> {
+  const id = state.browsingId;
+  if (!id) return false;
+  try {
+    await renameExternalEntry(id, path, newName);
+    await loadDirectory(state.path);
+    notify("rename");
+    return true;
+  } catch (error) {
+    update({ ...state, error: fail(error) });
+    return false;
+  }
+}
+
+export function openSelection(path: string): void {
+  const id = state.browsingId;
+  if (!id) return;
+  void openExternalEntry(id, path).catch((error: unknown) => update({ ...state, error: fail(error) }));
+}
+
+export function revealSelection(path: string): void {
+  const id = state.browsingId;
+  if (!id) return;
+  void revealExternalEntry(id, path).catch((error: unknown) => update({ ...state, error: fail(error) }));
+}
+
+export function dragSelection(paths: string[]): void {
+  const id = state.browsingId;
+  if (!id || paths.length === 0) return;
+  void startExternalStorageDrag(id, paths).catch((error: unknown) => update({ ...state, error: fail(error) }));
+}
+
+export function setPreferences(patch: Partial<ExternalPreferences>): void {
+  const next = { ...state.preferences, ...patch };
+  update({ ...state, preferences: next });
+  savePreferences(next);
+}
+
+export function clearIgnored(): void {
+  update({ ...state, ignoredIds: [] });
+  saveIgnored([]);
+}

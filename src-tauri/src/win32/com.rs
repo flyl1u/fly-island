@@ -3,7 +3,7 @@
 use std::marker::PhantomData;
 
 use windows::Win32::System::{
-    Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED},
+    Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_MULTITHREADED},
     WinRT::{RoInitialize, RoUninitialize, RO_INIT_MULTITHREADED},
 };
 
@@ -31,6 +31,31 @@ impl Drop for ComApartment {
     fn drop(&mut self) {
         // SAFETY: pairs the successful CoInitializeEx in `multithreaded`, on the
         // same thread because the guard is not Send.
+        unsafe { CoUninitialize() };
+    }
+}
+
+/// Keeps COM in a single-threaded apartment on the current thread. Shell file
+/// operations expect an STA: from an MTA they can fail with a wrong-thread error
+/// even though nothing is actually wrong with the drive.
+pub(crate) struct SingleThreadedApartment {
+    _thread_bound: PhantomData<*const ()>,
+}
+
+impl SingleThreadedApartment {
+    pub(crate) fn new() -> windows::core::Result<Self> {
+        // SAFETY: as `multithreaded`; the matching CoUninitialize is in Drop.
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok()?;
+        Ok(Self {
+            _thread_bound: PhantomData,
+        })
+    }
+}
+
+impl Drop for SingleThreadedApartment {
+    fn drop(&mut self) {
+        // SAFETY: pairs the successful CoInitializeEx in `new`, on the same thread
+        // because the guard is not Send.
         unsafe { CoUninitialize() };
     }
 }

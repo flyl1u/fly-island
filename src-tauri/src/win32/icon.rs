@@ -2,7 +2,7 @@
 //! agent session runs (Orca, Windows Terminal, VS Code, ...), and the shell icon of a file or
 //! file type, for the file shelf.
 
-use std::{ffi::c_void, mem::size_of};
+use std::{ffi::c_void, mem::size_of, sync::{Mutex, PoisonError}};
 
 use windows::{
     core::PCWSTR,
@@ -82,9 +82,14 @@ pub(crate) enum ShellIconSource {
     Folder,
 }
 
+/// Serializes shell image-list lookups: concurrent first-time calls to `SHGetFileInfoW` /
+/// `SHGetImageList` across threads can race with COM teardown and transiently return nothing.
+static SHELL_ICON_LOCK: Mutex<()> = Mutex::new(());
+
 /// The extra-large (48 px at 100% scaling) Explorer icon for `path`, or `None` when the shell
 /// has none for it.
 pub(crate) fn shell_icon(path: &str, source: ShellIconSource) -> Option<IconPixels> {
+    let _guard = SHELL_ICON_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     // The shell's image lists want COM; a thread that already has it keeps its own.
     let _com = ComApartment::multithreaded().ok();
     let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();

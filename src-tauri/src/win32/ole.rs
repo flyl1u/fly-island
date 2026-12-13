@@ -78,7 +78,7 @@ impl Drop for ItemIdList {
 }
 
 /// The shell does not resolve `\\?\` verbatim paths (what `canonicalize` returns).
-fn shell_path(path: &Path) -> std::ffi::OsString {
+pub(crate) fn shell_path(path: &Path) -> std::ffi::OsString {
     let text = path.as_os_str().to_string_lossy();
     if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
         return format!(r"\\{rest}").into();

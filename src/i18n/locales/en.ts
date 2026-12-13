@@ -1,4 +1,5 @@
 import { en as deviceBattery } from "../sections/deviceBattery.ts";
+import * as externalStorage from "../sections/externalStorage.ts";
 import type { Translations } from "../types";
 import * as common from "../sections/common.ts";
 import * as messages from "../sections/messages.ts";
@@ -54,6 +55,7 @@ const en: Translations = {
   eyeCare: eyeCare.en,
   deviceBattery,
   forecast: forecast.en,
+  externalStorage: externalStorage.en,
   offWorkCountdown: offWorkCountdown.en,
 
   screenshot: screenshot.en,

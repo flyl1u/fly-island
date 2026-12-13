@@ -1,5 +1,6 @@
 import { Bell, Clipboard, CloudSun, FolderInput, History, Languages, LayoutGrid, ListChecks, Music2, Puzzle, Timer, type LucideIcon } from "lucide-react";
 import { NotebookBatteryIcon } from "../battery/NotebookBatteryIcon";
+import { HardDiskIcon } from "../external-storage/DeviceIcons";
 import { PLUGIN_PANEL_ICONS } from "../plugins/panel";
 import type { LocaleCode, Translations } from "../../i18n";
 import { isPluginBarPage, type BarPluginPage } from "./barRegistry";
@@ -30,7 +31,13 @@ export function barPageClass(page: PageDot) {
 export function barPageVisual(page: PageDot, plugins: readonly PluginVisual[], t: Translations, locale: LocaleCode) {
   if (isPluginBarPage(page)) {
     const plugin = plugins.find((item) => item.page === page);
-    return { Icon: plugin ? PLUGIN_PANEL_ICONS[plugin.icon] : Puzzle, label: plugin?.name[locale === "zh-CN" ? "zh-CN" : "en"] ?? page.slice("plugin:".length) };
+    const label = plugin
+      ? (locale === "zh-CN" ? plugin.name["zh-CN"] : (plugin.name[locale] ?? plugin.name.en))
+      : page.slice("plugin:".length);
+    const Icon = page === "plugin:externalStorage"
+      ? HardDiskIcon
+      : (plugin ? PLUGIN_PANEL_ICONS[plugin.icon] : Puzzle);
+    return { Icon, label };
   }
   return { Icon: PAGE_ICONS[page], label: page === "qq" ? t.messages.title : t.island.pageNames[page] };
 }

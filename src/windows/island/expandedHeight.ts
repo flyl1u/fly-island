@@ -5,8 +5,10 @@ import type { AgentSessionGroup, AgentSessionSort, AgentSessionView } from "../.
 import type { AgentSessionSummary } from "../../features/agent-status/api";
 import { estimateAgentListHeight } from "../../features/agent-status/listHeight.ts";
 import { getEyeCareIslandHeight } from "../../features/eye-care/islandHeight.ts";
+import { getExternalStorageIslandHeight } from "../../features/external-storage/islandHeight.ts";
 import { getShelfLayout } from "../../features/file-shelf/fileShelf.ts";
 import type { IslandPage } from "./types";
+import type { PluginPageInfo } from "./features";
 
 // The shelf page fits what it holds (FileShelfPanel.css, FileShelfItem.css, FileShelfBar.css):
 // the island's padding, header and gap (86) around the panel's padding (22); then one 118px row
@@ -115,7 +117,7 @@ type ExpandedHeightInput = {
   /** Entries on the file shelf; its page fits their rows of tiles. */
   shelfItems?: number;
   /** The open plugin page's entries, buttons and whether it carries a note line; its page fits them. */
-  pluginPanel?: { rows: number; actions: number; note: boolean };
+  pluginPanel?: Pick<PluginPageInfo, "rows" | "actions" | "note" | "snooze" | "home" | "icons">;
   showBatteryHistory?: boolean;
   /** The music page shows a song in its vinyl style. */
   vinylMusic?: boolean;
@@ -223,6 +225,14 @@ export function getExpandedIslandHeight({
         : page === "plugin:device-battery" || page === "plugin:wireless-battery" ? Math.min(420, maxPanelHeight)
         : page === "plugin:eye-care"
           ? Math.min(getEyeCareIslandHeight(pluginPanel?.rows ?? 0, pluginPanel?.actions ?? 0, pluginPanel?.note ?? false), maxPanelHeight)
+        : page === "plugin:externalStorage"
+          ? Math.min(getExternalStorageIslandHeight(
+              pluginPanel?.rows ?? 0,
+              pluginPanel?.note ?? false,
+              pluginPanel?.snooze ?? false,
+              pluginPanel?.home ?? false,
+              pluginPanel?.icons ? "icons" : "list",
+            ), maxPanelHeight)
         : page.startsWith("plugin:")
           ? Math.min(getPluginExpandedHeight(pluginPanel?.rows ?? 0, pluginPanel?.actions ?? 0), maxPanelHeight)
           : Math.min(messagePanelHeight(messageSource, isReadingMail), maxPanelHeight);
