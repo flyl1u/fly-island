@@ -132,7 +132,7 @@ fn write_thumbnail(frame:&RgbaImage,path:&std::path::Path)->Result<(),String>{
         return super::document_pixels::save(frame, path);
     }
     let height=(u64::from(frame.height())*u64::from(PREVIEW_MAX_WIDTH)/u64::from(frame.width())).max(1) as u32;
-    let resized = image::imageops::resize(frame, PREVIEW_MAX_WIDTH, height, image::imageops::FilterType::CatmullRom);
+    let resized = image::imageops::resize(frame, PREVIEW_MAX_WIDTH, height, image::imageops::FilterType::Lanczos3);
     super::document_pixels::save(&resized, path)
 }
 pub(super) fn get(id:&str)->Result<Shared,String>{store().lock().map_err(|e|e.to_string())?.get(id).cloned().ok_or_else(||"长截图已关闭".into())}

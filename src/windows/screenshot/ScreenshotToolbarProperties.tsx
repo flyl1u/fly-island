@@ -119,7 +119,6 @@ export function ScreenshotToolbarProperties({ editor, fonts, tool }: {
         <div className="screenshot-property-group">
           {NUMBER_STYLES.map((style) => <button key={style.id} type="button" className={propertyClass(numberStyle === style.id)}
             aria-pressed={numberStyle === style.id} aria-label={style.title} onClick={() => {
-              editor.counters.current[style.id] = 1;
               editor.setNumberStyle(style.id);
               editor.patchSelected({ numberStyle: style.id });
             }}>{style.sample}</button>)}

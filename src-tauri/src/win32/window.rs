@@ -11,6 +11,10 @@ use windows::{
         },
         System::Threading::{AttachThreadInput, GetCurrentThreadId},
         UI::{
+            HiDpi::{
+                SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT,
+                DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+            },
             Input::KeyboardAndMouse::IsWindowEnabled,
             Shell::{Shell_NotifyIconGetRect, NOTIFYICONIDENTIFIER},
             WindowsAndMessaging::{
@@ -243,8 +247,26 @@ pub(crate) fn monitor_rect(window: HWND) -> Option<RECT> {
     }
 }
 
+struct PerMonitorV2Guard(DPI_AWARENESS_CONTEXT);
+
+impl PerMonitorV2Guard {
+    fn enter() -> Option<Self> {
+        // SAFETY: updates only the calling thread's DPI awareness context; restored on drop.
+        let previous = unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+        (!previous.0.is_null()).then_some(Self(previous))
+    }
+}
+
+impl Drop for PerMonitorV2Guard {
+    fn drop(&mut self) {
+        // SAFETY: restores the context returned by SetThreadDpiAwarenessContext on this thread.
+        let _ = unsafe { SetThreadDpiAwarenessContext(self.0) };
+    }
+}
+
 /// Full rectangle of the monitor under the cursor (taskbar included), or the nearest one.
 pub(crate) fn cursor_monitor_rect() -> Option<RECT> {
+    let _dpi = PerMonitorV2Guard::enter();
     let cursor = cursor_position()?;
     let mut info = MONITORINFO {
         cbSize: std::mem::size_of::<MONITORINFO>() as u32,
@@ -261,6 +283,7 @@ pub(crate) fn cursor_monitor_rect() -> Option<RECT> {
 /// Cursor position in screen coordinates; `None` when it cannot be read (for
 /// example on the secure desktop).
 pub(crate) fn cursor_position() -> Option<POINT> {
+    let _dpi = PerMonitorV2Guard::enter();
     let mut cursor = POINT::default();
     // SAFETY: GetCursorPos writes only into the valid local `cursor`.
     unsafe { GetCursorPos(&mut cursor) }.ok()?;

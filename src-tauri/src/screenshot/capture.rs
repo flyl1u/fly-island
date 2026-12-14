@@ -92,8 +92,17 @@ mod tests {
     }
 }
 
+/// High-quality default JPEG quality when the caller does not pass an explicit value.
+const DEFAULT_JPEG_QUALITY: u8 = 95;
+
 /// Encode according to the chosen suffix, rejecting accidental arbitrary-file writes.
-pub(crate) fn save_image_to(bytes: &[u8], target: &std::path::Path, quality: Option<u8>) -> Result<(), String> {
+/// Optional `resize` resamples with Lanczos3 directly from the full-resolution source.
+pub(crate) fn save_image_to(
+    bytes: &[u8],
+    target: &std::path::Path,
+    quality: Option<u8>,
+    resize: Option<(u32, u32)>,
+) -> Result<(), String> {
     if !target.is_absolute() { return Err("请选择完整的保存路径".into()); }
     let suffix = target.extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase();
     let format = match suffix.as_str() {
@@ -101,15 +110,26 @@ pub(crate) fn save_image_to(bytes: &[u8], target: &std::path::Path, quality: Opt
         "jpg" | "jpeg" => image::ImageFormat::Jpeg,
         _ => return Err("只支持 PNG 或 JPG 格式".into()),
     };
-    let image = image::load_from_memory(bytes).map_err(|error| format!("无法解析图片：{error}"))?;
-    let image = if format == image::ImageFormat::Jpeg { image::DynamicImage::ImageRgb8(image.to_rgb8()) } else { image };
+    let mut image = image::load_from_memory(bytes).map_err(|error| format!("无法解析图片：{error}"))?;
+    if let Some((width, height)) = resize {
+        if width == 0 || height == 0 {
+            return Err("图片尺寸必须大于零".into());
+        }
+        if (width, height) != (image.width(), image.height()) {
+            image = image.resize_exact(width, height, image::imageops::FilterType::Lanczos3);
+        }
+    }
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(|error| format!("无法创建保存目录：{error}"))?;
     }
-    if let (image::ImageFormat::Jpeg, Some(quality)) = (format, quality) {
+    if format == image::ImageFormat::Jpeg {
+        let rgb = image::DynamicImage::ImageRgb8(image.to_rgb8());
         let file = std::fs::File::create(target).map_err(|error| format!("无法保存图片：{error}"))?;
-        return image::codecs::jpeg::JpegEncoder::new_with_quality(file, quality.clamp(1, 100))
-            .encode_image(&image).map_err(|error| format!("无法保存图片：{error}"));
+        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(
+            std::io::BufWriter::new(file),
+            quality.unwrap_or(DEFAULT_JPEG_QUALITY).clamp(1, 100),
+        );
+        return encoder.encode_image(&rgb).map_err(|error| format!("无法保存图片：{error}"));
     }
     image.save_with_format(target, format).map_err(|error| format!("无法保存图片：{error}"))
 }
@@ -125,15 +145,20 @@ mod save_tests {
         let root = std::env::temp_dir().join(format!("fly-island-save-test-{}", std::process::id()));
         for (suffix, format) in [("png", image::ImageFormat::Png), ("jpg", image::ImageFormat::Jpeg)] {
             let target = root.join(format!("shot.{suffix}"));
-            save_image_to(bytes.get_ref(), &target, (suffix == "jpg").then_some(85)).unwrap();
+            save_image_to(bytes.get_ref(), &target, (suffix == "jpg").then_some(85), None).unwrap();
             let saved = std::fs::read(&target).unwrap();
             assert_eq!(image::guess_format(&saved).unwrap(), format);
             let decoded = image::load_from_memory(&saved).unwrap();
             assert_eq!((decoded.width(), decoded.height()), (13, 7));
         }
-        assert!(save_image_to(bytes.get_ref(), &root.join("invalid.exe"), None).is_err());
+        let resized = root.join("resized.png");
+        save_image_to(bytes.get_ref(), &resized, None, Some((26, 14))).unwrap();
+        let decoded = image::open(&resized).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (26, 14));
+        assert!(save_image_to(bytes.get_ref(), &root.join("zero.png"), None, Some((0, 10))).is_err());
+        assert!(save_image_to(bytes.get_ref(), &root.join("invalid.exe"), None, None).is_err());
         assert!(!root.join("invalid.exe").exists());
-        assert!(save_image_to(bytes.get_ref(), std::path::Path::new("relative.png"), None).is_err());
+        assert!(save_image_to(bytes.get_ref(), std::path::Path::new("relative.png"), None, None).is_err());
         let _ = std::fs::remove_dir_all(root);
     }
 }

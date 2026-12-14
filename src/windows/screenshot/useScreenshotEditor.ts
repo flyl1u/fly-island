@@ -113,7 +113,6 @@ export function useScreenshotEditor() {
   const pendingSnap = useRef<ScreenRect | null>(null);
   const rotateCenter = useRef<Point | null>(null);
   const textResize = useRef<{ from: Point; center: Point; size: number } | null>(null);
-  const counters = useRef<Record<NumberStyle, number>>({ arabic: 1, alpha: 1, roman: 1 });
 
   /** 新的冻结帧、取消、导出之后都把标注层清干净；工具也回到移动，不记忆上一次选的工具。 */
   const reset = useCallback((cursor: Point | null = null) => {
@@ -126,7 +125,6 @@ export function useScreenshotEditor() {
     setHoverIndex(-1);
     setStart(cursor);
     setDragging(false);
-    counters.current = { arabic: 1, alpha: 1, roman: 1 };
     drag.current = null;
     pendingSnap.current = null;
     textSelection.current = null;
@@ -269,7 +267,6 @@ export function useScreenshotEditor() {
     rotateCenter,
     drag,
     pendingSnap,
-    counters,
     reset,
     addItems,
     commitText,

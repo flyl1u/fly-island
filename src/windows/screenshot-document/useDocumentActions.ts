@@ -24,18 +24,18 @@ export function useDocumentActions(editor:EditorState,crop:Region|null){
   const [saveOpen,setSaveOpen]=useState(false);
   const active=useRef(false),initialized=useRef(false),generation=useRef(0);
   const recognitionOff=useRef<(()=>void)|null>(null);
-  const prepared=useRef<string|null>(null),recognized=useRef<{key:string;lines:string[]}|null>(null);const {setItems,counters}=editor;
+  const prepared=useRef<string|null>(null),recognized=useRef<{key:string;lines:string[]}|null>(null);const {setItems}=editor;
   const cancel=useCallback(()=>{generation.current++;recognitionOff.current?.();recognitionOff.current=null;},[]);
   useEffect(()=>{let alive=true;void documentInfo().then(value=>{
     if(!alive)return;setSnapshot(value);setError(value.status??"");
     try{const parsed:unknown=JSON.parse(value.annotations);if(Array.isArray(parsed)){
       const items=positionAnnotations(parsed as Annotation[],value.initialHeight??value.original.height,value.original.height,value.offsetY??0,value.header??0,value.footer??0,value.motion??undefined,value.staticSplit??undefined);
-      setItems(items);for(const item of items)if(item.kind==="number")counters.current[item.style]=Math.max(counters.current[item.style],item.value+1);
+      setItems(items);
     }}catch{/* An empty annotation list is valid. */}
   }).catch(e=>{if(alive)setError(String(e));});
     void screenshotFonts().then(value=>{if(alive&&value.length)setFonts(value);}).catch(()=>{});
     return()=>{alive=false;cancel();clearDocumentImages();};
-  },[setItems,counters,cancel]);
+  },[setItems,cancel]);
   const prepare=async()=>{
     if(!snapshot)throw new Error(t.imageLoadFailed);
     const items=editor.editing?applyTextEdit(editor.items,editor.editing):editor.items;

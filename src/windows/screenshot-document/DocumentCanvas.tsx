@@ -22,22 +22,25 @@ export function DocumentCanvas({info,editor,crop,zoom,onZoom,pinned,onCopy}:Prop
   const key=`${bounds.x}:${bounds.y}:${bounds.width}:${bounds.height}:${crop.active}`;
   const maxX=Math.max(0,bounds.width-viewport.width/zoom),maxY=Math.max(0,bounds.height-viewport.height/zoom);
   const x=scroll.key===key?Math.min(scroll.x,maxX):0,y=scroll.key===key?Math.min(scroll.y,maxY):0;
-  const left=Math.max(0,(viewport.width-bounds.width*zoom)/2);
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const left=Math.round(Math.max(0,(viewport.width-bounds.width*zoom)/2)*dpr)/dpr;
   const origin={x:bounds.x+x,y:bounds.y+y};
   const at=(event:{clientX:number;clientY:number})=>{const box=host.current!.getBoundingClientRect();return{
     x:Math.max(bounds.x,Math.min(bounds.x+bounds.width,origin.x+(event.clientX-box.left-left)/zoom)),
     y:Math.max(bounds.y,Math.min(bounds.y+bounds.height,origin.y+(event.clientY-box.top)/zoom))};};
   const gestures=useScreenshotGestures(editor,at);
+  const cssWidth=Math.min((bounds.width-x)*zoom,viewport.width),cssHeight=Math.min((bounds.height-y)*zoom,viewport.height);
+  const pixelWidth=Math.max(1,Math.round(cssWidth*dpr)),pixelHeight=Math.max(1,Math.round(cssHeight*dpr));
   const region:Region={x:origin.x,y:origin.y,width:Math.min(bounds.width-x,viewport.width/zoom),height:Math.min(bounds.height-y,viewport.height/zoom)};
-  const scale=zoom*devicePixelRatio;
+  const scale=zoom*dpr;
   const padding=pinned?0:Math.max(MAX_BLUR_SIZE*3,blurPadding(editor.items));
   const regionKey=`${region.x}:${region.y}:${region.width}:${region.height}:${scale}:${padding}`;
   redraw.current=()=>{const target=canvas.current,base=backdrop.current;if(!target||!base||base.regionKey!==regionKey)return;
-    const width=Math.max(1,Math.ceil(region.width*scale)),height=Math.max(1,Math.ceil(region.height*scale));
-    if(target.width!==width)target.width=width;if(target.height!==height)target.height=height;
+    if(target.width!==pixelWidth)target.width=pixelWidth;if(target.height!==pixelHeight)target.height=pixelHeight;
     const context=target.getContext("2d");if(!context)return;
-    context.clearRect(0,0,width,height);
-    context.drawImage(base.canvas,(base.sourceRegion.x-region.x)*scale,(base.sourceRegion.y-region.y)*scale);
+    context.clearRect(0,0,pixelWidth,pixelHeight);
+    context.imageSmoothingEnabled=false;
+    context.drawImage(base.canvas,Math.round((base.sourceRegion.x-region.x)*scale),Math.round((base.sourceRegion.y-region.y)*scale));
     if(!pinned)paintDocumentMarks(target,region,scale,[...editor.items.filter((_,index)=>index!==editor.editing?.index),...(editor.draft?[editor.draft]:[])],base.canvas,scale,base.sourceRegion);
   };
   useEffect(()=>{if(!host.current)return;const resize=new ResizeObserver(([entry])=>setViewport({width:Math.max(1,entry.contentRect.width),height:Math.max(1,entry.contentRect.height)}));resize.observe(host.current);return()=>resize.disconnect();},[]);
@@ -65,7 +68,7 @@ export function DocumentCanvas({info,editor,crop,zoom,onZoom,pinned,onCopy}:Prop
     onPointerUp={()=>{crop.up();pan.current=null;gestures.onCanvasUp();}} onPointerCancel={()=>{crop.up();pan.current=null;gestures.onCanvasUp();}}
     onDoubleClick={event=>{if(pinned||(event.target as HTMLElement).closest(".screenshot-text-input"))return;if(crop.active){crop.apply();return;}const point=at(event),hit=hitText(editor.items,point);if(hit!==null){const text=editor.items[hit];if(text.kind==="text")editor.editExistingText(hit,text);}
       else if(hitAnnotation(editor.items,point)===null)onCopy();}}>
-      <canvas ref={canvas} style={{position:"absolute",left,top:0,width:Math.min((bounds.width-x)*zoom,viewport.width),height:Math.min((bounds.height-y)*zoom,viewport.height),cursor:"inherit"}}/>
+      <canvas ref={canvas} style={{position:"absolute",left,top:0,width:pixelWidth/dpr,height:pixelHeight/dpr,imageRendering:"pixelated",cursor:"inherit"}}/>
       {!pinned&&crop.active&&draft?<><div className="document-crop" style={{left:left+(draft.x-origin.x)*zoom,top:(draft.y-origin.y)*zoom,width:draft.width*zoom,height:draft.height*zoom}}>
         <span className="document-crop-size">{Math.round(draft.width)} × {Math.round(draft.height)} px</span></div>
         {cropNodes(draft).map(node=><i key={node.key} className="document-node document-crop-node" data-crop-handle={node.key} style={{left:left+(node.point.x-origin.x)*zoom-4,top:(node.point.y-origin.y)*zoom-4}}/>)}</>:null}

@@ -45,7 +45,7 @@ export function ScreenshotSaveDialog({ png, source, onDone, onClose }: Props) {
   }, []);
   const [name, setName] = useState(`FlyIsland_${stamp}`);
   const [format, setFormat] = useState<Format>("png");
-  const [quality,setQuality]=useState(90);
+  const [quality, setQuality] = useState(95);
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
   const [locked, setLocked] = useState(true);
@@ -98,27 +98,17 @@ export function ScreenshotSaveDialog({ png, source, onDone, onClose }: Props) {
     setError("");
     try {
       if(source){await source.save(path,{width,height,format,quality});onDone(path);return;}
-      if(!png)throw new Error(t.imageLoadFailed);
-      let payload = png;
-      if (resize && width && height && (width !== original.width || height !== original.height)) {
-        // 缩放用离屏 canvas：只在用户真的改了尺寸时做。
-        const result = await new Promise<string>((resolve, reject) => {
-          const image = new Image();
-          image.onload = () => {
-            const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
-            const context = canvas.getContext("2d");
-            if (!context) { reject(new Error("canvas unavailable")); return; }
-            context.drawImage(image, 0, 0, width, height);
-            resolve(canvas.toDataURL("image/png").split(",")[1] ?? "");
-          };
-          image.onerror = () => reject(new Error("image decode failed"));
-          image.src = `data:image/png;base64,${png}`;
-        });
-        payload = result;
-      }
-      const saved = path ? await saveScreenshotPngTo(payload, path,format==='jpg'?quality:undefined) : await saveScreenshotPng(payload);
+      if (!png) throw new Error(t.imageLoadFailed);
+      const resized = resize && width && height && (width !== original.width || height !== original.height);
+      const saved = path
+        ? await saveScreenshotPngTo(
+            png,
+            path,
+            format === "jpg" ? quality : undefined,
+            resized ? width : undefined,
+            resized ? height : undefined,
+          )
+        : await saveScreenshotPng(png);
       onDone(saved);
     } catch (cause) {
       setError(t.saveFailed(String(cause)));

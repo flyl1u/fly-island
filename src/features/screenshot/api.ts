@@ -74,9 +74,15 @@ export async function saveScreenshotPng(pngBase64: string): Promise<string> {
   return invoke<string>("screenshot_save_png", { pngBase64 });
 }
 
-/** 写到用户在保存弹窗里指定的路径。 */
-export async function saveScreenshotPngTo(pngBase64: string, path: string, quality?: number): Promise<string> {
-  return invoke<string>("screenshot_save_png_to", { pngBase64, path, quality });
+/** 写到用户在保存弹窗里指定的路径；可选宽高由原生侧以 Lanczos3 缩放。 */
+export async function saveScreenshotPngTo(
+  pngBase64: string,
+  path: string,
+  quality?: number,
+  width?: number,
+  height?: number,
+): Promise<string> {
+  return invoke<string>("screenshot_save_png_to", { pngBase64, path, quality, width, height });
 }
 
 /** 把截图钉到桌面（或打开提取文字结果窗口），返回窗口 label。origin 是框选区在屏幕上的逻辑坐标（CSS 像素）。 */

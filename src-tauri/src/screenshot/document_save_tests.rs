@@ -28,7 +28,7 @@ fn resize_changes_only_the_saved_output_and_uses_eight_output_rows(){
     save(&fixture.info,&target,Some(46),Some(142),None).unwrap();
     let resized=image::open(target).unwrap().into_rgba8();assert_eq!(resized.dimensions(),(46,142));
     assert_eq!(resized.get_pixel(0,0),fixture.original.get_pixel(0,0));
-    let raster=Raster::new(&fixture.info,46,142).unwrap();for y in 0..142{raster.get_pixel(20,y);assert_eq!(raster.band.borrow().pixels.len(),46*8*4);assert!(raster.band.borrow().source.rows.len()<=2);}
+    let raster=Raster::new(&fixture.info,46,142).unwrap();for y in 0..142{raster.get_pixel(20,y);assert_eq!(raster.band.borrow().pixels.len(),46*8*4);assert!(raster.band.borrow().source.rows.len()<=MAX_CACHED_ROWS);assert!(raster.band.borrow().source.scaled_rows.len()<=MAX_CACHED_ROWS);}
     assert_eq!(fixture.info.height,71);
 }
 #[test]

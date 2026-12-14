@@ -110,6 +110,25 @@ check(pixel(455, 380)[3] === 255 && pixel(454, 380).join() === pixel(455, 380).j
 await click(t.undo);
 check(pixel(455, 380)[3] === 0 && pixel(290, 317)[3] === 255, "one undo removes the last whole blur stroke");
 
+await click(t.toolNumber);
+await click("#FF5E5B");
+await pointer(canvas, "pointerdown", 680, 120); await pointer(canvas, "pointerup", 680, 120);
+await pointer(canvas, "pointerdown", 760, 120); await pointer(canvas, "pointerup", 760, 120);
+const secondBadge = canvas.getContext("2d")!.getImageData(720, 80, 28, 28).data.join(",");
+await click(t.undo);
+await pointer(canvas, "pointerdown", 760, 120); await pointer(canvas, "pointerup", 760, 120);
+const readdedBadge = canvas.getContext("2d")!.getImageData(720, 80, 28, 28).data.join(",");
+check(readdedBadge === secondBadge, "undoing a number restores the sequence counter instead of incrementing past it");
+await pointer(canvas, "pointerdown", 774, 134); await pointer(canvas, "pointerup", 774, 134);
+check(document.querySelectorAll(".screenshot-node").length === 4, "selecting a number badge exposes four corner resize handles");
+const seBefore = node("se").getBoundingClientRect();
+await drag(node("se"), seBefore.x + 5, seBefore.y + 5, seBefore.x + 25, seBefore.y + 25);
+const seLarger = node("se").getBoundingClientRect();
+check(seLarger.x > seBefore.x + 15 && seLarger.y > seBefore.y + 15, "dragging a number corner handle outward enlarges the badge");
+await drag(node("se"), seLarger.x + 5, seLarger.y + 5, seLarger.x - 25, seLarger.y - 25);
+const seSmaller = node("se").getBoundingClientRect();
+check(seSmaller.x < seBefore.x - 3 && seSmaller.y < seBefore.y - 3, "dragging a number corner handle inward shrinks the badge");
+
 await click(t.complete);
 const image = new Image(); image.src = `data:image/png;base64,${exported}`;
 await image.decode();

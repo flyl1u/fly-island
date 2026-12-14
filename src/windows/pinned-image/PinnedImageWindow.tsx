@@ -2,7 +2,7 @@
 // 交互对齐 PixPin：拖动移动（Alt+拖动忽略文字）、滚轮缩放、双击关闭、右键菜单
 // （复制图像/保存图像/识别文字/文本可选/窗口阴影/置顶/关闭/销毁）。
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LogicalSize } from "@tauri-apps/api/dpi";
+import { PhysicalSize } from "@tauri-apps/api/dpi";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
@@ -18,6 +18,7 @@ import {
   pinSaveImage,
   pinnedImageSrc,
 } from "../../features/screenshot/api";
+import { drawCrispCanvas, pinDrawSize, pinGlowPixels } from "../../features/screenshot/imageQuality";
 import { useTranslation } from "../../i18n";
 import "./PinnedImageWindow.css";
 
@@ -33,12 +34,16 @@ export function PinnedImageWindow() {
   const [focused, setFocused] = useState(true);
   const [scale, setScale] = useState(1);
   const [natural, setNatural] = useState({ width: 0, height: 0 });
+  const [stageBox, setStageBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; text: string } | null>(null);
   const [textVisible, setTextVisible] = useState(true);
   const [shadowOn, setShadowOn] = useState(false);
   const [topmost, setTopmost] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
-  const initialSize = useRef<{ width: number; height: number } | null>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const basePhysical = useRef<{ width: number; height: number } | null>(null);
+  const windowPhysical = useRef<{ width: number; height: number; dpr: number } | null>(null);
   // 拖动改「位移阈值」模式：按下不立刻拖，移动超过 4px 才交给原生拖动，
   // 否则第一次按下就进入系统拖拽循环，Windows 会吞掉后续 dblclick（双击关闭失效的根因）。
   const drag = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
@@ -83,19 +88,58 @@ export function PinnedImageWindow() {
     return () => window.clearTimeout(timer);
   }, [reveal]);
 
+  /** 按真实物理像素把贴图画进画布，1:1 时零插值，缩放时分步高质量重采样。 */
+  const paintImage = useCallback(() => {
+    const image = imageRef.current;
+    const canvas = canvasRef.current;
+    if (!image || !canvas || !image.naturalWidth || !image.naturalHeight) return;
+    const dpr = windowPhysical.current?.dpr || window.devicePixelRatio || 1;
+    const winW = windowPhysical.current?.width || Math.round(window.innerWidth * dpr);
+    const winH = windowPhysical.current?.height || Math.round(window.innerHeight * dpr);
+    const fit = pinDrawSize(image.naturalWidth, image.naturalHeight, winW, winH, dpr);
+    drawCrispCanvas(canvas, image, fit.width, fit.height);
+    const stageLeft = Math.round((winW - fit.width) / 2);
+    const stageTop = Math.round((winH - fit.height) / 2);
+    setStageBox({ left: stageLeft / dpr, top: stageTop / dpr, width: fit.width / dpr, height: fit.height / dpr });
+  }, []);
+
   // 本地 OCR：直接让 Rust 读临时文件识别（不依赖 WebView 图片加载），叠一层
-  // 透明文字，鼠标可直接选中复制。图片尺寸单独用 Image 取（坐标换算要用）。
+  // 透明文字，鼠标可直接选中复制。图片解码后直接绘制到物理像素画布。
   useEffect(() => {
     if (!src) return;
     let alive = true;
     const image = new Image();
-    image.onload = () => { if (alive) setNatural({ width: image.naturalWidth, height: image.naturalHeight }); };
+    image.onload = () => {
+      if (!alive) return;
+      imageRef.current = image;
+      setNatural({ width: image.naturalWidth, height: image.naturalHeight });
+      void Promise.all([win.current.innerSize(), win.current.scaleFactor()])
+        .then(([size, factor]) => {
+          if (!alive) return;
+          const dpr = Math.max(1, factor || window.devicePixelRatio || 1);
+          windowPhysical.current = { width: size.width, height: size.height, dpr };
+          const glow = pinGlowPixels(dpr);
+          const stageW = Math.max(1, size.width - glow * 2);
+          const stageH = Math.max(1, size.height - glow * 2);
+          basePhysical.current = Math.abs(stageW - image.naturalWidth) <= 1 && Math.abs(stageH - image.naturalHeight) <= 1
+            ? { width: image.naturalWidth, height: image.naturalHeight }
+            : { width: stageW, height: stageH };
+          paintImage();
+          reveal();
+        })
+        .catch(() => {
+          if (!alive) return;
+          paintImage();
+          reveal();
+        });
+    };
+    image.onerror = () => { if (alive) reveal(); };
     image.src = convertFileSrc(src);
     void pinOcrLines(label)
       .then((result) => { if (alive) setLines(result); })
       .catch(() => {});
     return () => { alive = false; };
-  }, [src, label]);
+  }, [src, label, paintImage, reveal]);
 
   const copyImage = useCallback(() => {
     void pinCopyImage(label)
@@ -160,11 +204,27 @@ export function PinnedImageWindow() {
   }, [copyImage, showToast, t]);
 
   useEffect(() => {
-    void Promise.all([win.current.innerSize(), win.current.scaleFactor()]).then(([size, factor]) => {
-      initialSize.current = { width: size.width / factor, height: size.height / factor };
-    }).catch(() => {});
-    return () => { if (toastTimer.current !== null) window.clearTimeout(toastTimer.current); };
-  }, []);
+    let alive = true;
+    const syncWindowSize = () => {
+      void Promise.all([win.current.innerSize(), win.current.scaleFactor()]).then(([size, factor]) => {
+        if (!alive) return;
+        const dpr = Math.max(1, factor || window.devicePixelRatio || 1);
+        windowPhysical.current = { width: size.width, height: size.height, dpr };
+        if (!basePhysical.current) {
+          const glow = pinGlowPixels(dpr);
+          basePhysical.current = { width: Math.max(1, size.width - glow * 2), height: Math.max(1, size.height - glow * 2) };
+        }
+        paintImage();
+      }).catch(() => {});
+    };
+    syncWindowSize();
+    window.addEventListener("resize", syncWindowSize);
+    return () => {
+      alive = false;
+      window.removeEventListener("resize", syncWindowSize);
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    };
+  }, [paintImage]);
 
   // 系统原生右键菜单的动作回传（Rust emit "pin-menu-action"）。
   useEffect(() => {
@@ -241,11 +301,22 @@ export function PinnedImageWindow() {
 
   const onWheel = (event: React.WheelEvent) => {
     event.preventDefault();
-    const size = initialSize.current;
-    if (!size) return;
+    const base = basePhysical.current;
+    if (!base) return;
+    const dpr = windowPhysical.current?.dpr || window.devicePixelRatio || 1;
+    const glow = pinGlowPixels(dpr);
     const next = Math.max(0.3, Math.min(4, Math.round((scale + (event.deltaY < 0 ? 0.1 : -0.1)) * 10) / 10));
-    void win.current.setSize(new LogicalSize((size.width - 16) * next + 16, (size.height - 16) * next + 16))
-      .then(() => setScale(next)).catch((cause) => showToast(String(cause)));
+    const targetImgW = next === 1 ? base.width : Math.max(1, Math.round(base.width * next));
+    const targetImgH = next === 1 ? base.height : Math.max(1, Math.round(base.height * next));
+    const nextWinW = targetImgW + glow * 2;
+    const nextWinH = targetImgH + glow * 2;
+    void win.current.setSize(new PhysicalSize(nextWinW, nextWinH))
+      .then(() => {
+        windowPhysical.current = { width: nextWinW, height: nextWinH, dpr };
+        setScale(next);
+        paintImage();
+      })
+      .catch((cause) => showToast(String(cause)));
   };
 
   const onDoubleClick = (event: React.MouseEvent) => {
@@ -271,9 +342,8 @@ export function PinnedImageWindow() {
     <div className={`pin-root${focused ? " pin-root-focused" : ""}`} onPointerDown={onPointerDown}
       onPointerMove={onPointerMove} onPointerUp={onPointerUp} onWheel={onWheel}
       onDoubleClick={onDoubleClick} onMouseUp={onMouseUp} onContextMenu={onContextMenu}>
-      <div className="pin-stage">
-        <img className="pin-image" src={src ? convertFileSrc(src) : undefined} alt={t.pin} draggable={false}
-          onLoad={reveal} onError={reveal} />
+      <div className="pin-stage" style={stageBox ? { left: stageBox.left, top: stageBox.top, width: stageBox.width, height: stageBox.height, right: "auto", bottom: "auto" } : undefined}>
+        <canvas ref={canvasRef} className="pin-image" aria-label={t.pin} />
         {/* 透明文字层：字是透明的，但可以被鼠标选中、复制，位置和原图一一对应。 */}
         <div className="pin-text-layer" style={{ display: textVisible ? undefined : "none" }}>
           {lines.map((line, index) => {
