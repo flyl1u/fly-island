@@ -23,6 +23,7 @@ mod dsh_credentials;
 mod dsh_desktop;
 mod dsh_sessions;
 pub(crate) mod dsh_usage;
+mod claude_desktop_sessions;
 mod claude_desktop_usage;
 mod codex_version;
 mod conversation_link;
@@ -308,6 +309,7 @@ pub async fn list_agent_sessions(
             session_host::attach_hosts(&home_dir, Some(&app_dir), &mut sessions);
             sessions.extend(dsh_sessions::list_sessions(&home_dir, current_unix_millis(), window_ms));
             sessions.extend(workbuddy_sessions::list_sessions(&home_dir, current_unix_millis(), window_ms));
+            sessions.extend(claude_desktop_sessions::list_sessions(current_unix_millis(), window_ms));
             if wants("codebuddy") {
                 sessions.extend(throttled(&CODEBUDDY, window_ms, || {
                     codebuddy_sessions::list_sessions(&home_dir, current_unix_millis(), window_ms)

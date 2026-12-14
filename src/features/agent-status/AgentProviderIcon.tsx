@@ -17,6 +17,7 @@ import "./AgentProviderIcon.css";
 /** Each source's own app tile; DSH uses DeepSeek's mark on a light tile, as its desktop app does. */
 const PROVIDER_ICONS: Record<Exclude<AgentProvider, "plugin">, string> = {
   claudeCode: claudeCodeIcon,
+  claudeDesktop: claudeCodeIcon,
   codex: codexIcon,
   dsh: deepseekIcon,
   workbuddy: workbuddyIcon,

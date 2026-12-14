@@ -11,7 +11,7 @@ import deepseekMark from "../../assets/brands/marks/deepseek.svg";
 import "./AgentProviderMark.css";
 
 const MONOCHROME: Partial<Record<AgentProvider, string>> = {
-  claudeCode: claudeMark, codex: codexMark, kimiCode: kimiMark, zcode: zcodeMark, workbuddy: workbuddyMark,
+  claudeCode: claudeMark, claudeDesktop: claudeMark, codex: codexMark, kimiCode: kimiMark, zcode: zcodeMark, workbuddy: workbuddyMark,
 };
 const OPTICAL_SCALE: Partial<Record<AgentProvider, number>> = { kimiCode: 0.94, zcode: 0.98, workbuddy: 1.04 };
 

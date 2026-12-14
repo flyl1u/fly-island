@@ -90,21 +90,28 @@ pub(super) fn codex_fallback_link(home_dir: &Path, session_id: &str) -> Option<S
     }
 }
 
-/// Folders Claude desktop may keep its data in: `%APPDATA%\Claude` for the installer build;
-/// the Store build's `%LOCALAPPDATA%\Claude-Data\<package>` or its virtualized `%APPDATA%`.
+/// Folders the Claude desktop app may keep its data in: `%APPDATA%\Claude` and
+/// `%APPDATA%\Claude-3p` (the installer build and the 3p data folder), `%LOCALAPPDATA%\Claude-3p`
+/// (the Store build's `--user-data-dir`), `%LOCALAPPDATA%\Claude-Data\<package>`, or the Store
+/// build's virtualized `Roaming\Claude`, `Roaming\Claude-3p` and `Local\Claude-3p`.
 pub(super) fn claude_desktop_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Some(roaming) = env::var_os("APPDATA").map(PathBuf::from) {
         roots.push(roaming.join("Claude"));
+        roots.push(roaming.join("Claude-3p"));
     }
     if let Some(local) = env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+        roots.push(local.join("Claude-3p"));
         roots.extend(dir_entries(&local.join("Claude-Data")));
-        roots.extend(
-            dir_entries(&local.join("Packages"))
-                .into_iter()
-                .filter(|package| package.file_name().is_some_and(|name| name.to_string_lossy().starts_with("Claude_")))
-                .map(|package| package.join("LocalCache").join("Roaming").join("Claude")),
-        );
+        let packages: Vec<PathBuf> = dir_entries(&local.join("Packages"))
+            .into_iter()
+            .filter(|package| package.file_name().is_some_and(|name| name.to_string_lossy().starts_with("Claude_")))
+            .collect();
+        for package in packages {
+            roots.push(package.join("LocalCache").join("Roaming").join("Claude"));
+            roots.push(package.join("LocalCache").join("Roaming").join("Claude-3p"));
+            roots.push(package.join("LocalCache").join("Local").join("Claude-3p"));
+        }
     }
     roots
 }
