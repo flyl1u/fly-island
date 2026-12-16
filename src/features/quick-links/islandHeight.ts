@@ -1,0 +1,37 @@
+// Quick links' island page (QuickLinksIslandPanel.css): the island's padding, header and gap (86)
+// around the search field, the 5-column icon grid, the centred pill tabs, the hint line and an
+// optional edit panel. Keep in step with the stylesheet. Rows are rounded up from five tiles per row.
+
+import { QUICK_LINKS_PER_ROW, QUICK_LINKS_VISIBLE_ROWS } from "./quickLinks.ts";
+
+const ISLAND_CHROME = 86;
+const PAGE_PADDING = 26;
+const SEARCH = 34;
+const SEARCH_GAP = 10;
+/** One tile: 48px icon, 4px gap, 14px name line. */
+const TILE = 66;
+/** Row gap between tiles, wider than the old 8px so rows breathe. */
+const ROW_GAP = 14;
+/** An empty tab keeps one row's height, matching a single-row tab such as the shortest group. */
+const EMPTY_ROWS = 1;
+const TAB_BAR = 24;
+const TAB_GAP = 10;
+const HINT_GAP = 10;
+const HINT_LINE = 14;
+const ERROR_EXTRA = 26;
+const EDIT_PANEL = 360;
+
+/** Number of grid rows for `count` links, at five tiles per row (empty keeps one row of room). */
+export function quickLinksGridRows(count: number): number {
+  return count > 0 ? Math.ceil(count / QUICK_LINKS_PER_ROW) : EMPTY_ROWS;
+}
+
+/** The island's height around a quick-links page with `count` links; grids past three rows scroll. */
+export function getQuickLinksIslandHeight(count: number, hasError = false, editing = false) {
+  const rows = Math.min(quickLinksGridRows(count), QUICK_LINKS_VISIBLE_ROWS);
+  const grid = rows * TILE + (rows - 1) * ROW_GAP;
+  const search = SEARCH + SEARCH_GAP;
+  if (editing) return ISLAND_CHROME + PAGE_PADDING + search + EDIT_PANEL + (hasError ? ERROR_EXTRA : 0);
+  return ISLAND_CHROME + PAGE_PADDING + search + grid + TAB_GAP + TAB_BAR
+    + HINT_GAP + HINT_LINE + (hasError ? ERROR_EXTRA : 0);
+}

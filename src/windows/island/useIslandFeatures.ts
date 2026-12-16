@@ -6,6 +6,8 @@ import { useOfficeSources } from "../../features/messages/office-im/useOfficeIm"
 import { getCaptureConfig, listenCaptureChanged } from "../../features/notification-capture/api";
 import { useNativePlugins, usePlugins } from "../../features/plugins";
 import { hasPending, useExternalStorage, useExternalStorageWatcher } from "../../features/external-storage";
+import { quickLinksInTab } from "../../features/quick-links/quickLinks.ts";
+import { useQuickLinkActiveTab, useQuickLinks, useQuickLinksEditing, useQuickLinkTabs } from "../../features/quick-links/useQuickLinks.ts";
 import { PLUGIN_RUNTIME_ENABLED } from "../../features/releaseFlags.ts";
 import { TRANSLATIONS } from "../../i18n";
 import { islandPageFor, pluginPageId, pluginPagesFrom, resolveIslandPage, resolveMessageSource, type IslandFeatures, type PluginPageInfo } from "./features";
@@ -55,6 +57,15 @@ export function useIslandFeatures({
   const externalEnabled = nativePlugins["externalStorage"] === true;
   useExternalStorageWatcher(externalEnabled);
   const external = useExternalStorage();
+  const quickLinksEnabled = nativePlugins.quickLinks === true;
+  const { links: quickLinks } = useQuickLinks();
+  const quickLinkTabs = useQuickLinkTabs();
+  const quickLinkActiveTab = useQuickLinkActiveTab();
+  const quickLinksEditing = useQuickLinksEditing();
+  const quickLinksCount = useMemo(
+    () => quickLinksInTab(quickLinks, quickLinkTabs, quickLinkActiveTab).length,
+    [quickLinks, quickLinkTabs, quickLinkActiveTab],
+  );
   const office = useOfficeSources();
   const [captureEnabled, setCaptureEnabled] = useState(false);
   useEffect(() => {
@@ -70,34 +81,57 @@ export function useIslandFeatures({
   }, []);
   const hasPluginMessages = Object.values(plugins.registry.installed).some((p) => p.enabled && p.manifest.contributes.includes("notifications"));
   const nativePluginPages = useMemo<PluginPageInfo[]>(() => {
-    if (!externalEnabled) return [];
-    const asking = hasPending(external);
-    const home = !asking && !external.browsingId && external.devices.length > 0;
-    return [{
-      page: pluginPageId("externalStorage"),
-      id: "externalStorage",
-      // Straight from the shared translations, so the tab title cannot drift from
-      // the page it opens (it used to be a second, hand-maintained pair of strings).
-      name: {
-        "zh-CN": TRANSLATIONS["zh-CN"].externalStorage.title,
-        en: TRANSLATIONS.en.externalStorage.title,
-        es: TRANSLATIONS.es.externalStorage.title,
-        ja: TRANSLATIONS.ja.externalStorage.title,
-        ko: TRANSLATIONS.ko.externalStorage.title,
-      },
-      icon: "puzzle",
-      rows: external.browsingId
-        ? Math.min(external.preferences.maxRows, external.entries.length)
-        : asking ? 3 : external.devices.length,
-      actions: external.browsingId ? 2 : 0,
-      note: asking,
-      snooze: external.snoozeOpen,
-      home,
-      icons: external.browsingId ? external.preferences.view === "icons" : false,
-      attention: asking,
-      islandAlert: false,
-    }];
-  }, [external, externalEnabled]);
+    const pages: PluginPageInfo[] = [];
+    if (externalEnabled) {
+      const asking = hasPending(external);
+      const home = !asking && !external.browsingId && external.devices.length > 0;
+      pages.push({
+        page: pluginPageId("externalStorage"),
+        id: "externalStorage",
+        // Straight from the shared translations, so the tab title cannot drift from
+        // the page it opens (it used to be a second, hand-maintained pair of strings).
+        name: {
+          "zh-CN": TRANSLATIONS["zh-CN"].externalStorage.title,
+          en: TRANSLATIONS.en.externalStorage.title,
+          es: TRANSLATIONS.es.externalStorage.title,
+          ja: TRANSLATIONS.ja.externalStorage.title,
+          ko: TRANSLATIONS.ko.externalStorage.title,
+        },
+        icon: "puzzle",
+        rows: external.browsingId
+          ? Math.min(external.preferences.maxRows, external.entries.length)
+          : asking ? 3 : external.devices.length,
+        actions: external.browsingId ? 2 : 0,
+        note: asking,
+        snooze: external.snoozeOpen,
+        home,
+        icons: external.browsingId ? external.preferences.view === "icons" : false,
+        attention: asking,
+        islandAlert: false,
+      });
+    }
+    if (quickLinksEnabled) {
+      pages.push({
+        page: pluginPageId("quickLinks"),
+        id: "quickLinks",
+        name: {
+          "zh-CN": TRANSLATIONS["zh-CN"].quickLinks.panelTitle,
+          en: TRANSLATIONS.en.quickLinks.panelTitle,
+          es: TRANSLATIONS.es.quickLinks.panelTitle,
+          ja: TRANSLATIONS.ja.quickLinks.panelTitle,
+          ko: TRANSLATIONS.ko.quickLinks.panelTitle,
+        },
+        icon: "puzzle",
+        rows: quickLinksCount,
+        actions: 0,
+        note: false,
+        editing: quickLinksEditing !== null,
+        attention: false,
+        islandAlert: false,
+      });
+    }
+    return pages;
+  }, [external, externalEnabled, quickLinksEnabled, quickLinksCount, quickLinksEditing]);
   const pluginPages = useMemo(
     () => [
       ...(PLUGIN_RUNTIME_ENABLED ? pluginPagesFrom(plugins.registry.installed, plugins.live) : []),

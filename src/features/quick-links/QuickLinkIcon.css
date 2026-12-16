@@ -1,0 +1,65 @@
+/* Every tile picture is a circle: site icons, uploads, glyphs and initials alike. */
+.quick-link-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgba(var(--overlay-rgb), 0.12);
+  color: #fff;
+  user-select: none;
+}
+
+.quick-link-icon img {
+  display: block;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+/* Official logos fill the whole circle: no coloured backing showing through the mark. */
+.quick-link-icon--site,
+.quick-link-icon--upload {
+  background: transparent;
+}
+
+/* "Transparent" on the palette clears the backing for every source, glyphs included. */
+.quick-link-icon--clear {
+  background: transparent;
+}
+
+.quick-link-icon--site .quick-link-icon__image,
+.quick-link-icon--upload .quick-link-icon__image {
+  width: 100%;
+  height: 100%;
+}
+
+/* Wordmarks and tall marks keep their whole shape inside the circle, inset from the edge. */
+.quick-link-icon__image--wide {
+  padding: 14%;
+  object-fit: contain;
+}
+
+.quick-link-icon--letter {
+  font-family: var(--island-font-family, inherit);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* The full name: the lines and the type size come from the component, so the block never leaves
+   an orphan character, and the flex column keeps every line centred in the circle. */
+.quick-link-icon--letter-full {
+  flex-direction: column;
+  padding: 15%;
+  font-weight: 600;
+  line-height: 1.06;
+  text-align: center;
+  text-transform: none;
+}
+
+.quick-link-icon__line {
+  display: block;
+  white-space: nowrap;
+}

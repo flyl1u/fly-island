@@ -24,6 +24,8 @@ export type PluginPageInfo = {
   home?: boolean;
   /** External Storage only: the file area is the icon grid, which is five per row. */
   icons?: boolean;
+  /** Quick Links only: the page shows the URL editor instead of the icon grid. */
+  editing?: boolean;
   /** Something worth a look (a break due, a low battery): a dot on the page's button. */
   attention: boolean;
   /**

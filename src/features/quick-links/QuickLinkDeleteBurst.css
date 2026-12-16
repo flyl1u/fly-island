@@ -1,0 +1,117 @@
+/* Right-click delete: the tile dissolves while 48 small particles burst out, drift and fade. */
+.quick-links-tile--deleting {
+  pointer-events: none;
+}
+
+.quick-links-tile--deleting .quick-links-tile__icon > .quick-link-icon {
+  animation: quick-links-icon-dissolve 200ms ease-out forwards;
+}
+
+.quick-links-tile--deleting .quick-links-tile__name {
+  animation: quick-links-name-dissolve 200ms ease-out forwards;
+}
+
+.quick-links-tile__burst {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.quick-links-tile__burst-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin: -26px;
+  border: 1px solid color-mix(in srgb, var(--burst-color) 62%, white);
+  border-radius: 50%;
+  opacity: 0;
+  animation: quick-links-burst-ring 380ms ease-out forwards;
+}
+
+.quick-links-tile__particle {
+  position: absolute;
+  left: calc(50% + var(--sx));
+  top: calc(50% + var(--sy));
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) * -0.5);
+  --size: 3px;
+  --rot: 0deg;
+  --delay: 0ms;
+  --duration: 420ms;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--burst-color) 62%, white);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--burst-color) 55%, transparent);
+  opacity: 0;
+  animation: quick-links-particle-fly var(--duration) cubic-bezier(0.16, 0.72, 0.3, 1) var(--delay) both;
+}
+
+.quick-links-tile__particle:nth-child(3n) {
+  border-radius: 1.5px;
+}
+
+.quick-links-tile__particle--soft {
+  background: color-mix(in srgb, var(--burst-color) 38%, white);
+}
+
+@keyframes quick-links-icon-dissolve {
+  0% {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    filter: blur(2.5px);
+    transform: scale(0.78);
+  }
+}
+
+@keyframes quick-links-name-dissolve {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@keyframes quick-links-burst-ring {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes quick-links-particle-fly {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.55) rotate(0deg);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(calc(var(--dx) * 0.08), calc(var(--dy) * 0.08), 0) scale(1) rotate(calc(var(--rot) * 0.1));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx), var(--dy), 0) scale(0.32) rotate(var(--rot));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-links-tile--deleting .quick-links-tile__icon > .quick-link-icon,
+  .quick-links-tile--deleting .quick-links-tile__name,
+  .quick-links-tile__burst-ring,
+  .quick-links-tile__particle {
+    animation: none;
+  }
+}

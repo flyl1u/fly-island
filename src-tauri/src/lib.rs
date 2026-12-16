@@ -15,6 +15,7 @@ mod legacy_migration;
 mod plugin_host;
 mod eye_care;
 mod external_storage;
+mod quick_links;
 mod device_battery;
 mod release_flags;
 mod messenger_activation;
@@ -175,6 +176,7 @@ pub fn run() {
             plugin_host;
             eye_care;
             external_storage;
+            quick_links;
             device_battery;
             lyrics;
             clipboard_history;

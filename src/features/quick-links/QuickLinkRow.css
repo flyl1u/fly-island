@@ -1,0 +1,256 @@
+.quick-links-row__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.quick-links-row {
+  position: relative;
+  border-radius: var(--corner-md);
+  corner-shape: var(--corner-shape);
+}
+
+.quick-links-row--dragging {
+  z-index: 1;
+  background: rgba(var(--overlay-rgb), 0.06);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+}
+
+/* A small pill that follows the pointer while a row is dragged, so the handle has visible feedback. */
+.quick-links-row__ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 190px;
+  margin: 10px 0 0 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(10, 13, 18, 0.86);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-200px, -200px, 0);
+}
+
+.quick-links-row__ghost-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-links-row--dragging .quick-links-row__grip {
+  cursor: grabbing;
+}
+
+.quick-links-row__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.quick-links-row__grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--corner-sm);
+  background: transparent;
+  color: var(--text-3);
+  cursor: grab;
+  touch-action: none;
+}
+
+.quick-links-row__grip:hover {
+  background: rgba(var(--overlay-rgb), 0.1);
+  color: var(--text-1);
+}
+
+.quick-links-row--dragging .quick-links-row__grip {
+  color: var(--text-1);
+  cursor: grabbing;
+}
+
+.quick-links-row__grip:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.quick-links-row__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  margin-bottom: var(--space-sm);
+}
+
+.quick-links-row__description {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+/* Add-link form: two tidy fields and a filled action button, aligned with the settings card. */
+.quick-links-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+.quick-links-add__fields {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.quick-links-add__fields > * {
+  min-width: 0;
+}
+
+.quick-links-add__fields > :first-child {
+  flex: 0 1 34%;
+}
+
+.quick-links-add__fields > :last-child {
+  flex: 1 1 auto;
+}
+
+.quick-links-add__button {
+  flex: 0 0 auto;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: var(--corner-md);
+  background: var(--color-accent);
+  color: #10141a;
+  font-family: var(--island-font-family, inherit);
+  font-size: var(--island-text-size, 13px);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quick-links-add__button:hover {
+  filter: brightness(1.08);
+}
+
+.quick-links-add__button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
+}
+
+.quick-links-settings__engine-options {
+  flex-wrap: wrap;
+}
+
+/* Custom search engines: the add form on top, then the saved engines with their templates. */
+.quick-links-custom-engines {
+  display: grid;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+.quick-links-custom-engines__list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick-links-custom-engines__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: var(--corner-sm, 8px);
+  background: rgba(var(--overlay-rgb), 0.05);
+  font-size: 12px;
+}
+
+.quick-links-custom-engines__name {
+  flex: 0 0 auto;
+  max-width: 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+.quick-links-custom-engines__template {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+}
+
+.quick-links-settings__empty {
+  margin: 0;
+  padding: var(--space-lg) var(--space-md);
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.quick-links-settings__engine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.quick-links-settings__engine-options {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.quick-links-settings__engine-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 3px 8px;
+  border: 1px solid rgba(var(--overlay-rgb), 0.18);
+  border-radius: var(--corner-md);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.quick-links-settings__engine-option--active {
+  border-color: var(--color-accent);
+  color: var(--text-1);
+}
+
+/* Settings keeps the same pill tabs, aligned with the row's text instead of centred. */
+.quick-links-settings__tabs {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.quick-links-settings__tabs .quick-links-tabs {
+  justify-content: flex-start;
+}
+
+/* Settings aligns the bars to the row text, where the island's centring spacer is not wanted. */
+.quick-links-settings__tabs .quick-links-tabs__spacer {
+  display: none;
+}

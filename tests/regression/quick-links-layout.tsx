@@ -1,0 +1,119 @@
+import "../../src/styles/tokens.css";
+import "../../src/styles/base.css";
+import { act, StrictMode } from "react";
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { createRoot } from "react-dom/client";
+import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
+import { getQuickLinksIslandHeight } from "../../src/features/quick-links/islandHeight";
+import { QuickLinksIslandPanel } from "../../src/features/quick-links/QuickLinksIslandPanel";
+import {
+  QUICK_LINKS_ACTIVE_TAB_KEY, QUICK_LINKS_KEY, QUICK_LINKS_NAMES_HIDDEN_KEY,
+  QUICK_LINKS_ORDER_UNLOCKED_KEY, QUICK_LINKS_TABS_KEY,
+} from "../../src/features/quick-links/storage";
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
+const makeLink = (id: string, index: number, tab: string) => ({
+  id, name: `站${index}`, url: `https://${id}.example/`, icon: { source: "letter" }, color: "#5fa8e8", tab,
+});
+localStorage.setItem(QUICK_LINKS_KEY, JSON.stringify([
+  makeLink("one", 1, "default"),
+  ...Array.from({ length: 12 }, (_, index) => makeLink(`three-${index}`, index + 1, "three")),
+  ...Array.from({ length: 16 }, (_, index) => makeLink(`many-${index}`, index + 1, "many")),
+]));
+localStorage.setItem(QUICK_LINKS_TABS_KEY, JSON.stringify([
+  { id: "default", name: "一行" }, { id: "three", name: "三行" }, { id: "many", name: "四行" },
+]));
+localStorage.setItem(QUICK_LINKS_ACTIVE_TAB_KEY, "default");
+localStorage.removeItem(QUICK_LINKS_ORDER_UNLOCKED_KEY);
+localStorage.removeItem(QUICK_LINKS_NAMES_HIDDEN_KEY);
+mockIPC(() => null);
+
+const messages: string[] = [];
+const check = (ok: boolean, label: string) => { messages.push(`${ok ? "PASS" : "FAIL"} ${label}`); };
+const root = createRoot(document.getElementById("fixture")!);
+const island = () => document.querySelector<HTMLElement>(".quick-links-island-test")!;
+const panel = () => island().querySelector<HTMLElement>(".quick-links-island")!;
+const eyeButton = () => island().querySelector<HTMLButtonElement>(".quick-links-island__eye")!;
+const click = async (element: Element) => { await act(async () => { (element as HTMLElement).click(); }); };
+const tabButton = (label: string) => [...island().querySelectorAll<HTMLButtonElement>(".quick-links-tab")]
+  .find((button) => button.textContent === label)!;
+const fitHeight = (count: number) => { island().style.height = `${getQuickLinksIslandHeight(count) - 86}px`; };
+
+async function run() {
+  await act(async () => {
+    root.render(
+      <StrictMode>
+        <I18nProvider>
+          <div className="quick-links-island-test"><QuickLinksIslandPanel /></div>
+        </I18nProvider>
+      </StrictMode>,
+    );
+  });
+
+  const lock = island().querySelector<HTMLElement>(".quick-links-island__lock")!;
+  const lockRect = lock.getBoundingClientRect();
+  const eyeRect = eyeButton().getBoundingClientRect();
+  check(eyeRect.left >= lockRect.right - 0.5
+    && Math.abs((eyeRect.top + eyeRect.height / 2) - (lockRect.top + lockRect.height / 2)) < 1
+    && eyeButton().getAttribute("aria-label") === "隐藏图标名称",
+  "搜索框锁定图标右侧有眼睛图标，垂直对齐");
+
+  const tileName = () => island().querySelector<HTMLElement>(".quick-links-tile__name")!;
+  const tileBefore = island().querySelector<HTMLElement>(".quick-links-tile")!.getBoundingClientRect();
+  check(getComputedStyle(tileName()).visibility === "visible"
+    && eyeButton().getAttribute("aria-pressed") === "false",
+  "默认显示图标名称，眼睛按钮未按下");
+  await click(eyeButton());
+  const tileAfter = island().querySelector<HTMLElement>(".quick-links-tile")!.getBoundingClientRect();
+  check(island().querySelector(".quick-links-island--names-hidden") !== null
+    && getComputedStyle(tileName()).visibility === "hidden"
+    && eyeButton().getAttribute("aria-pressed") === "true"
+    && localStorage.getItem(QUICK_LINKS_NAMES_HIDDEN_KEY) === "true",
+  "点击眼睛后隐藏图标名称，状态写入存储");
+  check(Math.abs(tileAfter.height - tileBefore.height) < 0.5
+    && Math.abs(tileAfter.top - tileBefore.top) < 0.5,
+  "隐藏名称后图标位置与占位不变，不引起跳动");
+  await click(eyeButton());
+  check(getComputedStyle(tileName()).visibility === "visible"
+    && localStorage.getItem(QUICK_LINKS_NAMES_HIDDEN_KEY) === "false",
+  "再次点击眼睛恢复显示图标名称");
+
+  fitHeight(1);
+  const onePanel = panel();
+  check(!island().querySelector(".quick-links-island__grid--scroll")
+    && onePanel.scrollHeight <= onePanel.clientHeight + 1,
+  "一行图标时内容与页面等高，不出现滚动条");
+
+  await click(tabButton("三行"));
+  const tiles = [...island().querySelectorAll<HTMLElement>(".quick-links-tile")];
+  const grid = island().querySelector<HTMLElement>(".quick-links-island__grid")!;
+  const rowStep = tiles[5].getBoundingClientRect().top - tiles[0].getBoundingClientRect().top;
+  const tileHeight = tiles[0].getBoundingClientRect().height;
+  check(tiles.length === 12 && parseFloat(getComputedStyle(grid).rowGap) === 14
+    && Math.abs(tileHeight - 66) < 0.5 && Math.abs(rowStep - 80) < 0.75,
+  "图标行距为 14px（图标高 66 + 行距 14），每行 5 个共三行");
+  fitHeight(12);
+  const threePanel = panel();
+  check(!grid.classList.contains("quick-links-island__grid--scroll")
+    && threePanel.scrollHeight <= threePanel.clientHeight + 1
+    && Math.abs(threePanel.clientHeight - (getQuickLinksIslandHeight(12) - 86)) < 1,
+  "三行图标刚好铺满页面，不出现滚动条");
+
+  await click(tabButton("四行"));
+  fitHeight(16);
+  const manyPanel = panel();
+  const manyGrid = island().querySelector<HTMLElement>(".quick-links-island__grid")!;
+  check(manyGrid.classList.contains("quick-links-island__grid--scroll")
+    && Math.abs(manyGrid.clientHeight - 226) < 1 && manyGrid.scrollHeight > manyGrid.clientHeight + 1,
+  "超过三行（16 个）时网格内部滚动，只露出三行高度");
+  check(manyPanel.scrollHeight <= manyPanel.clientHeight + 1,
+    "网格内部滚动时页面本身不出现第二条滚动条");
+
+  document.getElementById("results")!.textContent = messages.join("\n");
+  document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";
+}
+void run().catch((error: unknown) => {
+  document.getElementById("results")!.textContent = `${messages.join("\n")}\nFAIL ${String(error)}`;
+  document.documentElement.dataset.testResult = "failed";
+});

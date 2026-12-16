@@ -71,6 +71,7 @@ export const zhCN: SettingsPluginsText = {
     },
     items: {
       "externalStorage": { name: "外部存储", description: "插入 U 盘或移动硬盘时在岛上询问是否读取，直接浏览、管理并把文件拖到资源管理器或聊天窗口。" },
+      quickLinks: { name: "快捷网址", description: "在岛上放一组常用网址，支持分组标签与自定义搜索引擎，点击即可用系统默认浏览器打开。" },
       appleMusicLyrics: { name: "Apple Music 官方歌词", description: "为 Apple Music 播放的歌曲显示官方逐字歌词和翻译。" },
       "window-topmost": { name: "窗口置顶", description: "按快捷键切换当前窗口置顶，关闭窗口后自动结束。" },
       screenshot: { name: "截图", description: "截图、标注、识别文字、翻译与桌面贴图；支持自定义快捷键。" },
@@ -140,6 +141,7 @@ export const en: SettingsPluginsText = {
     },
     items: {
       "externalStorage": { name: "External Storage", description: "Ask before reading an inserted USB drive or external disk, browse and manage files on the island, and drag them into Explorer or a chat." },
+      quickLinks: { name: "Quick Links", description: "Keep a set of favourite sites on the island, grouped in tabs with custom search engines, and open one in your default browser." },
       appleMusicLyrics: { name: "Apple Music lyrics", description: "Show official word-synced lyrics and translations for Apple Music." },
       "window-topmost": { name: "Always On Top", description: "Pin the active window with a shortcut. The pin ends when the window closes." },
       screenshot: { name: "Screenshot", description: "Capture, annotate, recognize, translate and pin images, with a customizable shortcut." },
