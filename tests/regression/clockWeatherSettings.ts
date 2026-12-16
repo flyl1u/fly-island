@@ -1,8 +1,10 @@
 import { act } from "react";
 import { TRANSLATIONS } from "../../src/i18n";
+import { setClockWeatherSettings } from "../../src/features/weather";
 import { CLOCK_WEATHER_KEY, loadClockWeatherSettings } from "../../src/features/weather/storage";
 import { DISABLED_NATIVE_PLUGINS_KEY, NATIVE_PLUGINS_KEY, setNativePluginInstalled } from "../../src/features/plugins/native";
 import { weatherLocationCalls } from "./settingsMocks";
+import { PANEL_PREVIEW_STORAGE_KEY } from "../../src/windows/settings/storage";
 
 export function prepareClockWeatherSettings(installed: boolean, automated: boolean) {
   localStorage.removeItem(DISABLED_NATIVE_PLUGINS_KEY);
@@ -117,4 +119,37 @@ export async function checkClockWeatherSettingsPage(
   await act(async () => toggle(t.autoLocate).click());
   check(saved().autoLocate && saved().location?.name === located && document.body.textContent?.includes(t.autoLocateUnchanged),
     "Automatic location keeps the selected city when the network position has not moved");
+
+  const worldClock = TRANSLATIONS[locale].worldClock;
+  const secondaryRow = () => toggle(worldClock.showSecondary).closest(".settings-row")!;
+  const action = (label: string) => [...secondaryRow().querySelectorAll("button")].find((button) => button.textContent?.trim() === label);
+  const islandSettings = () => JSON.parse(localStorage.getItem("fly-island-settings")!);
+  const setWidth = (collapsedAutoWidth: boolean) => act(async () => {
+    localStorage.setItem("fly-island-settings", JSON.stringify({ ...islandSettings(), collapsedAutoWidth,
+      collapsedWidth: 260, collapsedAutoWidthMin: 240, collapsedAutoWidthMax: 260 }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "fly-island-settings" }));
+  });
+  const clickAndPreview = async (button: HTMLButtonElement) => {
+    localStorage.removeItem(PANEL_PREVIEW_STORAGE_KEY);
+    await act(async () => button.click());
+    check(JSON.parse(localStorage.getItem(PANEL_PREVIEW_STORAGE_KEY) ?? "null")?.mode === "collapsed",
+      "The world clock action previews the collapsed island");
+  };
+  await act(async () => { setClockWeatherSettings({ showClock: false, worldClocks: [{ id: "tokyo", timeZone: "Asia/Tokyo", label: "Tokyo" }] }); });
+  check(secondaryRow().textContent?.includes(worldClock.secondaryNeedsClock) && action(worldClock.enableIslandClock),
+    "A saved second time zone explains how to turn the island clock on");
+  await clickAndPreview(action(worldClock.enableIslandClock)!);
+  check(saved().showClock && !action(worldClock.enableIslandClock), "The shortcut turns the island clock on and dismisses its hint");
+
+  for (const automatic of [false, true]) {
+    await setWidth(automatic);
+    check(secondaryRow().textContent?.includes(worldClock.secondaryTooNarrow) && action(worldClock.widenIslandClock),
+      `The narrow ${automatic ? "automatic upper bound" : "manual width"} offers to widen the island`);
+    await clickAndPreview(action(worldClock.widenIslandClock)!);
+    const widthSetting = automatic ? "collapsedAutoWidthMax" : "collapsedWidth";
+    const otherSetting = automatic ? "collapsedWidth" : "collapsedAutoWidthMax";
+    check(islandSettings()[widthSetting] > 260 && islandSettings()[otherSetting] === 260
+      && islandSettings().collapsedAutoWidth === automatic && !action(worldClock.widenIslandClock),
+      `Widening updates only the ${automatic ? "automatic upper bound" : "manual width"} and dismisses its hint`);
+  }
 }

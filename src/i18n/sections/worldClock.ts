@@ -22,6 +22,10 @@ export type WorldClockText = {
   showSecondary: string;
   showSecondaryHintEmpty: string;
   showSecondaryHintPinned: (label: string) => string;
+  secondaryTooNarrow: string;
+  widenIslandClock: string;
+  secondaryNeedsClock: string;
+  enableIslandClock: string;
   showInBar: string;
   barRequired: string;
   addRowTitle: string;
@@ -62,6 +66,10 @@ export const zhCN: WorldClockText = {
   showSecondary: "收起态显示第二时区",
   showSecondaryHintEmpty: "添加时区后，排第一的时区会显示在收起态时间旁",
   showSecondaryHintPinned: (label) => `当前收起态显示：${label}`,
+  secondaryTooNarrow: "当前宽度不足，收起态已隐藏第二时区。",
+  widenIslandClock: "调宽以显示",
+  secondaryNeedsClock: "开启岛上时间后，收起态才能显示第二时区。",
+  enableIslandClock: "开启岛上时间",
   showInBar: "在图标栏显示世界时钟入口",
   barRequired: "收起的小岛没有显示时间，世界时钟入口会保留在图标栏",
   addRowTitle: "添加时区",
@@ -102,6 +110,10 @@ export const en: WorldClockText = {
   showSecondary: "Show second time zone when collapsed",
   showSecondaryHintEmpty: "Once added, the first time zone appears beside the collapsed clock",
   showSecondaryHintPinned: (label) => `Shown when collapsed: ${label}`,
+  secondaryTooNarrow: "The collapsed island is too narrow for the second time zone.",
+  widenIslandClock: "Widen to show it",
+  secondaryNeedsClock: "Turn on the island clock to show the second time zone when collapsed.",
+  enableIslandClock: "Turn on the island clock",
   showInBar: "Show world clock in the icon bar",
   barRequired: "Time is not shown on the collapsed island. World clock stays in the icon bar.",
   addRowTitle: "Add time zone",
@@ -142,6 +154,10 @@ export const es: WorldClockText = {
   showSecondary: "Mostrar segunda zona al contraer",
   showSecondaryHintEmpty: "Al añadir una zona, la primera aparecerá junto a la hora contraída",
   showSecondaryHintPinned: (label) => `Visible al contraer: ${label}`,
+  secondaryTooNarrow: "La isla contraída es demasiado estrecha para la segunda zona horaria.",
+  widenIslandClock: "Ampliar para mostrarla",
+  secondaryNeedsClock: "Activa el reloj de la isla para ver la segunda zona al contraerla.",
+  enableIslandClock: "Activar el reloj de la isla",
   showInBar: "Mostrar reloj mundial en la barra de iconos",
   barRequired: "La hora no aparece en la isla contraída. El reloj mundial permanece en la barra.",
   addRowTitle: "Añadir zona horaria",
@@ -182,6 +198,10 @@ export const ja: WorldClockText = {
   showSecondary: "折りたたみ時に第2タイムゾーンを表示",
   showSecondaryHintEmpty: "タイムゾーンを追加すると、先頭の都市が折りたたみ時計の横に表示されます",
   showSecondaryHintPinned: (label) => `折りたたみ表示中：${label}`,
+  secondaryTooNarrow: "折りたたんだアイランドの幅が足りず、第2タイムゾーンが非表示になっています。",
+  widenIslandClock: "幅を広げて表示",
+  secondaryNeedsClock: "折りたたみ時に第2タイムゾーンを表示するには、アイランドの時計をオンにしてください。",
+  enableIslandClock: "アイランドの時計をオンにする",
   showInBar: "アイコンバーに世界時計を表示",
   barRequired: "折りたたみ時に時計が表示されていないため、世界時計をアイコンバーに残します",
   addRowTitle: "タイムゾーンを追加",
@@ -222,6 +242,10 @@ export const ko: WorldClockText = {
   showSecondary: "접힌 상태에서 보조 시간대 표시",
   showSecondaryHintEmpty: "시간대를 추가하면 첫 번째 항목이 접힌 시계 옆에 표시됩니다",
   showSecondaryHintPinned: (label) => `현재 접힘 표시: ${label}`,
+  secondaryTooNarrow: "접힌 아일랜드의 폭이 좁아 보조 시간대가 숨겨졌습니다.",
+  widenIslandClock: "폭을 넓혀 표시",
+  secondaryNeedsClock: "접힌 상태에서 보조 시간대를 보려면 아일랜드 시계를 켜세요.",
+  enableIslandClock: "아일랜드 시계 켜기",
   showInBar: "아이콘 바에 세계 시계 표시",
   barRequired: "접힌 아일랜드에 시간이 표시되지 않아 세계 시계가 아이콘 바에 유지됩니다",
   addRowTitle: "시간대 추가",

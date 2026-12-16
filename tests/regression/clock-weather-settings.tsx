@@ -5,6 +5,7 @@ import "../../src/styles/fonts.css";
 import "../../src/styles/base.css";
 import { SettingsWindow } from "../../src/windows/settings/SettingsWindow";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
+import { setClockWeatherSettings } from "../../src/features/weather";
 import { checkClockWeatherSettingsPage, prepareClockWeatherSettings } from "./clockWeatherSettings";
 import { checkClockWeatherSchedule } from "./clockWeatherSchedule";
 
@@ -12,6 +13,7 @@ const params = new URLSearchParams(location.search);
 const automated = params.has("test");
 const locale = params.get("locale") === "en" ? "en" : "zh-CN";
 const theme = params.get("theme") === "light" ? "light" : "dark";
+const hint = automated ? null : params.get("hint");
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: automated });
 
 const original = new Map(Object.entries(localStorage).filter(([key]) => key.startsWith("fly-island-")));
@@ -23,8 +25,13 @@ function restore() {
 }
 window.addEventListener("beforeunload", restore);
 localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-localStorage.setItem("fly-island-settings", JSON.stringify({ colorScheme: theme }));
+localStorage.setItem("fly-island-settings", JSON.stringify({ colorScheme: theme,
+  ...(hint === "width" ? { collapsedAutoWidth: false, collapsedWidth: 260 } : {}),
+}));
 prepareClockWeatherSettings(true, automated);
+if (hint === "width" || hint === "clock") {
+  setClockWeatherSettings({ showClock: hint !== "clock", worldClocks: [{ id: "tokyo", timeZone: "Asia/Tokyo", label: "Tokyo" }] });
+}
 document.documentElement.style.setProperty("--island-font-scale", "1.2");
 
 const root = createRoot(document.getElementById("root")!);
