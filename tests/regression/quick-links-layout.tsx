@@ -135,6 +135,9 @@ async function run() {
   fitEdit();
   check(reported() > 0 && Math.abs(reported() - (Math.ceil(editWrap.getBoundingClientRect().height) + 1)) <= 1,
   "编辑表单把实测高度上报给岛屿，用于自动拉伸页面");
+  check(panel().classList.contains("quick-links-island--editing")
+    && getComputedStyle(panel()).overflowY === "hidden",
+  "编辑页关闭面板滚动，不出现滚动条");
   check(panel().scrollHeight <= panel().clientHeight + 1,
   "打开编辑页时不出现滚动条");
   const preview = editor.querySelector<HTMLElement>(".quick-links-editor__preview")!;
@@ -182,6 +185,9 @@ async function run() {
   "全称文字图标在图源与预览中保持原尺寸，不随容器宽度膨胀");
   await click(editor.querySelector<HTMLButtonElement>(".quick-links-editor__save")!);
   await wait(60);
+  // The real island panel is scaled (default 0.91): the reported form height must ignore the
+  // transform, otherwise the island stretches short and the form clips into a scrollbar.
+  island().style.transform = "scale(0.91)";
   const savedTile = island().querySelector<HTMLElement>(".quick-links-tile__icon")!;
   await act(async () => {
     savedTile.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
@@ -189,10 +195,16 @@ async function run() {
   await click(island().querySelector<HTMLButtonElement>(".quick-links-tile__action--edit")!);
   await wait(60);
   fitEdit();
+  const reopenedWrap = island().querySelector<HTMLElement>(".quick-links-island__edit")!;
+  const reopenedPanel = panel();
   const headerIcon = island().querySelector<HTMLElement>(".quick-links-island__edit-head .quick-link-icon")!;
-  check(Math.abs(headerIcon.getBoundingClientRect().width - 32) < 1
-    && Math.abs(headerIcon.getBoundingClientRect().height - 32) < 1,
+  check(headerIcon.offsetWidth === 32 && headerIcon.offsetHeight === 32
+    && Math.abs(headerIcon.getBoundingClientRect().width - 32 * 0.91) < 1,
   "保存全称文字图标后，编辑页头部图标仍为 32px，不出现巨大图标");
+  check(Math.abs(reported() - (reopenedWrap.offsetHeight + 1)) <= 1
+    && Math.abs(reopenedWrap.getBoundingClientRect().height - reopenedWrap.offsetHeight * 0.91) < 1
+    && reopenedPanel.scrollHeight <= reopenedPanel.clientHeight + 1,
+  "面板缩放后仍按未缩放高度拉伸岛屿，编辑页不出现滚动条");
 
   document.getElementById("results")!.textContent = messages.join("\n");
   document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

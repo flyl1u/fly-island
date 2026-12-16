@@ -236,9 +236,9 @@ export function getExpandedIslandHeight({
             ), maxPanelHeight)
         : page === "plugin:quickLinks"
           ? pluginPanel?.editing
-            // The editor is a transient form: let it stretch past the usual cap instead of scrolling
-            // inside the island (still bounded so a huge font scale cannot run away).
-            ? Math.min(getQuickLinksIslandHeight(pluginPanel.rows, false, true, pluginPanel.editorHeight), Math.max(maxPanelHeight, 640))
+            // The editor is a transient form: the island window stretches freely to fit the
+            // measured form instead of clipping it behind a scrollbar inside the island.
+            ? getQuickLinksIslandHeight(pluginPanel.rows, false, true, pluginPanel.editorHeight)
             : Math.min(getQuickLinksIslandHeight(pluginPanel?.rows ?? 0, false, false), maxPanelHeight)
         : page.startsWith("plugin:")
           ? Math.min(getPluginExpandedHeight(pluginPanel?.rows ?? 0, pluginPanel?.actions ?? 0), maxPanelHeight)

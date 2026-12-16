@@ -14,6 +14,9 @@
   scrollbar-color: rgba(var(--overlay-rgb), 0.32) transparent;
 }
 
+/* The edit page stretches the island to its measured form height, so it never scrolls. */
+.quick-links-island--editing { overflow-y: hidden; }
+
 /* Slim, rounded scrollbar in the island's own language instead of the browser default. */
 .quick-links-island::-webkit-scrollbar {
   width: 6px;
@@ -453,13 +456,7 @@
 
 .quick-links-island__edit { display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; }
 
-.quick-links-island__edit-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-height: 32px;
-  padding: 0 2px;
-}
+.quick-links-island__edit-head { display: flex; align-items: center; gap: var(--space-sm); min-height: 32px; padding: 0 2px; }
 
 .quick-links-island__edit-title {
   flex: 1 1 auto;

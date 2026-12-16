@@ -99,7 +99,10 @@ export function QuickLinksIslandPanel() {
       setQuickLinkEditorHeight(null);
       return;
     }
-    const measure = () => setQuickLinkEditorHeight(node.getBoundingClientRect().height + 1);
+    // offsetHeight ignores the island panel's visual scale transform, so the reported height
+    // matches the layout box the page really needs; a scaled rect would undershoot and leave
+    // the bottom of the form clipped.
+    const measure = () => setQuickLinkEditorHeight(node.offsetHeight + 1);
     measure();
     if (typeof ResizeObserver === "undefined") return () => { setQuickLinkEditorHeight(null); };
     const observer = new ResizeObserver(measure);
@@ -111,7 +114,7 @@ export function QuickLinksIslandPanel() {
   }, [editingOpen, editingId]);
 
   return (
-    <section className={`quick-links-island${unlocked ? " quick-links-island--unlocked" : ""}${draggingId ? " quick-links-island--dragging" : ""}${namesHidden ? " quick-links-island--names-hidden" : ""}`}
+    <section className={`quick-links-island${unlocked ? " quick-links-island--unlocked" : ""}${draggingId ? " quick-links-island--dragging" : ""}${namesHidden ? " quick-links-island--names-hidden" : ""}${editingOpen ? " quick-links-island--editing" : ""}`}
       aria-label={text.panelTitle}
       onClick={() => { if (contextId) setContextId(null); if (engineMenuOpen) setEngineMenuOpen(false); }}>
       {editing ? (

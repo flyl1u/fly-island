@@ -226,3 +226,27 @@ test("getExpandedIslandHeight sizes the Agent page from measured or estimated co
     getExpandedIslandHeight(baseExpandedInput({ page: "todo", todoPageMode: "today", todos: sixTodos, todoListHeight: 240, todoVisibleRows: 8 })),
   );
 });
+
+test("quick links editing page stretches freely to the measured editor height", () => {
+  const editing = { editing: true, rows: 1, editorHeight: 600 };
+  assert.equal(
+    getExpandedIslandHeight(baseExpandedInput({ page: "plugin:quickLinks", pluginPanel: editing, maxPanelHeight: 490 })),
+    86 + 26 + 600,
+  );
+  assert.equal(
+    getExpandedIslandHeight(baseExpandedInput({ page: "plugin:quickLinks", pluginPanel: { editing: true, rows: 1, editorHeight: 760 }, maxPanelHeight: 490 })),
+    86 + 26 + 760,
+  );
+  assert.equal(
+    getExpandedIslandHeight(baseExpandedInput({ page: "plugin:quickLinks", pluginPanel: { editing: true, rows: 1 }, maxPanelHeight: 490 })),
+    86 + 26 + 360,
+  );
+  assert.equal(
+    getExpandedIslandHeight(baseExpandedInput({ page: "plugin:quickLinks", pluginPanel: { editing: false, rows: 1 }, maxPanelHeight: 490 })),
+    280,
+  );
+  assert.equal(
+    getExpandedIslandHeight(baseExpandedInput({ page: "plugin:quickLinks", pluginPanel: { editing: false, rows: 1 }, maxPanelHeight: 260 })),
+    260,
+  );
+});
