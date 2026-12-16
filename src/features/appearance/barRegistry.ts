@@ -2,7 +2,7 @@ import type { InstalledPlugin, Localized } from "../plugins/api";
 import { isPluginPanelIcon, type PluginPanelIcon } from "../plugins/panelTypes.ts";
 import type { BuiltinPageDot, PluginPageDot } from "./types";
 
-export const NATIVE_BAR_PLUGINS = ["battery", "offWorkCountdown", "forecast"] as const satisfies readonly BuiltinPageDot[];
+export const NATIVE_BAR_PLUGINS = ["battery", "offWorkCountdown", "forecast", "worldClock"] as const satisfies readonly BuiltinPageDot[];
 export type NativeBarPage = typeof NATIVE_BAR_PLUGINS[number];
 export type BarPluginPage = { page: PluginPageDot; name: Localized; icon: PluginPanelIcon; enabled: boolean };
 export type BarPageRegistry = {

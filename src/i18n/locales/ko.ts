@@ -1,5 +1,6 @@
 import { ko as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
+import * as worldClock from "../sections/worldClock.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
 
@@ -293,6 +294,7 @@ const ko: Translations = {
       offWorkCountdown: "퇴근까지",
       history: "알림 기록",
       forecast: "날씨",
+      worldClock: "세계 시계",
     },
     agentPage: "AI Agent",
     drawer: "보관함",
@@ -951,6 +953,7 @@ const ko: Translations = {
     settingsHint: "아일랜드의 날씨를 클릭하면 15일 예보와 옷차림 안내를 볼 수 있습니다.",
     rainAlerts: "아일랜드에 강수 알림 표시",
   },
+  worldClock: worldClock.ko,
   externalStorage: externalStorage.ko,
   offWorkCountdown: {
     title: "조금만 참아, 퇴근해",

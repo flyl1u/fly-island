@@ -45,7 +45,8 @@ export function isConditionalBarPage(page: PageDot, settings: IslandSettings): b
   return page === "translation" && !settings.translationShowInBar
     || page === "shelf" && settings.fileShelfBarMode === "whenFiles"
     || page === "battery" && settings.batteryHideWhenFullInBar
-    || page === "forecast" && !settings.weatherShowInBar;
+    || page === "forecast" && !settings.weatherShowInBar
+    || page === "worldClock" && !settings.worldClockShowInBar;
 }
 
 /** Native and packaged panels are retained while disabled, removed only on uninstall. */

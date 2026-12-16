@@ -1,5 +1,6 @@
 import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
+import * as worldClock from "../sections/worldClock.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
 
@@ -293,6 +294,7 @@ const ja: Translations = {
       offWorkCountdown: "退勤まで",
       history: "通知履歴",
       forecast: "天気",
+      worldClock: "世界時計",
     },
     agentPage: "AI Agent",
     drawer: "収納ボックス",
@@ -951,6 +953,7 @@ const ja: Translations = {
     settingsHint: "アイランドの天気をクリックすると、15日間の予報と服装の目安が見られます。",
     rainAlerts: "アイランドに降雨の通知を表示",
   },
+  worldClock: worldClock.ja,
   externalStorage: externalStorage.ja,
   offWorkCountdown: {
     title: "ちょっと待ってください、仕事はお休みしてください",

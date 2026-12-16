@@ -59,7 +59,7 @@ export type CollapsedItem = "agent" | "lyrics" | "todo" | "centeredClock";
  */
 export type CollapsedSlot = "pulse" | "todoIcon" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown";
 /** The page dots in the expanded island's header, which the user can drag into any order. */
-export type BuiltinPageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history" | "forecast" | "qq";
+export type BuiltinPageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history" | "forecast" | "worldClock" | "qq";
 export type PluginPageDot = `plugin:${string}`;
 export type PageDot = BuiltinPageDot | PluginPageDot;
 
@@ -306,6 +306,7 @@ export type IslandSettings = BatteryPreferences & {
   /** Independent of the full-charge setting for the collapsed battery readout. */
   batteryHideWhenFullInBar: boolean;
   weatherShowInBar: boolean;
+  worldClockShowInBar: boolean;
   /** While a full-screen app (game, video, slides) is in front: no hover opening or focus, no message pop-ups. */
   gameDoNotDisturb: boolean;
   /** While a full-screen app is in front, the island tucks to the top edge and comes back after. */

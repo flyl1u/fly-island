@@ -1,5 +1,15 @@
+import { normalizeWorldClocks, type WorldClockItem } from "./worldClock.ts";
+
 export type WeatherLocation = { name: string; latitude: number; longitude: number };
-export type ClockWeatherSettings = { showClock: boolean; showWeather: boolean; rainAlerts: boolean; autoLocate: boolean; location: WeatherLocation | null };
+export type ClockWeatherSettings = {
+  showClock: boolean;
+  showWeather: boolean;
+  rainAlerts: boolean;
+  autoLocate: boolean;
+  location: WeatherLocation | null;
+  worldClocks: WorldClockItem[];
+  showSecondaryClock: boolean;
+};
 export type WeatherReading = { temperature: number; code: number; observedAt: number; fetchedAt: number };
 export type WeatherCache = WeatherReading & { latitude: number; longitude: number };
 export type WeatherCondition = "clear" | "partlyCloudy" | "cloudy" | "fog" | "drizzle" | "rain" | "freezingRain" | "snow" | "showers" | "snowShowers" | "thunderstorm" | "unknown";
@@ -21,8 +31,15 @@ export function normalizeWeatherLocation(value: unknown): WeatherLocation | null
 }
 export function normalizeClockWeatherSettings(value: unknown): ClockWeatherSettings {
   const item = record(value);
-  return { showClock: item.showClock !== false, showWeather: item.showWeather !== false, rainAlerts: item.rainAlerts === true,
-    autoLocate: item.autoLocate === true, location: normalizeWeatherLocation(item.location) };
+  return {
+    showClock: item.showClock !== false,
+    showWeather: item.showWeather !== false,
+    rainAlerts: item.rainAlerts === true,
+    autoLocate: item.autoLocate === true,
+    location: normalizeWeatherLocation(item.location),
+    worldClocks: normalizeWorldClocks(item.worldClocks),
+    showSecondaryClock: item.showSecondaryClock !== false,
+  };
 }
 export function normalizeWeatherCache(value: unknown): WeatherCache | null {
   const item = record(value);
@@ -80,17 +97,37 @@ export function nextMinuteDelay(now: number) { return 60_000 - (now % 60_000); }
 export function formatTemperature(temperature: number) { return `${Math.round(temperature) || 0}°`; }
 
 /**
- * Manual width: the user's width is the whole island. The time and weather share it with the text
- * (side space 36 and at least 64 for the text); when they do not fit, the weather goes first, then
- * the time. Other slots (mail, music…) are not counted here.
+ * Manual width: the user's width is the whole island. The time, secondary clock and weather share
+ * it with the text (side space 36 and at least 64 for the text); when they do not fit, the
+ * secondary clock goes first, then the weather, then the primary time.
  */
-export function fitClockWeather(width: number, clock: boolean, weather: boolean, fontScale = 1) {
+export function fitClockWeather(
+  width: number,
+  clock: boolean,
+  weather: boolean,
+  fontScale = 1,
+  secondaryClock = false,
+) {
   const room = width - 36 - 64 * fontScale;
   const clockRoom = 48 * fontScale + 8;
   const weatherRoom = 64 * fontScale + 8;
-  if (clock && weather && room >= clockRoom + weatherRoom) return { clock: true, weather: true };
-  if (clock && room >= clockRoom) return { clock: true, weather: false };
-  if (weather && !clock && room >= weatherRoom) return { clock: false, weather: true };
-  return { clock: false, weather: false };
+  const secondaryRoom = 96 * fontScale;
+  const wantSecondary = clock && secondaryClock;
+  if (wantSecondary && weather && room >= clockRoom + weatherRoom + secondaryRoom) {
+    return { clock: true, weather: true, secondaryClock: true };
+  }
+  if (clock && weather && room >= clockRoom + weatherRoom) {
+    return { clock: true, weather: true, secondaryClock: false };
+  }
+  if (wantSecondary && !weather && room >= clockRoom + secondaryRoom) {
+    return { clock: true, weather: false, secondaryClock: true };
+  }
+  if (clock && room >= clockRoom) {
+    return { clock: true, weather: false, secondaryClock: false };
+  }
+  if (weather && !clock && room >= weatherRoom) {
+    return { clock: false, weather: true, secondaryClock: false };
+  }
+  return { clock: false, weather: false, secondaryClock: false };
 }
 

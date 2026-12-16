@@ -58,13 +58,15 @@ export type IslandFeatures = {
   offWorkCountdown?: boolean;
   /** The time and weather plugin is installed; its page opens from the weather on the collapsed island. */
   forecast?: boolean;
+  /** The world clock page inside Clock & Weather; opens from the collapsed clock or icon bar fallback. */
+  worldClock?: boolean;
   /** Notification capture is on; shows the history page. */
   history?: boolean;
   /** Installed, enabled plugins that bring a page of their own. */
   pluginPages?: readonly PluginPageInfo[];
 };
 
-const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "translation", "battery", "offWorkCountdown", "forecast", "history"];
+const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "translation", "battery", "offWorkCountdown", "forecast", "worldClock", "history"];
 
 /**
  * A plugin's name in the reader's language, falling back to English when the

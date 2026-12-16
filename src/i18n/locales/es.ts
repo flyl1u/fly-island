@@ -1,5 +1,6 @@
 import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
+import * as worldClock from "../sections/worldClock.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
 
@@ -293,6 +294,7 @@ const es: Translations = {
       offWorkCountdown: "Fin de jornada",
       history: "Historial de notificaciones",
       forecast: "Clima",
+      worldClock: "Reloj mundial",
     },
     agentPage: "AI Agent",
     drawer: "Cajón",
@@ -951,6 +953,7 @@ const es: Translations = {
     settingsHint: "Haz clic en el tiempo de la isla para ver la previsión de 15 días y qué ponerte.",
     rainAlerts: "Mostrar avisos de lluvia en la isla",
   },
+  worldClock: worldClock.es,
   externalStorage: externalStorage.es,
   offWorkCountdown: {
     title: "Aguanta ahí, fuera del trabajo",

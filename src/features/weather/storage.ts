@@ -4,6 +4,7 @@ import {
   normalizeClockWeatherSettings, normalizeWeatherCache, normalizeWeatherLocation,
   type ClockWeatherSettings, type WeatherCache, type WeatherLocation,
 } from "./model.ts";
+import { normalizeWorldClocks } from "./worldClock.ts";
 
 export const CLOCK_WEATHER_KEY = "fly-island-clock-weather";
 export const WEATHER_CACHE_KEY = "fly-island-weather-cache";
@@ -24,6 +25,8 @@ export function saveClockWeatherSettings(update: ClockWeatherSettingsUpdate): bo
     showWeather: update.showWeather ?? current.showWeather,
     rainAlerts: update.rainAlerts ?? current.rainAlerts,
     autoLocate: update.autoLocate ?? current.autoLocate,
+    worldClocks: "worldClocks" in update ? normalizeWorldClocks(update.worldClocks) : current.worldClocks,
+    showSecondaryClock: update.showSecondaryClock ?? current.showSecondaryClock,
   });
 }
 export const loadWeatherCache = () => normalizeWeatherCache(readJson(WEATHER_CACHE_KEY));

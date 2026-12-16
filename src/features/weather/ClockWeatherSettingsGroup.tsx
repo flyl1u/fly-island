@@ -13,9 +13,10 @@ import { autoLocateWeather } from "./useAutoLocate";
 import { setClockWeatherSettings, useClockWeather } from "./useClockWeather";
 import { useCenteredClock } from "../centered-clock";
 import type { WeatherLocation } from "./model";
+import { WorldClockSettingsSection } from "./WorldClockSettingsSection";
 import "./ClockWeatherSettingsGroup.css";
 
-export function ClockWeatherSettingsGroup({ onPreview, barRow }: { onPreview: () => void; barRow: ReactNode }) {
+export function ClockWeatherSettingsGroup({ onPreview, barRow, clockBarRow }: { onPreview: () => void; barRow: ReactNode; clockBarRow?: ReactNode }) {
   const { installed, settings } = useClockWeather();
   const centeredClock = useCenteredClock();
   const t = useTranslation().settings.plugins.clockWeather;
@@ -114,7 +115,7 @@ export function ClockWeatherSettingsGroup({ onPreview, barRow }: { onPreview: ()
     : settings.autoLocate && settings.showWeather
       ? { idle: "", locating: t.locating, updated: t.autoLocateUpdated, unchanged: t.autoLocateUnchanged, error: t.locationFailed }[autoStatus]
       : "";
-  return <SettingsGroup title={title} footer={centeredClockActive && settings.showClock ? t.clockReplaced : t.privacy}>
+  return <><SettingsGroup title={title} footer={centeredClockActive && settings.showClock ? t.clockReplaced : t.privacy}>
     {!centeredClockActive && <SettingsToggleRow title={t.showClock} checked={settings.showClock}
       onChange={(showClock) => { if (setClockWeatherSettings({ showClock })) onPreview(); }} />
     }
@@ -175,5 +176,6 @@ export function ClockWeatherSettingsGroup({ onPreview, barRow }: { onPreview: ()
         {autoFeedback && <><br /><span role="status" aria-live="polite">{autoFeedback}</span></>}
       </>}
       onChange={(enabled) => { void changeAutoLocate(enabled); }} />
-  </SettingsGroup>;
+  </SettingsGroup>
+  <WorldClockSettingsSection onPreview={onPreview} clockBarRow={clockBarRow} /></>;
 }
