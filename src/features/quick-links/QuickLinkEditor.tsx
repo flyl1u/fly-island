@@ -1,5 +1,4 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Pipette } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import {
   normalizeQuickLinkColor, normalizeQuickLinkIcon, normalizeQuickLinkUrl, QUICK_LINK_PALETTE,
@@ -19,14 +18,6 @@ const LETTER_MODES: readonly QuickLinkLetterMode[] = ["initial", "full"];
 const IMAGE_MAX = 96;
 const DEFAULT_COLOR = "#5fa8e8";
 
-/** Black or white ink, whichever reads on the picked background. */
-function inkFor(hex: string): string {
-  const match = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!match) return "#ffffff";
-  const value = Number.parseInt(match[1], 16);
-  const luminance = 0.299 * ((value >> 16) & 255) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255);
-  return luminance > 165 ? "#181b20" : "#ffffff";
-}
 
 /** Compress a picked image to a small PNG data URL so it fits in localStorage. */
 function readImage(file: File): Promise<string> {
@@ -223,14 +214,9 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
                   onClick={() => setColor(swatch)} />
               ))}
               <button type="button" title={text.customColor}
-                className={`quick-links-editor__swatch quick-links-editor__swatch--custom${isCustom ? " quick-links-editor__swatch--custom-active" : ""}`}
+                className="quick-links-editor__swatch quick-links-editor__swatch--custom"
                 aria-label={text.customColor} aria-pressed={isCustom}
-                style={isCustom ? ({ background: chosen, color: inkFor(chosen) } as CSSProperties) : undefined}
-                onClick={() => pickerRef.current?.click()}>
-                {isCustom
-                  ? <Check size={11} strokeWidth={3} aria-hidden="true" />
-                  : <Pipette size={11} strokeWidth={2.2} aria-hidden="true" />}
-              </button>
+                onClick={() => pickerRef.current?.click()} />
               <input ref={pickerRef} type="color" className="quick-links-editor__picker"
                 aria-label={text.colorPicker} tabIndex={-1}
                 value={chosen && !isClear ? chosen : DEFAULT_COLOR}

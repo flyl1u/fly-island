@@ -451,6 +451,8 @@
   line-height: 14px;
 }
 
+.quick-links-island__edit { display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; }
+
 .quick-links-island__edit-head {
   display: flex;
   align-items: center;

@@ -118,7 +118,7 @@ type ExpandedHeightInput = {
   /** Entries on the file shelf; its page fits their rows of tiles. */
   shelfItems?: number;
   /** The open plugin page's entries, buttons and whether it carries a note line; its page fits them. */
-  pluginPanel?: Pick<PluginPageInfo, "rows" | "actions" | "note" | "snooze" | "home" | "icons" | "editing">;
+  pluginPanel?: Pick<PluginPageInfo, "rows" | "actions" | "note" | "snooze" | "home" | "icons" | "editing" | "editorHeight">;
   showBatteryHistory?: boolean;
   /** The music page shows a song in its vinyl style. */
   vinylMusic?: boolean;
@@ -235,7 +235,11 @@ export function getExpandedIslandHeight({
               pluginPanel?.icons ? "icons" : "list",
             ), maxPanelHeight)
         : page === "plugin:quickLinks"
-          ? Math.min(getQuickLinksIslandHeight(pluginPanel?.rows ?? 0, false, pluginPanel?.editing ?? false), maxPanelHeight)
+          ? pluginPanel?.editing
+            // The editor is a transient form: let it stretch past the usual cap instead of scrolling
+            // inside the island (still bounded so a huge font scale cannot run away).
+            ? Math.min(getQuickLinksIslandHeight(pluginPanel.rows, false, true, pluginPanel.editorHeight), Math.max(maxPanelHeight, 640))
+            : Math.min(getQuickLinksIslandHeight(pluginPanel?.rows ?? 0, false, false), maxPanelHeight)
         : page.startsWith("plugin:")
           ? Math.min(getPluginExpandedHeight(pluginPanel?.rows ?? 0, pluginPanel?.actions ?? 0), maxPanelHeight)
           : Math.min(messagePanelHeight(messageSource, isReadingMail), maxPanelHeight);

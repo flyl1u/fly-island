@@ -223,7 +223,7 @@ export function IslandApp() {
     settingsContentHeight,
     shelfItems: fileShelf.items.length,
     pluginPanel: pluginPage
-      ? { rows: pluginPage.rows, actions: pluginPage.actions, note: pluginPage.note, snooze: pluginPage.snooze, home: pluginPage.home, icons: pluginPage.icons, editing: pluginPage.editing }
+      ? { rows: pluginPage.rows, actions: pluginPage.actions, note: pluginPage.note, snooze: pluginPage.snooze, home: pluginPage.home, icons: pluginPage.icons, editing: pluginPage.editing, editorHeight: pluginPage.editorHeight }
       : undefined,
     showBatteryHistory: settings.batteryHistoryEnabled,
     vinylMusic: settings.musicPageStyle === "vinyl" && Boolean(media.mediaState.title),

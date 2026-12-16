@@ -7,7 +7,7 @@ import { getCaptureConfig, listenCaptureChanged } from "../../features/notificat
 import { useNativePlugins, usePlugins } from "../../features/plugins";
 import { hasPending, useExternalStorage, useExternalStorageWatcher } from "../../features/external-storage";
 import { quickLinksInTab } from "../../features/quick-links/quickLinks.ts";
-import { useQuickLinkActiveTab, useQuickLinks, useQuickLinksEditing, useQuickLinkTabs } from "../../features/quick-links/useQuickLinks.ts";
+import { useQuickLinkActiveTab, useQuickLinkEditorHeight, useQuickLinks, useQuickLinksEditing, useQuickLinkTabs } from "../../features/quick-links/useQuickLinks.ts";
 import { PLUGIN_RUNTIME_ENABLED } from "../../features/releaseFlags.ts";
 import { TRANSLATIONS } from "../../i18n";
 import { islandPageFor, pluginPageId, pluginPagesFrom, resolveIslandPage, resolveMessageSource, type IslandFeatures, type PluginPageInfo } from "./features";
@@ -62,6 +62,7 @@ export function useIslandFeatures({
   const quickLinkTabs = useQuickLinkTabs();
   const quickLinkActiveTab = useQuickLinkActiveTab();
   const quickLinksEditing = useQuickLinksEditing();
+  const quickLinksEditorHeight = useQuickLinkEditorHeight();
   const quickLinksCount = useMemo(
     () => quickLinksInTab(quickLinks, quickLinkTabs, quickLinkActiveTab).length,
     [quickLinks, quickLinkTabs, quickLinkActiveTab],
@@ -126,12 +127,13 @@ export function useIslandFeatures({
         actions: 0,
         note: false,
         editing: quickLinksEditing !== null,
+        editorHeight: quickLinksEditorHeight ?? undefined,
         attention: false,
         islandAlert: false,
       });
     }
     return pages;
-  }, [external, externalEnabled, quickLinksEnabled, quickLinksCount, quickLinksEditing]);
+  }, [external, externalEnabled, quickLinksEnabled, quickLinksCount, quickLinksEditing, quickLinksEditorHeight]);
   const pluginPages = useMemo(
     () => [
       ...(PLUGIN_RUNTIME_ENABLED ? pluginPagesFrom(plugins.registry.installed, plugins.live) : []),

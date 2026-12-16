@@ -1,5 +1,5 @@
 import { ChevronDown, Eye, EyeOff, Lock, LockOpen, Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "../../i18n";
 import { openQuickLink } from "./api.ts";
@@ -13,7 +13,7 @@ import type { QuickLink } from "./types.ts";
 import { useQuickLinkDrag } from "./useQuickLinkDrag.ts";
 import {
   addQuickLinkTab, moveQuickLink, moveQuickLinkToTab, removeQuickLink, renameQuickLinkTab,
-  setQuickLinkActiveTab, setQuickLinksEditing, setQuickLinksNamesHidden, setQuickLinksOrderUnlocked,
+  setQuickLinkActiveTab, setQuickLinkEditorHeight, setQuickLinksEditing, setQuickLinksNamesHidden, setQuickLinksOrderUnlocked,
   setQuickLinksSearchEngine, useCustomSearchEngines, useQuickLinkActiveTab, useQuickLinks,
   useQuickLinksEditing, useQuickLinksNamesHidden, useQuickLinksOrderUnlocked,
   useQuickLinksSearchEngine, useQuickLinkTabs,
@@ -88,13 +88,34 @@ export function QuickLinksIslandPanel() {
     }, 620);
   };
   const editing = links.find((link) => link.id === editingId) ?? null;
+  const editingOpen = editing !== null;
+  const editRef = useRef<HTMLDivElement>(null);
+
+  // Report the open form's real height so the island stretches with it (letter modes, errors)
+  // rather than clipping the card behind a scrollbar.
+  useLayoutEffect(() => {
+    const node = editRef.current;
+    if (!editingOpen || !node) {
+      setQuickLinkEditorHeight(null);
+      return;
+    }
+    const measure = () => setQuickLinkEditorHeight(node.getBoundingClientRect().height + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return () => { setQuickLinkEditorHeight(null); };
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      setQuickLinkEditorHeight(null);
+    };
+  }, [editingOpen, editingId]);
 
   return (
     <section className={`quick-links-island${unlocked ? " quick-links-island--unlocked" : ""}${draggingId ? " quick-links-island--dragging" : ""}${namesHidden ? " quick-links-island--names-hidden" : ""}`}
       aria-label={text.panelTitle}
       onClick={() => { if (contextId) setContextId(null); if (engineMenuOpen) setEngineMenuOpen(false); }}>
       {editing ? (
-        <div className="quick-links-island__edit">
+        <div ref={editRef} className="quick-links-island__edit">
           <div className="quick-links-island__edit-head">
             <QuickLinkIcon link={editing} size={32} />
             <span className="quick-links-island__edit-title">{text.settings.editNamed(editing.name)}</span>

@@ -27,6 +27,7 @@ let customEngines: CustomSearchEngine[] | null = null;
 let unlocked: boolean | null = null;
 let namesHidden: boolean | null = null;
 let editingId: string | null = null;
+let editorHeight: number | null = null;
 const listeners = new Set<() => void>();
 
 function tabsSnapshot(): QuickLinkTab[] {
@@ -330,5 +331,21 @@ export function useQuickLinksEditing(): string | null {
 export function setQuickLinksEditing(id: string | null) {
   if (editingId === id) return;
   editingId = id;
+  notify();
+}
+
+// The open editor's measured height is window-local UI state too: the island grows to fit it.
+function editorHeightSnapshot(): number | null {
+  return editorHeight;
+}
+
+export function useQuickLinkEditorHeight(): number | null {
+  return useSyncExternalStore(subscribe, editorHeightSnapshot, editorHeightSnapshot);
+}
+
+export function setQuickLinkEditorHeight(value: number | null) {
+  const next = value === null ? null : Math.max(0, Math.ceil(value));
+  if (editorHeight === next) return;
+  editorHeight = next;
   notify();
 }

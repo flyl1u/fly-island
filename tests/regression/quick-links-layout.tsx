@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { getQuickLinksIslandHeight } from "../../src/features/quick-links/islandHeight";
 import { QuickLinksIslandPanel } from "../../src/features/quick-links/QuickLinksIslandPanel";
+import { useQuickLinkEditorHeight } from "../../src/features/quick-links/useQuickLinks";
 import {
   QUICK_LINKS_ACTIVE_TAB_KEY, QUICK_LINKS_KEY, QUICK_LINKS_NAMES_HIDDEN_KEY,
   QUICK_LINKS_ORDER_UNLOCKED_KEY, QUICK_LINKS_TABS_KEY,
@@ -13,11 +14,16 @@ import {
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
-const makeLink = (id: string, index: number, tab: string) => ({
-  id, name: `站${index}`, url: `https://${id}.example/`, icon: { source: "letter" }, color: "#5fa8e8", tab,
+const makeLink = (id: string, index: number, tab: string, source = "letter") => ({
+  id, name: `站${index}`, url: `https://${id}.example/`, icon: { source }, color: "#5fa8e8", tab,
 });
+
+function EditorHeightProbe() {
+  const height = useQuickLinkEditorHeight();
+  return <span data-editor-height={height ?? ""} hidden />;
+}
 localStorage.setItem(QUICK_LINKS_KEY, JSON.stringify([
-  makeLink("one", 1, "default"),
+  makeLink("one", 1, "default", "site"),
   ...Array.from({ length: 12 }, (_, index) => makeLink(`three-${index}`, index + 1, "three")),
   ...Array.from({ length: 16 }, (_, index) => makeLink(`many-${index}`, index + 1, "many")),
 ]));
@@ -36,6 +42,7 @@ const island = () => document.querySelector<HTMLElement>(".quick-links-island-te
 const panel = () => island().querySelector<HTMLElement>(".quick-links-island")!;
 const eyeButton = () => island().querySelector<HTMLButtonElement>(".quick-links-island__eye")!;
 const click = async (element: Element) => { await act(async () => { (element as HTMLElement).click(); }); };
+const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const tabButton = (label: string) => [...island().querySelectorAll<HTMLButtonElement>(".quick-links-tab")]
   .find((button) => button.textContent === label)!;
 const fitHeight = (count: number) => { island().style.height = `${getQuickLinksIslandHeight(count) - 86}px`; };
@@ -45,7 +52,7 @@ async function run() {
     root.render(
       <StrictMode>
         <I18nProvider>
-          <div className="quick-links-island-test"><QuickLinksIslandPanel /></div>
+          <div className="quick-links-island-test"><QuickLinksIslandPanel /><EditorHeightProbe /></div>
         </I18nProvider>
       </StrictMode>,
     );
@@ -118,8 +125,18 @@ async function run() {
     firstIcon.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   });
   await click(island().querySelector<HTMLButtonElement>(".quick-links-tile__action--edit")!);
-  island().style.height = `${getQuickLinksIslandHeight(1, false, true) - 86}px`;
   const editor = island().querySelector<HTMLElement>(".quick-links-editor")!;
+  const editWrap = island().querySelector<HTMLElement>(".quick-links-island__edit")!;
+  const probe = island().querySelector<HTMLElement>("[data-editor-height]")!;
+  const reported = () => Number(probe.dataset.editorHeight || 0);
+  const fitEdit = () => {
+    island().style.height = `${getQuickLinksIslandHeight(1, false, true, reported()) - 86}px`;
+  };
+  fitEdit();
+  check(reported() > 0 && Math.abs(reported() - (Math.ceil(editWrap.getBoundingClientRect().height) + 1)) <= 1,
+  "编辑表单把实测高度上报给岛屿，用于自动拉伸页面");
+  check(panel().scrollHeight <= panel().clientHeight + 1,
+  "打开编辑页时不出现滚动条");
   const preview = editor.querySelector<HTMLElement>(".quick-links-editor__preview")!;
   const stageIcon = editor.querySelector<HTMLElement>(".quick-links-editor__stage .quick-link-icon")!;
   const inputs = [...editor.querySelectorAll<HTMLInputElement>(".quick-links-editor__field input")];
@@ -136,14 +153,22 @@ async function run() {
     && sources.every((button) => Math.abs(button.getBoundingClientRect().top - sources[0].getBoundingClientRect().top) < 1)
     && editor.querySelector(".quick-links-editor__glyphs") === null,
   "图标来源只保留官方、文字与上传三项并排成一行");
-  check(customSwatch !== null && customSwatch.querySelector("svg") !== null,
-  "自定义颜色按钮改为中性按钮并带图标，不再使用彩色圆盘");
+  check(customSwatch !== null && customSwatch.querySelector("svg") === null
+    && getComputedStyle(customSwatch).backgroundImage.includes("conic-gradient"),
+  "自定义颜色按钮使用圆形彩色色轮");
+  const heightBeforeLetter = reported();
   const letterSource = sources.find((button) => button.textContent?.includes("文字"))!;
   await click(letterSource);
+  await wait(60);
+  fitEdit();
   const editPanel = panel();
+  check(reported() > heightBeforeLetter
+    && Math.abs(reported() - (Math.ceil(editWrap.getBoundingClientRect().height) + 1)) <= 1,
+  "切换到文字图标后表单变高，岛屿自动拉伸");
   check(editor.querySelector(".quick-links-editor__letter-modes") !== null
-    && editPanel.scrollHeight <= editPanel.clientHeight + 1,
-  "切换到文字图标后编辑页仍在固定高度内，不出现滚动条");
+    && editPanel.scrollHeight <= editPanel.clientHeight + 1
+    && island().style.height !== "",
+  "文字模式展开后编辑页不出现滚动条");
 
   document.getElementById("results")!.textContent = messages.join("\n");
   document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

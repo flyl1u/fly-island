@@ -19,6 +19,7 @@ const TAB_GAP = 10;
 const HINT_GAP = 10;
 const HINT_LINE = 14;
 const ERROR_EXTRA = 26;
+/** Fallback before the open editor has reported its real height. */
 const EDIT_PANEL = 360;
 
 /** Number of grid rows for `count` links, at five tiles per row (empty keeps one row of room). */
@@ -26,12 +27,19 @@ export function quickLinksGridRows(count: number): number {
   return count > 0 ? Math.ceil(count / QUICK_LINKS_PER_ROW) : EMPTY_ROWS;
 }
 
-/** The island's height around a quick-links page with `count` links; grids past three rows scroll. */
-export function getQuickLinksIslandHeight(count: number, hasError = false, editing = false) {
+/**
+ * The island's height around a quick-links page with `count` links; grids past three rows scroll.
+ * While editing, the open form reports its measured height so the page grows with whatever it
+ * shows (letter modes, an upload error) instead of clipping into a scrollbar.
+ */
+export function getQuickLinksIslandHeight(count: number, hasError = false, editing = false, editorHeight?: number | null) {
+  if (editing) {
+    const form = editorHeight && editorHeight > 0 ? editorHeight : EDIT_PANEL;
+    return ISLAND_CHROME + PAGE_PADDING + form;
+  }
   const rows = Math.min(quickLinksGridRows(count), QUICK_LINKS_VISIBLE_ROWS);
   const grid = rows * TILE + (rows - 1) * ROW_GAP;
   const search = SEARCH + SEARCH_GAP;
-  if (editing) return ISLAND_CHROME + PAGE_PADDING + search + EDIT_PANEL + (hasError ? ERROR_EXTRA : 0);
   return ISLAND_CHROME + PAGE_PADDING + search + grid + TAB_GAP + TAB_BAR
     + HINT_GAP + HINT_LINE + (hasError ? ERROR_EXTRA : 0);
 }

@@ -190,7 +190,8 @@ test("岛上页面以五行网格排布，编辑态需要更高的面板", () =>
   assert.equal(getQuickLinksIslandHeight(16), getQuickLinksIslandHeight(15));
   assert.equal(getQuickLinksIslandHeight(30), getQuickLinksIslandHeight(15));
   assert.equal(getQuickLinksIslandHeight(3, true) - getQuickLinksIslandHeight(3), 26);
-  assert.equal(getQuickLinksIslandHeight(3, false, true) - getQuickLinksIslandHeight(3), 360 - 66 - tabs - hint);
+  assert.equal(getQuickLinksIslandHeight(3, false, true), 86 + 26 + 360);
+  assert.equal(getQuickLinksIslandHeight(3, false, true, 320), 86 + 26 + 320);
 });
 
 test("标签页默认一个、最多六个，名称最多四字，坏数据与重复 id 被清理", () => {
