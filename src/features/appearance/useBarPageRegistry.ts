@@ -14,19 +14,33 @@ export function useBarPageRegistry(): BarPageRegistry {
       ...(installed.offWorkCountdown ? ["offWorkCountdown" as const] : []),
       ...(installed.clockWeather ? ["forecast" as const] : []),
     ];
-    const nativePluginPages: BarPluginPage[] = PLUGIN_MARKET_ENABLED && installed.externalStorage
-      ? [{
-          page: "plugin:externalStorage",
-          name: {
-            "zh-CN": TRANSLATIONS["zh-CN"].externalStorage.title,
-            en: TRANSLATIONS.en.externalStorage.title,
-            es: TRANSLATIONS.es.externalStorage.title,
-            ja: TRANSLATIONS.ja.externalStorage.title,
-            ko: TRANSLATIONS.ko.externalStorage.title,
-          },
-          icon: "puzzle",
-          enabled: enabled.externalStorage,
-        }]
+    const nativePluginPages: BarPluginPage[] = PLUGIN_MARKET_ENABLED
+      ? [
+          ...(installed.externalStorage ? [{
+            page: "plugin:externalStorage" as const,
+            name: {
+              "zh-CN": TRANSLATIONS["zh-CN"].externalStorage.title,
+              en: TRANSLATIONS.en.externalStorage.title,
+              es: TRANSLATIONS.es.externalStorage.title,
+              ja: TRANSLATIONS.ja.externalStorage.title,
+              ko: TRANSLATIONS.ko.externalStorage.title,
+            },
+            icon: "puzzle" as const,
+            enabled: enabled.externalStorage,
+          }] : []),
+          ...(installed.quickLinks ? [{
+            page: "plugin:quickLinks" as const,
+            name: {
+              "zh-CN": TRANSLATIONS["zh-CN"].quickLinks.panelTitle,
+              en: TRANSLATIONS.en.quickLinks.panelTitle,
+              es: TRANSLATIONS.es.quickLinks.panelTitle,
+              ja: TRANSLATIONS.ja.quickLinks.panelTitle,
+              ko: TRANSLATIONS.ko.quickLinks.panelTitle,
+            },
+            icon: "puzzle" as const,
+            enabled: enabled.quickLinks,
+          }] : []),
+        ]
       : [];
     const pluginPages = PLUGIN_RUNTIME_ENABLED
       ? (loaded ? [...barPluginPagesFrom(plugins.registry.installed), ...nativePluginPages] : null)

@@ -17,6 +17,12 @@ const state = { available: { ...features, "plugin:a": true, "plugin:z": true }, 
 const oldVisible = ["todo", "music", "clipboard", "shelf", "translation", "battery", "forecast", "plugin:a", "plugin:z", "qq"];
 const assign = (settings, layout) => ({ ...settings, pageOrder: layout.pageOrder, pageDrawer: layout.pageDrawer });
 
+test("native plugin pages with CamelCase ids survive layout normalization", () => {
+  const normalized = normalizeSettings({ pageOrder: ["plugin:quickLinks", "plugin:externalStorage"] });
+  assert.ok(normalized.pageOrder.includes("plugin:quickLinks"));
+  assert.ok(normalized.pageOrder.includes("plugin:externalStorage"));
+});
+
 test("all profiles default to unlimited and an empty drawer; configured layout is normalized", () => {
   for (const settings of [DEFAULT_SETTINGS, FIRST_LAUNCH_SETTINGS, normalizeSettings({})]) {
     assert.equal(settings.barMaxIcons, null);

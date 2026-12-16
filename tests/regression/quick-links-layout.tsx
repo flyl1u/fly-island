@@ -130,13 +130,20 @@ async function run() {
     && Math.abs(inputs[0].getBoundingClientRect().top - inputs[1].getBoundingClientRect().top) < 1
     && inputs[0].getBoundingClientRect().left < inputs[1].getBoundingClientRect().left,
   "网址与名称输入框并排显示在同一行");
-  const glyphSource = [...editor.querySelectorAll<HTMLButtonElement>(".quick-links-editor__source")]
-    .find((button) => button.textContent?.includes("内置图形"))!;
-  await click(glyphSource);
+  const sources = [...editor.querySelectorAll<HTMLButtonElement>(".quick-links-editor__source")];
+  const customSwatch = editor.querySelector<HTMLElement>(".quick-links-editor__swatch--custom");
+  check(sources.length === 3
+    && sources.every((button) => Math.abs(button.getBoundingClientRect().top - sources[0].getBoundingClientRect().top) < 1)
+    && editor.querySelector(".quick-links-editor__glyphs") === null,
+  "图标来源只保留官方、文字与上传三项并排成一行");
+  check(customSwatch !== null && customSwatch.querySelector("svg") !== null,
+  "自定义颜色按钮改为中性按钮并带图标，不再使用彩色圆盘");
+  const letterSource = sources.find((button) => button.textContent?.includes("文字"))!;
+  await click(letterSource);
   const editPanel = panel();
-  check(editor.querySelector(".quick-links-editor__glyphs") !== null
+  check(editor.querySelector(".quick-links-editor__letter-modes") !== null
     && editPanel.scrollHeight <= editPanel.clientHeight + 1,
-  "展开图形网格后编辑页仍在固定高度内，不出现滚动条");
+  "切换到文字图标后编辑页仍在固定高度内，不出现滚动条");
 
   document.getElementById("results")!.textContent = messages.join("\n");
   document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Pipette } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import {
   normalizeQuickLinkColor, normalizeQuickLinkIcon, normalizeQuickLinkUrl, QUICK_LINK_PALETTE,
@@ -7,16 +8,25 @@ import {
 import { hostnameOf, localDomainFor } from "./logoLookup.ts";
 import { packedSiteIcon } from "./siteIconAssets.ts";
 import { brandIconFor, forgetSiteIcons, watchSiteIcons } from "./siteIcons.ts";
-import { QuickLinkIcon, QUICK_LINK_GLYPH_LIST } from "./QuickLinkIcon.tsx";
+import { QuickLinkIcon } from "./QuickLinkIcon.tsx";
 import type { QuickLink, QuickLinkIconSource, QuickLinkLetterMode } from "./types.ts";
 import { updateQuickLink } from "./useQuickLinks.ts";
 import "./QuickLinkEditor.css";
 import "./QuickLinkEditorControls.css";
 
-const SOURCES: readonly QuickLinkIconSource[] = ["site", "letter", "glyph", "upload"];
+const SOURCES = ["site", "letter", "upload"] as const;
 const LETTER_MODES: readonly QuickLinkLetterMode[] = ["initial", "full"];
 const IMAGE_MAX = 96;
 const DEFAULT_COLOR = "#5fa8e8";
+
+/** Black or white ink, whichever reads on the picked background. */
+function inkFor(hex: string): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!match) return "#ffffff";
+  const value = Number.parseInt(match[1], 16);
+  const luminance = 0.299 * ((value >> 16) & 255) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255);
+  return luminance > 165 ? "#181b20" : "#ffffff";
+}
 
 /** Compress a picked image to a small PNG data URL so it fits in localStorage. */
 function readImage(file: File): Promise<string> {
@@ -80,7 +90,11 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
   const text = useTranslation().quickLinks.settings;
   const [url, setUrl] = useState(link.url);
   const [name, setName] = useState(link.name);
-  const [icon, setIcon] = useState(link.icon ?? { source: "site" as QuickLinkIconSource });
+  // Built-in glyphs were retired from the editor: an old glyph link opens on its letter instead.
+  const [icon, setIcon] = useState(() => {
+    const saved = link.icon ?? { source: "site" as QuickLinkIconSource };
+    return saved.source === "glyph" ? { source: "letter" as QuickLinkIconSource } : saved;
+  });
   const [color, setColor] = useState(link.color ?? "");
   const [invalid, setInvalid] = useState(false);
   const [uploadError, setUploadError] = useState(false);
@@ -172,7 +186,7 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
                 }
                 setIcon(normalizeQuickLinkIcon({ source }));
               }}>
-              <QuickLinkIcon link={{ ...preview, icon: iconFor(source) }} size={30} />
+              <QuickLinkIcon link={{ ...preview, icon: iconFor(source) }} size={32} />
               <span>{text.iconSources[source]}</span>
             </button>
           ))}
@@ -194,19 +208,6 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
           </div>
         )}
 
-        {icon.source === "glyph" && (
-          <div className="quick-links-editor__glyphs" aria-label={text.glyphs}>
-            {QUICK_LINK_GLYPH_LIST.map((glyph) => (
-              <button key={glyph} type="button" title={glyph}
-                className={`quick-links-editor__glyph${icon.value === glyph ? " quick-links-editor__glyph--active" : ""}`}
-                aria-pressed={icon.value === glyph}
-                onClick={() => setIcon({ source: "glyph", value: glyph })}>
-                <QuickLinkIcon link={{ ...preview, icon: { source: "glyph", value: glyph } }} size={30} />
-              </button>
-            ))}
-          </div>
-        )}
-
         <div className="quick-links-editor__colors">
           <span className="quick-links-editor__label">{text.backgroundColor}</span>
           <div className="quick-links-editor__colors-row">
@@ -222,10 +223,14 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
                   onClick={() => setColor(swatch)} />
               ))}
               <button type="button" title={text.customColor}
-                className="quick-links-editor__swatch quick-links-editor__swatch--custom"
+                className={`quick-links-editor__swatch quick-links-editor__swatch--custom${isCustom ? " quick-links-editor__swatch--custom-active" : ""}`}
                 aria-label={text.customColor} aria-pressed={isCustom}
-                style={isCustom ? { background: chosen } : undefined}
-                onClick={() => pickerRef.current?.click()} />
+                style={isCustom ? ({ background: chosen, color: inkFor(chosen) } as CSSProperties) : undefined}
+                onClick={() => pickerRef.current?.click()}>
+                {isCustom
+                  ? <Check size={11} strokeWidth={3} aria-hidden="true" />
+                  : <Pipette size={11} strokeWidth={2.2} aria-hidden="true" />}
+              </button>
               <input ref={pickerRef} type="color" className="quick-links-editor__picker"
                 aria-label={text.colorPicker} tabIndex={-1}
                 value={chosen && !isClear ? chosen : DEFAULT_COLOR}

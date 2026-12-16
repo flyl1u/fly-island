@@ -56,12 +56,11 @@ export type QuickLinksText = {
     cancel: string;
     save: string;
     preview: string;
-    iconSources: Record<"site" | "letter" | "glyph" | "upload", string>;
+    iconSources: Record<"site" | "letter" | "upload", string>;
     /** Tooltip of the letter option; clicking it again flips the writing mode. */
     letterIcon: string;
     /** The two ways a letter tile writes the name. */
     letterModes: Record<"initial" | "full", string>;
-    glyphs: string;
     backgroundColor: string;
     transparentColor: string;
     customColor: string;
@@ -140,10 +139,9 @@ export const zhCN: QuickLinksText = {
     cancel: "取消",
     save: "保存",
     preview: "预览",
-    iconSources: { site: "官方", letter: "文字", glyph: "内置图形", upload: "上传" },
+    iconSources: { site: "官方", letter: "文字", upload: "上传" },
     letterIcon: "文字图标：可选首字或全称",
     letterModes: { initial: "首字", full: "全称" },
-    glyphs: "内置图形",
     backgroundColor: "背景颜色",
     transparentColor: "透明",
     customColor: "自定义颜色",
@@ -218,10 +216,9 @@ export const en: QuickLinksText = {
     cancel: "Cancel",
     save: "Save",
     preview: "Preview",
-    iconSources: { site: "Official", letter: "Letter", glyph: "Built-in", upload: "Upload" },
+    iconSources: { site: "Official", letter: "Letter", upload: "Upload" },
     letterIcon: "Letter tile: choose the initial or the full name",
     letterModes: { initial: "Initial", full: "Full name" },
-    glyphs: "Built-in shapes",
     backgroundColor: "Background colour",
     transparentColor: "Transparent",
     customColor: "Custom colour",
