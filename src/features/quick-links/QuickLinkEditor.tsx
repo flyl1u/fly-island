@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import {
   normalizeQuickLinkColor, normalizeQuickLinkIcon, normalizeQuickLinkUrl, QUICK_LINK_PALETTE,
@@ -11,6 +11,7 @@ import { QuickLinkIcon, QUICK_LINK_GLYPH_LIST } from "./QuickLinkIcon.tsx";
 import type { QuickLink, QuickLinkIconSource, QuickLinkLetterMode } from "./types.ts";
 import { updateQuickLink } from "./useQuickLinks.ts";
 import "./QuickLinkEditor.css";
+import "./QuickLinkEditorControls.css";
 
 const SOURCES: readonly QuickLinkIconSource[] = ["site", "letter", "glyph", "upload"];
 const LETTER_MODES: readonly QuickLinkLetterMode[] = ["initial", "full"];
@@ -106,6 +107,9 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
     icon: best ? { source: "site", value: best } : { source: "site" },
     color: chosen || undefined,
   }), [link, name, page, best, chosen]);
+  /** The stage shows what Save will produce, whichever icon source is selected. */
+  const previewIcon: QuickLink["icon"] = icon.source === "site" ? iconFor("site") : icon;
+  const previewTint = chosen && !isClear ? chosen : undefined;
 
   const pickImage = (file: File | undefined) => {
     if (!file || !file.type.startsWith("image/")) { setUploadError(true); return; }
@@ -130,6 +134,15 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
 
   return (
     <div className="quick-links-editor">
+      <aside className="quick-links-editor__preview" aria-hidden="true"
+        style={previewTint ? ({ "--ql-editor-tint": previewTint } as CSSProperties) : undefined}>
+        <span className="quick-links-editor__label">{text.preview}</span>
+        <div className="quick-links-editor__stage">
+          <QuickLinkIcon link={{ ...preview, icon: previewIcon }} size={64} />
+        </div>
+        <span className="quick-links-editor__preview-name">{name || "—"}</span>
+      </aside>
+
       <div className="quick-links-editor__fields">
         <label className="quick-links-editor__field">
           <span>{text.url}</span>
@@ -144,7 +157,6 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
       </div>
 
       <div className="quick-links-editor__visual">
-        <span className="quick-links-editor__label">{text.preview}</span>
         <div className="quick-links-editor__sources">
           {SOURCES.map((source) => (
             <button key={source} type="button"
@@ -160,7 +172,7 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
                 }
                 setIcon(normalizeQuickLinkIcon({ source }));
               }}>
-              <QuickLinkIcon link={{ ...preview, icon: iconFor(source) }} size={44} />
+              <QuickLinkIcon link={{ ...preview, icon: iconFor(source) }} size={30} />
               <span>{text.iconSources[source]}</span>
             </button>
           ))}
@@ -189,37 +201,41 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
                 className={`quick-links-editor__glyph${icon.value === glyph ? " quick-links-editor__glyph--active" : ""}`}
                 aria-pressed={icon.value === glyph}
                 onClick={() => setIcon({ source: "glyph", value: glyph })}>
-                <QuickLinkIcon link={{ ...preview, icon: { source: "glyph", value: glyph } }} size={38} />
+                <QuickLinkIcon link={{ ...preview, icon: { source: "glyph", value: glyph } }} size={30} />
               </button>
             ))}
           </div>
         )}
 
-        <span className="quick-links-editor__label">{text.backgroundColor}</span>
-        <div className="quick-links-editor__palette" role="group" aria-label={text.backgroundColor}>
-          <button type="button" title={text.transparentColor}
-            className="quick-links-editor__swatch quick-links-editor__swatch--clear"
-            aria-label={text.transparentColor} aria-pressed={isClear}
-            onClick={() => setColor(QUICK_LINK_TRANSPARENT)} />
-          {QUICK_LINK_PALETTE.map((swatch) => (
-            <button key={swatch} type="button" className="quick-links-editor__swatch"
-              style={{ background: swatch }} aria-label={swatch}
-              aria-pressed={chosen === swatch}
-              onClick={() => setColor(swatch)} />
-          ))}
-          <button type="button" title={text.customColor}
-            className="quick-links-editor__swatch quick-links-editor__swatch--custom"
-            aria-label={text.customColor} aria-pressed={isCustom}
-            style={isCustom ? { background: chosen } : undefined}
-            onClick={() => pickerRef.current?.click()} />
-          <input ref={pickerRef} type="color" className="quick-links-editor__picker"
-            aria-label={text.colorPicker} tabIndex={-1}
-            value={chosen && !isClear ? chosen : DEFAULT_COLOR}
-            onChange={(event) => setColor(event.target.value)} />
+        <div className="quick-links-editor__colors">
+          <span className="quick-links-editor__label">{text.backgroundColor}</span>
+          <div className="quick-links-editor__colors-row">
+            <div className="quick-links-editor__palette" role="group" aria-label={text.backgroundColor}>
+              <button type="button" title={text.transparentColor}
+                className="quick-links-editor__swatch quick-links-editor__swatch--clear"
+                aria-label={text.transparentColor} aria-pressed={isClear}
+                onClick={() => setColor(QUICK_LINK_TRANSPARENT)} />
+              {QUICK_LINK_PALETTE.map((swatch) => (
+                <button key={swatch} type="button" className="quick-links-editor__swatch"
+                  style={{ background: swatch }} aria-label={swatch}
+                  aria-pressed={chosen === swatch}
+                  onClick={() => setColor(swatch)} />
+              ))}
+              <button type="button" title={text.customColor}
+                className="quick-links-editor__swatch quick-links-editor__swatch--custom"
+                aria-label={text.customColor} aria-pressed={isCustom}
+                style={isCustom ? { background: chosen } : undefined}
+                onClick={() => pickerRef.current?.click()} />
+              <input ref={pickerRef} type="color" className="quick-links-editor__picker"
+                aria-label={text.colorPicker} tabIndex={-1}
+                value={chosen && !isClear ? chosen : DEFAULT_COLOR}
+                onChange={(event) => setColor(event.target.value)} />
+            </div>
+            <input className="quick-links-editor__hex" value={isClear ? "" : color} maxLength={7} spellCheck={false}
+              aria-label={text.hexColor} placeholder={DEFAULT_COLOR}
+              onChange={(event) => setColor(event.target.value)} />
+          </div>
         </div>
-        <input className="quick-links-editor__hex" value={isClear ? "" : color} maxLength={7} spellCheck={false}
-          aria-label={text.hexColor} placeholder={DEFAULT_COLOR}
-          onChange={(event) => setColor(event.target.value)} />
       </div>
 
       <div className="quick-links-editor__actions">

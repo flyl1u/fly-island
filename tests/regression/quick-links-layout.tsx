@@ -110,6 +110,34 @@ async function run() {
   check(manyPanel.scrollHeight <= manyPanel.clientHeight + 1,
     "网格内部滚动时页面本身不出现第二条滚动条");
 
+  // The edit view is a studio card: preview stage on the left, fields side by side, pickers below.
+  await click(tabButton("一行"));
+  fitHeight(1);
+  const firstIcon = island().querySelector<HTMLElement>(".quick-links-tile__icon")!;
+  await act(async () => {
+    firstIcon.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  });
+  await click(island().querySelector<HTMLButtonElement>(".quick-links-tile__action--edit")!);
+  island().style.height = `${getQuickLinksIslandHeight(1, false, true) - 86}px`;
+  const editor = island().querySelector<HTMLElement>(".quick-links-editor")!;
+  const preview = editor.querySelector<HTMLElement>(".quick-links-editor__preview")!;
+  const stageIcon = editor.querySelector<HTMLElement>(".quick-links-editor__stage .quick-link-icon")!;
+  const inputs = [...editor.querySelectorAll<HTMLInputElement>(".quick-links-editor__field input")];
+  check(preview !== null && preview.getBoundingClientRect().right <= inputs[0].getBoundingClientRect().left
+    && Math.abs(stageIcon.getBoundingClientRect().width - 64) < 1,
+  "编辑面板左侧为实时预览舞台，图标以 64px 大图展示");
+  check(inputs.length === 2
+    && Math.abs(inputs[0].getBoundingClientRect().top - inputs[1].getBoundingClientRect().top) < 1
+    && inputs[0].getBoundingClientRect().left < inputs[1].getBoundingClientRect().left,
+  "网址与名称输入框并排显示在同一行");
+  const glyphSource = [...editor.querySelectorAll<HTMLButtonElement>(".quick-links-editor__source")]
+    .find((button) => button.textContent?.includes("内置图形"))!;
+  await click(glyphSource);
+  const editPanel = panel();
+  check(editor.querySelector(".quick-links-editor__glyphs") !== null
+    && editPanel.scrollHeight <= editPanel.clientHeight + 1,
+  "展开图形网格后编辑页仍在固定高度内，不出现滚动条");
+
   document.getElementById("results")!.textContent = messages.join("\n");
   document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";
 }

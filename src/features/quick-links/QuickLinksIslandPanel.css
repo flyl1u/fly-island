@@ -456,6 +456,7 @@
   align-items: center;
   gap: var(--space-sm);
   min-height: 32px;
+  padding: 0 2px;
 }
 
 .quick-links-island__edit-title {
@@ -476,10 +477,16 @@
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: var(--corner-sm);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-2);
   cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.quick-links-island__edit-close:hover {
+  background: rgba(var(--overlay-rgb), 0.1);
+  color: var(--text-1);
 }
 
 @media (max-width: 420px) {
