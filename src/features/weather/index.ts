@@ -5,6 +5,7 @@ export { ClockWeatherSettingsGroup } from "./ClockWeatherSettingsGroup";
 export { ForecastPanel } from "./ForecastPanel";
 export { RainAlertPopup, rainAlertText } from "./RainAlertPopup";
 export { useClockWeather, setClockWeatherSettings } from "./useClockWeather";
+export { useAutoLocate } from "./useAutoLocate";
 export { useCurrentWeather } from "./useCurrentWeather";
 export { useForecast, useRainAlert } from "./useForecast";
 export { WeatherIcon } from "./WeatherIcon";

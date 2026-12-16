@@ -8,7 +8,7 @@ import {
 export const CLOCK_WEATHER_KEY = "fly-island-clock-weather";
 export const WEATHER_CACHE_KEY = "fly-island-weather-cache";
 export const loadClockWeatherSettings = () => normalizeClockWeatherSettings(readJson(CLOCK_WEATHER_KEY));
-export type ClockWeatherSettingsUpdate = Partial<Pick<ClockWeatherSettings, "showClock" | "showWeather" | "rainAlerts">> & { location?: WeatherLocation };
+export type ClockWeatherSettingsUpdate = Partial<Omit<ClockWeatherSettings, "location">> & { location?: WeatherLocation };
 
 export function saveClockWeatherSettings(update: ClockWeatherSettingsUpdate): boolean {
   // Another window may have saved settings since the caller last rendered.
@@ -23,6 +23,7 @@ export function saveClockWeatherSettings(update: ClockWeatherSettingsUpdate): bo
     showClock: update.showClock ?? current.showClock,
     showWeather: update.showWeather ?? current.showWeather,
     rainAlerts: update.rainAlerts ?? current.rainAlerts,
+    autoLocate: update.autoLocate ?? current.autoLocate,
   });
 }
 export const loadWeatherCache = () => normalizeWeatherCache(readJson(WEATHER_CACHE_KEY));

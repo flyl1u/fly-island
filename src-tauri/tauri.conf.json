@@ -101,7 +101,8 @@
       "../src/assets/fonts/OFL-Fusion-Pixel.txt": "licenses/fusion-pixel/OFL-Fusion-Pixel.txt",
       "../src/assets/fonts/LICENSES/ark-pixel/OFL.txt": "licenses/fusion-pixel/upstream/ark-pixel/OFL.txt",
       "../src/assets/fonts/LICENSES/cubic-11/OFL.txt": "licenses/fusion-pixel/upstream/cubic-11/OFL.txt",
-      "../src/assets/fonts/LICENSES/galmuri/LICENSE.txt": "licenses/fusion-pixel/upstream/galmuri/LICENSE.txt"
+      "../src/assets/fonts/LICENSES/galmuri/LICENSE.txt": "licenses/fusion-pixel/upstream/galmuri/LICENSE.txt",
+      "src/weather/LICENSE-areacity.txt": "licenses/areacity/LICENSE.txt"
     },
     "windows": {
       "nsis": {
