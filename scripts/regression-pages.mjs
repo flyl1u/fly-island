@@ -157,6 +157,8 @@ export const PAGES = [
   "settings.html?test=1",
   "settings.html?test=1&features=enabled",
   "settings.html?test=1&clockWeather=1&features=enabled",
+  "clock-weather-settings.html?test=1&features=enabled&theme=dark&viewportWidth=560&viewportHeight=420",
+  "clock-weather-settings.html?test=1&features=enabled&theme=light&locale=en&viewportWidth=560&viewportHeight=420",
   "settings-sidebar.html",
   "settings-sidebar.html?features=enabled",
   "settings-search.html",

@@ -11,7 +11,7 @@ import { collapsedMessageText } from "../../features/messages/messagePreview";
 import { useIslandNotices } from "./useIslandNotices";
 // The page panels; before IslandShell so their CSS keeps its place in the cascade.
 import { IslandPages } from "./IslandPages";
-import { useTranslation } from "../../i18n";
+import { useLocale, useTranslation } from "../../i18n";
 import { useSettingsPresentation } from "../settings/useSettingsPresentation";
 import { useSettingsNavigation } from "./useSettingsNavigation";
 import { useIslandSettings } from "../../features/appearance/useIslandSettings";
@@ -55,7 +55,7 @@ import { useSettingsPageHeight } from "./useSettingsPageHeight";
 import { useIslandMemoryPressure } from "./useIslandMemoryPressure";
 import { useIslandPickerOpen } from "../../lib/islandPicker";
 import { usePluginAlerts } from "./usePluginAlerts";
-import { useClockWeather, useForecast, useRainAlert, rainAlertText } from "../../features/weather";
+import { useAutoLocate, useClockWeather, useForecast, useRainAlert, rainAlertText } from "../../features/weather";
 import { useExternalStorageAlerts } from "./useExternalStorageAlerts";
 import { TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT } from "./layout";
 // Must stay the last import: IslandApp.css overrides the feature styles above.
@@ -115,6 +115,7 @@ export function IslandApp() {
   const { clipboardHistory } = clipboard;
 
   const clockWeather = useClockWeather();
+  useAutoLocate(clockWeather.installed, clockWeather.settings, useLocale().locale);
   const forecastLocation = clockWeather.installed && clockWeather.settings.showWeather ? clockWeather.settings.location : null;
   const { features, openEnabledPage } = useIslandFeatures({
     settings,

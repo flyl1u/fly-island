@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LocateFixed } from "lucide-react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { SettingsRow } from "../../components/settings/SettingsRow";
@@ -9,7 +8,8 @@ import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton
 import { useLocale, useTranslation } from "../../i18n";
 import { getCurrentWeather, locateWeather, searchWeatherCities } from "./api";
 import { formatTemperature, normalizeWeatherCache } from "./model";
-import { saveWeatherCache } from "./storage";
+import { loadClockWeatherSettings, saveWeatherCache } from "./storage";
+import { autoLocateWeather } from "./useAutoLocate";
 import { setClockWeatherSettings, useClockWeather } from "./useClockWeather";
 import { useCenteredClock } from "../centered-clock";
 import type { WeatherLocation } from "./model";
@@ -27,7 +27,8 @@ export function ClockWeatherSettingsGroup({ onPreview, barRow }: { onPreview: ()
   const [status, setStatus] = useState<"idle" | "loading" | "empty" | "error" | "saveError">("idle");
   const [locationStatus, setLocationStatus] = useState<"idle" | "locating" | "ip" | "error">("idle");
   const [forecast, setForecast] = useState<{ state: "idle" | "loading" | "ok" | "error"; detail: string }>({ state: "idle", detail: "" });
-  const [locationDetail, setLocationDetail] = useState("");
+  const [autoStatus, setAutoStatus] = useState<"idle" | "locating" | "updated" | "unchanged" | "error" | "saveError" | "manual">("idle");
+  const autoRevision = useRef(0);
   const revision = useRef(0);
   // Fetch once for the chosen city: shows the reason when it fails, and saves the reading so the
   // island (another window) shows the weather within seconds instead of waiting for its own request.
@@ -50,14 +51,19 @@ export function ClockWeatherSettingsGroup({ onPreview, barRow }: { onPreview: ()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [installed, cityKey, settings.showWeather]);
   useEffect(() => () => { revision.current += 1; }, []);
-  const saveCity = (location: WeatherLocation) => {
-    if (!setClockWeatherSettings({ location })) {
+  const saveCity = (location: WeatherLocation, manuallySelected = false) => {
+    const autoWasEnabled = manuallySelected && loadClockWeatherSettings().autoLocate;
+    if (!setClockWeatherSettings(manuallySelected ? { location, autoLocate: false } : { location })) {
       setStatus("saveError");
       return false;
     }
     setQuery("");
     setResults([]);
     setStatus("idle");
+    if (manuallySelected) {
+      autoRevision.current += 1;
+      setAutoStatus(autoWasEnabled ? "manual" : "idle");
+    }
     return true;
   };
   const search = async () => {
@@ -82,21 +88,42 @@ export function ClockWeatherSettingsGroup({ onPreview, barRow }: { onPreview: ()
       if (token !== revision.current) return;
       const saved = saveCity(result.location);
       setLocationStatus(saved && result.source === "ip" ? "ip" : "idle");
-    } catch (error) {
-      if (token === revision.current) { setLocationDetail(String(error)); setLocationStatus("error"); }
+    } catch {
+      if (token === revision.current) setLocationStatus("error");
     }
   };
-  const openLocationSettings = () => {
-    void openUrl("ms-settings:privacy-location").catch((error) => console.error("Failed to open Windows location settings", error));
+  const changeAutoLocate = async (autoLocate: boolean) => {
+    const token = ++autoRevision.current;
+    if (!setClockWeatherSettings({ autoLocate })) {
+      setAutoStatus("saveError");
+      return;
+    }
+    setAutoStatus(autoLocate ? "locating" : "idle");
+    if (!autoLocate) return;
+    try {
+      const result = await autoLocateWeather(locale, () => token === autoRevision.current);
+      if (token === autoRevision.current) setAutoStatus(result === "cancelled" ? "idle" : result);
+    } catch {
+      if (token === autoRevision.current) setAutoStatus("error");
+    }
   };
   if (!installed) return null;
   const centeredClockActive = centeredClock.installed && (centeredClock.settings.showTime || centeredClock.settings.showDate);
+  const autoFeedback = autoStatus === "manual" ? t.autoLocateManual
+    : autoStatus === "saveError" ? t.autoLocateSaveFailed
+    : settings.autoLocate && settings.showWeather
+      ? { idle: "", locating: t.locating, updated: t.autoLocateUpdated, unchanged: t.autoLocateUnchanged, error: t.locationFailed }[autoStatus]
+      : "";
   return <SettingsGroup title={title} footer={centeredClockActive && settings.showClock ? t.clockReplaced : t.privacy}>
     {!centeredClockActive && <SettingsToggleRow title={t.showClock} checked={settings.showClock}
       onChange={(showClock) => { if (setClockWeatherSettings({ showClock })) onPreview(); }} />
     }
     <SettingsToggleRow title={t.showWeather} checked={settings.showWeather}
-      onChange={(showWeather) => { if (setClockWeatherSettings({ showWeather })) onPreview(); }} />
+      onChange={(showWeather) => {
+        if (!setClockWeatherSettings({ showWeather })) return;
+        if (!showWeather) { autoRevision.current += 1; setAutoStatus("idle"); }
+        onPreview();
+      }} />
     {settings.showWeather && barRow}
     {settings.showWeather && <SettingsToggleRow title={tForecast.rainAlerts} checked={settings.rainAlerts}
       onChange={(rainAlerts) => { setClockWeatherSettings({ rainAlerts }); }} />}
@@ -132,20 +159,21 @@ export function ClockWeatherSettingsGroup({ onPreview, barRow }: { onPreview: ()
       {status === "saveError" && <p className="clock-weather-settings__status clock-weather-settings__status--error" role="alert">{t.saveFailed}</p>}
       {locationStatus === "locating" && <p className="clock-weather-settings__status" role="status" aria-live="polite">{t.locating}</p>}
       {locationStatus === "ip" && <p className="clock-weather-settings__status" role="status" aria-live="polite">{t.locatedByIp}</p>}
-      {locationStatus === "error" && <div className="clock-weather-settings__location-error" role="alert">
-        <p className="clock-weather-settings__status">{t.locationFailed}</p>
-        {locationDetail && <p className="clock-weather-settings__status">{t.locationDetail(locationDetail)}</p>}
-        <SettingsLinkButton onClick={openLocationSettings}>{t.openLocationSettings}</SettingsLinkButton>
-      </div>}
+      {locationStatus === "error" && <p className="clock-weather-settings__status clock-weather-settings__status--error" role="alert">{t.locationFailed}</p>}
       {results.length > 0 && <ul className="clock-weather-settings__cities">
         {results.map((city) => <li key={`${city.latitude}/${city.longitude}`}>
           <button type="button" onClick={() => {
             revision.current += 1;
             setLocationStatus("idle");
-            saveCity(city);
+            saveCity(city, true);
           }}>{city.name}</button>
         </li>)}
       </ul>}
     </SettingsRow>
+    <SettingsToggleRow title={t.autoLocate} checked={settings.autoLocate} disabled={!settings.showWeather}
+      description={<>{t.autoLocateDescription}
+        {autoFeedback && <><br /><span role="status" aria-live="polite">{autoFeedback}</span></>}
+      </>}
+      onChange={(enabled) => { void changeAutoLocate(enabled); }} />
   </SettingsGroup>;
 }

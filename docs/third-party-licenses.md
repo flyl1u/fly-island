@@ -1,5 +1,11 @@
 # Third-party licenses
 
+## AreaCity-JsSpider-StatsGov (MIT)
+
+`src-tauri/src/weather/china_cities.tsv` includes 3,209 mainland Chinese division names, administrative codes, pinyin, and representative points from [AreaCity 2025.251231.260403](https://github.com/xiangyuecn/AreaCity-JsSpider-StatsGov/releases/tag/2025.251231.260403), published under the project's MIT license. The release integrates names and codes from the National Geographic Names Database, Tencent Maps, and Amap, and reports the point coordinates from Amap in GCJ-02. The vendored file includes the points and hierarchy. The installer ships the notice at `licenses/areacity/LICENSE.txt`. [MIT notice](../src-tauri/src/weather/LICENSE-areacity.txt)
+
+To regenerate the table, extract `ok_data_level3.csv` and `ok_geo.csv` from that release into one directory and run `python scripts/generate-china-weather-cities.py <directory>`. The script joins the point records, removes synthetic duplicates, derives pinyin initials, and iteratively converts GCJ-02 coordinates into approximate WGS-84 coordinates. Both source CSV files are read only at generation time.
+
 ## LobeHub brand marks (MIT)
 
 The Claude, OpenAI and DeepSeek marks in `src/assets/brands/marks/claude.svg`, `codex.svg` and `deepseek.svg` are adapted from [LobeHub Icons](https://github.com/lobehub/lobe-icons), `packages/static-svg/icons/`. Small-size stroke weights are adjusted and DeepSeek's interior is filled white. The MIT notice is included in [LICENSE-lobe-icons.txt](../src/assets/brands/marks/LICENSE-lobe-icons.txt). Brand names and trademarks remain the property of their respective owners. These marks identify the corresponding apps in the quota indicator.

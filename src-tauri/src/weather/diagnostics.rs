@@ -75,9 +75,6 @@ pub(super) fn locate(start: Instant, result: &Result<LocatedWeather, String>) {
                 ("reason", "success"),
                 ("source", &found.source),
                 ("elapsed_ms", &elapsed),
-                ("city", &found.location.name),
-                ("latitude", &found.location.latitude.to_string()),
-                ("longitude", &found.location.longitude.to_string()),
             ],
         ),
         Err(error) => event(

@@ -1315,6 +1315,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "clipboard-win",
+ "encoding_rs",
  "flate2",
  "getrandom 0.3.4",
  "image",
