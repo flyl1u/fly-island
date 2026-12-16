@@ -130,10 +130,12 @@ export function QuickLinkIcon({ link, size = 48 }: { link: QuickLink; size?: num
     return <span className={classes} style={style} aria-hidden="true">{initial(link.name)}</span>;
   }
   // The whole name: the lines are split here, so the last row never carries a stray character.
+  // The inset is computed in pixels from the tile size: a percentage padding would resolve
+  // against the parent's width, which swells the icon inside wide containers (the editor header).
   const { fontSize, lines } = quickLinkLetterLayout(size, link.name);
   return (
     <span className={`${classes} quick-link-icon--letter-full`}
-      style={{ ...style, fontSize }} aria-hidden="true">
+      style={{ ...style, fontSize, padding: size * 0.15 }} aria-hidden="true">
       {lines.map((line, index) => <span key={index} className="quick-link-icon__line">{line}</span>)}
     </span>
   );

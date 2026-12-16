@@ -169,6 +169,30 @@ async function run() {
     && editPanel.scrollHeight <= editPanel.clientHeight + 1
     && island().style.height !== "",
   "文字模式展开后编辑页不出现滚动条");
+  const fullMode = [...editor.querySelectorAll<HTMLButtonElement>(".quick-links-editor__letter-mode")]
+    .find((button) => button.textContent === "全称")!;
+  await click(fullMode);
+  await wait(60);
+  fitEdit();
+  const fullSourceIcon = editor.querySelector<HTMLElement>(".quick-links-editor__source--active .quick-link-icon")!;
+  const fullPreviewIcon = editor.querySelector<HTMLElement>(".quick-links-editor__stage .quick-link-icon")!;
+  check(Math.abs(fullSourceIcon.getBoundingClientRect().width - 32) < 1
+    && Math.abs(fullSourceIcon.getBoundingClientRect().height - 32) < 1
+    && Math.abs(fullPreviewIcon.getBoundingClientRect().width - 64) < 1,
+  "全称文字图标在图源与预览中保持原尺寸，不随容器宽度膨胀");
+  await click(editor.querySelector<HTMLButtonElement>(".quick-links-editor__save")!);
+  await wait(60);
+  const savedTile = island().querySelector<HTMLElement>(".quick-links-tile__icon")!;
+  await act(async () => {
+    savedTile.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  });
+  await click(island().querySelector<HTMLButtonElement>(".quick-links-tile__action--edit")!);
+  await wait(60);
+  fitEdit();
+  const headerIcon = island().querySelector<HTMLElement>(".quick-links-island__edit-head .quick-link-icon")!;
+  check(Math.abs(headerIcon.getBoundingClientRect().width - 32) < 1
+    && Math.abs(headerIcon.getBoundingClientRect().height - 32) < 1,
+  "保存全称文字图标后，编辑页头部图标仍为 32px，不出现巨大图标");
 
   document.getElementById("results")!.textContent = messages.join("\n");
   document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

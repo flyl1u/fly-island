@@ -52,7 +52,6 @@
    an orphan character, and the flex column keeps every line centred in the circle. */
 .quick-link-icon--letter-full {
   flex-direction: column;
-  padding: 15%;
   font-weight: 600;
   line-height: 1.06;
   text-align: center;
