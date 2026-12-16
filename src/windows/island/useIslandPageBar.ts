@@ -9,16 +9,17 @@ type SaveSettings = (update: (current: IslandSettings) => IslandSettings) => voi
 
 /** The header's actual entries, independent of the pages that can be navigated to. */
 export function useIslandPageBar(settings: IslandSettings, setSettings: SaveSettings, features: IslandFeatures, {
-  shelfCount, battery, translationShortcutAvailable, collapsedWeatherVisible, activePage,
-}: Omit<BarPageState, "available" | "registry">) {
+  shelfCount, battery, translationShortcutAvailable, collapsedWeatherVisible, collapsedClockVisible, worldClockBarAvailable, activePage,
+}: Omit<BarPageState, "available" | "registry"> & { worldClockBarAvailable?: boolean }) {
   const registry = useBarPageRegistry();
   const state = useMemo<BarPageState>(() => ({
     available: {
       ...features, translation: settings.translationEnabled, qq: isPageEnabled("qq", features),
+      worldClock: worldClockBarAvailable ?? features.worldClock,
       ...Object.fromEntries((features.pluginPages ?? []).map(({ page }) => [page, true])),
     },
-    registry, shelfCount, battery, translationShortcutAvailable, collapsedWeatherVisible, activePage,
-  }), [features, settings.translationEnabled, registry, shelfCount, battery, translationShortcutAvailable, collapsedWeatherVisible, activePage]);
+    registry, shelfCount, battery, translationShortcutAvailable, collapsedWeatherVisible, collapsedClockVisible, activePage,
+  }), [features, settings.translationEnabled, worldClockBarAvailable, registry, shelfCount, battery, translationShortcutAvailable, collapsedWeatherVisible, collapsedClockVisible, activePage]);
   const layout = useMemo(() => pageBarLayout(settings, state), [settings, state]);
 
   const save = useCallback((change: (current: IslandSettings, orders: PageBarOrders) => PageBarOrders) => {

@@ -86,6 +86,19 @@ export async function checkClockWeatherSettingsPage(
     && document.body.textContent?.includes(t.autoLocateManual), "Picking a city saves it and explains that automatic location has been switched off");
   const autoRow = toggle(t.autoLocate).closest(".settings-row")!;
   check(autoRow.scrollWidth <= autoRow.clientWidth, "The automatic location controls and feedback fit the available width");
+  const worldClockSearch = document.querySelector<HTMLInputElement>(
+    `input[aria-label='${TRANSLATIONS[locale].worldClock.searchAriaLabel}']`,
+  );
+  const worldClockGroup = worldClockSearch?.closest(".settings-group");
+  check(worldClockGroup && worldClockGroup.scrollWidth <= worldClockGroup.clientWidth
+    && autoRow.getBoundingClientRect().bottom <= worldClockGroup.getBoundingClientRect().top,
+    "Automatic location and world clock settings coexist without overlap or horizontal clipping");
+  const searchStyle = getComputedStyle(worldClockSearch!);
+  const textMeasure = document.createElement("canvas").getContext("2d")!;
+  textMeasure.font = `${searchStyle.fontWeight} ${searchStyle.fontSize} ${searchStyle.fontFamily}`;
+  const searchTextWidth = worldClockSearch!.clientWidth - parseFloat(searchStyle.paddingLeft) - parseFloat(searchStyle.paddingRight);
+  check(textMeasure.measureText(worldClockSearch!.placeholder).width <= searchTextWidth,
+    "The world clock search hint fits the narrow settings window");
 
   const selectedRecord = localStorage.getItem(CLOCK_WEATHER_KEY);
   await act(async () => setNativePluginInstalled("clockWeather", false));

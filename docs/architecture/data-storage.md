@@ -113,7 +113,7 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 
 ## 时间与天气（2026-11-19）
 
-前端 `features/weather/storage.ts` 通过安全读写保存 WebView2 localStorage。`fly-island-clock-weather` 存显示、降雨提醒、自动定位开关和当前城市名、经纬度。旧配置缺少 `autoLocate` 时按 false 读取，保留已有合法位置。`fly-island-weather-cache` 存当前观测，超过三小时不显示。`fly-island-weather-forecast` 存所选城市最近一份预报和获取时间。安装记录沿用 `fly-island-native-plugins` 的 `clockWeather` id。卸载保留城市、偏好和缓存。重装打开两个显示开关，降雨提醒和自动定位沿用用户选择。
+前端 `features/weather/storage.ts` 通过安全读写保存 WebView2 localStorage。`fly-island-clock-weather` 存显示、降雨提醒、自动定位开关和当前城市名、经纬度，以及多时区偏好（`worldClocks` 最多 5 个 IANA 时区条目与 `showSecondaryClock` 开关）。旧配置缺少 `autoLocate` 时按 false 读取，保留已有合法位置。时区由本地 `Intl` 离线计算，联网请求为零。`fly-island-weather-cache` 存当前观测，超过三小时不显示。`fly-island-weather-forecast` 存所选城市最近一份预报和获取时间。安装记录沿用 `fly-island-native-plugins` 的 `clockWeather` id。卸载保留城市、偏好和缓存。重装打开两个显示开关，降雨提醒、自动定位和多时区偏好沿用用户选择。
 
 Rust `weather/` 内嵌中国大陆区划表，搜索和反查先走本地。手动定位优先使用 Windows 坐标，自动定位只读取网络大致位置。打开自动定位后，位置只在首次成功或移动超过 15 公里时写回现有字段。手动选城关闭自动定位。关闭天气、停用或卸载插件时，主窗口停止后台定位及天气刷新调度。Rust 不另建位置文件或保存 IP。联网来源和坐标发送范围见 [时间与天气](../plugins/clock-weather.md#网络存储与接入)。
 护眼插件 `eye-care` 的非秘密配置复用 `plugins-state.json` 中对应插件的 settings（`mode`、`period`、`rest-minutes`、`idle`、`allow-skip`、`pause-fullscreen`、`language`）。周期、剩余时间和本轮推迟标记仅在插件内存；重启 / 保存设置后从完整用眼周期开始。不保存输入记录，不新增文件或 localStorage key。

@@ -2,7 +2,7 @@
 
 时间与天气是内置原生插件。当前新用户首启已预装，默认显示天气、关闭时间；其他用户在「设置 → 插件」按需安装。启用后在「设置 → 功能 → 时间与天气」独立开关「在岛上显示时间」和「在岛上显示天气」。手动初次安装和重新安装均打开两个开关，重新安装保留上次选择的城市。卸载立即隐藏两个状态位，保留设置和缓存以便下次恢复。
 
-时间显示本机时区的 24 小时制 `HH:mm`，由叶子组件在整分钟更新；展开或贴边隐藏时暂停，重新显示时校准。数字预留固定宽度，不随分钟变化改变岛的大小。
+时间显示本机时区的 24 小时制 `HH:mm`，由叶子组件在整分钟更新；展开或贴边隐藏时暂停，重新显示时校准。数字预留固定宽度，不随分钟变化改变岛的大小。开启多时区（最多添加 5 个 IANA 时区，内置约 115 个中英/拼音/缩写常用城市并兜底全部原生 `Intl.supportedValuesOf('timeZone')`）且启用「收起态显示第二时区」时，排第一的时区会合在同一时间位旁紧凑展示短标签、时间与跨日角标（`-1` / `+1`）；手动窄宽度按「先隐藏副时区 → 再隐藏天气 → 最后隐藏主时间」裁剪。点击收起态时间可展开世界时钟页，展示本地时间与各时区的时差、UTC 偏移和昼夜图标，并支持一键将任意时区置顶为收起态第二时区；世界时钟默认不常驻顶部图标栏，仅在收起态时间不可见或手动开启图标栏入口时出现。全部时区与夏令时（DST）由 WebView2 原生 `Intl` 离线计算，零联网。
 
 天气需要一个城市。没有城市时显示「选择城市后显示天气」。可按搜索按钮或回车搜索城市，也可点击「定位」获取 Windows 位置或网络大致位置。城市名称和坐标保存在本机。
 
@@ -53,4 +53,6 @@
 
 ## English
 
-**Clock & Weather** is preinstalled for new profiles with weather on and the clock off. Manual installation enables both. Weather needs a city. Search mainland Chinese divisions offline by name, pinyin, or initials. Locate prefers Windows coordinates and can fall back to an approximate network location. Automatic location is off by default. When enabled, it checks your network location immediately, on startup and every six hours while weather is active. It updates a saved city after a move of more than 15 km. Choosing a city turns automatic location off. Preferences and weather caches stay on the device. The table above lists the services and data sent.
+**Clock & Weather** is preinstalled for new profiles with weather on and the clock off. Manual installation enables both. Open Settings → Features → Clock & Weather to add up to five IANA time zones. The collapsed island can show a second time beside local time, and the expanded World Clock page shows both offsets and lets you pin a time zone. Time zones and daylight saving time are calculated offline. Uninstalling hides the clock, weather and World Clock page while preserving preferences.
+
+Weather needs a city. Search mainland Chinese divisions offline by name, pinyin, or initials. Locate prefers Windows coordinates and can fall back to an approximate network location. Automatic location is off by default. When enabled, it checks your network location immediately, on startup and every six hours while weather is active. It updates a saved city after a move of more than 15 km. Choosing a city turns automatic location off. Weather shows Celsius readings, a 15-day forecast and optional rain alerts. Preferences and weather caches stay on the device. The table above lists the services and data sent for location and weather.

@@ -10,6 +10,10 @@ export function useCollapsedWeatherEntry(settings: IslandSettings, readWeather =
   const reading = useCurrentWeather(readWeather && available && !settings.collapsedHidden.includes("weather"), weather.settings.location);
   const clockOn = weather.installed && weather.settings.showClock && !settings.collapsedHidden.includes("clock")
     && !(centered.installed && !settings.collapsedHidden.includes("centeredClock") && (centered.settings.showTime || centered.settings.showDate));
+  const secondaryClockOn = clockOn && weather.settings.showSecondaryClock && weather.settings.worldClocks.length > 0;
   const width = settings.collapsedAutoWidth ? settings.collapsedAutoWidthMax : settings.collapsedWidth;
-  return { available, visible: fitClockWeather(width, clockOn, reading !== null, settings.islandFontPercent / 100).weather };
+  const fit = fitClockWeather(width, clockOn, reading !== null, settings.islandFontPercent / 100, secondaryClockOn);
+  const worldClockAvailable = weather.installed
+    && (weather.settings.worldClocks.length > 0 || (weather.settings.showClock && settings.worldClockShowInBar));
+  return { available, visible: fit.weather, clockVisible: fit.clock, worldClockAvailable };
 }

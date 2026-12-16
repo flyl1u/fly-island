@@ -24,7 +24,7 @@ import type { BarPageState } from "../../features/appearance/barPages";
 import { ClipboardHistoryPanel } from "../../features/clipboard/ClipboardHistoryPanel";
 import type { useClipboardHistory } from "../../features/clipboard/useClipboardHistory";
 import { MusicPlayerPanel } from "../../features/media/MusicPlayerPanel";
-import { ForecastPanel } from "../../features/weather";
+import { ForecastPanel, WorldClockPanel } from "../../features/weather";
 import type { WeatherForecast } from "../../features/weather";
 import type { useMediaState } from "../../features/media/useMediaState";
 import { FileShelfPanel } from "../../features/file-shelf/FileShelfPanel";
@@ -141,6 +141,7 @@ export function IslandPages({
     <Suspense fallback={null}>
       {page === "history" && <NotificationHistoryPanel />}
       {page === "forecast" && <ForecastPanel forecast={forecast} />}
+      {page === "worldClock" && <WorldClockPanel isOpen={mode === "expanded"} onOpenSettings={() => openSettingsWindow("clockWeather")} />}
       {page === "settings" && (
         <div className="island-settings">
           <SettingsPanel

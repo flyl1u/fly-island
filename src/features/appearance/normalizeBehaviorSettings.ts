@@ -94,6 +94,7 @@ export function normalizeBehaviorSettings(settings: LegacyIslandSettings | null 
     fileShelfBarMode: oneOf(["always", "whenFiles"] as const, settings?.fileShelfBarMode, DEFAULT_SETTINGS.fileShelfBarMode),
     batteryHideWhenFullInBar: settings?.batteryHideWhenFullInBar === true,
     weatherShowInBar: settings?.weatherShowInBar !== false,
+    worldClockShowInBar: settings?.worldClockShowInBar === true,
     // Selected activities pause automatic tucking only with an explicit boolean setting.
     keepVisibleWhileAgentRunning: typeof settings?.keepVisibleWhileAgentRunning === "boolean"
       ? settings.keepVisibleWhileAgentRunning : DEFAULT_SETTINGS.keepVisibleWhileAgentRunning,
