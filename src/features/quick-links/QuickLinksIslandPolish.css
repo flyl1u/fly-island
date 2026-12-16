@@ -1,0 +1,228 @@
+/* Visual finish for the quick-links island: layered glass, soft light and tactile micro-motion.
+   Every rule keeps the measured boxes (search 34, tile 66, row gap 14, tabs 24, hint 14) intact. */
+
+/* A quiet top light and bottom shade give the page depth without a visible edge. */
+.quick-links-island {
+  background:
+    radial-gradient(120% 62% at 50% -14%, rgba(var(--overlay-rgb), 0.1), transparent 62%),
+    linear-gradient(180deg, rgba(var(--overlay-rgb), 0.03), transparent 48%);
+}
+
+/* Search field: a raised glass bar that blooms softly while typing. */
+.quick-links-island__search {
+  border-color: rgba(var(--overlay-rgb), 0.12);
+  background: linear-gradient(180deg, rgba(var(--overlay-rgb), 0.11), rgba(var(--overlay-rgb), 0.05));
+  box-shadow: inset 0 1px 0 rgba(var(--overlay-rgb), 0.1), 0 2px 8px rgba(0, 0, 0, 0.16);
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.quick-links-island__search:focus-within {
+  border-color: color-mix(in srgb, var(--color-accent) 58%, transparent);
+  background: linear-gradient(180deg, rgba(var(--overlay-rgb), 0.13), rgba(var(--overlay-rgb), 0.07));
+  box-shadow: inset 0 1px 0 rgba(var(--overlay-rgb), 0.13),
+    0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent);
+}
+
+.quick-links-island__search-go {
+  border-radius: 50%;
+  transition: background 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.quick-links-island__search-go:hover {
+  background: rgba(var(--overlay-rgb), 0.1);
+}
+
+.quick-links-island__search-go:active {
+  transform: scale(0.88);
+}
+
+/* Engine pill and the two toggles share the same fine-bordered hardware feel. */
+.quick-links-island__engine,
+.quick-links-island__lock,
+.quick-links-island__eye {
+  border: 1px solid rgba(var(--overlay-rgb), 0.09);
+  background: rgba(var(--overlay-rgb), 0.07);
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease,
+    box-shadow 150ms ease, transform 150ms ease;
+}
+
+.quick-links-island__engine:hover,
+.quick-links-island__lock:hover,
+.quick-links-island__eye:hover {
+  border-color: rgba(var(--overlay-rgb), 0.18);
+  background: rgba(var(--overlay-rgb), 0.14);
+}
+
+.quick-links-island__lock:active,
+.quick-links-island__eye:active {
+  transform: scale(0.9);
+}
+
+.quick-links-island__lock--open,
+.quick-links-island__eye--active {
+  border-color: color-mix(in srgb, var(--color-accent) 48%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+/* Tiles lift a hair on hover with a soft cast shadow and settle back on press. */
+.quick-links-tile__icon {
+  transition: transform 190ms cubic-bezier(0.22, 0.8, 0.28, 1), background 190ms ease,
+    box-shadow 190ms ease;
+}
+
+.quick-links-island:not(.quick-links-island--unlocked) .quick-links-tile__icon:hover {
+  transform: translateY(-2px);
+  background: rgba(var(--overlay-rgb), 0.05);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2), inset 0 0 0 1px rgba(var(--overlay-rgb), 0.08);
+}
+
+.quick-links-island:not(.quick-links-island--unlocked) .quick-links-tile__icon:hover > .quick-link-icon {
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.28));
+}
+
+.quick-links-island:not(.quick-links-island--unlocked) .quick-links-tile__icon:active {
+  transform: translateY(0) scale(0.94);
+}
+
+.quick-links-tile__name {
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  transition: color 160ms ease, opacity 140ms ease;
+}
+
+.quick-links-tile:hover .quick-links-tile__name {
+  color: var(--text-1);
+}
+
+/* The dragged copy is a round glass bubble; over a tab it shrinks and shows a ring. */
+.quick-links-island__drag-ghost-icon {
+  border: 1px solid rgba(var(--overlay-rgb), 0.16);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-popover, #26262d) 90%, transparent);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(var(--overlay-rgb), 0.18);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: transform 170ms cubic-bezier(0.22, 0.8, 0.28, 1), opacity 150ms ease,
+    box-shadow 170ms ease, border-color 170ms ease;
+}
+
+.quick-links-island__drag-ghost--over-tab .quick-links-island__drag-ghost-icon {
+  border-color: color-mix(in srgb, var(--color-accent) 72%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 24%, transparent),
+    0 10px 22px rgba(0, 0, 0, 0.38);
+}
+
+.quick-links-island__drag-ghost-icon > .quick-link-icon {
+  transform: none;
+  filter: none;
+}
+
+/* Tab pills: translucent glass at rest, a frosted pastel gem when selected. */
+.quick-links-tab {
+  border-color: color-mix(in srgb, var(--quick-links-tab-color) 40%, transparent);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--quick-links-tab-color) 22%, transparent),
+    color-mix(in srgb, var(--quick-links-tab-color) 12%, transparent));
+  box-shadow: inset 0 1px 0 rgba(var(--overlay-rgb), 0.1);
+}
+
+.quick-links-tab:hover {
+  border-color: color-mix(in srgb, var(--quick-links-tab-color) 62%, transparent);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--quick-links-tab-color) 32%, transparent),
+    color-mix(in srgb, var(--quick-links-tab-color) 20%, transparent));
+  transform: translateY(-1px);
+}
+
+.quick-links-tab--drop-target,
+.quick-links-tab--drop-target:hover {
+  border-color: var(--quick-links-tab-color);
+  background: color-mix(in srgb, var(--quick-links-tab-color) 36%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--quick-links-tab-color) 26%, transparent),
+    0 6px 16px color-mix(in srgb, var(--quick-links-tab-color) 32%, transparent);
+  transform: scale(1.12);
+}
+
+.quick-links-tab--active,
+.quick-links-tab--active:hover {
+  border-color: color-mix(in srgb, #fff 34%, transparent);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, #fff 22%, var(--quick-links-tab-color)),
+    color-mix(in srgb, #000 6%, var(--quick-links-tab-color)));
+  color: #1b2530;
+  font-weight: 600;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--quick-links-tab-color) 36%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.quick-links-tabs__add {
+  border-color: rgba(var(--overlay-rgb), 0.22);
+  background: rgba(var(--overlay-rgb), 0.05);
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.quick-links-tabs__add:hover:not(:disabled) {
+  border-color: rgba(var(--overlay-rgb), 0.42);
+  background: rgba(var(--overlay-rgb), 0.1);
+  transform: scale(1.08);
+}
+
+/* Empty page: a faint dotted ring sits beside the copy while keeping the single-row height. */
+.quick-links-island__empty {
+  gap: 8px;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+}
+
+.quick-links-island__empty::before {
+  content: "";
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px dashed rgba(var(--overlay-rgb), 0.26);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, rgba(var(--overlay-rgb), 0.12), transparent 70%);
+}
+
+/* Context actions on the blurred tile: compact frosted chips. */
+.quick-links-tile__action {
+  background: rgba(12, 16, 24, 0.72);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: background 140ms ease, transform 140ms ease;
+}
+
+.quick-links-tile__action:hover {
+  transform: scale(1.06);
+}
+
+/* Footer hint sits centred and quiet, like a caption under the grid. */
+.quick-links-island__hint {
+  letter-spacing: 0.02em;
+  opacity: 0.86;
+  text-align: center;
+}
+
+.quick-links-island__edit-head > .quick-link-icon {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.26), 0 0 0 1px rgba(var(--overlay-rgb), 0.1);
+}
+
+.quick-links-island__edit-close {
+  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.quick-links-island__edit-close:hover {
+  background: rgba(var(--overlay-rgb), 0.12);
+  transform: scale(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-links-island *,
+  .quick-links-island *::before,
+  .quick-links-island *::after,
+  .quick-links-island__drag-ghost * {
+    transition-duration: 0.01ms !important;
+  }
+}

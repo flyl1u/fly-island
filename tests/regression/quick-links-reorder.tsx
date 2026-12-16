@@ -113,6 +113,12 @@ async function run() {
     check(Math.abs(ghostRect.left + 36 - (quickStart.x + 12)) < 1.5
       && Math.abs(ghostRect.top + 28 - quickStart.y) < 1.5,
     "浮层图标正对鼠标指针，不会偏移");
+    const bubble = quickGhost.querySelector<HTMLElement>(".quick-links-island__drag-ghost-icon");
+    const bubbleRect = bubble?.getBoundingClientRect();
+    check(bubbleRect !== undefined && Math.abs(bubbleRect.width - bubbleRect.height) < 0.5
+      && Math.abs(bubbleRect.width - 56) < 0.5
+      && getComputedStyle(bubble!).borderRadius === "50%",
+    "岛上拖动浮层是等宽等高的圆形玻璃球");
   }
   await pointer(tile("a"), "pointerup", 14, quickStart.x + 12, quickStart.y);
   await wait(10);
@@ -165,8 +171,16 @@ async function run() {
   await pointer(handle, "pointerdown", 21, start.x, start.y);
   check(document.querySelector('[data-quick-link-row="b"]')?.classList.contains("quick-links-row--dragging") === true,
     "设置页按住手柄进入拖动状态");
-  check(document.querySelector(".quick-links-row__ghost") !== null,
-    "设置页拖动时显示跟随指针的浮层");
+  const rowGhost = document.querySelector<HTMLElement>(".quick-links-row__ghost");
+  check(rowGhost !== null, "设置页拖动时显示跟随指针的浮层");
+  if (rowGhost) {
+    const ghostBox = rowGhost.getBoundingClientRect();
+    check(Math.abs(ghostBox.width - 44) < 0.5 && Math.abs(ghostBox.height - 44) < 0.5
+      && Math.abs(ghostBox.width - ghostBox.height) < 0.5
+      && getComputedStyle(rowGhost).borderRadius === "50%"
+      && rowGhost.querySelector(".quick-links-row__ghost-name") === null,
+    "设置页拖动浮层为标准圆形（44×44），只显示图标");
+  }
   const thirdRow = document.querySelector<HTMLElement>('[data-quick-link-row="a"]')!;
   const third = thirdRow.getBoundingClientRect();
   await pointer(handle, "pointermove", 21, start.x, third.bottom - 2);
@@ -197,11 +211,13 @@ async function run() {
   await pointer(rowHandle("a"), "pointerdown", 31, center(rowHandle("a")).x, center(rowHandle("a")).y);
   await pointer(rowHandle("a"), "pointermove", 31, overSecond.x, overSecond.y);
   const shrinkGhost = document.querySelector<HTMLElement>(".quick-links-row__ghost");
+  const shrinkBox = shrinkGhost?.getBoundingClientRect();
   check(tabPill("second").classList.contains("quick-links-tab--drop-target")
     && shrinkGhost?.classList.contains("quick-links-row__ghost--over-tab") === true
+    && shrinkBox !== undefined && Math.abs(shrinkBox.width - shrinkBox.height) < 0.5
     && storedLinks().find((item) => item.id === "a")?.tab !== "second"
     && rowIds().join() === "a,c,b",
-  "设置页拖网址经过标签时标签高亮、浮层缩小，尚未松手不移动");
+  "设置页拖网址经过标签时标签高亮、浮层缩成圆形，尚未松手不移动");
   await pointer(rowHandle("a"), "pointerup", 31, overSecond.x, overSecond.y);
   await wait(20);
   check(storedLinks().find((item) => item.id === "a")?.tab === "second"

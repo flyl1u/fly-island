@@ -19,6 +19,7 @@ import {
   useQuickLinksSearchEngine, useQuickLinkTabs,
 } from "./useQuickLinks.ts";
 import "./QuickLinksIslandPanel.css";
+import "./QuickLinksIslandPolish.css";
 
 /** The plugin's own page: a search bar and a 5-column grid; one tap opens a site in the browser. */
 export function QuickLinksIslandPanel() {

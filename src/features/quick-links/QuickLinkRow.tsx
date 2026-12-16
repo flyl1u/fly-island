@@ -163,7 +163,6 @@ export function QuickLinkRow({ link, index, onTabTargetChange }: {
         <div ref={ghostRef} className={`quick-links-row__ghost${overTabId ? " quick-links-row__ghost--over-tab" : ""}`}
           aria-hidden="true" data-over-tab={overTabId ?? undefined}>
           <QuickLinkIcon link={link} size={28} />
-          <span className="quick-links-row__ghost-name">{link.name}</span>
         </div>
       )}
     </div>
