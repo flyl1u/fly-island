@@ -6,7 +6,9 @@ import { createRoot } from "react-dom/client";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { QuickLinksIslandPanel } from "../../src/features/quick-links/QuickLinksIslandPanel";
 import { QuickLinksSettingsGroup } from "../../src/features/quick-links/QuickLinksSettingsGroup";
-import { QUICK_LINKS_KEY, QUICK_LINKS_ORDER_UNLOCKED_KEY } from "../../src/features/quick-links/storage";
+import {
+  QUICK_LINKS_ACTIVE_TAB_KEY, QUICK_LINKS_KEY, QUICK_LINKS_ORDER_UNLOCKED_KEY, QUICK_LINKS_TABS_KEY,
+} from "../../src/features/quick-links/storage";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
@@ -16,6 +18,8 @@ const seeded = [
   { id: "c", name: "丙", url: "https://c.example/", icon: { source: "letter" }, color: "#ff8a3d" },
 ];
 localStorage.setItem(QUICK_LINKS_KEY, JSON.stringify(seeded));
+localStorage.setItem(QUICK_LINKS_TABS_KEY, JSON.stringify([{ id: "default", name: "" }, { id: "second", name: "第二" }]));
+localStorage.setItem(QUICK_LINKS_ACTIVE_TAB_KEY, "default");
 localStorage.removeItem(QUICK_LINKS_ORDER_UNLOCKED_KEY);
 
 const opened: string[] = [];
@@ -179,6 +183,47 @@ async function run() {
     firstHandle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
   });
   check(savedIds().join() === "a,c,b" && rowIds().join() === "a,c,b", "手柄聚焦后按上下方向键也能调整顺序");
+
+  // Settings rows can also be dragged onto a tab pill to file the link into that group.
+  const storedLinks = () => JSON.parse(localStorage.getItem(QUICK_LINKS_KEY) ?? "[]") as { id: string; tab?: string }[];
+  const tabPill = (id: string) => [...document.querySelectorAll<HTMLElement>(
+    `.quick-links-settings-test [data-quick-link-tab-id="${id}"]`,
+  )][0];
+  const rowHandle = (id: string) => document.querySelector<HTMLButtonElement>(
+    `[data-quick-link-row="${id}"] .quick-links-row__grip`,
+  )!;
+  const secondTab = tabPill("second");
+  const overSecond = center(secondTab);
+  await pointer(rowHandle("a"), "pointerdown", 31, center(rowHandle("a")).x, center(rowHandle("a")).y);
+  await pointer(rowHandle("a"), "pointermove", 31, overSecond.x, overSecond.y);
+  const shrinkGhost = document.querySelector<HTMLElement>(".quick-links-row__ghost");
+  check(tabPill("second").classList.contains("quick-links-tab--drop-target")
+    && shrinkGhost?.classList.contains("quick-links-row__ghost--over-tab") === true
+    && storedLinks().find((item) => item.id === "a")?.tab !== "second"
+    && rowIds().join() === "a,c,b",
+  "设置页拖网址经过标签时标签高亮、浮层缩小，尚未松手不移动");
+  await pointer(rowHandle("a"), "pointerup", 31, overSecond.x, overSecond.y);
+  await wait(20);
+  check(storedLinks().find((item) => item.id === "a")?.tab === "second"
+    && rowIds().join() === "c,b"
+    && !tabPill("second").classList.contains("quick-links-tab--drop-target")
+    && document.querySelector(".quick-links-row__ghost") === null,
+  "松手后网址移入对应标签，当前列表收起该行且标签高亮结束");
+  const activeTab = tabPill("default");
+  const overActive = center(activeTab);
+  const cStart = center(rowHandle("c"));
+  await pointer(rowHandle("c"), "pointerdown", 32, cStart.x, cStart.y);
+  await pointer(rowHandle("c"), "pointermove", 32, overActive.x, overActive.y);
+  const activeGhost = document.querySelector<HTMLElement>(".quick-links-row__ghost");
+  check(!tabPill("default").classList.contains("quick-links-tab--drop-target")
+    && activeGhost?.classList.contains("quick-links-row__ghost--over-tab") !== true,
+  "悬停在当前标签上不高亮，不作为投放目标");
+  await pointer(rowHandle("c"), "pointerup", 32, overActive.x, overActive.y);
+  check(rowIds().join() === "c,b" && storedLinks().find((item) => item.id === "c")?.tab !== "second",
+    "在当前标签上松手不移动网址也不改变顺序");
+  await act(async () => { tabPill("second").click(); });
+  check(rowIds().join() === "a" && tileIds().join() === "a",
+    "切换到目标标签后，设置页与岛上都能看到移入的网址");
 
   document.getElementById("results")!.textContent = messages.join("\n");
   document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

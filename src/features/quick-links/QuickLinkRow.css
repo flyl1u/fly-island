@@ -40,9 +40,26 @@
 }
 
 .quick-links-row__ghost-name {
+  max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: max-width 170ms cubic-bezier(0.22, 0.8, 0.28, 1), opacity 140ms ease;
+}
+
+/* Over a group pill the floating row tucks down, matching the island's drag ghost. */
+.quick-links-row__ghost .quick-link-icon {
+  transition: transform 170ms cubic-bezier(0.22, 0.8, 0.28, 1), opacity 150ms ease;
+}
+
+.quick-links-row__ghost--over-tab .quick-link-icon {
+  transform: scale(0.52);
+  opacity: 0.9;
+}
+
+.quick-links-row__ghost--over-tab .quick-links-row__ghost-name {
+  max-width: 0;
+  opacity: 0;
 }
 
 .quick-links-row--dragging .quick-links-row__grip {

@@ -39,6 +39,7 @@ export function QuickLinksSettingsGroup() {
   const [engineName, setEngineName] = useState("");
   const [engineTemplate, setEngineTemplate] = useState("");
   const [engineInvalid, setEngineInvalid] = useState(false);
+  const [tabDropTargetId, setTabDropTargetId] = useState<string | null>(null);
   const enginesFull = customEngines.length >= CUSTOM_SEARCH_ENGINES_MAX;
   const engineOptions = [
     ...SEARCH_ENGINE_IDS.map((id) => ({ id, name: text.engineNames[id] })),
@@ -126,7 +127,8 @@ export function QuickLinksSettingsGroup() {
       <SettingsRow title={tabText.label} description={tabText.settingsHint}>
         <div className="quick-links-settings__tabs">
           <QuickLinkTabs tabs={tabs} activeTabId={activeTab.id} onSelect={setQuickLinkActiveTab}
-            onAdd={() => { addQuickLinkTab(); }} onRename={renameQuickLinkTab} />
+            onAdd={() => { addQuickLinkTab(); }} onRename={renameQuickLinkTab}
+            dropTargetId={tabDropTargetId} />
         </div>
       </SettingsRow>
       <SettingsRow title={tabText.name} description={canDeleteTab ? tabText.removeHint : undefined}
@@ -138,7 +140,9 @@ export function QuickLinksSettingsGroup() {
           placeholder={fallbackLabel}
           onChange={(event) => renameQuickLinkTab(activeTab.id, event.target.value)} />
       </SettingsRow>
-      {visibleLinks.map((link, index) => <QuickLinkRow key={link.id} link={link} index={index} />)}
+      {visibleLinks.map((link, index) => (
+        <QuickLinkRow key={link.id} link={link} index={index} onTabTargetChange={setTabDropTargetId} />
+      ))}
       {visibleLinks.length === 0 && <p className="quick-links-settings__empty">{text.empty}</p>}
       <SettingsRow title={text.add} description={invalid ? text.invalidUrl : text.addHint}>
         <div className="quick-links-add">

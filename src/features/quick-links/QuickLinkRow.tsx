@@ -7,15 +7,22 @@ import { crossedReorderMidpoint } from "../../utils/order.ts";
 import { QuickLinkEditor } from "./QuickLinkEditor.tsx";
 import { QuickLinkIcon } from "./QuickLinkIcon.tsx";
 import type { QuickLink } from "./types.ts";
-import { moveQuickLink, removeQuickLink } from "./useQuickLinks.ts";
+import { moveQuickLink, moveQuickLinkToTab, removeQuickLink } from "./useQuickLinks.ts";
 import "./QuickLinkRow.css";
 
 /** One editable link: a handle for ordering, an edit toggle that expands the shared form, and a remove action. */
-export function QuickLinkRow({ link, index }: { link: QuickLink; index: number }) {
+export function QuickLinkRow({ link, index, onTabTargetChange }: {
+  link: QuickLink;
+  index: number;
+  /** Lets the settings tabs highlight the pill the dragged row is hovering. */
+  onTabTargetChange?: (tabId: string | null) => void;
+}) {
   const text = useTranslation().quickLinks.settings;
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [overTabId, setOverTabId] = useState<string | null>(null);
   const press = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const overTabRef = useRef<string | null>(null);
   const ghostRef = useRef<HTMLDivElement | null>(null);
   const cleanup = useRef<(() => void) | null>(null);
 
@@ -50,6 +57,9 @@ export function QuickLinkRow({ link, index }: { link: QuickLink; index: number }
                 cleanup.current?.();
                 cleanup.current = null;
                 press.current = null;
+                overTabRef.current = null;
+                setOverTabId(null);
+                onTabTargetChange?.(null);
                 setDragging(false);
               };
               const move = (moveEvent: PointerEvent) => {
@@ -60,6 +70,25 @@ export function QuickLinkRow({ link, index }: { link: QuickLink; index: number }
                 if (ghostRef.current) {
                   ghostRef.current.style.transform = `translate3d(${moveEvent.clientX}px, ${moveEvent.clientY}px, 0)`;
                 }
+                // Group pills are drop targets, like the tabs under the island grid: hovering one
+                // suppresses row reordering, highlights the pill and shrinks the floating row.
+                const scope = card ?? document;
+                let overPill = false;
+                let targetTabId: string | null = null;
+                for (const tab of scope.querySelectorAll<HTMLElement>("[data-quick-link-tab-id]")) {
+                  const rect = tab.getBoundingClientRect();
+                  if (moveEvent.clientX < rect.left || moveEvent.clientX > rect.right
+                    || moveEvent.clientY < rect.top || moveEvent.clientY > rect.bottom) continue;
+                  overPill = true;
+                  if (tab.getAttribute("aria-selected") !== "true") targetTabId = tab.dataset.quickLinkTabId ?? null;
+                  break;
+                }
+                if (targetTabId !== overTabRef.current) {
+                  overTabRef.current = targetTabId;
+                  setOverTabId(targetTabId);
+                  onTabTargetChange?.(targetTabId);
+                }
+                if (overPill) return;
                 if (!card) return;
                 const rows = [...card.querySelectorAll<HTMLElement>("[data-quick-link-row]")];
                 const own = rows.find((row) => row.dataset.quickLinkRow === id);
@@ -89,7 +118,10 @@ export function QuickLinkRow({ link, index }: { link: QuickLink; index: number }
               };
               const end = (endEvent: PointerEvent) => {
                 if (press.current?.pointerId !== endEvent.pointerId) return;
+                const targetTabId = overTabRef.current;
                 finish();
+                // Releasing over another group's pill files the link into that tab.
+                if (targetTabId) moveQuickLinkToTab(id, targetTabId);
               };
               const cancel = () => {
                 if (press.current) finish();
@@ -128,7 +160,8 @@ export function QuickLinkRow({ link, index }: { link: QuickLink; index: number }
         {open && <QuickLinkEditor link={link} onDone={() => setOpen(false)} />}
       </SettingsRow>
       {dragging && (
-        <div ref={ghostRef} className="quick-links-row__ghost" aria-hidden="true">
+        <div ref={ghostRef} className={`quick-links-row__ghost${overTabId ? " quick-links-row__ghost--over-tab" : ""}`}
+          aria-hidden="true" data-over-tab={overTabId ?? undefined}>
           <QuickLinkIcon link={link} size={28} />
           <span className="quick-links-row__ghost-name">{link.name}</span>
         </div>
