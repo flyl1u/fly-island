@@ -179,6 +179,35 @@ async function run() {
   check(customSwatch !== null && customSwatch.querySelector("svg") === null
     && getComputedStyle(customSwatch).backgroundImage.includes("conic-gradient"),
   "自定义颜色按钮使用圆形彩色色轮");
+  const colorsRow = editor.querySelector<HTMLElement>(".quick-links-editor__colors-row")!;
+  const colorsSection = editor.querySelector<HTMLElement>(".quick-links-editor__colors")!;
+  const colorSwatches = [...colorsRow.querySelectorAll<HTMLElement>(".quick-links-editor__swatch")];
+  const hexInput = editor.querySelector<HTMLElement>(".quick-links-editor__hex")!;
+  const swatchTops = colorSwatches.map((swatch) => swatch.getBoundingClientRect().top);
+  const rowRect = colorsRow.getBoundingClientRect();
+  const hexRect = hexInput.getBoundingClientRect();
+  const sectionRect = colorsSection.getBoundingClientRect();
+  const editorRect = editor.getBoundingClientRect();
+  check(colorSwatches.length === 11
+    && swatchTops.every((top) => Math.abs(top - swatchTops[0]!) < 1)
+    && Math.abs((hexRect.top + hexRect.height / 2) - (swatchTops[0]! + 9)) < 2
+    && hexRect.right <= rowRect.right - 7
+    && Math.abs((rowRect.right + 1) - (editorRect.right - 12)) < 1.5
+    && sectionRect.width > editorRect.width - 30,
+  "背景颜色区横跨整张卡片，色板与颜色代码排在同一行不折行");
+  const stageIconClass = () => editor.querySelector<HTMLElement>(".quick-links-editor__stage .quick-link-icon")!;
+  check(getComputedStyle(stageIconClass()).boxShadow.includes("inset")
+    && getComputedStyle(stageIconClass()).backdropFilter.includes("blur")
+    && getComputedStyle(stageIconClass(), "::after").backgroundImage.includes("linear-gradient"),
+  "图标底板为清澈玻璃材质：内高光、背景模糊与渐变玻璃边");
+  const paleSwatch = colorsRow.querySelector<HTMLButtonElement>('.quick-links-editor__swatch[aria-label="#d9dde3"]')!;
+  await click(paleSwatch);
+  check(stageIconClass().classList.contains("quick-link-icon--ink-dark"),
+    "选择浅色底色时文字自动切换为深色，保持可读");
+  const blueSwatch = colorsRow.querySelector<HTMLButtonElement>('.quick-links-editor__swatch[aria-label="#5fa8e8"]')!;
+  await click(blueSwatch);
+  check(!stageIconClass().classList.contains("quick-link-icon--ink-dark"),
+    "切回深色底色后恢复白色文字");
   const heightBeforeLetter = reported();
   const letterSource = sources.find((button) => button.textContent?.includes("文字"))!;
   check(editor.querySelector(".quick-links-editor__letter-modes") !== null && heightBeforeLetter > 0,

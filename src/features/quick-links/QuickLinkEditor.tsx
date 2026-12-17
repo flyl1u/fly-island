@@ -151,34 +151,34 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
             ))}
           </div>
         )}
+      </div>
 
-        <div className="quick-links-editor__colors">
-          <span className="quick-links-editor__label">{text.backgroundColor}</span>
-          <div className="quick-links-editor__colors-row">
-            <div className="quick-links-editor__palette" role="group" aria-label={text.backgroundColor}>
-              <button type="button" title={text.transparentColor}
-                className="quick-links-editor__swatch quick-links-editor__swatch--clear"
-                aria-label={text.transparentColor} aria-pressed={isClear}
-                onClick={() => setColor(QUICK_LINK_TRANSPARENT)} />
-              {QUICK_LINK_PALETTE.map((swatch) => (
-                <button key={swatch} type="button" className="quick-links-editor__swatch"
-                  style={{ background: swatch }} aria-label={swatch}
-                  aria-pressed={chosen === swatch}
-                  onClick={() => setColor(swatch)} />
-              ))}
-              <button type="button" title={text.customColor}
-                className="quick-links-editor__swatch quick-links-editor__swatch--custom"
-                aria-label={text.customColor} aria-pressed={isCustom}
-                onClick={() => pickerRef.current?.click()} />
-              <input ref={pickerRef} type="color" className="quick-links-editor__picker"
-                aria-label={text.colorPicker} tabIndex={-1}
-                value={chosen && !isClear ? chosen : DEFAULT_COLOR}
-                onChange={(event) => setColor(event.target.value)} />
-            </div>
-            <input className="quick-links-editor__hex" value={isClear ? "" : color} maxLength={7} spellCheck={false}
-              aria-label={text.hexColor} placeholder={DEFAULT_COLOR}
+      <div className="quick-links-editor__colors">
+        <span className="quick-links-editor__label">{text.backgroundColor}</span>
+        <div className="quick-links-editor__colors-row">
+          <div className="quick-links-editor__palette" role="group" aria-label={text.backgroundColor}>
+            <button type="button" title={text.transparentColor}
+              className="quick-links-editor__swatch quick-links-editor__swatch--clear"
+              aria-label={text.transparentColor} aria-pressed={isClear}
+              onClick={() => setColor(QUICK_LINK_TRANSPARENT)} />
+            {QUICK_LINK_PALETTE.map((swatch) => (
+              <button key={swatch} type="button" className="quick-links-editor__swatch"
+                style={{ background: swatch }} aria-label={swatch}
+                aria-pressed={chosen === swatch}
+                onClick={() => setColor(swatch)} />
+            ))}
+            <button type="button" title={text.customColor}
+              className="quick-links-editor__swatch quick-links-editor__swatch--custom"
+              aria-label={text.customColor} aria-pressed={isCustom}
+              onClick={() => pickerRef.current?.click()} />
+            <input ref={pickerRef} type="color" className="quick-links-editor__picker"
+              aria-label={text.colorPicker} tabIndex={-1}
+              value={chosen && !isClear ? chosen : DEFAULT_COLOR}
               onChange={(event) => setColor(event.target.value)} />
           </div>
+          <input className="quick-links-editor__hex" value={isClear ? "" : color} maxLength={7} spellCheck={false}
+            aria-label={text.hexColor} placeholder={DEFAULT_COLOR}
+            onChange={(event) => setColor(event.target.value)} />
         </div>
       </div>
 

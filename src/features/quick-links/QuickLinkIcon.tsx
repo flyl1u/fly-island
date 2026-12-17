@@ -13,19 +13,37 @@ function initial(name: string): string {
   return [...value][0]?.toUpperCase() ?? "?";
 }
 
+/** A tight window reflection at the top-left and a faint caustic bounce along the bottom rim. */
+const GLASS_LIGHT =
+  "radial-gradient(40% 28% at 30% 14%, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0) 72%), " +
+  "radial-gradient(62% 34% at 54% 104%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 72%), ";
+
+/** Relative luminance of a #rrggbb colour, to decide whether white ink would wash out. */
+function isPale(hex: string): boolean {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!match) return false;
+  const [r, g, b] = [1, 2, 3].map((index) => {
+    const channel = parseInt(match[index]!, 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.52;
+}
+
 /**
- * The lit material behind a tile: a chosen colour becomes a three-stop gradient with a soft
- * top-left light, no colour derives a quiet two-tone tint from the address, and "transparent"
- * leaves the circle clear. Everything is drawn in CSS, so no third-party artwork is involved.
+ * The lit material behind a tile: a chosen colour becomes a clear three-stop gradient (bright
+ * lit crown, saturated body, deep foot) with a tight window reflection, no colour derives a
+ * vivid tint from the address, and "transparent" leaves the circle clear. Everything is drawn
+ * in CSS, so no third-party artwork is involved.
  */
 function tileTint(link: QuickLink): CSSProperties {
   if (link.color === QUICK_LINK_TRANSPARENT) return { background: "transparent" };
   if (link.color) {
     return {
       background:
-        "radial-gradient(120% 92% at 26% 6%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 56%), " +
-        `linear-gradient(152deg, color-mix(in srgb, ${link.color} 84%, #ffffff) 0%, ${link.color} 48%, ` +
-        `color-mix(in srgb, ${link.color} 76%, #0a1220) 100%)`,
+        GLASS_LIGHT +
+        `linear-gradient(154deg, color-mix(in srgb, ${link.color} 76%, #ffffff) 0%, ` +
+        `color-mix(in srgb, ${link.color} 94%, transparent) 46%, ` +
+        `color-mix(in srgb, ${link.color} 72%, #050a13) 100%)`,
     };
   }
   const seed = link.url || link.name || "?";
@@ -34,8 +52,8 @@ function tileTint(link: QuickLink): CSSProperties {
   const hue = hash % 360;
   return {
     background:
-      "radial-gradient(120% 92% at 26% 6%, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 56%), " +
-      `linear-gradient(150deg, hsl(${hue} 58% 64%) 0%, hsl(${hue} 52% 50%) 48%, hsl(${(hue + 22) % 360} 46% 40%) 100%)`,
+      GLASS_LIGHT +
+      `linear-gradient(152deg, hsl(${hue} 66% 64%) 0%, hsl(${hue} 60% 50%) 48%, hsl(${(hue + 24) % 360} 54% 38%) 100%)`,
   };
 }
 
@@ -50,7 +68,8 @@ export function QuickLinkIcon({ link, size = 48 }: { link: QuickLink; size?: num
   const [failed, setFailed] = useState<string | null>(null);
 
   const clear = link.color === QUICK_LINK_TRANSPARENT;
-  const classes = `quick-link-icon quick-link-icon--${source}${clear ? " quick-link-icon--clear" : ""}`;
+  const pale = source === "letter" && !!link.color && isPale(link.color);
+  const classes = `quick-link-icon quick-link-icon--${source}${clear ? " quick-link-icon--clear" : ""}${pale ? " quick-link-icon--ink-dark" : ""}`;
   const style: CSSProperties = {
     width: size, height: size,
     ...(source === "letter" || link.color ? tileTint(link) : {}),

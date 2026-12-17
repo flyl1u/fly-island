@@ -1,4 +1,4 @@
-/* Every tile is a circle: letter tiles and uploaded pictures share one glass material. */
+/* Every tile is a circle: letter tiles and uploaded pictures share one crystal-glass material. */
 .quick-link-icon {
   position: relative;
   isolation: isolate;
@@ -8,15 +8,21 @@
   flex: 0 0 auto;
   overflow: hidden;
   border-radius: 50%;
-  background: rgba(var(--overlay-rgb), 0.14);
+  background: rgba(var(--overlay-rgb), 0.12);
   color: #fff;
   user-select: none;
-  box-shadow: 0 1.5px 4px rgba(0, 0, 0, 0.22), 0 6px 14px -8px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1.5px 2.5px rgba(0, 0, 0, 0.32),
+    0 1px 2px rgba(0, 0, 0, 0.28),
+    0 8px 18px -8px rgba(0, 0, 0, 0.46);
+  -webkit-backdrop-filter: blur(4px) saturate(150%);
+  backdrop-filter: blur(4px) saturate(150%);
 }
 
-/* Liquid-glass material: a slow band of light turns inside the tile behind a fixed top specular,
-   a cool bottom bounce and a fine double rim. Both layers sit at negative z-index inside the
-   isolated tile, so content paints above them and stays crisp, never hazy. */
+/* Two glass layers sit at negative z-index inside the isolated tile, so the glyph and uploaded
+   artwork always paint above them and stay crisp: a slow beam of refracted light (::before) and
+   a razor-thin Fresnel rim (::after) cut out with a mask so it reads as real glass thickness. */
 .quick-link-icon::before,
 .quick-link-icon::after {
   content: "";
@@ -27,55 +33,67 @@
 }
 
 .quick-link-icon::before {
-  inset: -30%;
+  inset: -36%;
   border-radius: 50%;
-  background: conic-gradient(from 0deg,
-    rgba(255, 255, 255, 0) 0deg,
-    rgba(255, 255, 255, 0.27) 46deg,
-    rgba(255, 255, 255, 0.02) 104deg,
-    rgba(188, 222, 255, 0.17) 172deg,
-    rgba(255, 255, 255, 0.1) 220deg,
-    rgba(255, 255, 255, 0.22) 280deg,
-    rgba(255, 255, 255, 0) 338deg);
-  opacity: 0.74;
-  animation: quick-link-glass-turn 20s linear infinite;
+  background:
+    linear-gradient(115deg,
+      rgba(255, 255, 255, 0) 28%,
+      rgba(255, 255, 255, 0.05) 37%,
+      rgba(255, 255, 255, 0.3) 45%,
+      rgba(255, 255, 255, 0.46) 50%,
+      rgba(255, 255, 255, 0.3) 55%,
+      rgba(255, 255, 255, 0.05) 63%,
+      rgba(255, 255, 255, 0) 72%),
+    linear-gradient(115deg,
+      rgba(255, 255, 255, 0) 73%,
+      rgba(196, 228, 255, 0.2) 81%,
+      rgba(255, 255, 255, 0) 89%);
+  mix-blend-mode: screen;
+  opacity: 0.85;
+  animation: quick-link-glass-turn 16s linear infinite;
 }
 
 .quick-link-icon::after {
   inset: 0;
-  background:
-    radial-gradient(122% 84% at 30% 4%, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 52%),
-    radial-gradient(90% 70% at 72% 104%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 60%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.12));
-  box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.5),
-    inset 0 -1px 1.5px rgba(0, 0, 0, 0.24),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  padding: 1px;
+  background: linear-gradient(152deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 255, 255, 0.4) 14%,
+    rgba(255, 255, 255, 0.08) 34%,
+    rgba(255, 255, 255, 0) 52%,
+    rgba(255, 255, 255, 0.12) 74%,
+    rgba(255, 255, 255, 0.48) 92%,
+    rgba(255, 255, 255, 0.74) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
 
 @keyframes quick-link-glass-turn {
   to { transform: rotate(1turn); }
 }
 
-/* Hover wakes the light up a little faster and brighter without touching the measured box. */
+/* Hover lets the beam glide faster and brighter without touching the measured box. */
 .quick-links-tile__icon:hover .quick-link-icon::before,
 .quick-links-tile__icon:focus-visible .quick-link-icon::before {
   opacity: 1;
-  animation-duration: 6s;
+  animation-duration: 5.5s;
 }
 
-.quick-links-tile__icon:hover .quick-link-icon::after,
-.quick-links-tile__icon:focus-visible .quick-link-icon::after {
-  background:
-    radial-gradient(122% 84% at 30% 4%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 54%),
-    radial-gradient(90% 70% at 72% 104%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 60%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(0, 0, 0, 0.1));
+.quick-links-tile__icon:hover .quick-link-icon,
+.quick-links-tile__icon:focus-visible .quick-link-icon {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -1.5px 2.5px rgba(0, 0, 0, 0.28),
+    0 1px 2px rgba(0, 0, 0, 0.26),
+    0 10px 22px -8px rgba(0, 0, 0, 0.5);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .quick-link-icon::before {
     animation: none;
-    transform: rotate(32deg);
+    transform: rotate(-24deg);
   }
 }
 
@@ -83,6 +101,8 @@
 .quick-link-icon--clear {
   background: transparent;
   box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .quick-link-icon--clear::before,
@@ -90,10 +110,13 @@
   display: none;
 }
 
-/* Uploaded artwork sits on a frosted plate with a calm inset; the glass rim stays visible around
+/* Uploaded artwork sits on a clear glass plate with a calm inset; the rim stays visible around
    it so a user-picked image reads as part of the same material family. */
 .quick-link-icon--upload {
-  background: linear-gradient(160deg, rgba(var(--overlay-rgb), 0.15), rgba(var(--overlay-rgb), 0.05));
+  background:
+    radial-gradient(42% 30% at 30% 14%, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 74%),
+    radial-gradient(60% 32% at 54% 106%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 72%),
+    linear-gradient(160deg, rgba(var(--overlay-rgb), 0.2), rgba(var(--overlay-rgb), 0.06));
 }
 
 .quick-link-icon--upload .quick-link-icon__image,
@@ -124,6 +147,13 @@
   text-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.28), 0 0 14px rgba(255, 255, 255, 0.14);
 }
 
+/* Pale tiles (butter yellow, mist white, custom pastels) switch to dark ink so the name stays
+   legible instead of white-on-white. */
+.quick-link-icon--ink-dark {
+  color: rgba(14, 20, 28, 0.9);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
 /* The full name: the lines and the type size come from the component, so the block never leaves
    an orphan character, and the flex column keeps every line centred in the circle. */
 .quick-link-icon--letter-full {
@@ -134,6 +164,10 @@
   text-align: center;
   text-transform: none;
   text-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.28);
+}
+
+.quick-link-icon--letter-full.quick-link-icon--ink-dark {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
 .quick-link-icon__line {

@@ -93,21 +93,30 @@
   color: var(--text-1);
 }
 
+/* The colour section spans the card's full width: label on the left, then one well holding
+   every swatch and the hex code on the same line. */
 .quick-links-editor__colors {
+  grid-area: colors;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
+}
+
+.quick-links-editor__colors > .quick-links-editor__label {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 /* Swatches and the hex readout share one quiet well, matching the source picker above. */
 .quick-links-editor__colors-row {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
   gap: 8px;
   min-width: 0;
-  padding: 6px 8px;
+  padding: 5px 8px;
   border: 1px solid var(--color-white-a06);
   border-radius: var(--corner-md);
   background: rgba(var(--overlay-rgb), 0.04);
@@ -119,7 +128,7 @@
   align-items: center;
   flex: 1 1 auto;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
@@ -188,7 +197,7 @@
 .quick-links-editor__hex {
   box-sizing: border-box;
   flex: 0 0 auto;
-  width: 72px;
+  width: 66px;
   height: 22px;
   margin-left: auto;
   padding: 0 8px;

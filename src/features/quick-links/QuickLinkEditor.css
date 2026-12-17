@@ -10,6 +10,7 @@
   grid-template-areas:
     "preview fields"
     "preview visual"
+    "colors colors"
     "actions actions";
   column-gap: 14px;
   row-gap: 10px;
@@ -251,7 +252,7 @@
 @media (max-width: 460px) {
   .quick-links-editor {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "preview" "fields" "visual" "actions";
+    grid-template-areas: "preview" "fields" "visual" "colors" "actions";
   }
 
   .quick-links-editor__preview {
