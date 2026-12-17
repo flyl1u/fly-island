@@ -65,6 +65,10 @@ export type QuickLinksText = {
     letterIcon: string;
     /** The two ways a letter tile writes the name. */
     letterModes: Record<"initial" | "full", string>;
+    /** Uploaded picture crop: scale slider, reset button and drag-to-reposition hint. */
+    zoom: string;
+    zoomReset: string;
+    zoomHint: string;
     backgroundColor: string;
     transparentColor: string;
     customColor: string;
@@ -148,6 +152,9 @@ export const zhCN: QuickLinksText = {
     iconSources: { letter: "文字", upload: "上传" },
     letterIcon: "文字图标：可选首字或全称",
     letterModes: { initial: "首字", full: "全称" },
+    zoom: "缩放",
+    zoomReset: "重置",
+    zoomHint: "默认 1:1 裁剪，拖动预览可调整位置。",
     backgroundColor: "背景颜色",
     transparentColor: "透明",
     customColor: "自定义颜色",
@@ -227,6 +234,9 @@ export const en: QuickLinksText = {
     iconSources: { letter: "Letter", upload: "Upload" },
     letterIcon: "Letter tile: choose the initial or the full name",
     letterModes: { initial: "Initial", full: "Full name" },
+    zoom: "Zoom",
+    zoomReset: "Reset",
+    zoomHint: "1:1 crop by default; drag the preview to reposition.",
     backgroundColor: "Background colour",
     transparentColor: "Transparent",
     customColor: "Custom colour",

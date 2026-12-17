@@ -20,6 +20,10 @@ export const QUICK_LINK_TAB_COLORS = ["#7ea6d8", "#7fb99a", "#d9a978", "#a995d1"
 export const DEFAULT_QUICK_LINK_TABS: readonly QuickLinkTab[] = [{ id: "default", name: "" }];
 
 const ICON_SOURCES: readonly QuickLinkIconSource[] = ["letter", "upload"];
+/** Uploaded artwork scale bounds: 1 is the default 1:1 square crop, higher zooms in. */
+export const QUICK_LINK_UPLOAD_ZOOM_MIN = 1;
+export const QUICK_LINK_UPLOAD_ZOOM_MAX = 3;
+export const QUICK_LINK_UPLOAD_ZOOM_STEP = 0.05;
 /** The first-run palette; a colour is only stored when it is one of these. */
 export const QUICK_LINK_PALETTE = ["#ff5a54", "#ff8a3d", "#f5b32b", "#54b56b", "#33b9c6", "#5fa8e8", "#8b7bf0", "#3b3f47", "#d9dde3"] as const;
 /** The palette's "no background" choice: stored as this word instead of a colour. */
@@ -198,12 +202,36 @@ export function normalizeQuickLinkIcon(value: unknown): QuickLinkIcon {
     return rawValue === "full" ? { source, value: "full" } : { source };
   }
   if (source === "upload") {
-    return /^data:image\/(png|jpeg|webp|gif);base64,/i.test(rawValue)
-      ? { source, value: rawValue }
-      : { source: "letter" };
+    if (!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(rawValue)) return { source: "letter" };
+    const zoom = normalizeQuickLinkUploadZoom(raw.zoom);
+    const offsetX = normalizeQuickLinkUploadOffset(raw.offsetX);
+    const offsetY = normalizeQuickLinkUploadOffset(raw.offsetY);
+    return {
+      source, value: rawValue,
+      ...(zoom !== 1 ? { zoom } : {}),
+      ...(offsetX !== 0 ? { offsetX } : {}),
+      ...(offsetY !== 0 ? { offsetY } : {}),
+    };
   }
   // Legacy "site"/"glyph" icons and malformed values read as letter tiles.
   return { source: "letter" };
+}
+
+/** Uploaded picture scale: clamped to 1..3, rounded to two decimals, bad values read as 1. */
+export function normalizeQuickLinkUploadZoom(value: unknown): number {
+  const number = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+  if (!Number.isFinite(number)) return 1;
+  const clamped = Math.min(QUICK_LINK_UPLOAD_ZOOM_MAX, Math.max(QUICK_LINK_UPLOAD_ZOOM_MIN, number));
+  return Math.round(clamped * 100) / 100;
+}
+
+/** Crop shift along one axis: -1..1 of the available overflow, rounded to three decimals. */
+export function normalizeQuickLinkUploadOffset(value: unknown): number {
+  const number = typeof value === "number" ? value : NaN;
+  if (!Number.isFinite(number) || number === 0) return 0;
+  const clamped = Math.min(1, Math.max(-1, number));
+  const rounded = Math.round(clamped * 1000) / 1000;
+  return rounded === 0 ? 0 : rounded;
 }
 
 export function normalizeQuickLinkDescription(value: unknown): string {

@@ -2,12 +2,29 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getQuickLinksIslandHeight, quickLinksGridRows } from "../../src/features/quick-links/islandHeight.ts";
 import {
-  DEFAULT_QUICK_LINKS, DEFAULT_QUICK_LINK_TABS, makeQuickLink, normalizeQuickLinkColor,
-  normalizeQuickLinkIcon, normalizeQuickLinkTabName, normalizeQuickLinkTabs, normalizeQuickLinkUrl,
-  normalizeQuickLinks, quickLinkLetterFontSize, quickLinkLetterLayout, quickLinkLetterShowsFullName,
-  quickLinkTabDisplayName, quickLinkTabIdFor, quickLinksInTab, reconcileQuickLinks,
-  reorderQuickLinksInTab, QUICK_LINK_PALETTE, QUICK_LINK_TABS_MAX, QUICK_LINK_TAB_COLORS,
+  DEFAULT_QUICK_LINKS,
+  DEFAULT_QUICK_LINK_TABS,
+  makeQuickLink,
+  normalizeQuickLinkColor,
+  normalizeQuickLinkIcon,
+  normalizeQuickLinkTabName,
+  normalizeQuickLinkTabs,
+  normalizeQuickLinkUrl,
+  normalizeQuickLinks,
+  quickLinkLetterFontSize,
+  quickLinkLetterLayout,
+  quickLinkLetterShowsFullName,
+  quickLinkTabDisplayName,
+  quickLinkTabIdFor,
+  quickLinksInTab,
+  reconcileQuickLinks,
+  reorderQuickLinksInTab,
+  QUICK_LINK_PALETTE,
+  QUICK_LINK_TABS_MAX,
+  QUICK_LINK_TAB_COLORS,
   transferQuickLinkToTab,
+  normalizeQuickLinkUploadOffset,
+  normalizeQuickLinkUploadZoom,
 } from "../../src/features/quick-links/quickLinks.ts";
 import { buildSearchUrl, normalizeSearchEngine } from "../../src/features/quick-links/searchEngines.ts";
 
@@ -327,4 +344,29 @@ test("隐藏图标名称的开关默认显示名称，读写后切换并可从�
     if (descriptor) Object.defineProperty(globalThis, "window", descriptor);
     else delete globalThis.window;
   }
+});
+
+
+test("上传图标可保存缩放与裁剪偏移，越界值钳制、默认值省略", () => {
+  const image = "data:image/png;base64,AAAA";
+  assert.deepEqual(normalizeQuickLinkIcon({ source: "upload", value: image }), { source: "upload", value: image });
+  assert.deepEqual(
+    normalizeQuickLinkIcon({ source: "upload", value: image, zoom: 2.25, offsetX: 0.25, offsetY: -0.5 }),
+    { source: "upload", value: image, zoom: 2.25, offsetX: 0.25, offsetY: -0.5 },
+  );
+  assert.deepEqual(
+    normalizeQuickLinkIcon({ source: "upload", value: image, zoom: 9, offsetX: 4, offsetY: -8 }),
+    { source: "upload", value: image, zoom: 3, offsetX: 1, offsetY: -1 },
+  );
+  assert.deepEqual(
+    normalizeQuickLinkIcon({ source: "upload", value: image, zoom: 0.4, offsetX: "0.5", offsetY: Number.NaN }),
+    { source: "upload", value: image },
+  );
+  assert.equal(normalizeQuickLinkUploadZoom(2.346), 2.35);
+  assert.equal(normalizeQuickLinkUploadZoom(0.2), 1);
+  assert.equal(normalizeQuickLinkUploadZoom("bad"), 1);
+  assert.equal(normalizeQuickLinkUploadOffset(0.1234), 0.123);
+  assert.equal(normalizeQuickLinkUploadOffset(-0.0004), 0);
+  assert.equal(normalizeQuickLinkUploadOffset("0.5"), 0);
+  assert.equal(normalizeQuickLinkUploadOffset(Number.POSITIVE_INFINITY), 0);
 });

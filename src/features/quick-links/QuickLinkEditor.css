@@ -84,6 +84,16 @@
   z-index: 1;
 }
 
+/* An uploaded picture can be dragged inside the stage to choose which part the 1:1 crop keeps. */
+.quick-links-editor__stage--pannable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.quick-links-editor__stage--panning {
+  cursor: grabbing;
+}
+
 .quick-links-editor__preview-name {
   max-width: 100%;
   overflow: hidden;

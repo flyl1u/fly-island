@@ -119,20 +119,29 @@
     linear-gradient(160deg, rgba(var(--overlay-rgb), 0.2), rgba(var(--overlay-rgb), 0.06));
 }
 
-.quick-link-icon--upload .quick-link-icon__image,
-.quick-link-icon--upload .quick-link-icon__image--wide {
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  padding: 10%;
-  object-fit: contain;
-  border-radius: inherit;
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.22));
+/* Uploaded artwork fills the circle with a centred 1:1 cover crop by default; its exact box
+   (width, height, left, top) is computed by the component from the picture's real ratio, the
+   chosen zoom and the crop offsets, so the same crop renders at 32, 48 and 64px alike. */
+.quick-link-icon--upload .quick-link-icon__image {
+  position: absolute;
+  display: block;
+  max-width: none;
+  border: 0;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 120ms ease;
 }
 
-/* Wide or tall uploads keep their whole shape inside the circle with a wider inset. */
-.quick-link-icon--upload .quick-link-icon__image--wide {
-  padding: 16%;
+/* A photographed tile still wears the crystal-glass shell: the light beam sweeps across the
+   picture and the Fresnel rim sits on top, so the upload belongs to the same material family. */
+.quick-link-icon--upload::before {
+  z-index: 1;
+  opacity: 0.42;
+}
+
+.quick-link-icon--upload::after {
+  z-index: 2;
 }
 
 /* Letter tiles: iOS-like semibold type with a quiet etched shadow over the lit material. */

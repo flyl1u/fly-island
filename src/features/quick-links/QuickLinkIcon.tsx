@@ -4,9 +4,6 @@ import { QUICK_LINK_TRANSPARENT, quickLinkLetterLayout } from "./quickLinks.ts";
 import type { QuickLink } from "./types.ts";
 import "./QuickLinkIcon.css";
 
-/** Wide or tall uploads are letterboxed inside the circle instead of being cropped to its edge. */
-const WIDE = 1.22;
-
 function initial(name: string): string {
   const value = name.trim();
   if (!value) return "?";
@@ -64,7 +61,7 @@ function tileTint(link: QuickLink): CSSProperties {
 export function QuickLinkIcon({ link, size = 48 }: { link: QuickLink; size?: number }) {
   const source = link.icon?.source === "upload" ? "upload" : "letter";
   const saved = link.icon?.value;
-  const [wideFor, setWideFor] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<{ src: string; ratio: number } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
   const clear = link.color === QUICK_LINK_TRANSPARENT;
@@ -84,16 +81,32 @@ export function QuickLinkIcon({ link, size = 48 }: { link: QuickLink; size?: num
         </span>
       );
     }
-    const wide = wideFor === saved;
+    // Cover crop: at 1x the picture fills the tile as a centred 1:1 square; zoom enlarges it and
+    // the crop offsets let the editor glide the overflow to choose which part shows.
+    const ratio = loaded?.src === saved ? loaded.ratio : 0;
+    const zoom = link.icon?.zoom ?? 1;
+    const offsetX = link.icon?.offsetX ?? 0;
+    const offsetY = link.icon?.offsetY ?? 0;
+    const coverWidth = ratio >= 1 ? size * ratio : size;
+    const coverHeight = ratio > 0 && ratio < 1 ? size / ratio : size;
+    const width = coverWidth * zoom;
+    const height = coverHeight * zoom;
+    const shiftX = Math.max(0, (width - size) / 2);
+    const shiftY = Math.max(0, (height - size) / 2);
     return (
       <span className={classes} style={style} aria-hidden="true">
-        <img src={saved} width={size} height={size} alt="" draggable={false}
-          className={`quick-link-icon__image${wide ? " quick-link-icon__image--wide" : ""}`}
+        <img src={saved} alt="" draggable={false}
+          className="quick-link-icon__image"
+          style={{
+            width, height,
+            left: -shiftX + offsetX * shiftX,
+            top: -shiftY + offsetY * shiftY,
+            opacity: ratio > 0 ? 1 : 0,
+          }}
           onLoad={(event) => {
             const image = event.currentTarget;
             if (image.naturalWidth <= 0 || image.naturalHeight <= 0) return;
-            const ratio = image.naturalWidth / image.naturalHeight;
-            setWideFor(ratio > WIDE || ratio < 1 / WIDE ? saved : null);
+            setLoaded({ src: saved, ratio: image.naturalWidth / image.naturalHeight });
           }}
           onError={() => setFailed(saved)} />
       </span>

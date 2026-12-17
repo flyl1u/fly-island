@@ -1,8 +1,9 @@
-import { type CSSProperties, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import {
-  normalizeQuickLinkColor, normalizeQuickLinkIcon, normalizeQuickLinkName, normalizeQuickLinkUrl,
-  QUICK_LINK_PALETTE, QUICK_LINK_TRANSPARENT,
+  normalizeQuickLinkColor, normalizeQuickLinkIcon, normalizeQuickLinkName, normalizeQuickLinkUploadOffset,
+  normalizeQuickLinkUploadZoom, normalizeQuickLinkUrl, QUICK_LINK_PALETTE, QUICK_LINK_TRANSPARENT,
+  QUICK_LINK_UPLOAD_ZOOM_MAX, QUICK_LINK_UPLOAD_ZOOM_MIN, QUICK_LINK_UPLOAD_ZOOM_STEP,
 } from "./quickLinks.ts";
 import { QuickLinkIcon } from "./QuickLinkIcon.tsx";
 import type { QuickLink, QuickLinkIconSource, QuickLinkLetterMode } from "./types.ts";
@@ -12,7 +13,7 @@ import "./QuickLinkEditorControls.css";
 
 const SOURCES: readonly QuickLinkIconSource[] = ["letter", "upload"];
 const LETTER_MODES: readonly QuickLinkLetterMode[] = ["initial", "full"];
-const IMAGE_MAX = 96;
+const IMAGE_MAX = 192;
 const DEFAULT_COLOR = "#5fa8e8";
 
 /** Compress a picked image to a small PNG data URL so it fits in localStorage. */
@@ -54,8 +55,13 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
   const [color, setColor] = useState(link.color ?? "");
   const [invalid, setInvalid] = useState(false);
   const [uploadError, setUploadError] = useState(false);
+  const [panning, setPanning] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
+  const panRef = useRef<{
+    pointerId: number; clientX: number; clientY: number;
+    offsetX: number; offsetY: number; maxX: number; maxY: number; scale: number;
+  } | null>(null);
 
   const chosen = normalizeQuickLinkColor(color);
   const isClear = chosen === QUICK_LINK_TRANSPARENT;
@@ -67,6 +73,58 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
     return { source };
   };
   const previewTint = chosen && !isClear ? chosen : undefined;
+  /** An uploaded picture gets its crop controls: default 1:1 cover, zoom and drag to reposition. */
+  const hasUpload = icon.source === "upload" && Boolean(icon.value);
+  const uploadZoom = icon.source === "upload" ? icon.zoom ?? 1 : 1;
+  const uploadOffsetX = icon.offsetX ?? 0;
+  const uploadOffsetY = icon.offsetY ?? 0;
+
+  const setUploadZoom = (value: number) => {
+    setIcon((prev) => prev.source === "upload"
+      ? normalizeQuickLinkIcon({ ...prev, zoom: normalizeQuickLinkUploadZoom(value) })
+      : prev);
+  };
+  const resetUploadCrop = () => {
+    setIcon((prev) => prev.source === "upload"
+      ? normalizeQuickLinkIcon({ ...prev, zoom: 1, offsetX: 0, offsetY: 0 })
+      : prev);
+  };
+  const beginPan = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!hasUpload || (event.pointerType === "mouse" && event.button !== 0)) return;
+    const image = event.currentTarget.querySelector<HTMLImageElement>(".quick-link-icon__image");
+    const tile = event.currentTarget.querySelector<HTMLElement>(".quick-link-icon");
+    if (!image || !tile || !image.naturalWidth || !image.naturalHeight) return;
+    const local = tile.offsetWidth || 64;
+    const rendered = tile.getBoundingClientRect().width;
+    const scale = rendered > 0 ? rendered / local : 1;
+    const ratio = image.naturalWidth / image.naturalHeight;
+    const zoom = icon.zoom ?? 1;
+    const width = (ratio >= 1 ? local * ratio : local) * zoom;
+    const height = (ratio > 0 && ratio < 1 ? local / ratio : local) * zoom;
+    const maxX = Math.max(0, (width - local) / 2);
+    const maxY = Math.max(0, (height - local) / 2);
+    if (maxX < 0.5 && maxY < 0.5) return;
+    panRef.current = {
+      pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY,
+      offsetX: uploadOffsetX, offsetY: uploadOffsetY, maxX, maxY, scale,
+    };
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic pointer */ }
+    setPanning(true);
+  };
+  const movePan = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = panRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const deltaX = (event.clientX - drag.clientX) / drag.scale;
+    const deltaY = (event.clientY - drag.clientY) / drag.scale;
+    const offsetX = drag.maxX > 0 ? normalizeQuickLinkUploadOffset(drag.offsetX + deltaX / drag.maxX) : 0;
+    const offsetY = drag.maxY > 0 ? normalizeQuickLinkUploadOffset(drag.offsetY + deltaY / drag.maxY) : 0;
+    setIcon((prev) => normalizeQuickLinkIcon({ ...prev, source: "upload", offsetX, offsetY }));
+  };
+  const endPan = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (panRef.current?.pointerId !== event.pointerId) return;
+    panRef.current = null;
+    setPanning(false);
+  };
 
   const pickImage = (file: File | undefined) => {
     if (!file || !file.type.startsWith("image/")) { setUploadError(true); return; }
@@ -94,7 +152,9 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
       <aside className="quick-links-editor__preview" aria-hidden="true"
         style={previewTint ? ({ "--ql-editor-tint": previewTint } as CSSProperties) : undefined}>
         <span className="quick-links-editor__label">{text.preview}</span>
-        <div className="quick-links-editor__stage">
+        <div
+          className={`quick-links-editor__stage${hasUpload ? " quick-links-editor__stage--pannable" : ""}${panning ? " quick-links-editor__stage--panning" : ""}`}
+          onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan}>
           <QuickLinkIcon link={{ ...link, name, icon, color: chosen || undefined }} size={64} />
         </div>
         <span className="quick-links-editor__preview-name">{name || "—"}</span>
@@ -138,6 +198,24 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
         <input ref={fileRef} type="file" accept="image/*" hidden aria-hidden="true"
           onChange={(event) => { pickImage(event.target.files?.[0]); event.target.value = ""; }} />
         {uploadError && <p className="quick-links-editor__error" role="alert">{text.uploadFailed}</p>}
+
+        {hasUpload && (
+          <div className="quick-links-editor__upload-tools">
+            <div className="quick-links-editor__zoom-row">
+              <span className="quick-links-editor__zoom-label">{text.zoom}</span>
+              <input type="range" className="quick-links-editor__zoom"
+                min={QUICK_LINK_UPLOAD_ZOOM_MIN} max={QUICK_LINK_UPLOAD_ZOOM_MAX} step={QUICK_LINK_UPLOAD_ZOOM_STEP}
+                value={uploadZoom} aria-label={text.zoom}
+                style={{ "--quick-zoom-fill": `${((uploadZoom - QUICK_LINK_UPLOAD_ZOOM_MIN) / (QUICK_LINK_UPLOAD_ZOOM_MAX - QUICK_LINK_UPLOAD_ZOOM_MIN)) * 100}%` } as CSSProperties}
+                onChange={(event) => setUploadZoom(Number(event.target.value))} />
+              <output className="quick-links-editor__zoom-value">{Math.round(uploadZoom * 100)}%</output>
+              <button type="button" className="quick-links-editor__zoom-reset"
+                title={text.zoomReset} disabled={uploadZoom === 1 && uploadOffsetX === 0 && uploadOffsetY === 0}
+                onClick={resetUploadCrop}>{text.zoomReset}</button>
+            </div>
+            <span className="quick-links-editor__zoom-hint">{text.zoomHint}</span>
+          </div>
+        )}
 
         {icon.source === "letter" && (
           <div className="quick-links-editor__letter-modes" role="group" aria-label={text.letterIcon}>

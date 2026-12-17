@@ -8,6 +8,12 @@ export type QuickLinkIcon = {
   source: QuickLinkIconSource;
   /** `full` / `initial` for a letter tile, or an uploaded image data URL. */
   value?: string;
+  /** Uploaded picture scale against its default 1:1 centre crop; 1 (omitted) fills the tile. */
+  zoom?: number;
+  /** Uploaded picture crop shift along X, -1..1 of the available overflow (0 centred). */
+  offsetX?: number;
+  /** Uploaded picture crop shift along Y, -1..1 of the available overflow (0 centred). */
+  offsetY?: number;
 };
 
 /** One link on the quick-links page and in its settings. */
