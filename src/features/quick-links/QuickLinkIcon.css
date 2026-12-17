@@ -1,4 +1,4 @@
-/* Every tile picture is a circle: site icons, uploads, glyphs and initials alike. */
+/* Every tile is a circle: letter tiles and uploaded pictures share one glass material. */
 .quick-link-icon {
   position: relative;
   isolation: isolate;
@@ -8,14 +8,15 @@
   flex: 0 0 auto;
   overflow: hidden;
   border-radius: 50%;
-  background: rgba(var(--overlay-rgb), 0.12);
+  background: rgba(var(--overlay-rgb), 0.14);
   color: #fff;
   user-select: none;
+  box-shadow: 0 1.5px 4px rgba(0, 0, 0, 0.22), 0 6px 14px -8px rgba(0, 0, 0, 0.35);
 }
 
-/* Liquid-glass backing: a slow band of light turns behind the content while a fixed top specular
-   and inner rim give the circle thickness. Both sit behind every child (negative z-index inside
-   the isolated tile), so logos and letters stay crisp and never get hazy. */
+/* Liquid-glass material: a slow band of light turns inside the tile behind a fixed top specular,
+   a cool bottom bounce and a fine double rim. Both layers sit at negative z-index inside the
+   isolated tile, so content paints above them and stays crisp, never hazy. */
 .quick-link-icon::before,
 .quick-link-icon::after {
   content: "";
@@ -26,28 +27,30 @@
 }
 
 .quick-link-icon::before {
-  inset: -28%;
+  inset: -30%;
   border-radius: 50%;
   background: conic-gradient(from 0deg,
     rgba(255, 255, 255, 0) 0deg,
-    rgba(255, 255, 255, 0.24) 52deg,
-    rgba(255, 255, 255, 0) 118deg,
-    rgba(172, 214, 255, 0.16) 196deg,
-    rgba(255, 255, 255, 0.2) 252deg,
-    rgba(255, 255, 255, 0) 318deg);
-  opacity: 0.78;
-  animation: quick-link-glass-turn 18s linear infinite;
+    rgba(255, 255, 255, 0.27) 46deg,
+    rgba(255, 255, 255, 0.02) 104deg,
+    rgba(188, 222, 255, 0.17) 172deg,
+    rgba(255, 255, 255, 0.1) 220deg,
+    rgba(255, 255, 255, 0.22) 280deg,
+    rgba(255, 255, 255, 0) 338deg);
+  opacity: 0.74;
+  animation: quick-link-glass-turn 20s linear infinite;
 }
 
 .quick-link-icon::after {
   inset: 0;
   background:
-    radial-gradient(120% 78% at 28% 6%, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0) 56%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.1));
+    radial-gradient(122% 84% at 30% 4%, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 52%),
+    radial-gradient(90% 70% at 72% 104%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.12));
   box-shadow:
-    inset 0 1px 1.5px rgba(255, 255, 255, 0.44),
-    inset 0 -8px 12px -6px rgba(0, 0, 0, 0.24),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.5),
+    inset 0 -1px 1.5px rgba(0, 0, 0, 0.24),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 @keyframes quick-link-glass-turn {
@@ -58,14 +61,15 @@
 .quick-links-tile__icon:hover .quick-link-icon::before,
 .quick-links-tile__icon:focus-visible .quick-link-icon::before {
   opacity: 1;
-  animation-duration: 5s;
+  animation-duration: 6s;
 }
 
 .quick-links-tile__icon:hover .quick-link-icon::after,
 .quick-links-tile__icon:focus-visible .quick-link-icon::after {
   background:
-    radial-gradient(120% 78% at 28% 6%, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0) 58%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.08));
+    radial-gradient(122% 84% at 30% 4%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 54%),
+    radial-gradient(90% 70% at 72% 104%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(0, 0, 0, 0.1));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -75,83 +79,49 @@
   }
 }
 
-.quick-link-icon img {
-  display: block;
-  border-radius: inherit;
-  object-fit: cover;
-}
-
-/* Official and uploaded artwork sits on a faint neutral plate with an even inset, so transparent
-   or odd-sized marks never touch the circle edge and read uniformly beside one another. */
-.quick-link-icon--site,
-.quick-link-icon--upload {
-  background: rgba(var(--overlay-rgb), 0.08);
-  box-shadow: inset 0 0 0 1px rgba(var(--overlay-rgb), 0.12);
-}
-
-/* "Transparent" on the palette clears the backing for every source, glyphs included. */
+/* "Transparent" on the palette clears the backing completely: no plate, no rim, no light. */
 .quick-link-icon--clear {
   background: transparent;
   box-shadow: none;
 }
 
-/* "Transparent" really means no backing, so the glass layers step aside unless the tile is a
-   code-drawn monogram, whose gradient is its own artwork. */
-.quick-link-icon--clear:not(.quick-link-icon--monogram)::before,
-.quick-link-icon--clear:not(.quick-link-icon--monogram)::after {
+.quick-link-icon--clear::before,
+.quick-link-icon--clear::after {
   display: none;
 }
 
-.quick-link-icon--site .quick-link-icon__image,
-.quick-link-icon--upload .quick-link-icon__image {
+/* Uploaded artwork sits on a frosted plate with a calm inset; the glass rim stays visible around
+   it so a user-picked image reads as part of the same material family. */
+.quick-link-icon--upload {
+  background: linear-gradient(160deg, rgba(var(--overlay-rgb), 0.15), rgba(var(--overlay-rgb), 0.05));
+}
+
+.quick-link-icon--upload .quick-link-icon__image,
+.quick-link-icon--upload .quick-link-icon__image--wide {
   width: 100%;
   height: 100%;
   box-sizing: border-box;
   padding: 10%;
   object-fit: contain;
-  transition: opacity 0.16s ease;
+  border-radius: inherit;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.22));
 }
 
-/* A freshly requested mark stays hidden while its real pixel size is being measured. */
-.quick-link-icon__image--pending {
-  opacity: 0;
-}
-
-/* Wordmarks and tall marks keep their whole shape inside the circle, inset from the edge. */
-.quick-link-icon--site .quick-link-icon__image--wide,
+/* Wide or tall uploads keep their whole shape inside the circle with a wider inset. */
 .quick-link-icon--upload .quick-link-icon__image--wide {
   padding: 16%;
-  object-fit: contain;
 }
 
-/* Site fallback drawn in code: a soft gradient disc with the name's initial. No third-party art. */
-.quick-link-icon--monogram,
-.quick-link-icon__monogram {
-  font-family: var(--island-font-family, inherit);
-  font-weight: 650;
+/* Letter tiles: iOS-like semibold type with a quiet etched shadow over the lit material. */
+.quick-link-icon--letter,
+.quick-link-icon--letter-full {
+  font-family: var(--island-font-family, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", sans-serif);
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: 0;
-  color: #fff;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.98);
   text-transform: uppercase;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
-}
-
-.quick-link-icon__monogram {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-.quick-link-icon--letter {
-  font-family: var(--island-font-family, inherit);
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1;
-  text-transform: uppercase;
+  text-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.28), 0 0 14px rgba(255, 255, 255, 0.14);
 }
 
 /* The full name: the lines and the type size come from the component, so the block never leaves
@@ -159,9 +129,11 @@
 .quick-link-icon--letter-full {
   flex-direction: column;
   font-weight: 600;
-  line-height: 1.06;
+  line-height: 1.08;
+  letter-spacing: 0.01em;
   text-align: center;
   text-transform: none;
+  text-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.28);
 }
 
 .quick-link-icon__line {

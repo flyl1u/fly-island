@@ -13,10 +13,9 @@ import {
   CUSTOM_SEARCH_ENGINES_MAX, CUSTOM_SEARCH_ENGINE_NAME_MAX, CUSTOM_SEARCH_ENGINE_TEMPLATE_MAX,
   SEARCH_ENGINE_IDS,
 } from "./searchEngines.ts";
-import { siteIcons } from "./siteIcons.ts";
 import {
   addCustomSearchEngine, addQuickLink, addQuickLinkTab, removeCustomSearchEngine, removeQuickLinkTab,
-  renameQuickLinkTab, setQuickLinkActiveTab, setQuickLinksSearchEngine, updateQuickLink,
+  renameQuickLinkTab, setQuickLinkActiveTab, setQuickLinksSearchEngine,
   useCustomSearchEngines, useQuickLinkActiveTab, useQuickLinks, useQuickLinksSearchEngine, useQuickLinkTabs,
 } from "./useQuickLinks.ts";
 import "./QuickLinkRow.css";
@@ -51,15 +50,7 @@ export function QuickLinksSettingsGroup() {
     const link = makeQuickLink(name, url);
     setInvalid(link === null);
     if (!link) return;
-    const routed = { ...link, tab: activeTab.id };
-    if (addQuickLink(routed)) {
-      // Read the site's own high-resolution icon in the background; the tile falls back until it lands.
-      void siteIcons(link.url).then((icons) => {
-        const found = icons[0];
-        if (!found) return;
-        updateQuickLink({ ...routed, icon: { source: "site", value: found.url } });
-      });
-    }
+    addQuickLink({ ...link, tab: activeTab.id });
     setName("");
     setUrl("");
   };

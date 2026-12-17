@@ -1005,7 +1005,7 @@ const es: Translations = {
       cancel: "Cancelar",
       save: "Guardar",
       preview: "Vista previa",
-      iconSources: { site: "Oficial", letter: "Letra", upload: "Subir" },
+      iconSources: { letter: "Letra", upload: "Subir" },
       letterIcon: "Icono de letra: elige la inicial o el nombre completo",
       letterModes: { initial: "Inicial", full: "Nombre completo" },
       backgroundColor: "Color de fondo",

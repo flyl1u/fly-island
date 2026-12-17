@@ -1,22 +1,19 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import {
   normalizeQuickLinkColor, normalizeQuickLinkIcon, normalizeQuickLinkUrl, QUICK_LINK_PALETTE,
   QUICK_LINK_TRANSPARENT,
 } from "./quickLinks.ts";
-import { localDomainFor } from "./logoLookup.ts";
-import { forgetSiteIcons, watchSiteIcons } from "./siteIcons.ts";
 import { QuickLinkIcon } from "./QuickLinkIcon.tsx";
 import type { QuickLink, QuickLinkIconSource, QuickLinkLetterMode } from "./types.ts";
 import { updateQuickLink } from "./useQuickLinks.ts";
 import "./QuickLinkEditor.css";
 import "./QuickLinkEditorControls.css";
 
-const SOURCES = ["site", "letter", "upload"] as const;
+const SOURCES: readonly QuickLinkIconSource[] = ["letter", "upload"];
 const LETTER_MODES: readonly QuickLinkLetterMode[] = ["initial", "full"];
 const IMAGE_MAX = 96;
 const DEFAULT_COLOR = "#5fa8e8";
-
 
 /** Compress a picked image to a small PNG data URL so it fits in localStorage. */
 function readImage(file: File): Promise<string> {
@@ -42,72 +39,28 @@ function readImage(file: File): Promise<string> {
   });
 }
 
-/** The page a link points at: the typed URL, or the domain its name names ("百度" → baidu.com). */
-function pageFor(url: string, name: string): string {
-  const typed = normalizeQuickLinkUrl(url);
-  if (typed) return typed;
-  const domain = localDomainFor(name);
-  return domain ? `https://${domain}/` : "";
-}
-
-/**
- * The editor's icon chain, best picture first. The page is read shortly after the address settles
- * (debounced so typing does not crawl on every keystroke); until then the tile shows the initial.
- */
-function useIconChain(page: string): string[] {
-  const [chain, setChain] = useState<string[]>([]);
-  useEffect(() => {
-    setChain([]);
-    let stop: (() => void) | undefined;
-    const timer = window.setTimeout(() => {
-      stop = watchSiteIcons(page, (icons) => {
-        const urls = icons.map((icon) => icon.url);
-        if (urls.length > 0) setChain(urls);
-      });
-    }, 350);
-    return () => { window.clearTimeout(timer); stop?.(); };
-  }, [page]);
-  return chain;
-}
-
 /** The expanded form for one link: address, name, icon source and background colour. */
 export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () => void }) {
   const text = useTranslation().quickLinks.settings;
   const [url, setUrl] = useState(link.url);
   const [name, setName] = useState(link.name);
-  // Built-in glyphs were retired from the editor: an old glyph link opens on its letter instead.
-  const [icon, setIcon] = useState(() => {
-    const saved = link.icon ?? { source: "site" as QuickLinkIconSource };
-    return saved.source === "glyph" ? { source: "letter" as QuickLinkIconSource } : saved;
-  });
+  // Legacy site/glyph icons read as letter tiles; only letter and upload are offered.
+  const [icon, setIcon] = useState(() => normalizeQuickLinkIcon(link.icon));
   const [color, setColor] = useState(link.color ?? "");
   const [invalid, setInvalid] = useState(false);
   const [uploadError, setUploadError] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
 
-  const page = pageFor(url, name);
-  const chain = useIconChain(page);
-  const best = chain[0];
   const chosen = normalizeQuickLinkColor(color);
   const isClear = chosen === QUICK_LINK_TRANSPARENT;
   const isCustom = Boolean(chosen) && !isClear && !QUICK_LINK_PALETTE.includes(chosen as typeof QUICK_LINK_PALETTE[number]);
   const letterMode: QuickLinkLetterMode = icon.source === "letter" && icon.value === "full" ? "full" : "initial";
   /** Each source option previews what choosing it would produce, letter mode included. */
   const iconFor = (source: QuickLinkIconSource): QuickLink["icon"] => {
-    if (source === "site") return best ? { source, value: best } : { source };
-    if (source === "letter") return { source, value: letterMode };
+    if (source === "letter") return normalizeQuickLinkIcon({ source, value: letterMode });
     return { source };
   };
-
-  // The preview follows the typed address, so the tile matches what will be saved.
-  const preview: QuickLink = useMemo(() => ({
-    ...link, name, url: page || link.url,
-    icon: best ? { source: "site", value: best } : { source: "site" },
-    color: chosen || undefined,
-  }), [link, name, page, best, chosen]);
-  /** The stage shows what Save will produce, whichever icon source is selected. */
-  const previewIcon: QuickLink["icon"] = icon.source === "site" ? iconFor("site") : icon;
   const previewTint = chosen && !isClear ? chosen : undefined;
 
   const pickImage = (file: File | undefined) => {
@@ -122,12 +75,9 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
     const target = normalizeQuickLinkUrl(url);
     setInvalid(!target);
     if (!target) return;
-    // A site icon remembers the high-resolution address found for it, so the tile needs no lookup.
-    const saved = icon.source === "site" && best
-      ? normalizeQuickLinkIcon({ source: "site", value: best })
-      : normalizeQuickLinkIcon(icon);
-    updateQuickLink({ ...link, name, url: target, icon: saved, color: chosen || undefined });
-    forgetSiteIcons(target);
+    updateQuickLink({
+      ...link, name, url: target, icon: normalizeQuickLinkIcon(icon), color: chosen || undefined,
+    });
     onDone();
   };
 
@@ -137,7 +87,7 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
         style={previewTint ? ({ "--ql-editor-tint": previewTint } as CSSProperties) : undefined}>
         <span className="quick-links-editor__label">{text.preview}</span>
         <div className="quick-links-editor__stage">
-          <QuickLinkIcon link={{ ...preview, icon: previewIcon }} size={64} />
+          <QuickLinkIcon link={{ ...link, name, icon, color: chosen || undefined }} size={64} />
         </div>
         <span className="quick-links-editor__preview-name">{name || "—"}</span>
       </aside>
@@ -165,13 +115,13 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
               onClick={() => {
                 if (source === "upload") { fileRef.current?.click(); return; }
                 // Clicking "letter" again flips between the initial and the whole name.
-                if (source === "letter" && icon.source === "letter") {
+                if (icon.source === "letter") {
                   setIcon(normalizeQuickLinkIcon({ source, value: letterMode === "full" ? "initial" : "full" }));
                   return;
                 }
                 setIcon(normalizeQuickLinkIcon({ source }));
               }}>
-              <QuickLinkIcon link={{ ...preview, icon: iconFor(source) }} size={32} />
+              <QuickLinkIcon link={{ ...link, name, icon: iconFor(source), color: chosen || undefined }} size={32} />
               <span>{text.iconSources[source]}</span>
             </button>
           ))}

@@ -19,10 +19,7 @@ export const QUICK_LINK_TAB_COLORS = ["#7ea6d8", "#7fb99a", "#d9a978", "#a995d1"
 /** First-run tab list: one unnamed tab, whose label comes from the UI language. */
 export const DEFAULT_QUICK_LINK_TABS: readonly QuickLinkTab[] = [{ id: "default", name: "" }];
 
-const ICON_SOURCES: readonly QuickLinkIconSource[] = ["site", "letter", "glyph", "upload"];
-/** Built-in glyphs offered in the editor; a glyph is just an id from this set. */
-export const QUICK_LINK_GLYPHS = ["globe", "star", "heart", "shopping", "music", "book", "code", "briefcase", "camera", "plane", "coffee", "game"] as const;
-export type QuickLinkGlyph = (typeof QUICK_LINK_GLYPHS)[number];
+const ICON_SOURCES: readonly QuickLinkIconSource[] = ["letter", "upload"];
 /** The first-run palette; a colour is only stored when it is one of these. */
 export const QUICK_LINK_PALETTE = ["#ff5a54", "#ff8a3d", "#f5b32b", "#54b56b", "#33b9c6", "#5fa8e8", "#8b7bf0", "#3b3f47", "#d9dde3"] as const;
 /** The palette's "no background" choice: stored as this word instead of a colour. */
@@ -30,9 +27,9 @@ export const QUICK_LINK_TRANSPARENT = "transparent";
 
 /** First-run links: ordinary public sites, no accounts, no tracking of the user's choices. */
 export const DEFAULT_QUICK_LINKS: readonly QuickLink[] = [
-  { id: "github", name: "GitHub", url: "https://github.com/", icon: { source: "site" }, color: "#3b3f47" },
-  { id: "baidu", name: "百度", url: "https://www.baidu.com/", icon: { source: "site" }, color: "#5fa8e8" },
-  { id: "docs", name: "腾讯文档", url: "https://docs.qq.com/", icon: { source: "site" }, color: "#54b56b" },
+  { id: "github", name: "GitHub", url: "https://github.com/", icon: { source: "letter" }, color: "#3b3f47" },
+  { id: "baidu", name: "百度", url: "https://www.baidu.com/", icon: { source: "letter" }, color: "#5fa8e8" },
+  { id: "docs", name: "腾讯文档", url: "https://docs.qq.com/", icon: { source: "letter" }, color: "#54b56b" },
 ];
 
 function trimmed(value: unknown, max: number): string {
@@ -190,24 +187,23 @@ export function normalizeQuickLinkColor(value: unknown): string {
   return /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : "";
 }
 
-/** Only an image data URL from a picked file is kept as upload; remote sources are ignored. */
+/** Only an image data URL from a picked file is kept as upload; everything else is a letter tile. */
 export function normalizeQuickLinkIcon(value: unknown): QuickLinkIcon {
-  if (value === null || typeof value !== "object") return { source: "site" };
+  if (value === null || typeof value !== "object") return { source: "letter" };
   const raw = value as Record<string, unknown>;
-  const source = ICON_SOURCES.find((item) => item === raw.source) ?? "site";
+  const source = ICON_SOURCES.find((item) => item === raw.source);
   const rawValue = trimmed(raw.value, QUICK_LINK_ICON_VALUE_MAX);
   if (source === "letter") {
     // `full` asks the tile to print the whole name, wrapped; anything else is the initial.
     return rawValue === "full" ? { source, value: "full" } : { source };
   }
-  if (source === "glyph") {
-    return { source, value: QUICK_LINK_GLYPHS.find((glyph) => glyph === rawValue) ?? QUICK_LINK_GLYPHS[0] };
-  }
   if (source === "upload") {
-    return /^data:image\/(png|jpeg|webp|gif);base64,/i.test(rawValue) ? { source, value: rawValue } : { source: "letter" };
+    return /^data:image\/(png|jpeg|webp|gif);base64,/i.test(rawValue)
+      ? { source, value: rawValue }
+      : { source: "letter" };
   }
-  // A site icon may remember the high-resolution address resolved for it; only http(s) is kept.
-  return source === "site" && /^https?:\/\//i.test(rawValue) ? { source, value: rawValue } : { source };
+  // Legacy "site"/"glyph" icons and malformed values read as letter tiles.
+  return { source: "letter" };
 }
 
 export function normalizeQuickLinkDescription(value: unknown): string {
@@ -287,7 +283,7 @@ export function quickLinkLetterFontSize(size: number, name: string): number {
 export function makeQuickLink(name: unknown, url: unknown): QuickLink | null {
   const target = normalizeQuickLinkUrl(url);
   if (!target) return null;
-  return { id: newQuickLinkId(), name: normalizeQuickLinkName(name, target), url: target, icon: { source: "site" } };
+  return { id: newQuickLinkId(), name: normalizeQuickLinkName(name, target), url: target, icon: { source: "letter" } };
 }
 
 /**
@@ -295,7 +291,7 @@ export function makeQuickLink(name: unknown, url: unknown): QuickLink | null {
  * a choice, not corruption. Unknown fields are dropped; ids and URLs are deduplicated.
  */
 export function normalizeQuickLinks(value: unknown): QuickLink[] {
-  const defaults = () => DEFAULT_QUICK_LINKS.map((link) => ({ ...link, icon: { source: link.icon?.source ?? "site" as const } }));
+  const defaults = () => DEFAULT_QUICK_LINKS.map((link) => ({ ...link, icon: { source: "letter" as const } }));
   if (value === undefined) return defaults();
   if (!Array.isArray(value)) return defaults();
   const ids = new Set<string>();

@@ -56,7 +56,7 @@ export type QuickLinksText = {
     cancel: string;
     save: string;
     preview: string;
-    iconSources: Record<"site" | "letter" | "upload", string>;
+    iconSources: Record<"letter" | "upload", string>;
     /** Tooltip of the letter option; clicking it again flips the writing mode. */
     letterIcon: string;
     /** The two ways a letter tile writes the name. */
@@ -139,7 +139,7 @@ export const zhCN: QuickLinksText = {
     cancel: "取消",
     save: "保存",
     preview: "预览",
-    iconSources: { site: "官方", letter: "文字", upload: "上传" },
+    iconSources: { letter: "文字", upload: "上传" },
     letterIcon: "文字图标：可选首字或全称",
     letterModes: { initial: "首字", full: "全称" },
     backgroundColor: "背景颜色",
@@ -216,7 +216,7 @@ export const en: QuickLinksText = {
     cancel: "Cancel",
     save: "Save",
     preview: "Preview",
-    iconSources: { site: "Official", letter: "Letter", upload: "Upload" },
+    iconSources: { letter: "Letter", upload: "Upload" },
     letterIcon: "Letter tile: choose the initial or the full name",
     letterModes: { initial: "Initial", full: "Full name" },
     backgroundColor: "Background colour",

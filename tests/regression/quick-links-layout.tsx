@@ -66,14 +66,12 @@ async function run() {
     && eyeButton().getAttribute("aria-label") === "隐藏图标名称",
   "搜索框锁定图标右侧有眼睛图标，垂直对齐");
 
-  // Sites without a usable mark get a code-drawn gradient tile behind the initial, never a
-  // stretched 16–32px favicon.
+  // Legacy "site" icons read as letter tiles now: a code-drawn gradient material with the initial.
   const fallbackTile = island().querySelector<HTMLElement>(".quick-links-tile .quick-link-icon")!;
-  check(fallbackTile.classList.contains("quick-link-icon--monogram")
+  check(fallbackTile.classList.contains("quick-link-icon--letter")
     && fallbackTile.textContent === "站"
-    && (getComputedStyle(fallbackTile).backgroundImage.includes("linear-gradient")
-      || (fallbackTile.getAttribute("style") ?? "").includes("linear-gradient")),
-  "无可用官方图标时显示代码生成的渐变首字母底图");
+    && (fallbackTile.getAttribute("style") ?? "").includes("linear-gradient"),
+  "旧版官方图标读取为文字图标，底色为代码生成的渐变材质");
 
   const tileName = () => island().querySelector<HTMLElement>(".quick-links-tile__name")!;
   const tileBefore = island().querySelector<HTMLElement>(".quick-links-tile")!.getBoundingClientRect();
@@ -161,26 +159,26 @@ async function run() {
   "网址与名称输入框并排显示在同一行");
   const sources = [...editor.querySelectorAll<HTMLButtonElement>(".quick-links-editor__source")];
   const customSwatch = editor.querySelector<HTMLElement>(".quick-links-editor__swatch--custom");
-  check(sources.length === 3
+  check(sources.length === 2
+    && sources.map((button) => button.lastElementChild?.textContent).join("|") === "文字|上传"
     && sources.every((button) => Math.abs(button.getBoundingClientRect().top - sources[0].getBoundingClientRect().top) < 1)
     && editor.querySelector(".quick-links-editor__glyphs") === null,
-  "图标来源只保留官方、文字与上传三项并排成一行");
+  "图标来源只保留文字与上传两项并排成一行");
   check(customSwatch !== null && customSwatch.querySelector("svg") === null
     && getComputedStyle(customSwatch).backgroundImage.includes("conic-gradient"),
   "自定义颜色按钮使用圆形彩色色轮");
   const heightBeforeLetter = reported();
   const letterSource = sources.find((button) => button.textContent?.includes("文字"))!;
+  check(editor.querySelector(".quick-links-editor__letter-modes") !== null && heightBeforeLetter > 0,
+    "文字图标默认展开首字与全称切换");
   await click(letterSource);
   await wait(60);
   fitEdit();
   const editPanel = panel();
-  check(reported() > heightBeforeLetter
-    && Math.abs(reported() - (Math.ceil(editWrap.getBoundingClientRect().height) + 1)) <= 1,
-  "切换到文字图标后表单变高，岛屿自动拉伸");
-  check(editor.querySelector(".quick-links-editor__letter-modes") !== null
+  check(Math.abs(reported() - (Math.ceil(editWrap.getBoundingClientRect().height) + 1)) <= 1
     && editPanel.scrollHeight <= editPanel.clientHeight + 1
     && island().style.height !== "",
-  "文字模式展开后编辑页不出现滚动条");
+  "再次点击文字图标切换首字与全称，表单高度自动拉伸且不出现滚动条");
   const fullMode = [...editor.querySelectorAll<HTMLButtonElement>(".quick-links-editor__letter-mode")]
     .find((button) => button.textContent === "全称")!;
   await click(fullMode);

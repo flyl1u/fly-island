@@ -10,7 +10,6 @@ import {
   transferQuickLinkToTab,
 } from "../../src/features/quick-links/quickLinks.ts";
 import { buildSearchUrl, normalizeSearchEngine } from "../../src/features/quick-links/searchEngines.ts";
-import { homepageOf, localDomainFor } from "../../src/features/quick-links/logoLookup.ts";
 
 test("网址只放行 http 与 https，裸域名补 https", () => {
   assert.equal(normalizeQuickLinkUrl("github.com"), "https://github.com/");
@@ -48,32 +47,34 @@ test("新增网址时名称可留空，无效网址不会生成链接", () => {
   assert.equal(link?.name, "www.example.org");
   assert.equal(link?.url, "https://www.example.org/path");
   assert.ok(link?.id);
-  assert.deepEqual(link?.icon, { source: "site" });
+  assert.deepEqual(link?.icon, { source: "letter" });
   assert.equal(makeQuickLink("A", "ftp://example.com"), null);
 });
 
 test("图标、描述与颜色被保留，坏值回退到安全默认", () => {
   const [link] = normalizeQuickLinks([{
     id: "x", name: "X", url: "example.org", description: "  一条描述  ",
-    icon: { source: "glyph", value: "star" }, color: "#FF5A54",
+    icon: { source: "upload", value: "data:image/png;base64,AAAA" }, color: "#FF5A54",
   }]);
   assert.equal(link.description, "一条描述");
-  assert.deepEqual(link.icon, { source: "glyph", value: "star" });
+  assert.deepEqual(link.icon, { source: "upload", value: "data:image/png;base64,AAAA" });
   assert.equal(link.color, "#ff5a54");
-  assert.deepEqual(normalizeQuickLinkIcon({ source: "glyph", value: "missing" }), { source: "glyph", value: "globe" });
+  assert.deepEqual(normalizeQuickLinkIcon({ source: "glyph", value: "star" }), { source: "letter" });
+  assert.deepEqual(normalizeQuickLinkIcon({ source: "site", value: "https://example.com/a.png" }), { source: "letter" });
   assert.deepEqual(normalizeQuickLinkIcon({ source: "upload", value: "https://evil.test/a.png" }), { source: "letter" });
-  assert.deepEqual(normalizeQuickLinkIcon({ source: "upload", value: "data:image/png;base64,AAAA" }), { source: "upload", value: "data:image/png;base64,AAAA" });
   assert.equal(normalizeQuickLinkColor("javascript:red"), "");
   assert.equal(normalizeQuickLinkColor("#123456"), "#123456");
   assert.equal(normalizeQuickLinkColor("transparent"), "transparent");
   assert.ok(QUICK_LINK_PALETTE.includes("#5fa8e8"));
 });
 
-test("官方图标可记住已解析的高清地址，透明背景单独存为 transparent", () => {
+test("旧版官方与内置图标读取为文字图标，透明背景单独存为 transparent", () => {
   const resolved = "https://www.baidu.com/apple-touch-icon.png";
-  assert.deepEqual(normalizeQuickLinkIcon({ source: "site", value: resolved }), { source: "site", value: resolved });
-  assert.deepEqual(normalizeQuickLinkIcon({ source: "site", value: "javascript:alert(1)" }), { source: "site" });
+  assert.deepEqual(normalizeQuickLinkIcon({ source: "site", value: resolved }), { source: "letter" });
+  assert.deepEqual(normalizeQuickLinkIcon({ source: "site", value: "javascript:alert(1)" }), { source: "letter" });
+  assert.deepEqual(normalizeQuickLinkIcon({ source: "glyph", value: "star" }), { source: "letter" });
   assert.deepEqual(normalizeQuickLinkIcon({ source: "letter", value: resolved }), { source: "letter" });
+  assert.deepEqual(normalizeQuickLinkIcon({ source: "upload", value: "javascript:alert(1)" }), { source: "letter" });
   const [link] = normalizeQuickLinks([{ id: "t", name: "T", url: "example.org", color: "transparent" }]);
   assert.equal(link.color, "transparent");
 });
@@ -85,7 +86,7 @@ test("文字图标可选首字或全称，缺省仍是首字", () => {
   assert.deepEqual(normalizeQuickLinkIcon({ source: "letter", value: "FULL" }), { source: "letter" });
   assert.equal(quickLinkLetterShowsFullName({ icon: { source: "letter", value: "full" } }), true);
   assert.equal(quickLinkLetterShowsFullName({ icon: { source: "letter" } }), false);
-  assert.equal(quickLinkLetterShowsFullName({ icon: { source: "glyph", value: "full" } }), false);
+  assert.equal(quickLinkLetterShowsFullName({ icon: { source: "upload", value: "full" } }), false);
 });
 
 test("全称字号随文字变长收缩，且始终落在圆形图块内", () => {
@@ -119,30 +120,12 @@ test("全称按视觉宽度拆行，不会把最后一个字孤立成一行", ()
   assert.ok(quickLinkLetterLayout(20, "腾讯文档").fontSize >= 20 * 0.13);
 });
 
-test("页面地址归一为源，供图标抓取使用", () => {
-  assert.equal(homepageOf("https://www.baidu.com/s?wd=x"), "https://www.baidu.com");
-  assert.equal(homepageOf("baidu.com"), "https://baidu.com");
-  assert.equal(homepageOf("http://localhost:8080/a"), "http://localhost:8080");
-  assert.equal(homepageOf("ftp://example.com/"), "");
-  assert.equal(homepageOf(""), "");
-});
-
 test("搜索引擎只接受三者，查询串按各自参数编码", () => {
   assert.equal(normalizeSearchEngine("baidu"), "baidu");
   assert.equal(normalizeSearchEngine("yahoo"), "bing");
   assert.equal(buildSearchUrl("bing", "a b"), "https://www.bing.com/search?q=a%20b");
   assert.equal(buildSearchUrl("baidu", "中文"), "https://www.baidu.com/s?wd=%E4%B8%AD%E6%96%87");
   assert.equal(buildSearchUrl("google", "  "), "https://www.google.com/search");
-});
-
-test("网址或名称可解析为站点域名，中文别名走本地表", () => {
-  assert.equal(localDomainFor("https://www.baidu.com/s?wd=x"), "baidu.com");
-  assert.equal(localDomainFor("baidu.com"), "baidu.com");
-  assert.equal(localDomainFor("百度"), "baidu.com");
-  assert.equal(localDomainFor("度娘"), "baidu.com");
-  assert.equal(localDomainFor("百度一下"), "baidu.com");
-  assert.equal(localDomainFor("GitHub"), "github.com");
-  assert.equal(localDomainFor("未知品牌"), "");
 });
 
 test("岛上页面以五行网格排布，编辑态需要更高的面板", () => {

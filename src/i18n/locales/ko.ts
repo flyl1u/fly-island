@@ -1005,7 +1005,7 @@ const ko: Translations = {
       cancel: "취소",
       save: "저장",
       preview: "미리보기",
-      iconSources: { site: "공식", letter: "문자", upload: "업로드" },
+      iconSources: { letter: "문자", upload: "업로드" },
       letterIcon: "문자 아이콘: 첫 글자 또는 전체 이름 선택",
       letterModes: { initial: "첫 글자", full: "전체 이름" },
       backgroundColor: "배경색",

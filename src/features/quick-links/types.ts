@@ -1,12 +1,12 @@
 /** How a link's tile picture is produced. */
-export type QuickLinkIconSource = "site" | "letter" | "glyph" | "upload";
+export type QuickLinkIconSource = "letter" | "upload";
 
 /** What a "letter" tile writes: the name's first character, or the whole name, wrapped. */
 export type QuickLinkLetterMode = "initial" | "full";
 
 export type QuickLinkIcon = {
   source: QuickLinkIconSource;
-  /** Glyph id, an uploaded image data URL, or the `site` icon's resolved high-resolution URL. */
+  /** `full` / `initial` for a letter tile, or an uploaded image data URL. */
   value?: string;
 };
 
@@ -18,9 +18,9 @@ export type QuickLink = {
   url: string;
   /** Optional short note shown when editing. */
   description?: string;
-  /** Optional tile picture; missing means the site's favicon with a letter fallback. */
+  /** Optional tile picture; missing reads as a letter tile. */
   icon?: QuickLinkIcon;
-  /** Tile background as #rrggbb or the literal "transparent"; missing uses the theme accent. */
+  /** Tile background as #rrggbb or the literal "transparent"; missing uses a generated tint. */
   color?: string;
   /** Id of the tab this link lives on; missing or unknown reads as the first tab. */
   tab?: string;

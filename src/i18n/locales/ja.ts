@@ -1005,7 +1005,7 @@ const ja: Translations = {
       cancel: "キャンセル",
       save: "保存",
       preview: "プレビュー",
-      iconSources: { site: "公式", letter: "文字", upload: "アップロード" },
+      iconSources: { letter: "文字", upload: "アップロード" },
       letterIcon: "文字アイコン：頭文字か全名を選べます",
       letterModes: { initial: "頭文字", full: "全名" },
       backgroundColor: "背景色",
