@@ -4,7 +4,7 @@ import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
-import { DEFAULT_SETTINGS } from "../../src/features/appearance/settingsDefaults";
+import { DEFAULT_SETTINGS, FIRST_LAUNCH_SETTINGS } from "../../src/features/appearance/settingsDefaults";
 import type { IslandSettings } from "../../src/features/appearance/types";
 import { NATIVE_PLUGINS_KEY, setNativePluginInstalled } from "../../src/features/plugins/native";
 import { setClockWeatherSettings } from "../../src/features/weather";
@@ -66,8 +66,8 @@ const baseSettings: IslandSettings = {
   material,
   islandFontPercent: fontPercent,
   collapsedAutoWidth: true,
-  collapsedAutoWidthMin: 200,
-  collapsedAutoWidthMax: 420,
+  collapsedAutoWidthMin: FIRST_LAUNCH_SETTINGS.collapsedAutoWidthMin,
+  collapsedAutoWidthMax: FIRST_LAUNCH_SETTINGS.collapsedAutoWidthMax,
   collapsedWidth: 360,
   autoTuck: false,
   autoCollapseSeconds: 0,
@@ -266,9 +266,20 @@ if (shot) {
     check(Boolean(group && primary && secondary), "Collapsed dual clock renders primary and secondary time");
     check(/^\d{2}:\d{2}$/.test(primary?.textContent ?? "") && /^\d{2}:\d{2}$/.test(secondary?.textContent ?? ""), "Both collapsed times use 24-hour HH:mm");
     check(Boolean(dayBadge && /^[+-]\d+$/.test(dayBadge.textContent ?? "")), `Cross-day badge renders (${dayBadge?.textContent})`);
-    const islandBox = document.querySelector<HTMLElement>(".island")!.getBoundingClientRect();
+    const island = document.querySelector<HTMLElement>(".island")!;
+    const islandBox = island.getBoundingClientRect();
     const groupBox = group!.getBoundingClientRect();
     check(groupBox.left >= islandBox.left && groupBox.right <= islandBox.right && groupBox.height <= islandBox.height, "Dual clock fits inside collapsed island without overflow");
+    const weatherBox = document.querySelector(".collapsed-weather")?.getBoundingClientRect();
+    check(JSON.parse(localStorage.getItem("fly-island-settings")!).collapsedAutoWidthMax === 275
+      && weatherBox && weatherBox.right <= islandBox.right && groupBox.right <= weatherBox.left
+      && groupBox.top < weatherBox.bottom && weatherBox.top < groupBox.bottom,
+      "The default 275px auto range shows both clocks and weather on one row without overlap");
+    await act(async () => { setClockWeatherSettings({ showSecondaryClock: false }); });
+    await settle(350);
+    check(island.offsetWidth <= 275 && !document.querySelector(".collapsed-clock__secondary")
+      && document.querySelector(".collapsed-weather"), "Turning off the second time zone restores the 275px bound");
+    await act(async () => { setClockWeatherSettings({ showSecondaryClock: true }); });
 
     // 2. Narrow manual width degradation: secondary hides first -> weather -> primary
     const activeSlot = (selector: string) => document.querySelector(`.island__status-slot:not([data-collapsed-presence=leaving]) ${selector}`);
@@ -315,7 +326,7 @@ if (shot) {
     await settle(200);
     await act(async () => { document.querySelector<HTMLButtonElement>(".island__collapse-target")?.click(); });
     await settle(250);
-    check(!document.querySelector(".collapsed-clock__secondary"), "Empty worldClocks renders plain single clock");
+    check(island.offsetWidth <= 275 && !document.querySelector(".collapsed-clock__secondary"), "Empty worldClocks renders the single clock within 275px");
     await act(async () => { document.querySelector<HTMLButtonElement>(".island__clock-button")?.click(); });
     await settle(250);
     const addBtn = document.querySelector<HTMLButtonElement>(".world-clock-panel__add-btn");

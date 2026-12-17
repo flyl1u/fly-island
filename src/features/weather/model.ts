@@ -96,6 +96,22 @@ export function formatClock(date: Date) {
 export function nextMinuteDelay(now: number) { return 60_000 - (now % 60_000); }
 export function formatTemperature(temperature: number) { return `${Math.round(temperature) || 0}°`; }
 
+const COLLAPSED_SIDE_SPACE = 36;
+
+function clockWeatherWidths(fontScale: number) {
+  return {
+    textRoom: 64 * fontScale,
+    clockRoom: 48 * fontScale + 8,
+    weatherRoom: 64 * fontScale + 8,
+    secondaryRoom: 96 * fontScale,
+  };
+}
+
+export function minimumSecondaryClockWidth(weather: boolean, fontScale: number) {
+  const { textRoom, clockRoom, weatherRoom, secondaryRoom } = clockWeatherWidths(fontScale);
+  return Math.ceil(COLLAPSED_SIDE_SPACE + textRoom + clockRoom + (weather ? weatherRoom : 0) + secondaryRoom);
+}
+
 /**
  * Manual width: the user's width is the whole island. The time, secondary clock and weather share
  * it with the text (side space 36 and at least 64 for the text); when they do not fit, the
@@ -108,10 +124,8 @@ export function fitClockWeather(
   fontScale = 1,
   secondaryClock = false,
 ) {
-  const room = width - 36 - 64 * fontScale;
-  const clockRoom = 48 * fontScale + 8;
-  const weatherRoom = 64 * fontScale + 8;
-  const secondaryRoom = 96 * fontScale;
+  const { textRoom, clockRoom, weatherRoom, secondaryRoom } = clockWeatherWidths(fontScale);
+  const room = width - COLLAPSED_SIDE_SPACE - textRoom;
   const wantSecondary = clock && secondaryClock;
   if (wantSecondary && weather && room >= clockRoom + weatherRoom + secondaryRoom) {
     return { clock: true, weather: true, secondaryClock: true };

@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, Pin, Trash2 } from "lucide-react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsInput } from "../../components/settings/SettingsInput";
+import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useLocale, useTranslation } from "../../i18n";
@@ -158,9 +159,11 @@ function WorldClockItemRow({
 export function WorldClockSettingsSection({
   onPreview,
   clockBarRow,
+  onWiden,
 }: {
   onPreview: () => void;
   clockBarRow?: ReactNode;
+  onWiden?: () => void;
 }) {
   const { installed, settings } = useClockWeather();
   const t = useTranslation().worldClock;
@@ -200,9 +203,20 @@ export function WorldClockSettingsSection({
     if (setClockWeatherSettings({ worldClocks: next })) onPreview();
   };
 
-  const secondaryDescription = worldClocks.length > 0
+  let secondaryDescription: ReactNode = worldClocks.length > 0
     ? t.showSecondaryHintPinned(worldClocks[0].label)
     : t.showSecondaryHintEmpty;
+  if (worldClocks.length > 0 && settings.showSecondaryClock) {
+    if (!settings.showClock) {
+      secondaryDescription = <>{t.secondaryNeedsClock}{" "}<SettingsLinkButton onClick={() => {
+        if (setClockWeatherSettings({ showClock: true })) onPreview();
+      }}>{t.enableIslandClock}</SettingsLinkButton></>;
+    } else if (onWiden) {
+      secondaryDescription = <>{t.secondaryTooNarrow}{" "}<SettingsLinkButton onClick={onWiden}>
+        {t.widenIslandClock}
+      </SettingsLinkButton></>;
+    }
+  }
 
   return (
     <SettingsGroup title={t.settingsTitle} footer={t.settingsFooter}>
