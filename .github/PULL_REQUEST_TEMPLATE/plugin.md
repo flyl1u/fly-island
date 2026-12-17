@@ -13,8 +13,8 @@ A public link. Record inside the real island: before → how to use it after →
 
 ## 作者（必填）/ Author (required)
 
-<!-- 署名与 GitHub 用户名，多人逐一列出。只列实际作者；多人须确有他人 PR。维护者 flyliu 只有对这个插件有实际代码 PR（修复或功能改进）时才列；单纯合并、收录、适配上线或同步他人 PR 不算，不要自动加。判断时把提交回查到对应 PR 和 PR 作者，不能只看 git 作者显示名。
-Credit name and GitHub handle for every author. Only actual authors; list several only when their PR is part of the plugin. Add maintainer flyliu only for his own code PRs (fixes/features); merging, importing, integrating or syncing someone else's PR does not count. Trace commits back to the PR and its author; do not rely on the git author display name. -->
+<!-- 逐一列出实际作者的署名与 GitHub 用户名。核对原始 PR、提交和代码差异，不能只看 Git 作者显示名。仅在核实维护者 flyliu 对该插件有实质性代码贡献（新功能、重要修复、安全或架构重写）后才列出他。历史直推和整合提交中由他独立完成的实质改动也计入。单纯合并、收录、适配上线、重审或少量单点小修不自动追加署名。
+List each contributor’s display name and GitHub handle. Verify the original PRs, commits and diffs. Credit flyliu only for substantial plugin work such as new features, major fixes, or security or architecture rewrites. Count historical direct pushes and original work in integration commits. Merging, importing, adapting for launch, reviewing again or making minor fixes alone do not qualify. -->
 
 ## 联系方式（必填）/ Contact (required)
 
