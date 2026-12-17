@@ -1,12 +1,12 @@
 import { type CSSProperties, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import {
-  normalizeQuickLinkColor, normalizeQuickLinkIcon, normalizeQuickLinkUrl, QUICK_LINK_PALETTE,
-  QUICK_LINK_TRANSPARENT,
+  normalizeQuickLinkColor, normalizeQuickLinkIcon, normalizeQuickLinkName, normalizeQuickLinkUrl,
+  QUICK_LINK_PALETTE, QUICK_LINK_TRANSPARENT,
 } from "./quickLinks.ts";
 import { QuickLinkIcon } from "./QuickLinkIcon.tsx";
 import type { QuickLink, QuickLinkIconSource, QuickLinkLetterMode } from "./types.ts";
-import { updateQuickLink } from "./useQuickLinks.ts";
+import { addQuickLink, updateQuickLink } from "./useQuickLinks.ts";
 import "./QuickLinkEditor.css";
 import "./QuickLinkEditorControls.css";
 
@@ -40,7 +40,12 @@ function readImage(file: File): Promise<string> {
 }
 
 /** The expanded form for one link: address, name, icon source and background colour. */
-export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () => void }) {
+export function QuickLinkEditor({ link, isNew = false, onDone }: {
+  link: QuickLink;
+  /** True for a draft opened from the island's add tile: saving inserts it instead of updating. */
+  isNew?: boolean;
+  onDone: () => void;
+}) {
   const text = useTranslation().quickLinks.settings;
   const [url, setUrl] = useState(link.url);
   const [name, setName] = useState(link.name);
@@ -75,9 +80,12 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
     const target = normalizeQuickLinkUrl(url);
     setInvalid(!target);
     if (!target) return;
-    updateQuickLink({
-      ...link, name, url: target, icon: normalizeQuickLinkIcon(icon), color: chosen || undefined,
-    });
+    const next: QuickLink = {
+      ...link, name: normalizeQuickLinkName(name, target), url: target,
+      icon: normalizeQuickLinkIcon(icon), color: chosen || undefined,
+    };
+    if (isNew) addQuickLink(next);
+    else updateQuickLink(next);
     onDone();
   };
 
@@ -95,7 +103,8 @@ export function QuickLinkEditor({ link, onDone }: { link: QuickLink; onDone: () 
       <div className="quick-links-editor__fields">
         <label className="quick-links-editor__field">
           <span>{text.url}</span>
-          <input value={url} maxLength={2048} onChange={(event) => setUrl(event.target.value)}
+          <input value={url} maxLength={2048} autoFocus={isNew}
+            onChange={(event) => setUrl(event.target.value)}
             spellCheck={false} aria-invalid={invalid} placeholder={text.urlPlaceholder} />
         </label>
         <label className="quick-links-editor__field">

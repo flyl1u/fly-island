@@ -1,4 +1,4 @@
-import { ChevronDown, Eye, EyeOff, Lock, LockOpen, Search, X } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, Lock, LockOpen, Plus, Search, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "../../i18n";
@@ -7,15 +7,15 @@ import { QuickLinkDeleteBurst } from "./QuickLinkDeleteBurst.tsx";
 import { QuickLinkEditor } from "./QuickLinkEditor.tsx";
 import { QuickLinkIcon } from "./QuickLinkIcon.tsx";
 import { QuickLinkTabs } from "./QuickLinkTabs.tsx";
-import { QUICK_LINKS_PER_ROW, QUICK_LINKS_VISIBLE_ROWS, quickLinksInTab } from "./quickLinks.ts";
+import { QUICK_LINKS_MAX, QUICK_LINKS_PER_ROW, QUICK_LINKS_VISIBLE_ROWS, quickLinksInTab } from "./quickLinks.ts";
 import { SEARCH_ENGINE_IDS, buildSearchUrl } from "./searchEngines.ts";
 import type { QuickLink } from "./types.ts";
 import { useQuickLinkDrag } from "./useQuickLinkDrag.ts";
 import {
   addQuickLinkTab, moveQuickLink, moveQuickLinkToTab, removeQuickLink, renameQuickLinkTab,
   setQuickLinkActiveTab, setQuickLinkEditorHeight, setQuickLinksEditing, setQuickLinksNamesHidden, setQuickLinksOrderUnlocked,
-  setQuickLinksSearchEngine, useCustomSearchEngines, useQuickLinkActiveTab, useQuickLinks,
-  useQuickLinksEditing, useQuickLinksNamesHidden, useQuickLinksOrderUnlocked,
+  setQuickLinksSearchEngine, startQuickLinkDraft, useCustomSearchEngines, useQuickLinkActiveTab, useQuickLinkDraft,
+  useQuickLinks, useQuickLinksEditing, useQuickLinksNamesHidden, useQuickLinksOrderUnlocked,
   useQuickLinksSearchEngine, useQuickLinkTabs,
 } from "./useQuickLinks.ts";
 import "./QuickLinksIslandPanel.css";
@@ -30,6 +30,7 @@ export function QuickLinksIslandPanel() {
   const engine = useQuickLinksSearchEngine();
   const customEngines = useCustomSearchEngines();
   const editingId = useQuickLinksEditing();
+  const draft = useQuickLinkDraft();
   const unlocked = useQuickLinksOrderUnlocked();
   const namesHidden = useQuickLinksNamesHidden();
   const [query, setQuery] = useState("");
@@ -49,7 +50,9 @@ export function QuickLinksIslandPanel() {
   const { draggingId, dropTargetId, ghostRef, tileProps, consumeDragClick, consumeContextMenu } =
     useQuickLinkDrag(unlocked, ids, moveQuickLink, moveQuickLinkToTab);
   const draggingLink = draggingId ? visibleLinks.find((link) => link.id === draggingId) ?? null : null;
-  const gridScrolls = visibleLinks.length > QUICK_LINKS_VISIBLE_ROWS * QUICK_LINKS_PER_ROW;
+  // The add tile is one more grid cell, so a scrolling tab is one tile past the visible rows.
+  const gridScrolls = visibleLinks.length + 1 > QUICK_LINKS_VISIBLE_ROWS * QUICK_LINKS_PER_ROW;
+  const atCapacity = links.length >= QUICK_LINKS_MAX;
 
   useEffect(() => {
     if (!draggingId) return;
@@ -88,7 +91,22 @@ export function QuickLinksIslandPanel() {
       setDeletingId(null);
     }, 620);
   };
-  const editing = links.find((link) => link.id === editingId) ?? null;
+  /** The dashed "+" tile: start drafting a new link on the active tab and open its editor. */
+  const startAdd = () => {
+    if (atCapacity) return;
+    setContextId(null);
+    setEngineMenuOpen(false);
+    startQuickLinkDraft(activeTab.id);
+  };
+  const addTile = (
+    <button type="button" className="quick-links-island__add" disabled={atCapacity}
+      aria-label={text.add} title={atCapacity ? text.addFull : text.add}
+      onClick={(event) => { event.stopPropagation(); startAdd(); }}>
+      <Plus size={20} strokeWidth={2} aria-hidden="true" />
+    </button>
+  );
+  const editing = links.find((link) => link.id === editingId) ?? draft ?? null;
+  const editingIsNew = draft !== null && editing !== null && editing.id === draft.id;
   const editingOpen = editing !== null;
   const editRef = useRef<HTMLDivElement>(null);
 
@@ -122,11 +140,14 @@ export function QuickLinksIslandPanel() {
         <div ref={editRef} className="quick-links-island__edit">
           <div className="quick-links-island__edit-head">
             <QuickLinkIcon link={editing} size={32} />
-            <span className="quick-links-island__edit-title">{text.settings.editNamed(editing.name)}</span>
+            <span className="quick-links-island__edit-title">
+              {editingIsNew ? text.add : text.settings.editNamed(editing.name)}
+            </span>
             <button type="button" className="quick-links-island__edit-close" aria-label={text.settings.close}
               onClick={() => setQuickLinksEditing(null)}><X size={16} /></button>
           </div>
-          <QuickLinkEditor link={editing} onDone={() => setQuickLinksEditing(null)} />
+          <QuickLinkEditor key={editing.id} link={editing} isNew={editingIsNew}
+            onDone={() => setQuickLinksEditing(null)} />
         </div>
       ) : (
         <>
@@ -219,9 +240,13 @@ export function QuickLinksIslandPanel() {
                   </li>
                 );
               })}
+              <li className="quick-links-island__add-tile">{addTile}</li>
             </ul>
           ) : (
-            <p className="quick-links-island__empty">{text.empty}</p>
+            <div className="quick-links-island__empty">
+              {addTile}
+              <span className="quick-links-island__empty-text">{text.empty}</span>
+            </div>
           )}
           <QuickLinkTabs tabs={tabs} activeTabId={activeTab.id} onSelect={setQuickLinkActiveTab}
             onAdd={() => { addQuickLinkTab(); }} onRename={renameQuickLinkTab}

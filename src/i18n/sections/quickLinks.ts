@@ -17,6 +17,10 @@ export type QuickLinksText = {
   hideNames: string;
   showNames: string;
   reorderHint: string;
+  /** The island add tile label and the editor heading for a new link. */
+  add: string;
+  /** Tooltip when the link list has reached its cap. */
+  addFull: string;
   /** Pill tabs that split the links into groups of sites. */
   tabs: {
     label: string;
@@ -92,7 +96,9 @@ const ENGINE_NAMES_EN: Record<SearchEngineId, string> = { bing: "Bing", baidu: "
 export const zhCN: QuickLinksText = {
   panelTitle: "快捷网址",
   count: (count) => `${count} 个网址`,
-  empty: "还没有网址，去设置里添加一个。",
+  add: "添加网址",
+  addFull: "最多 30 个网址",
+  empty: "还没有网址，点加号添加一个。",
   open: (name) => `打开 ${name}`,
   openFailed: "打不开这个网址，请检查链接后重试。",
   searchPlaceholder: "搜索或输入网址",
@@ -169,7 +175,9 @@ export const zhCN: QuickLinksText = {
 export const en: QuickLinksText = {
   panelTitle: "Quick links",
   count: (count) => `${count} ${count === 1 ? "link" : "links"}`,
-  empty: "No links yet. Add one in settings.",
+  add: "Add link",
+  addFull: "Up to 30 links",
+  empty: "No links yet. Tap + to add one.",
   open: (name) => `Open ${name}`,
   openFailed: "Could not open this link. Check the URL and try again.",
   searchPlaceholder: "Search or type a URL",

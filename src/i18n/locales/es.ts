@@ -958,7 +958,9 @@ const es: Translations = {
   quickLinks: {
     panelTitle: "Enlaces rápidos",
     count: (count) => `${count} ${count === 1 ? "enlace" : "enlaces"}`,
-    empty: "Aún no hay enlaces. Añade uno en ajustes.",
+    add: "Añadir enlace",
+    addFull: "Hasta 30 enlaces",
+    empty: "Aún no hay enlaces. Pulsa + para añadir uno.",
     open: (name) => `Abrir ${name}`,
     openFailed: "No se pudo abrir este enlace. Comprueba la URL e inténtalo de nuevo.",
     searchPlaceholder: "Buscar o escribir una URL",

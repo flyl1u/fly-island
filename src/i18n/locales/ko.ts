@@ -958,7 +958,9 @@ const ko: Translations = {
   quickLinks: {
     panelTitle: "빠른 링크",
     count: (count) => `링크 ${count}개`,
-    empty: "아직 링크가 없습니다. 설정에서 추가하세요.",
+    add: "링크 추가",
+    addFull: "최대 30개",
+    empty: "아직 링크가 없습니다. +를 눌러 추가하세요.",
     open: (name) => `${name} 열기`,
     openFailed: "이 링크를 열지 못했습니다. URL을 확인하고 다시 시도하세요.",
     searchPlaceholder: "검색 또는 URL 입력",

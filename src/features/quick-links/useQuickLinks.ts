@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import {
-  QUICK_LINK_TABS_MAX, newQuickLinkTabId, normalizeQuickLinkTabName, normalizeQuickLinkUrl,
-  reconcileQuickLinks, reorderQuickLinksInTab, transferQuickLinkToTab,
+  QUICK_LINK_TABS_MAX, QUICK_LINKS_MAX, newQuickLinkId, newQuickLinkTabId, normalizeQuickLinkTabName,
+  normalizeQuickLinkUrl, reconcileQuickLinks, reorderQuickLinksInTab, transferQuickLinkToTab,
 } from "./quickLinks.ts";
 import {
   CUSTOM_SEARCH_ENGINES_MAX, DEFAULT_SEARCH_ENGINE, isSearchEngineId,
@@ -28,6 +28,8 @@ let unlocked: boolean | null = null;
 let namesHidden: boolean | null = null;
 let editingId: string | null = null;
 let editorHeight: number | null = null;
+/** An unsaved link being composed on the island; it shares the editing slot with stored links. */
+let draft: QuickLink | null = null;
 const listeners = new Set<() => void>();
 
 function tabsSnapshot(): QuickLinkTab[] {
@@ -328,9 +330,32 @@ export function useQuickLinksEditing(): string | null {
   return useSyncExternalStore(subscribe, editingSnapshot, editingSnapshot);
 }
 
+// A draft is only ever visible while it owns the editing slot, so closing the editor discards it.
+function draftSnapshot(): QuickLink | null {
+  return editingId !== null && draft !== null && draft.id === editingId ? draft : null;
+}
+
+export function useQuickLinkDraft(): QuickLink | null {
+  return useSyncExternalStore(subscribe, draftSnapshot, draftSnapshot);
+}
+
+/** Opens the editor on a new unsaved link for `tabId` (or the active tab); null at the cap. */
+export function startQuickLinkDraft(tabId?: string): QuickLink | null {
+  if (snapshot().length >= QUICK_LINKS_MAX) return null;
+  const list = tabsSnapshot();
+  const tab = tabId && list.some((item) => item.id === tabId) ? tabId : activeSnapshot();
+  const next: QuickLink = { id: newQuickLinkId(), name: "", url: "", icon: { source: "letter" }, tab };
+  draft = next;
+  editingId = next.id;
+  notify();
+  return next;
+}
+
 export function setQuickLinksEditing(id: string | null) {
-  if (editingId === id) return;
+  const kept = id !== null && draft !== null && draft.id === id ? draft : null;
+  if (editingId === id && draft === kept) return;
   editingId = id;
+  draft = kept;
   notify();
 }
 

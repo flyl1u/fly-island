@@ -12,8 +12,6 @@ const SEARCH_GAP = 10;
 const TILE = 66;
 /** Row gap between tiles, wider than the old 8px so rows breathe. */
 const ROW_GAP = 14;
-/** An empty tab keeps one row's height, matching a single-row tab such as the shortest group. */
-const EMPTY_ROWS = 1;
 const TAB_BAR = 24;
 const TAB_GAP = 10;
 const HINT_GAP = 10;
@@ -22,9 +20,12 @@ const ERROR_EXTRA = 26;
 /** Fallback before the open editor has reported its real height. */
 const EDIT_PANEL = 360;
 
-/** Number of grid rows for `count` links, at five tiles per row (empty keeps one row of room). */
+/**
+ * Number of grid rows for `count` links plus the add tile, five tiles per row. An empty tab
+ * still holds the one add tile, so it stays one row tall just like a single-row tab.
+ */
 export function quickLinksGridRows(count: number): number {
-  return count > 0 ? Math.ceil(count / QUICK_LINKS_PER_ROW) : EMPTY_ROWS;
+  return Math.ceil((count + 1) / QUICK_LINKS_PER_ROW);
 }
 
 /**

@@ -168,21 +168,60 @@
   transform: scale(1.08);
 }
 
-/* Empty page: a faint dotted ring sits beside the copy while keeping the single-row height. */
-.quick-links-island__empty {
-  gap: 8px;
-  color: var(--text-3);
-  letter-spacing: 0.02em;
+/* The add tile: a dashed ring with a quiet plus, sized like a tile and sitting after them. */
+.quick-links-island__add-tile {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  /* A full tile row: 48px ring plus the 18px name line, so an add-only row keeps the rhythm. */
+  min-height: 66px;
 }
 
-.quick-links-island__empty::before {
-  content: "";
-  flex: none;
-  width: 20px;
-  height: 20px;
-  border: 1px dashed rgba(var(--overlay-rgb), 0.26);
+.quick-links-island__add {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1.5px dashed rgba(var(--overlay-rgb), 0.32);
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, rgba(var(--overlay-rgb), 0.12), transparent 70%);
+  background: radial-gradient(circle at 50% 28%, rgba(var(--overlay-rgb), 0.09), rgba(var(--overlay-rgb), 0.025) 72%);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: border-color 180ms ease, background 180ms ease, color 180ms ease,
+    transform 180ms ease, box-shadow 180ms ease;
+}
+
+.quick-links-island__add:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-accent) 62%, rgba(var(--overlay-rgb), 0.36));
+  background: color-mix(in srgb, var(--color-accent) 14%, rgba(var(--overlay-rgb), 0.05));
+  color: var(--text-1);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2),
+    0 0 0 3px color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.quick-links-island__add:active:not(:disabled) {
+  transform: translateY(0) scale(0.94);
+}
+
+.quick-links-island__add:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.quick-links-island__add:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+/* Empty page: the centred add ring carries the copy while keeping the single-row height. */
+.quick-links-island__empty {
+  gap: 12px;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
 }
 
 /* Context actions on the blurred tile: compact frosted chips. */

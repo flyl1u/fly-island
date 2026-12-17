@@ -150,6 +150,7 @@ export const PAGES = [
   "quick-links-search.html",
   "quick-links-delete.html",
   "quick-links-layout.html",
+  "quick-links-add.html",
   "zcode-api-key-settings.html?lang=en",
   "plugin-panel.html?features=enabled",
   "device-battery.html",

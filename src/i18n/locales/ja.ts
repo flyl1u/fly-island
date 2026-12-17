@@ -958,7 +958,9 @@ const ja: Translations = {
   quickLinks: {
     panelTitle: "クイックリンク",
     count: (count) => `${count} 件`,
-    empty: "リンクはまだありません。設定で追加してください。",
+    add: "リンクを追加",
+    addFull: "最大 30 件",
+    empty: "リンクはまだありません。＋ を押して追加してください。",
     open: (name) => `${name} を開く`,
     openFailed: "このリンクを開けませんでした。URL を確認してもう一度お試しください。",
     searchPlaceholder: "検索または URL を入力",
