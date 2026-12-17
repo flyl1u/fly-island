@@ -2,7 +2,7 @@
 
 <img src="../assets/eye-care/logo.svg" alt="Eye Care Logo" width="80" height="80" />
 
-作者 / Authors：[zlohs (@zloghs)](https://github.com/zloghs)、[flyliu](https://github.com/flyl1u)。市场及设置使用宿主应用图标 `src/assets/plugins/eye-care.svg`；随原 PR 提交的图形来源、许可见 [Logo 说明](../assets/eye-care/README.md)。原作者单屏演示与实测见 [#92](https://github.com/flyl1u/fly-island/pull/92)。
+作者 / Authors：[zlohs (@zloghs)](https://github.com/zloghs)。市场及设置使用宿主应用图标 `src/assets/plugins/eye-care.svg`；随原 PR 提交的图形来源、许可见 [Logo 说明](../assets/eye-care/README.md)。原作者单屏演示与实测见 [#92](https://github.com/flyl1u/fly-island/pull/92)。
 
 **0.4.0 已发布，最低宿主 Fly Island 3.4.5，协议 API 1。** 在「设置 → 插件」安装并启用；配置位于「功能 → 护眼提醒」，岛内护眼页提供状态和本轮操作。0.2.0 起休息窗口由宿主绘制；0.3.0 纳入岛内操作/清单说明，最低 3.4.0；当前以 [清单](../../plugins/eye-care/fly-island-plugin.json) 及 [最低版本](../../plugins/eye-care/min-app-version.txt) 为准。
 
