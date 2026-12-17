@@ -1,4 +1,5 @@
 import { holdNativePicker } from "../../lib/nativePickerHold";
+import { QUICK_LINK_UPLOAD_MIME_TYPES } from "./quickLinks.ts";
 
 /**
  * Opens the native image chooser while holding the island's picker lock: the dialog takes focus
@@ -10,7 +11,7 @@ export function pickQuickLinkImage(): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "image/*";
+    input.accept = QUICK_LINK_UPLOAD_MIME_TYPES.join(",");
     input.hidden = true;
     input.setAttribute("aria-hidden", "true");
     input.style.display = "none";

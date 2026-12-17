@@ -7,7 +7,7 @@ import { QuickLinkDeleteBurst } from "./QuickLinkDeleteBurst.tsx";
 import { QuickLinkEditor } from "./QuickLinkEditor.tsx";
 import { QuickLinkIcon } from "./QuickLinkIcon.tsx";
 import { QuickLinkTabs } from "./QuickLinkTabs.tsx";
-import { QUICK_LINKS_MAX, QUICK_LINKS_PER_ROW, QUICK_LINKS_VISIBLE_ROWS, quickLinksInTab } from "./quickLinks.ts";
+import { QUICK_LINKS_MAX, QUICK_LINKS_PER_ROW, QUICK_LINKS_VISIBLE_ROWS, quickLinkDirectUrl, quickLinksInTab } from "./quickLinks.ts";
 import { SEARCH_ENGINE_IDS, buildSearchUrl } from "./searchEngines.ts";
 import type { QuickLink } from "./types.ts";
 import { useQuickLinkDrag } from "./useQuickLinkDrag.ts";
@@ -20,6 +20,15 @@ import {
 } from "./useQuickLinks.ts";
 import "./QuickLinksIslandPanel.css";
 import "./QuickLinksIslandPolish.css";
+
+type DeletingTile = {
+  link: QuickLink;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  scale: number;
+};
 
 /** The plugin's own page: a search bar and a 5-column grid; one tap opens a site in the browser. */
 export function QuickLinksIslandPanel() {
@@ -37,7 +46,7 @@ export function QuickLinksIslandPanel() {
   const [engineMenuOpen, setEngineMenuOpen] = useState(false);
   const [contextId, setContextId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<DeletingTile | null>(null);
   const deleteTimer = useRef<number | null>(null);
   const engineOptions = [
     ...SEARCH_ENGINE_IDS.map((id) => ({ id, name: text.engineNames[id] })),
@@ -64,31 +73,57 @@ export function QuickLinksIslandPanel() {
     if (deleteTimer.current !== null) window.clearTimeout(deleteTimer.current);
   }, []);
 
+  // Escape closes a quick-links menu or picker before the island-wide handler collapses it.
+  useEffect(() => {
+    if (contextId === null && !engineMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setContextId(null);
+      setEngineMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [contextId, engineMenuOpen]);
+
   const open = (url: string) => {
     void openQuickLink(url).then((result) => setFailed(!result.ok));
   };
   const search = () => {
-    if (!query.trim()) return;
-    open(buildSearchUrl(engine, query, customEngines));
+    const raw = query.trim();
+    if (!raw) return;
+    // A pasted full URL opens directly; only search phrases go to the selected engine.
+    open(quickLinkDirectUrl(raw) || buildSearchUrl(engine, raw, customEngines));
     setQuery("");
   };
   const chooseEngine = (value: string) => {
     setQuickLinksSearchEngine(value);
     setEngineMenuOpen(false);
   };
-  /** Right-click delete: play the tile's particle burst, then remove the link from storage. */
+  /** Right-click delete: remove from storage at once; the particle burst is only a visual layer. */
   const startDelete = (link: QuickLink) => {
     setContextId(null);
-    if (deletingId) return;
+    if (deleting) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       removeQuickLink(link.id);
       return;
     }
-    setDeletingId(link.id);
+    const node = [...document.querySelectorAll<HTMLElement>(".quick-links-island [data-quick-link-id]")]
+      .find((item) => item.dataset.quickLinkId === link.id);
+    const rect = node?.getBoundingClientRect();
+    if (node && rect) {
+      const scale = node.offsetWidth > 0 ? rect.width / node.offsetWidth : 1;
+      setDeleting({
+        link, left: rect.left, top: rect.top,
+        width: node.offsetWidth, height: node.offsetHeight, scale,
+      });
+    }
+    removeQuickLink(link.id);
+    if (!node || !rect) return;
     deleteTimer.current = window.setTimeout(() => {
       deleteTimer.current = null;
-      removeQuickLink(link.id);
-      setDeletingId(null);
+      setDeleting(null);
     }, 620);
   };
   /** The dashed "+" tile: start drafting a new link on the active tab and open its editor. */
@@ -198,10 +233,9 @@ export function QuickLinksIslandPanel() {
               {visibleLinks.map((link: QuickLink) => {
                 const openContext = contextId === link.id;
                 const dragging = draggingId === link.id;
-                const deleting = deletingId === link.id;
                 return (
                   <li key={link.id} data-quick-link-id={link.id}
-                    className={`quick-links-tile${openContext ? " quick-links-tile--context" : ""}${dragging ? " quick-links-tile--dragging" : ""}${deleting ? " quick-links-tile--deleting" : ""}`}>
+                    className={`quick-links-tile${openContext ? " quick-links-tile--context" : ""}${dragging ? " quick-links-tile--dragging" : ""}`}>
                     <div className="quick-links-tile__frame">
                       <button type="button" className="quick-links-tile__icon" aria-label={text.open(link.name)}
                         {...tileProps(link.id)}
@@ -235,7 +269,6 @@ export function QuickLinksIslandPanel() {
                             }}>{text.settings.remove}</button>
                         </div>
                       )}
-                      {deleting && <QuickLinkDeleteBurst link={link} />}
                     </div>
                     <span className="quick-links-tile__name">{link.name}</span>
                   </li>
@@ -266,6 +299,23 @@ export function QuickLinksIslandPanel() {
                 <QuickLinkIcon link={draggingLink} size={48} />
               </div>
               <span className="quick-links-island__drag-ghost-name">{draggingLink.name}</span>
+            </div>,
+            document.body,
+          )}
+          {deleting && createPortal(
+            <div className="quick-links-tile quick-links-tile--deleting quick-links-tile--overlay"
+              aria-hidden="true"
+              style={{
+                position: "fixed", left: deleting.left, top: deleting.top,
+                width: deleting.width, height: deleting.height,
+                transform: `scale(${deleting.scale})`, transformOrigin: "top left",
+                pointerEvents: "none", zIndex: 60,
+              }}>
+              <div className="quick-links-tile__frame">
+                <div className="quick-links-tile__icon"><QuickLinkIcon link={deleting.link} size={48} /></div>
+                <QuickLinkDeleteBurst link={deleting.link} />
+              </div>
+              <span className="quick-links-tile__name">{deleting.link.name}</span>
             </div>,
             document.body,
           )}

@@ -99,6 +99,13 @@ async function run() {
     && opened[0] === "https://www.zhihu.com/search?type=content&q=%E4%B8%AD%E6%96%87%20%E6%B5%8B%E8%AF%95",
   "岛上搜索把搜索词填入自定义引擎模板");
 
+  // A pasted full http(s) URL opens directly through the opener, never through the search engine.
+  await setInput(searchInput, "https://example.com/path?private=demo");
+  await click(island().querySelector<HTMLButtonElement>(".quick-links-island__search-go")!);
+  check(opened.length === 2 && opened[1] === "https://example.com/path?private=demo"
+    && searchInput.value === "",
+  "搜索框输入完整 http(s) 网址时直接经 opener 打开，不把网址交给搜索引擎");
+
   // Switch to a built-in engine from the island's menu, then back to the custom one.
   await click(island().querySelector<HTMLButtonElement>(".quick-links-island__engine")!);
   const menuOptions = () => [...island().querySelectorAll<HTMLButtonElement>(".quick-links-island__engine-option")];

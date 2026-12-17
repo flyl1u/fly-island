@@ -370,3 +370,4 @@ test("上传图标可保存缩放与裁剪偏移，越界值钳制、默认值�
   assert.equal(normalizeQuickLinkUploadOffset("0.5"), 0);
   assert.equal(normalizeQuickLinkUploadOffset(Number.POSITIVE_INFINITY), 0);
 });
+

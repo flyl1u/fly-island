@@ -258,11 +258,14 @@ export function getExpandedIslandHeight({
               pluginPanel?.icons ? "icons" : "list",
             ), maxPanelHeight)
         : page === "plugin:quickLinks"
-          ? pluginPanel?.editing
-            // The editor is a transient form: the island window stretches freely to fit the
-            // measured form instead of clipping it behind a scrollbar inside the island.
-            ? getQuickLinksIslandHeight(pluginPanel.rows, false, true, pluginPanel.editorHeight)
-            : Math.min(getQuickLinksIslandHeight(pluginPanel?.rows ?? 0, false, false), maxPanelHeight)
+          // The editor fits its measured form within the available panel height; when the form
+          // is taller than that, the edit wrapper scrolls inside the island instead of clipping.
+          ? Math.min(
+              getQuickLinksIslandHeight(
+                pluginPanel?.rows ?? 0, false, pluginPanel?.editing === true, pluginPanel?.editorHeight,
+              ),
+              maxPanelHeight,
+            )
         : page.startsWith("plugin:")
           ? Math.min(getPluginExpandedHeight(pluginPanel?.rows ?? 0, pluginPanel?.actions ?? 0), maxPanelHeight)
           : Math.min(messagePanelHeight(messageSource, isReadingMail), maxPanelHeight);

@@ -8,6 +8,10 @@ export const QUICK_LINK_NAME_MAX = 40;
 export const QUICK_LINK_URL_MAX = 2048;
 export const QUICK_LINK_DESCRIPTION_MAX = 120;
 export const QUICK_LINK_ICON_VALUE_MAX = 400000;
+/** Uploaded-picture inputs the picker and reader accept; anything else is refused up front. */
+export const QUICK_LINK_UPLOAD_MIME_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
+export const QUICK_LINK_UPLOAD_BYTES_MAX = 8 * 1024 * 1024;
+export const QUICK_LINK_UPLOAD_DIMENSION_MAX = 8192;
 export const QUICK_LINKS_MAX = 30;
 export const QUICK_LINKS_PER_ROW = 5;
 /** The grid grows to three rows before it scrolls; rows beyond this stay inside that window. */
@@ -67,6 +71,23 @@ export function normalizeQuickLinkName(value: unknown, url = ""): string {
   } catch {
     return "";
   }
+}
+
+/**
+ * A search-box entry that explicitly names an http(s) URL (scheme included) is opened as-is
+ * instead of being handed to the search engine: pasting a private or intranet URL must not
+ * leak it into a search query. Plain words and bare domains stay search phrases.
+ */
+export function quickLinkDirectUrl(value: unknown): string {
+  const input = trimmed(value, QUICK_LINK_URL_MAX);
+  if (!/^https?:\/\//i.test(input)) return "";
+  return normalizeQuickLinkUrl(input);
+}
+
+/** True when a picked file's MIME type is one of the four accepted raster formats. */
+export function isQuickLinkUploadMime(value: unknown): boolean {
+  return typeof value === "string"
+    && (QUICK_LINK_UPLOAD_MIME_TYPES as readonly string[]).includes(value.toLowerCase());
 }
 
 /** A fresh id for a link added in settings; unique enough without a storage migration. */
@@ -191,23 +212,32 @@ export function normalizeQuickLinkColor(value: unknown): string {
   return /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : "";
 }
 
-/** Only an image data URL from a picked file is kept as upload; everything else is a letter tile. */
+/** Rejects a stored upload that is too long or is not a well-formed base64 raster data URL. */
+function validUploadDataUrl(value: unknown): string {
+  if (typeof value !== "string" || !value || value.length > QUICK_LINK_ICON_VALUE_MAX) return "";
+  const match = /^data:image\/(png|jpeg|webp|gif);base64,([a-z0-9+/]+={0,2})$/i.exec(value);
+  if (!match) return "";
+  const payload = match[2]!;
+  return payload.length % 4 === 0 ? value : "";
+}
+
+/** Only a valid image data URL from a picked file is kept as upload; everything else is a letter tile. */
 export function normalizeQuickLinkIcon(value: unknown): QuickLinkIcon {
   if (value === null || typeof value !== "object") return { source: "letter" };
   const raw = value as Record<string, unknown>;
   const source = ICON_SOURCES.find((item) => item === raw.source);
-  const rawValue = trimmed(raw.value, QUICK_LINK_ICON_VALUE_MAX);
   if (source === "letter") {
     // `full` asks the tile to print the whole name, wrapped; anything else is the initial.
-    return rawValue === "full" ? { source, value: "full" } : { source };
+    return typeof raw.value === "string" && raw.value.trim() === "full" ? { source, value: "full" } : { source };
   }
   if (source === "upload") {
-    if (!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(rawValue)) return { source: "letter" };
+    const uploaded = validUploadDataUrl(raw.value);
+    if (!uploaded) return { source: "letter" };
     const zoom = normalizeQuickLinkUploadZoom(raw.zoom);
     const offsetX = normalizeQuickLinkUploadOffset(raw.offsetX);
     const offsetY = normalizeQuickLinkUploadOffset(raw.offsetY);
     return {
-      source, value: rawValue,
+      source, value: uploaded,
       ...(zoom !== 1 ? { zoom } : {}),
       ...(offsetX !== 0 ? { offsetX } : {}),
       ...(offsetY !== 0 ? { offsetY } : {}),
@@ -305,6 +335,26 @@ export function quickLinkLetterLayout(size: number, name: string): { fontSize: n
 /** The size alone, for callers that print on one line. */
 export function quickLinkLetterFontSize(size: number, name: string): number {
   return quickLinkLetterLayout(size, name).fontSize;
+}
+
+export type QuickLinkSaveIssue = "invalid-url" | "duplicate-url" | "full";
+
+/**
+ * Checks a link before any write: invalid URL, duplicate of another saved link (by normalized
+ * URL), or a new link past the 30-link cap. Returns null when the save may proceed.
+ */
+export function quickLinkSaveIssue(
+  links: readonly QuickLink[],
+  link: Pick<QuickLink, "id" | "url">,
+  isNew: boolean,
+): QuickLinkSaveIssue | null {
+  const target = normalizeQuickLinkUrl(link.url);
+  if (!target) return "invalid-url";
+  if (isNew && links.length >= QUICK_LINKS_MAX) return "full";
+  if (links.some((item) => item.id !== link.id && normalizeQuickLinkUrl(item.url) === target)) {
+    return "duplicate-url";
+  }
+  return null;
 }
 
 /** Builds a valid link from draft fields, or null when the URL cannot be opened safely. */

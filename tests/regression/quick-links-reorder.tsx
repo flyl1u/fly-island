@@ -241,6 +241,24 @@ async function run() {
   check(rowIds().join() === "a" && tileIds().join() === "a",
     "切换到目标标签后，设置页与岛上都能看到移入的网址");
 
+  // A cancelled pointer gesture rolls back: hovering a pill alone must not file the row.
+  await act(async () => { tabPill("default").click(); });
+  const cancelStart = center(rowHandle("b"));
+  const cancelTab = tabPill("second");
+  const cancelOver = center(cancelTab);
+  await pointer(rowHandle("b"), "pointerdown", 33, cancelStart.x, cancelStart.y);
+  await pointer(rowHandle("b"), "pointermove", 33, cancelOver.x, cancelOver.y);
+  check(cancelTab.classList.contains("quick-links-tab--drop-target")
+    && storedLinks().find((item) => item.id === "b")?.tab !== "second",
+  "设置页拖到另一分组胶囊上时高亮目标但尚未提交");
+  await pointer(rowHandle("b"), "pointercancel", 33, cancelOver.x, cancelOver.y);
+  await wait(20);
+  check(storedLinks().find((item) => item.id === "b")?.tab !== "second"
+    && rowIds().join() === "c,b"
+    && !cancelTab.classList.contains("quick-links-tab--drop-target")
+    && document.querySelector(".quick-links-row__ghost") === null,
+  "设置行拖拽触发 pointercancel 时只回滚状态，不会误把网址移入分组");
+
   document.getElementById("results")!.textContent = messages.join("\n");
   document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";
 }

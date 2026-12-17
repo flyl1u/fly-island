@@ -35,6 +35,13 @@ type SavedLink = {
 const savedLinks = (): SavedLink[] => JSON.parse(localStorage.getItem(QUICK_LINKS_KEY) ?? "[]") as SavedLink[];
 const lastSaved = (): SavedLink => { const list = savedLinks(); return list[list.length - 1]!; };
 const island = () => document.querySelector<HTMLElement>(".quick-links-island-test")!;
+const settings = () => document.querySelector<HTMLElement>(".quick-links-settings-test")!;
+const settingsAdd = () => {
+  const nameInput = settings().querySelector<HTMLInputElement>('input[aria-label="名称"]')!;
+  const urlInput = settings().querySelector<HTMLInputElement>('input[aria-label="网址"]')!;
+  const button = urlInput.closest(".quick-links-add")!.querySelector<HTMLButtonElement>(".quick-links-add__button")!;
+  return { nameInput, urlInput, button };
+};
 const addButton = () => island().querySelector<HTMLButtonElement>(".quick-links-island__add")!;
 const tileIds = () => [...island().querySelectorAll<HTMLElement>(".quick-links-tile")]
   .map((item) => item.dataset.quickLinkId);
@@ -80,6 +87,18 @@ async function run() {
   check(addRect.left > lastRect.right && Math.abs(addRect.top - lastRect.top) < 0.5,
     "添加按钮接在现有图标之后并在同一行顶部对齐");
 
+  // Settings form rejects a duplicate URL before writing and keeps the user's draft.
+  const settingsForm = settingsAdd();
+  await setInput(settingsForm.nameInput, "重复");
+  await setInput(settingsForm.urlInput, "https://a.example/");
+  await click(settingsForm.button);
+  check(savedLinks().length === 28 && settingsForm.nameInput.value === "重复"
+    && settingsForm.urlInput.value === "https://a.example/"
+    && settings().textContent?.includes("这个网址已经存在了") === true,
+  "设置页新增重复网址会被拒绝并提示，保留已填表单且原数据不变");
+  await setInput(settingsForm.nameInput, "");
+  await setInput(settingsForm.urlInput, "");
+
   // Opening the add tile drafts a link in memory only; nothing is stored until saved.
   await click(addButton());
   const heading = island().querySelector<HTMLElement>(".quick-links-island__edit-title");
@@ -115,6 +134,37 @@ async function run() {
   check(editorInputs()[0].value === "", "再次打开新增表单不会残留上次取消的草稿");
   await click(island().querySelector<HTMLButtonElement>(".quick-links-island__edit-close")!);
 
+  // Editing a link onto another link's URL is rejected before writing; quota failures keep the form.
+  const openTileEditor = async (id: string) => {
+    const icon = island().querySelector<HTMLElement>(`[data-quick-link-id="${id}"] .quick-links-tile__icon`)!;
+    await act(async () => { icon.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+    await click(island().querySelector<HTMLButtonElement>(".quick-links-tile__action--edit")!);
+  };
+  await openTileEditor("a");
+  await setInput(editorInputs()[0], "https://b.example/");
+  await click(saveButton());
+  check(savedLinks().find((link) => link.id === "a")?.url === "https://a.example/"
+    && savedLinks().find((link) => link.id === "b")?.url === "https://b.example/"
+    && savedLinks().length === 29 && island().querySelector(".quick-links-editor") !== null
+    && (island().querySelector(".quick-links-editor__error")?.textContent ?? "").includes("这个网址已经存在了"),
+  "编辑为重复网址会在写入前被拒绝并提示，原条目和对方条目都保留");
+  await click(island().querySelector<HTMLButtonElement>(".quick-links-editor__cancel")!);
+  check(island().querySelector(".quick-links-editor") === null, "取消重复编辑后返回岛");
+  await openTileEditor("a");
+  const originalSetItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = () => { throw new DOMException("QuotaExceededError", "QuotaExceededError"); };
+  try {
+    await setInput(editorInputs()[1], "改名失败");
+    await click(saveButton());
+  } finally {
+    Storage.prototype.setItem = originalSetItem;
+  }
+  check(savedLinks().find((link) => link.id === "a")?.name === "a"
+    && island().querySelector(".quick-links-editor") !== null
+    && (island().querySelector(".quick-links-editor__error")?.textContent ?? "").includes("保存失败"),
+  "本地存储满配额保存失败时编辑页保持打开并提示，原数据不变");
+  await click(island().querySelector<HTMLButtonElement>(".quick-links-editor__cancel")!);
+
   // An empty tab keeps its single-row height and centres the same dashed add ring.
   await click(tabsIn()[1]);
   const empty = island().querySelector<HTMLElement>(".quick-links-island__empty");
@@ -144,6 +194,14 @@ async function run() {
   await click(capped);
   check(island().querySelector(".quick-links-editor") === null && savedLinks().length === 30,
   "禁用后的加号不能再打开新增表单");
+
+  await setInput(settingsForm.nameInput, "超额");
+  await setInput(settingsForm.urlInput, "https://extra.example/");
+  await click(settingsForm.button);
+  check(savedLinks().length === 30 && settingsForm.nameInput.value === "超额"
+    && settingsForm.urlInput.value === "https://extra.example/"
+    && settings().textContent?.includes("最多只能保存 30 个网址") === true,
+  "设置页第 31 条会被拒绝并提示上限，保留表单和原有 30 条");
 
   document.getElementById("results")!.textContent = messages.join("\n");
   document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

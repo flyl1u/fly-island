@@ -116,7 +116,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--island-text-size-secondary, 12px);
 }
 
 /* Add-link form: two tidy fields and a filled action button, aligned with the settings card. */
@@ -169,6 +169,25 @@
   filter: none;
 }
 
+/* Narrow settings window: the custom engine row lets its fields wrap at sensible minimums
+   instead of squeezing the first input into a sliver next to the add button. */
+.quick-links-custom-engines .quick-links-add,
+.quick-links-custom-engines .quick-links-add__fields {
+  flex-wrap: wrap;
+}
+
+.quick-links-custom-engines .quick-links-add__fields > :first-child {
+  flex: 1 1 120px;
+}
+
+.quick-links-custom-engines .quick-links-add__fields > :last-child {
+  flex: 1 1 180px;
+}
+
+.quick-links-custom-engines .quick-links-add__button {
+  margin-left: auto;
+}
+
 .quick-links-settings__engine-options {
   flex-wrap: wrap;
 }
@@ -196,7 +215,7 @@
   padding: 4px 8px;
   border-radius: var(--corner-sm, 8px);
   background: rgba(var(--overlay-rgb), 0.05);
-  font-size: 12px;
+  font-size: var(--island-text-size-secondary, 12px);
 }
 
 .quick-links-custom-engines__name {
@@ -222,7 +241,7 @@
   margin: 0;
   padding: var(--space-lg) var(--space-md);
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--island-text-size-secondary, 12px);
 }
 
 .quick-links-settings__engine {
@@ -245,7 +264,7 @@
   border-radius: var(--corner-md);
   background: transparent;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--island-text-size-secondary, 12px);
   cursor: pointer;
 }
 

@@ -52,6 +52,9 @@ export type QuickLinksText = {
     addHint: string;
     urlPlaceholder: string;
     invalidUrl: string;
+    duplicateUrl: string;
+    full: string;
+    saveFailed: string;
     remove: string;
     removeNamed: (name: string) => string;
     edit: string;
@@ -75,6 +78,8 @@ export type QuickLinksText = {
     colorPicker: string;
     hexColor: string;
     uploadFailed: string;
+    uploadTooLarge: string;
+    uploadTooLargeDimensions: string;
     searchEngine: string;
     searchEngineHint: string;
     engineNames: Record<SearchEngineId, string>;
@@ -141,6 +146,9 @@ export const zhCN: QuickLinksText = {
     addHint: "可填完整网址，或直接填域名（默认使用 https）。",
     urlPlaceholder: "https://example.com",
     invalidUrl: "网址无效，只支持 http 与 https。",
+    duplicateUrl: "这个网址已经存在了。",
+    full: "最多只能保存 30 个网址。",
+    saveFailed: "保存失败，本地存储空间可能已满。",
     remove: "删除",
     removeNamed: (name) => `删除 ${name}`,
     edit: "编辑",
@@ -160,7 +168,9 @@ export const zhCN: QuickLinksText = {
     customColor: "自定义颜色",
     colorPicker: "选择颜色",
     hexColor: "颜色值",
-    uploadFailed: "图片读取失败，请选择一张图片文件。",
+    uploadFailed: "图片读取失败，请选择 PNG、JPEG、WebP 或 GIF 图片。",
+    uploadTooLarge: "图片太大，请选择 8 MB 以内的图片。",
+    uploadTooLargeDimensions: "图片尺寸过大（每边最多 8192 像素），请换一张。",
     searchEngine: "搜索引擎",
     searchEngineHint: "岛上搜索框使用的引擎，可选内置或自定义的。",
     engineNames: ENGINE_NAMES_ZH,
@@ -223,6 +233,9 @@ export const en: QuickLinksText = {
     addHint: "Enter a full URL or just a domain (https is assumed).",
     urlPlaceholder: "https://example.com",
     invalidUrl: "Invalid URL. Only http and https are supported.",
+    duplicateUrl: "That URL is already in your links.",
+    full: "You can save up to 30 links.",
+    saveFailed: "Could not save. Local storage may be full.",
     remove: "Remove",
     removeNamed: (name) => `Remove ${name}`,
     edit: "Edit",
@@ -242,7 +255,9 @@ export const en: QuickLinksText = {
     customColor: "Custom colour",
     colorPicker: "Pick a colour",
     hexColor: "Colour value",
-    uploadFailed: "Could not read that image. Please pick an image file.",
+    uploadFailed: "Could not read that image. Pick a PNG, JPEG, WebP or GIF file.",
+    uploadTooLarge: "That image is too large (8 MB max). Pick another one.",
+    uploadTooLargeDimensions: "That image's dimensions are too large (8192 px per side max). Pick another one.",
     searchEngine: "Search engine",
     searchEngineHint: "The engine used by the island's search field; pick a built-in or a custom one.",
     engineNames: ENGINE_NAMES_EN,

@@ -107,6 +107,25 @@ async function run() {
     && localStorage.getItem(QUICK_LINKS_NAMES_HIDDEN_KEY) === "false",
   "再次点击眼睛恢复显示图标名称");
 
+  // Context menus close on Escape without handing the key to the island-wide collapse handler.
+  const contextIcon = island().querySelector<HTMLElement>(".quick-links-tile__icon")!;
+  const windowKeys: string[] = [];
+  const onWindowKey = (event: KeyboardEvent) => { if (event.key === "Escape") windowKeys.push(event.key); };
+  window.addEventListener("keydown", onWindowKey);
+  try {
+    await act(async () => {
+      contextIcon.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    check(island().querySelector(".quick-links-tile__actions") !== null, "右键图标打开操作菜单");
+    await act(async () => {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    check(island().querySelector(".quick-links-tile__actions") === null && windowKeys.length === 0,
+      "Escape 只关闭图标右键菜单，不会触发整岛收起");
+  } finally {
+    window.removeEventListener("keydown", onWindowKey);
+  }
+
   fitHeight(1);
   const onePanel = panel();
   check(!island().querySelector(".quick-links-island__grid--scroll")
@@ -166,6 +185,13 @@ async function run() {
   "编辑页关闭面板滚动，不出现滚动条");
   check(panel().scrollHeight <= panel().clientHeight + 1,
   "打开编辑页时不出现滚动条");
+  const constrainedHeight = island().style.height;
+  island().style.height = "300px";
+  check(getComputedStyle(editWrap).overflowY === "auto"
+    && editWrap.scrollHeight > editWrap.clientHeight + 1
+    && panel().scrollHeight <= panel().clientHeight + 1,
+  "可用高度不足时表单单在内部滚动，不会撑破或裁剪面板");
+  island().style.height = constrainedHeight;
   const preview = editor.querySelector<HTMLElement>(".quick-links-editor__preview")!;
   const stageIcon = editor.querySelector<HTMLElement>(".quick-links-editor__stage .quick-link-icon")!;
   const inputs = [...editor.querySelectorAll<HTMLInputElement>(".quick-links-editor__field input")];

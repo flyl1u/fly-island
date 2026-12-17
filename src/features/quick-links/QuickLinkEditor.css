@@ -109,7 +109,7 @@
 /* Shared small caps-style caption used by the rail and the pickers. */
 .quick-links-editor__label {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--island-text-size-secondary, 11px);
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 14px;
@@ -134,7 +134,7 @@
 .quick-links-editor__field > span {
   padding-left: 1px;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--island-text-size-secondary, 11px);
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 14px;
@@ -195,7 +195,7 @@
   margin: 0;
   padding-left: 2px;
   color: var(--color-error-text, #ff9aa9);
-  font-size: 11px;
+  font-size: var(--island-text-size-secondary, 11px);
   line-height: 15px;
 }
 

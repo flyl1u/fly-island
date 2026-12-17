@@ -9,6 +9,7 @@ import { QuickLinksIslandPanel } from "../../src/features/quick-links/QuickLinks
 import {
   QUICK_LINKS_ACTIVE_TAB_KEY, QUICK_LINKS_KEY, QUICK_LINKS_TABS_KEY,
 } from "../../src/features/quick-links/storage";
+import { QUICK_LINK_UPLOAD_BYTES_MAX } from "../../src/features/quick-links/quickLinks";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
@@ -182,7 +183,8 @@ async function run() {
   const pickerInput = () => document.querySelector<HTMLInputElement>('body > input[type="file"]');
   const uploadSource = reopened.querySelectorAll<HTMLButtonElement>(".quick-links-editor__source")[1]!;
   await click(uploadSource);
-  check(isIslandPickerOpen() && pickerInput() !== null && pickerInput()!.accept === "image/*"
+  check(isIslandPickerOpen() && pickerInput() !== null
+    && pickerInput()!.accept === "image/png,image/jpeg,image/webp,image/gif"
     && island().querySelector(".quick-links-editor") === reopened,
   "点上传弹出系统选择图片对话框期间持有选择器锁定，岛不会自行收起卸载编辑页");
 
@@ -233,6 +235,54 @@ async function run() {
   check(!isIslandPickerOpen() && pickerInput() === null
     && reopened.querySelector<HTMLImageElement>(".quick-links-editor__stage .quick-link-icon__image")!.getAttribute("src") === pickedSrc,
   "未收到变更事件时按取消处理：释放锁定并移除选择器");
+
+  const pickFile = async (file: File) => {
+    await click(uploadSource);
+    const picker = pickerInput()!;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    await act(async () => {
+      picker.files = transfer.files;
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+  const stageSrc = () => reopened.querySelector<HTMLImageElement>(".quick-links-editor__stage .quick-link-icon__image")!.getAttribute("src");
+  const uploadErrorText = () => reopened.querySelector(".quick-links-editor__error")?.textContent ?? "";
+
+  await pickFile(new File(["<svg/>"], "icon.svg", { type: "image/svg+xml" }));
+  await wait(60);
+  check(uploadErrorText().includes("PNG") && stageSrc() === pickedSrc
+    && pickerInput() === null && !isIslandPickerOpen(),
+  "上传入口拒绝 SVG 等非位图类型并给出格式提示，原图标保持不变");
+
+  await pickFile(new File([new Uint8Array(QUICK_LINK_UPLOAD_BYTES_MAX + 1)], "big.png", { type: "image/png" }));
+  await wait(60);
+  check(uploadErrorText().includes("8 MB") && stageSrc() === pickedSrc,
+  "超过 8 MB 的文件在读取前被拒绝并提示大小上限，原图标保持不变");
+
+  const huge = document.createElement("canvas");
+  huge.width = 8193;
+  huge.height = 1;
+  const hugeContext = huge.getContext("2d")!;
+  hugeContext.fillStyle = "#333333";
+  hugeContext.fillRect(0, 0, 8193, 1);
+  const hugeBlob = await new Promise<Blob>((resolve) => { huge.toBlob((value) => resolve(value!), "image/png"); });
+  await pickFile(new File([hugeBlob], "huge.png", { type: "image/png" }));
+  for (let i = 0; i < 80 && !uploadErrorText().includes("8192"); i += 1) await wait(25);
+  check(uploadErrorText().includes("8192") && stageSrc() === pickedSrc,
+  "像素尺寸超过 8192 的图片被拒绝并提示尺寸上限，原图标保持不变");
+
+  const originalGetContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function () { return null; } as typeof HTMLCanvasElement.prototype.getContext;
+  try {
+    await pickFile(new File([pickedBlob], "canvas.png", { type: "image/png" }));
+    await wait(100);
+  } finally {
+    HTMLCanvasElement.prototype.getContext = originalGetContext;
+  }
+  check(uploadErrorText().includes("PNG") && stageSrc() === pickedSrc
+    && island().querySelector(".quick-links-editor") === reopened,
+  "Canvas 上下文不可用时读取失败有兜底提示，编辑页保持可用且原图标不变");
 
   // The custom colour swatch opens the system colour dialog: hold the island while it is up,
   // apply the chosen colour when it commits, and release without changing anything on cancel.

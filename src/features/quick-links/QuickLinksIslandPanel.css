@@ -91,7 +91,7 @@
   background: rgba(var(--overlay-rgb), 0.09);
   color: var(--text-2);
   font-family: var(--island-font-family);
-  font-size: 12px;
+  font-size: var(--island-text-size-secondary, 12px);
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -245,6 +245,13 @@
   min-width: 0;
 }
 
+/* Tiles scrolled past the three visible rows skip paint and animation work; the intrinsic
+   row height keeps the scroll extent identical before a tile is first rendered. */
+.quick-links-island__grid--scroll .quick-links-tile {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 66px;
+}
+
 .quick-links-tile__frame {
   position: relative;
   width: 48px;
@@ -357,7 +364,7 @@
   white-space: nowrap;
   color: var(--text-1);
   font-family: var(--island-font-family, inherit);
-  font-size: 11px;
+  font-size: var(--island-text-size-secondary, 11px);
   line-height: 14px;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
   transition: opacity 140ms ease;
@@ -389,7 +396,7 @@
   border-radius: var(--radius-pill);
   background: rgba(10, 13, 18, 0.66);
   font-family: var(--island-font-family);
-  font-size: 10px;
+  font-size: var(--island-text-size-secondary, 10px);
   line-height: 15px;
   cursor: pointer;
 }
@@ -414,7 +421,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-2);
-  font-size: 11px;
+  font-size: var(--island-text-size-secondary, 11px);
   line-height: 14px;
   text-align: center;
   transition: opacity 140ms ease;
@@ -452,11 +459,11 @@
   flex: 0 0 auto;
   margin: 0;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: var(--island-text-size-secondary, 11px);
   line-height: 14px;
 }
 
-.quick-links-island__edit { display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; }
+.quick-links-island__edit { display: flex; flex: 0 1 auto; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 
 .quick-links-island__edit-head { display: flex; align-items: center; gap: var(--space-sm); min-height: 32px; padding: 0 2px; }
 
@@ -488,10 +495,4 @@
 .quick-links-island__edit-close:hover {
   background: rgba(var(--overlay-rgb), 0.1);
   color: var(--text-1);
-}
-
-@media (max-width: 420px) {
-  .quick-links-island__grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }

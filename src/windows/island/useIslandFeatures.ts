@@ -60,11 +60,12 @@ export function useIslandFeatures({
   useExternalStorageWatcher(externalEnabled);
   const external = useExternalStorage();
   const quickLinksEnabled = nativePlugins.quickLinks === true;
-  const { links: quickLinks } = useQuickLinks();
-  const quickLinkTabs = useQuickLinkTabs();
-  const quickLinkActiveTab = useQuickLinkActiveTab();
-  const quickLinksEditing = useQuickLinksEditing();
-  const quickLinksEditorHeight = useQuickLinkEditorHeight();
+  // Disabled plugins stay completely inert: no quick-links storage reads or global listeners.
+  const { links: quickLinks } = useQuickLinks(quickLinksEnabled);
+  const quickLinkTabs = useQuickLinkTabs(quickLinksEnabled);
+  const quickLinkActiveTab = useQuickLinkActiveTab(quickLinksEnabled);
+  const quickLinksEditing = useQuickLinksEditing(quickLinksEnabled);
+  const quickLinksEditorHeight = useQuickLinkEditorHeight(quickLinksEnabled);
   const quickLinksCount = useMemo(
     () => quickLinksInTab(quickLinks, quickLinkTabs, quickLinkActiveTab).length,
     [quickLinks, quickLinkTabs, quickLinkActiveTab],

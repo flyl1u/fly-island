@@ -15,7 +15,7 @@ import {
 } from "./searchEngines.ts";
 import {
   addCustomSearchEngine, addQuickLink, addQuickLinkTab, removeCustomSearchEngine, removeQuickLinkTab,
-  renameQuickLinkTab, setQuickLinkActiveTab, setQuickLinksSearchEngine,
+  renameQuickLinkTab, setQuickLinkActiveTab, setQuickLinksSearchEngine, type QuickLinkSaveResult,
   useCustomSearchEngines, useQuickLinkActiveTab, useQuickLinks, useQuickLinksSearchEngine, useQuickLinkTabs,
 } from "./useQuickLinks.ts";
 import "./QuickLinkRow.css";
@@ -32,7 +32,7 @@ export function QuickLinksSettingsGroup() {
   const customEngines = useCustomSearchEngines();
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
-  const [invalid, setInvalid] = useState(false);
+  const [addError, setAddError] = useState<QuickLinkSaveResult | null>(null);
   const [engineName, setEngineName] = useState("");
   const [engineTemplate, setEngineTemplate] = useState("");
   const [engineInvalid, setEngineInvalid] = useState(false);
@@ -48,12 +48,18 @@ export function QuickLinksSettingsGroup() {
 
   const add = () => {
     const link = makeQuickLink(name, url);
-    setInvalid(link === null);
-    if (!link) return;
-    addQuickLink({ ...link, tab: activeTab.id });
+    if (!link) { setAddError("invalid-url"); return; }
+    const result = addQuickLink({ ...link, tab: activeTab.id });
+    if (result !== "ok") { setAddError(result); return; }
+    setAddError(null);
     setName("");
     setUrl("");
   };
+  const addDescription = addError === "invalid-url" ? text.invalidUrl
+    : addError === "duplicate-url" ? text.duplicateUrl
+    : addError === "full" ? text.full
+    : addError === "storage" ? text.saveFailed
+    : text.addHint;
 
   const chooseEngine = (value: string) => { setQuickLinksSearchEngine(value); };
   const addEngine = () => {
@@ -131,13 +137,14 @@ export function QuickLinksSettingsGroup() {
         <QuickLinkRow key={link.id} link={link} index={index} onTabTargetChange={setTabDropTargetId} />
       ))}
       {visibleLinks.length === 0 && <p className="quick-links-settings__empty">{text.empty}</p>}
-      <SettingsRow title={text.add} description={invalid ? text.invalidUrl : text.addHint}>
+      <SettingsRow title={text.add} description={addDescription}>
         <div className="quick-links-add">
           <div className="quick-links-add__fields">
             <SettingsInput aria-label={text.name} value={name} maxLength={40}
-              onChange={(event) => setName(event.target.value)} placeholder={text.name} />
+              onChange={(event) => { setName(event.target.value); if (addError) setAddError(null); }} placeholder={text.name} />
             <SettingsInput aria-label={text.url} value={url} maxLength={2048}
-              onChange={(event) => setUrl(event.target.value)} placeholder={text.urlPlaceholder}
+              onChange={(event) => { setUrl(event.target.value); if (addError) setAddError(null); }}
+              placeholder={text.urlPlaceholder}
               onKeyDown={(event) => { if (event.key === "Enter") add(); }} />
           </div>
           <button type="button" className="quick-links-add__button" onClick={add}>{text.add}</button>

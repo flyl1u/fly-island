@@ -64,43 +64,50 @@ async function run() {
   const deleteButton = tile("a").querySelector<HTMLButtonElement>(".quick-links-tile__action--delete")!;
   check(Boolean(deleteButton), "右键图标可显示删除按钮");
   await click(deleteButton);
-  const deletingTile = island().querySelector<HTMLElement>('[data-quick-link-id="a"]');
+  const deletingTile = document.querySelector<HTMLElement>(".quick-links-tile--deleting");
   const burst = deletingTile?.querySelector<HTMLElement>(".quick-links-tile__burst");
   const particles = [...(burst?.querySelectorAll<HTMLElement>(".quick-links-tile__particle") ?? [])];
-  check(deletingTile?.classList.contains("quick-links-tile--deleting") === true
+  check(deletingTile?.classList.contains("quick-links-tile--overlay") === true
     && burst !== null && particles.length === 48,
-  "点击删除后图标进入裂开状态并生成 48 个粒子");
+  "点击删除后生成 48 个粒子的裂开动画浮层");
   check(particles.every((particle) => getComputedStyle(particle).animationName === "quick-links-particle-fly")
     && particles.some((particle) => particle.style.getPropertyValue("--dx") !== "")
     && new Set(particles.map((particle) => `${particle.style.getPropertyValue("--dx")},${particle.style.getPropertyValue("--dy")}`)).size > 12,
   "粒子带随机方向的飞散动画");
-  check(savedIds().join() === "a,b" && opened.length === 0,
-    "动画播放期间图标尚未被删除，右键流程不会打开网址");
+  check(savedIds().join() === "b" && opened.length === 0
+    && island().querySelector('[data-quick-link-id="a"]') === null
+    && document.querySelectorAll("[data-quick-link-row]").length === 1,
+  "删除在点击时立即写入存储并同步设置页，动画期间不再停留在可恢复状态");
   const dissolvingIcon = deletingTile?.querySelector<HTMLElement>(".quick-links-tile__icon > .quick-link-icon");
   check(deletingTile?.querySelector(".quick-links-tile__name") !== null
     && dissolvingIcon != null
     && getComputedStyle(dissolvingIcon).animationName === "quick-links-icon-dissolve",
-  "原图标与名称播放消散动画");
+  "浮层中的原图标与名称播放消散动画");
 
   await wait(700);
   check(savedIds().join() === "b"
-    && island().querySelector('[data-quick-link-id="a"]') === null
-    && document.querySelector(".quick-links-tile__burst") === null,
-  "动画结束后图标从岛屿和存储中删除");
+    && document.querySelector(".quick-links-tile__burst") === null
+    && document.querySelector(".quick-links-tile--deleting") === null,
+  "动画结束后移除浮层");
   check(document.querySelectorAll("[data-quick-link-row]").length === 1
     && document.querySelector<HTMLElement>("[data-quick-link-row]")?.dataset.quickLinkRow === "b",
   "设置页同步移除被删除的网址");
 
-  // Deleting the remaining tile leaves the one-row-tall empty state.
+  // Deleting the remaining tile leaves the one-row-tall empty state immediately; unmounting
+  // during the burst must not resurrect it.
   const iconB = tile("b").querySelector<HTMLElement>(".quick-links-tile__icon")!;
   await act(async () => {
     iconB.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   });
   await click(tile("b").querySelector<HTMLButtonElement>(".quick-links-tile__action--delete")!);
-  await wait(700);
   const empty = island().querySelector<HTMLElement>(".quick-links-island__empty");
-  check(savedIds().length === 0 && empty !== null && Math.abs(empty.getBoundingClientRect().height - 66) < 1,
-    "删空当前标签页后空状态保持一行高度（与单个图标的出行页一致）");
+  check(savedIds().length === 0 && empty !== null && Math.abs(empty.getBoundingClientRect().height - 66) < 1
+    && document.querySelector(".quick-links-tile--deleting") !== null,
+  "删空当前标签页后立即进入一行高度的空状态，碎裂浮层仍在播放");
+  await act(async () => { root.unmount(); });
+  await wait(700);
+  check(savedIds().length === 0 && document.querySelector(".quick-links-tile--deleting") === null,
+  "碎裂动画期间卸载编辑容器不会撤销已提交的删除");
 
   document.getElementById("results")!.textContent = messages.join("\n");
   document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

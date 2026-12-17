@@ -130,12 +130,13 @@ export function QuickLinkRow({ link, index, onTabTargetChange }: {
               // Window listeners keep the drag alive when the row is reordered and its node moves.
               window.addEventListener("pointermove", move, { passive: false });
               window.addEventListener("pointerup", end);
-              window.addEventListener("pointercancel", end);
+              // A cancelled gesture rolls back like blur: it must never file the row into a group.
+              window.addEventListener("pointercancel", cancel);
               window.addEventListener("blur", cancel);
               cleanup.current = () => {
                 window.removeEventListener("pointermove", move);
                 window.removeEventListener("pointerup", end);
-                window.removeEventListener("pointercancel", end);
+                window.removeEventListener("pointercancel", cancel);
                 window.removeEventListener("blur", cancel);
               };
               setDragging(true);

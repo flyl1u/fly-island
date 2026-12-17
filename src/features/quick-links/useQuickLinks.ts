@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import {
   QUICK_LINK_TABS_MAX, QUICK_LINKS_MAX, newQuickLinkId, newQuickLinkTabId, normalizeQuickLinkTabName,
-  normalizeQuickLinkUrl, reconcileQuickLinks, reorderQuickLinksInTab, transferQuickLinkToTab,
+  normalizeQuickLinkUrl, quickLinkSaveIssue, reconcileQuickLinks, reorderQuickLinksInTab, transferQuickLinkToTab,
 } from "./quickLinks.ts";
 import {
   CUSTOM_SEARCH_ENGINES_MAX, DEFAULT_SEARCH_ENGINE, isSearchEngineId,
@@ -31,6 +31,9 @@ let editorHeight: number | null = null;
 /** An unsaved link being composed on the island; it shares the editing slot with stored links. */
 let draft: QuickLink | null = null;
 const listeners = new Set<() => void>();
+const noopSubscribe = () => () => {};
+const EMPTY_LINKS: QuickLink[] = [];
+const EMPTY_TABS: QuickLinkTab[] = [];
 
 function tabsSnapshot(): QuickLinkTab[] {
   return tabs ??= loadQuickLinkTabs();
@@ -61,6 +64,13 @@ function unlockedSnapshot(): boolean {
 function namesHiddenSnapshot(): boolean {
   return namesHidden ??= loadQuickLinksNamesHidden();
 }
+
+// Disabled subscribers get stable empty snapshots and no global listeners or storage reads.
+const emptyLinks = () => EMPTY_LINKS;
+const emptyTabs = () => EMPTY_TABS;
+const emptyActiveTab = () => "";
+const emptyEditing = () => null;
+const emptyEditorHeight = () => null;
 
 function notify() {
   listeners.forEach((listener) => listener());
@@ -125,16 +135,16 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useQuickLinks() {
-  return { links: useSyncExternalStore(subscribe, snapshot, snapshot) };
+export function useQuickLinks(enabled = true) {
+  return { links: useSyncExternalStore(enabled ? subscribe : noopSubscribe, enabled ? snapshot : emptyLinks, enabled ? snapshot : emptyLinks) };
 }
 
-export function useQuickLinkTabs() {
-  return useSyncExternalStore(subscribe, tabsSnapshot, tabsSnapshot);
+export function useQuickLinkTabs(enabled = true) {
+  return useSyncExternalStore(enabled ? subscribe : noopSubscribe, enabled ? tabsSnapshot : emptyTabs, enabled ? tabsSnapshot : emptyTabs);
 }
 
-export function useQuickLinkActiveTab() {
-  return useSyncExternalStore(subscribe, activeSnapshot, activeSnapshot);
+export function useQuickLinkActiveTab(enabled = true) {
+  return useSyncExternalStore(enabled ? subscribe : noopSubscribe, enabled ? activeSnapshot : emptyActiveTab, enabled ? activeSnapshot : emptyActiveTab);
 }
 
 export function useQuickLinksSearchEngine() {
@@ -159,19 +169,28 @@ function commit(links: readonly QuickLink[]): boolean {
   return saved;
 }
 
-export function addQuickLink(link: QuickLink, tabId?: string): boolean {
+export type QuickLinkSaveResult = "ok" | "invalid-url" | "duplicate-url" | "full" | "storage";
+
+export function addQuickLink(link: QuickLink, tabId?: string): QuickLinkSaveResult {
+  const links = snapshot();
+  const target = normalizeQuickLinkUrl(link.url);
+  const issue = quickLinkSaveIssue(links, { id: link.id, url: target }, true);
+  if (issue) return issue;
   const list = tabsSnapshot();
   const wanted = tabId ?? link.tab;
   const tab = wanted && list.some((item) => item.id === wanted) ? wanted : list[0].id;
-  return commit([...snapshot(), { ...link, tab }]);
+  return commit([...links, { ...link, url: target, tab }]) ? "ok" : "storage";
 }
 
-export function updateQuickLink(link: QuickLink): boolean {
+export function updateQuickLink(link: QuickLink): QuickLinkSaveResult {
+  const links = snapshot();
   const target = normalizeQuickLinkUrl(link.url);
-  if (!target) return false;
-  return commit(snapshot().map((item) => item.id === link.id
+  const issue = quickLinkSaveIssue(links, { id: link.id, url: target }, false);
+  if (issue) return issue;
+  const next = links.map((item) => item.id === link.id
     ? { ...item, ...link, url: target, tab: link.tab ?? item.tab }
-    : item));
+    : item);
+  return commit(next) ? "ok" : "storage";
 }
 
 export function removeQuickLink(id: string): boolean {
@@ -326,8 +345,8 @@ function editingSnapshot(): string | null {
   return editingId;
 }
 
-export function useQuickLinksEditing(): string | null {
-  return useSyncExternalStore(subscribe, editingSnapshot, editingSnapshot);
+export function useQuickLinksEditing(enabled = true) {
+  return useSyncExternalStore(enabled ? subscribe : noopSubscribe, enabled ? editingSnapshot : emptyEditing, enabled ? editingSnapshot : emptyEditing);
 }
 
 // A draft is only ever visible while it owns the editing slot, so closing the editor discards it.
@@ -364,8 +383,8 @@ function editorHeightSnapshot(): number | null {
   return editorHeight;
 }
 
-export function useQuickLinkEditorHeight(): number | null {
-  return useSyncExternalStore(subscribe, editorHeightSnapshot, editorHeightSnapshot);
+export function useQuickLinkEditorHeight(enabled = true) {
+  return useSyncExternalStore(enabled ? subscribe : noopSubscribe, enabled ? editorHeightSnapshot : emptyEditorHeight, enabled ? editorHeightSnapshot : emptyEditorHeight);
 }
 
 export function setQuickLinkEditorHeight(value: number | null) {

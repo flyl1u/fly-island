@@ -2,14 +2,15 @@ import { type CSSProperties, type PointerEvent as ReactPointerEvent, useRef, use
 import { holdNativePicker } from "../../lib/nativePickerHold";
 import { useTranslation } from "../../i18n";
 import {
-  normalizeQuickLinkColor, normalizeQuickLinkIcon, normalizeQuickLinkName, normalizeQuickLinkUploadOffset,
-  normalizeQuickLinkUploadZoom, normalizeQuickLinkUrl, QUICK_LINK_PALETTE, QUICK_LINK_TRANSPARENT,
+  isQuickLinkUploadMime, normalizeQuickLinkColor, normalizeQuickLinkIcon, normalizeQuickLinkName,
+  normalizeQuickLinkUploadOffset, normalizeQuickLinkUploadZoom, normalizeQuickLinkUrl,
+  QUICK_LINK_PALETTE, QUICK_LINK_TRANSPARENT, QUICK_LINK_UPLOAD_BYTES_MAX, QUICK_LINK_UPLOAD_DIMENSION_MAX,
   QUICK_LINK_UPLOAD_ZOOM_MAX, QUICK_LINK_UPLOAD_ZOOM_MIN, QUICK_LINK_UPLOAD_ZOOM_STEP,
 } from "./quickLinks.ts";
 import { QuickLinkIcon } from "./QuickLinkIcon.tsx";
 import { pickQuickLinkImage } from "./quickLinkImagePicker.ts";
 import type { QuickLink, QuickLinkIconSource, QuickLinkLetterMode } from "./types.ts";
-import { addQuickLink, updateQuickLink } from "./useQuickLinks.ts";
+import { addQuickLink, updateQuickLink, type QuickLinkSaveResult } from "./useQuickLinks.ts";
 import "./QuickLinkEditor.css";
 import "./QuickLinkEditorControls.css";
 
@@ -27,14 +28,24 @@ function readImage(file: File): Promise<string> {
       const image = new Image();
       image.onerror = () => reject(new Error("decode"));
       image.onload = () => {
-        const scale = Math.min(1, IMAGE_MAX / Math.max(image.width, image.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(image.width * scale));
-        canvas.height = Math.max(1, Math.round(image.height * scale));
-        const context = canvas.getContext("2d");
-        if (!context) return reject(new Error("canvas"));
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/png"));
+        const width = image.naturalWidth || image.width;
+        const height = image.naturalHeight || image.height;
+        if (width > QUICK_LINK_UPLOAD_DIMENSION_MAX || height > QUICK_LINK_UPLOAD_DIMENSION_MAX) {
+          reject(new Error("dimensions"));
+          return;
+        }
+        try {
+          const scale = Math.min(1, IMAGE_MAX / Math.max(width, height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(width * scale));
+          canvas.height = Math.max(1, Math.round(height * scale));
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("canvas");
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/png"));
+        } catch {
+          reject(new Error("canvas"));
+        }
       };
       image.src = String(reader.result ?? "");
     };
@@ -56,7 +67,8 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
   const [icon, setIcon] = useState(() => normalizeQuickLinkIcon(link.icon));
   const [color, setColor] = useState(link.color ?? "");
   const [invalid, setInvalid] = useState(false);
-  const [uploadError, setUploadError] = useState(false);
+  const [saveError, setSaveError] = useState<QuickLinkSaveResult | null>(null);
+  const [uploadError, setUploadError] = useState<"" | "type" | "size" | "dimensions" | "read">("");
   const [panning, setPanning] = useState(false);
   const pickerRef = useRef<HTMLInputElement>(null);
   const panRef = useRef<{
@@ -142,26 +154,36 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
   const chooseUpload = async () => {
     const file = await pickQuickLinkImage();
     if (!file) return;
-    if (!file.type.startsWith("image/")) { setUploadError(true); return; }
+    if (!isQuickLinkUploadMime(file.type)) { setUploadError("type"); return; }
+    if (file.size > QUICK_LINK_UPLOAD_BYTES_MAX) { setUploadError("size"); return; }
     try {
       const value = await readImage(file);
-      setUploadError(false);
+      setUploadError("");
       setIcon(normalizeQuickLinkIcon({ source: "upload", value }));
-    } catch {
-      setUploadError(true);
+    } catch (error) {
+      setUploadError(error instanceof Error && error.message === "dimensions" ? "dimensions" : "read");
     }
   };
+  const uploadErrorText = uploadError === "size" ? text.uploadTooLarge
+    : uploadError === "dimensions" ? text.uploadTooLargeDimensions
+    : uploadError ? text.uploadFailed : "";
+  const describeSaveError = (issue: QuickLinkSaveResult) => issue === "duplicate-url" ? text.duplicateUrl
+    : issue === "full" ? text.full
+    : issue === "storage" ? text.saveFailed
+    : issue === "invalid-url" ? text.invalidUrl : "";
+  const fieldError = invalid ? text.invalidUrl : saveError && saveError !== "ok" ? describeSaveError(saveError) : "";
 
   const save = () => {
     const target = normalizeQuickLinkUrl(url);
     setInvalid(!target);
+    setSaveError(null);
     if (!target) return;
     const next: QuickLink = {
       ...link, name: normalizeQuickLinkName(name, target), url: target,
       icon: normalizeQuickLinkIcon(icon), color: chosen || undefined,
     };
-    if (isNew) addQuickLink(next);
-    else updateQuickLink(next);
+    const result = isNew ? addQuickLink(next) : updateQuickLink(next);
+    if (result !== "ok") { setSaveError(result); return; }
     onDone();
   };
 
@@ -182,14 +204,18 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
         <label className="quick-links-editor__field">
           <span>{text.url}</span>
           <input value={url} maxLength={2048} autoFocus={isNew}
-            onChange={(event) => setUrl(event.target.value)}
+            onChange={(event) => {
+              setUrl(event.target.value);
+              if (invalid) setInvalid(false);
+              if (saveError) setSaveError(null);
+            }}
             spellCheck={false} aria-invalid={invalid} placeholder={text.urlPlaceholder} />
         </label>
         <label className="quick-links-editor__field">
           <span>{text.name}</span>
           <input value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
         </label>
-        {invalid && <p className="quick-links-editor__error" role="alert">{text.invalidUrl}</p>}
+        {fieldError && <p className="quick-links-editor__error" role="alert">{fieldError}</p>}
       </div>
 
       <div className="quick-links-editor__visual">
@@ -213,7 +239,7 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
             </button>
           ))}
         </div>
-        {uploadError && <p className="quick-links-editor__error" role="alert">{text.uploadFailed}</p>}
+        {uploadErrorText && <p className="quick-links-editor__error" role="alert">{uploadErrorText}</p>}
 
         {hasUpload && (
           <div className="quick-links-editor__upload-tools">
