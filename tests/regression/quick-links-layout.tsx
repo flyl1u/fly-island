@@ -159,11 +159,18 @@ async function run() {
   "网址与名称输入框并排显示在同一行");
   const sources = [...editor.querySelectorAll<HTMLButtonElement>(".quick-links-editor__source")];
   const customSwatch = editor.querySelector<HTMLElement>(".quick-links-editor__swatch--custom");
+  const sourceTrack = editor.querySelector<HTMLElement>(".quick-links-editor__sources")!;
+  const sourceBoxes = sources.map((button) => button.getBoundingClientRect());
+  const trackBox = sourceTrack.getBoundingClientRect();
+  const trackStyle = getComputedStyle(sourceTrack);
   check(sources.length === 2
     && sources.map((button) => button.lastElementChild?.textContent).join("|") === "文字|上传"
-    && sources.every((button) => Math.abs(button.getBoundingClientRect().top - sources[0].getBoundingClientRect().top) < 1)
+    && sourceBoxes.every((box) => Math.abs(box.top - sourceBoxes[0]!.top) < 1)
+    && sourceBoxes.every((box) => Math.abs(box.width - sourceBoxes[0]!.width) < 1.5)
+    && Math.abs((trackBox.right - parseFloat(trackStyle.paddingRight)) - sourceBoxes[1]!.right) < 1.5
+    && getComputedStyle(sourceTrack).gridTemplateColumns.split(" ").length === 2
     && editor.querySelector(".quick-links-editor__glyphs") === null,
-  "图标来源只保留文字与上传两项并排成一行");
+  "图标来源只保留文字与上传两项，各占一半铺满整行无留白");
   check(customSwatch !== null && customSwatch.querySelector("svg") === null
     && getComputedStyle(customSwatch).backgroundImage.includes("conic-gradient"),
   "自定义颜色按钮使用圆形彩色色轮");
