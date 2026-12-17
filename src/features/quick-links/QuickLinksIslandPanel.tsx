@@ -192,6 +192,7 @@ export function QuickLinksIslandPanel() {
             </button>
           </div>
 
+          <div className="quick-links-island__group">
           {visibleLinks.length > 0 ? (
             <ul className={`quick-links-island__grid${gridScrolls ? " quick-links-island__grid--scroll" : ""}`}>
               {visibleLinks.map((link: QuickLink) => {
@@ -248,6 +249,7 @@ export function QuickLinksIslandPanel() {
               <span className="quick-links-island__empty-text">{text.empty}</span>
             </div>
           )}
+          </div>
           <QuickLinkTabs tabs={tabs} activeTabId={activeTab.id} onSelect={setQuickLinkActiveTab}
             onAdd={() => { addQuickLinkTab(); }} onRename={renameQuickLinkTab}
             dropTargetId={dropTargetId} />

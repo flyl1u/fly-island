@@ -102,6 +102,11 @@ async function run() {
   await click(tabButton("三行"));
   const tiles = [...island().querySelectorAll<HTMLElement>(".quick-links-tile")];
   const grid = island().querySelector<HTMLElement>(".quick-links-island__grid")!;
+  const group = island().querySelector<HTMLElement>(".quick-links-island__group")!;
+  check(group.contains(grid) && getComputedStyle(group).padding === "10px"
+    && getComputedStyle(group).boxShadow.includes("inset")
+    && parseFloat(getComputedStyle(group).borderRadius) >= 8,
+  "图标组包在带内描边的玻璃边框内，与文件中转面板材质一致");
   const rowStep = tiles[5].getBoundingClientRect().top - tiles[0].getBoundingClientRect().top;
   const tileHeight = tiles[0].getBoundingClientRect().height;
   check(tiles.length === 12 && parseFloat(getComputedStyle(grid).rowGap) === 14

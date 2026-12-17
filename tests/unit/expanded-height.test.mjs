@@ -243,7 +243,7 @@ test("quick links editing page stretches freely to the measured editor height", 
   );
   assert.equal(
     getExpandedIslandHeight(baseExpandedInput({ page: "plugin:quickLinks", pluginPanel: { editing: false, rows: 1 }, maxPanelHeight: 490 })),
-    280,
+    300,
   );
   assert.equal(
     getExpandedIslandHeight(baseExpandedInput({ page: "plugin:quickLinks", pluginPanel: { editing: false, rows: 1 }, maxPanelHeight: 260 })),

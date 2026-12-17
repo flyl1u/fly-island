@@ -138,17 +138,18 @@ test("岛上页面以五列网格排布（含末尾添加图标），编辑态�
   assert.equal(quickLinksGridRows(10), 3);
   assert.equal(quickLinksGridRows(30), 7);
   const base = 86 + 26 + 34 + 10;
+  const frame = 20; // the icon group's framed plate: 10px padding above and below
   const tabs = 24 + 10;
   const hint = 14 + 10;
-  const oneRow = base + 66 + tabs + hint;
+  const oneRow = base + frame + 66 + tabs + hint;
   // Empty and one-row tabs are the same height; rows are 14px apart and stop growing after three.
   assert.equal(getQuickLinksIslandHeight(0), oneRow);
   assert.equal(getQuickLinksIslandHeight(1), oneRow);
   assert.equal(getQuickLinksIslandHeight(4), oneRow);
-  assert.equal(getQuickLinksIslandHeight(5), base + 66 * 2 + 14 + tabs + hint);
-  assert.equal(getQuickLinksIslandHeight(6), base + 66 * 2 + 14 + tabs + hint);
-  assert.equal(getQuickLinksIslandHeight(10), base + 66 * 3 + 14 * 2 + tabs + hint);
-  assert.equal(getQuickLinksIslandHeight(15), base + 66 * 3 + 14 * 2 + tabs + hint);
+  assert.equal(getQuickLinksIslandHeight(5), base + frame + 66 * 2 + 14 + tabs + hint);
+  assert.equal(getQuickLinksIslandHeight(6), base + frame + 66 * 2 + 14 + tabs + hint);
+  assert.equal(getQuickLinksIslandHeight(10), base + frame + 66 * 3 + 14 * 2 + tabs + hint);
+  assert.equal(getQuickLinksIslandHeight(15), base + frame + 66 * 3 + 14 * 2 + tabs + hint);
   assert.equal(getQuickLinksIslandHeight(16), getQuickLinksIslandHeight(15));
   assert.equal(getQuickLinksIslandHeight(30), getQuickLinksIslandHeight(15));
   assert.equal(getQuickLinksIslandHeight(3, true) - getQuickLinksIslandHeight(3), 26);

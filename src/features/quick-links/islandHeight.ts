@@ -8,6 +8,8 @@ const ISLAND_CHROME = 86;
 const PAGE_PADDING = 26;
 const SEARCH = 34;
 const SEARCH_GAP = 10;
+/** Padding of the framed plate around the icon grid (10px on both sides). */
+const GROUP_FRAME = 20;
 /** One tile: 48px icon, 4px gap, 14px name line. */
 const TILE = 66;
 /** Row gap between tiles, wider than the old 8px so rows breathe. */
@@ -39,7 +41,7 @@ export function getQuickLinksIslandHeight(count: number, hasError = false, editi
     return ISLAND_CHROME + PAGE_PADDING + form;
   }
   const rows = Math.min(quickLinksGridRows(count), QUICK_LINKS_VISIBLE_ROWS);
-  const grid = rows * TILE + (rows - 1) * ROW_GAP;
+  const grid = GROUP_FRAME + rows * TILE + (rows - 1) * ROW_GAP;
   const search = SEARCH + SEARCH_GAP;
   return ISLAND_CHROME + PAGE_PADDING + search + grid + TAB_GAP + TAB_BAR
     + HINT_GAP + HINT_LINE + (hasError ? ERROR_EXTRA : 0);
