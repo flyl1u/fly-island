@@ -1,6 +1,6 @@
 # Antigravity 会话与额度 / Antigravity sessions and quota
 
-Antigravity 是内置原生插件（作者 [lilipeng0615-cyber](https://github.com/lilipeng0615-cyber)），新用户首启预装。未安装的用户可到「设置 → 插件」安装并启用；在「AI 工具 → Antigravity」卡头控制来源，展开卡的「额度」开关选择是否显示 5 小时／每周的剩余额度。额度环关闭不等于插件停用。
+Antigravity 是内置原生插件（作者 [qorixkk](https://github.com/qorixkk)、[flyliu](https://github.com/flyl1u)），新用户首启预装。未安装的用户可到「设置 → 插件」安装并启用；在「AI 工具 → Antigravity」卡头控制来源，展开卡的「额度」开关选择是否显示 5 小时／每周的剩余额度。额度环关闭不等于插件停用。
 
 仅当此来源安装且启用时才会读取：
 - `~/.gemini/antigravity`、`antigravity-cli`、`antigravity-ide` 下的 `conversation_summaries.db` 和各会话 `transcript.jsonl` 的末尾部分（读法见下一节）。

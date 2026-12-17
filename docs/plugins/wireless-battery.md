@@ -2,7 +2,7 @@
 
 详见 [源码及维护者构建发布说明](../../plugins/wireless-battery/README.md)。独立 API 1 插件，0.2.8 已发布（最低 Fly Island 3.3.0）。v3.6.8 曾暂缓新装；#226 已在主线恢复市场安装，已装用户可继续启停、更新、卸载。当前在「设置 → 插件」安装，启用后在「功能 → 无线设备电量」配置；宿主提供图标、设备仪表盘、音频适配及 SDK 异步发布支持。
 
-作者 / Authors：[@zloghs](https://github.com/zloghs)、[flyliu](https://github.com/flyl1u)。
+作者 / Authors：[@zloghs](https://github.com/zloghs)。
 
 - 单个插件 EXE 内嵌 BatteryHub 官方读取器、精确源码和许可，运行时释放到用户目录 bundled/<hash>/。
 - 每分钟读取，支持刷新和分页，单页不显示页码。未知、断连、休眠读数不显示百分比。
