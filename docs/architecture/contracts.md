@@ -36,7 +36,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 
 `fly-island-settings.messagePreviewSeconds` 为岛上通知停留时长，3–30 的整数秒，默认 5；旧记录缺失或非法值回退到 5。
 
-图标栏入口显示（2026-12-08）：同一 `fly-island-settings` 保存 `translationShowInBar`（新安装 false / 旧配置缺字段 true）、`fileShelfBarMode`（`always` / `whenFiles`，新安装 whenFiles / 旧配置缺字段 always）、`batteryHideWhenFullInBar`（新安装 true / 旧配置缺字段 false）和 `weatherShowInBar`（新安装 false / 旧配置缺字段 true）。已有合法值原样保留，随配置导出、恢复。电池原 `batteryHideWhenFull` 仍独立控制收起态读数，不改变旧值；天气原 `showWeather` 仍控制整个天气功能。
+图标栏入口显示（2026-12-08）：同一 `fly-island-settings` 保存 `translationShowInBar`（新安装 false / 旧配置缺字段 true）、`fileShelfBarMode`（`always` / `whenFiles`，新安装 whenFiles / 旧配置缺字段 always）、`batteryHideWhenFullInBar`（新安装 true / 旧配置缺字段 false）、`weatherShowInBar`（新安装 false / 旧配置缺字段 true）和 `worldClockShowInBar`（默认 false，仅在收起态时间不可见或显式开启时于图标栏显示世界时钟入口）。已有合法值原样保留，随配置导出、恢复。电池原 `batteryHideWhenFull` 仍独立控制收起态读数，不改变旧值；天气原 `showWeather` 仍控制整个天气功能。
 
 图标栏收纳盒：`fly-island-settings.barMaxIcons` 默认 null（不限），有效整数 3–10；`pageDrawer` 默认为空的有序数组。两组 `pageOrder` / `pageDrawer` 都接受原页面 ID、`qq`（消息页）与 `plugin:<id>`，互斥去重；Agent 固定不入数组。旧数组不含 `qq` 时读取旧顺序，等已安装面板插件的注册表加载后按原来的插件 ID 顺序追加，最后追加消息页（即升级前的实际顺序）；新安装直接初始化消息页位置。已安装但关闭的插件保留位置，卸载即移除两组中的对应 ID，新装入口追加图标栏末尾并执行上限规则。插件注册表暂未加载时不误删存储的插件位置；不可用的内置插件功能槽按实际安装状态移除/追加。超限仅移动常驻且有效的末尾项至收纳盒最前；提高上限不自动取回。两个数组及上限随配置备份一起迁移。
 
@@ -111,7 +111,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `fly-island-quick-links-names-hidden`（字符串 `"true"` 表示岛上图标隐藏名称、仅显示图标；缺失或其他值默认显示名称） | `features/quick-links/storage.ts` |
 | `fly-island-window-topmost`（`{ shortcut, shortcutChosen?, showBorder, playSound, excludedApps }`；快捷键默认空，旧版没有明确选择标记的 Ctrl+Win+T 视为未设置，新保存的配置写入 `shortcutChosen: true`。默认显示边框、关闭提示音、排除列表为空。置顶状态只在当前进程和窗口的生命周期内有效） | `features/window-topmost/storage.ts` |
 | `fly-island-off-work-countdown`（`{ workStart, workEnd, workdayMode, bigWeekAnchor, payday, paydayAdjust, showCountdown, salaryEnabled, monthlySalary, holidayEnabled, customHolidays, customWorkdays }`；时间 HH:MM、日期 YYYY-MM-DD，工作模式 `double` / `single` / `alternate`，发薪日 1–31，`paydayAdjust` 为 `none` / `previous` / `next`，`showCountdown` 默认 true（旧 `paydayShift: true` 迁移为 `previous`）；缺失或非法字段回退默认值，日期数组去重并过滤非法值） | `features/off-work-countdown/storage.ts` |
-| `fly-island-clock-weather`（`{ showClock, showWeather, rainAlerts, location: { name, latitude, longitude } | null }`；时间和天气缺省为 true，降雨提醒缺省为 false，非法位置为 null，坐标必须为有限数且在地理范围内；重装打开两个显示开关，设置更新从最新记录合并，选中有效城市或主动定位才更新城市） | `features/weather/storage.ts` |
+| `fly-island-clock-weather`（`{ showClock, showWeather, rainAlerts, autoLocate, location: { name, latitude, longitude } \| null, worldClocks: [{ id, timeZone, label }], showSecondaryClock }`；时间和天气缺省为 true，降雨提醒及自动定位缺省为 false。旧配置保留合法城市，非法位置为 null，坐标须为地理范围内的有限数。手动选城同时关闭自动定位。天气和插件均启用时，自动定位仅在无城市或新旧坐标相距超过 15 公里时写入城市。`worldClocks` 缺省为空数组，上限 5 条，校验并去重 IANA `timeZone`，`label` 修剪至 1–12 字符，非法项丢弃。`showSecondaryClock` 缺省为 true，控制收起态是否展示排第一的副时区。重装打开两个显示开关，设置更新从最新记录合并） | `features/weather/storage.ts`、`features/weather/worldClock.ts` |
 | `fly-island-weather-cache`（`{ latitude, longitude, temperature, code, observedAt, fetchedAt }`；temperature 为摄氏数值，code 为 WMO 整数，时间均为 Unix 毫秒；只显示坐标匹配且观测/获取均未超过三小时的数据） | `features/weather/storage.ts` |
 | `fly-island-weather-forecast`（`{ latitude, longitude, fetchedAt, forecast: { current, hourly, daily, utcOffsetSeconds } }`：15 天预报缓存；`fetchedAt` 为 Unix 毫秒，`hourly` 最多 48 条，`daily` 最多 15 天，日期与时刻均为城市本地 ISO 字符串，降雨提醒使用返回的 UTC 偏移；只读取坐标匹配且字段齐全的数据） | `features/weather/storage.ts` |
 | `fly-island-centered-clock`（`{ showTime, showDate, showSeconds, showWeekday, hourCycle, dateFirst, dateFormat }`；格式值容错归一化，默认显示 24 小时制时间；停用或卸载时保留） | `features/centered-clock/storage.ts` |
@@ -303,8 +303,8 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 
 ## 时间与天气命令（2026-11-20）
 
-- `search_weather_cities({ name, language }) → { name, latitude, longitude }[]`：name 为去空白后 2–100 字符的城市名，language 为 `zh` 或 `en`（其它值按 en）；最多八项，按行政级别与人口排序，过滤低质量同名点，显示名合并城市、行政区、国家并去重；Open-Meteo 结果质量不足时用 Nominatim 补充一项。
-- `locate_weather({ language }) → { location: { name, latitude, longitude }, source: "windows" | "ip" }`：只在用户点击时同时请求 Windows Geolocator 和 `ipwho.is` 网络粗定位；Windows 有坐标时用 Nominatim 反向解析城市，否则用 `ipwho.is` 返回的本地化城市名。坐标不写入 Rust 文件或独立位置记录，错误由前端显示可操作提示。
+- `search_weather_cities({ name, language }) → { name, latitude, longitude }[]`：name 为去空白后 2–100 字符的城市名，language 为 `zh` 或 `en`（其它值按 en）。最多八项。离线中国大陆表支持中文、上级区划组合、拼音与首字母，精确命中时直接返回；否则用 Open-Meteo 补充、按名称和距离去重。
+- `locate_weather({ language, silent? }) → { location: { name, latitude, longitude }, source: "windows" | "ip" }`：`silent` 缺省为 false，兼容原有手动调用。手动并行获取 Windows 坐标和网络位置，优先采用六秒预算内获得的 Windows 坐标；静默仅使用 IP 来源。IP 来源依次为直连太平洋电脑网、直连 IPIP、代理路径 IP.SB、代理路径 IPWho。Windows 坐标优先本地匹配，再用 BigDataCloud 和 Nominatim 反查，均失败时仍返回 Windows 坐标。域名、发送数据和超时见 [时间与天气](../plugins/clock-weather.md#网络存储与接入)。
 - `get_current_weather({ latitude, longitude }) → { temperature, code, observedAt, fetchedAt }`：校验地理坐标；temperature 为摄氏数值，code 为 WMO weather_code，两个时间均为 Unix 毫秒。天气与地理编码命令异步请求固定 HTTPS 服务，不新增事件、Tauri 权限或原生持久化文件。
 - `get_weather_forecast({ latitude, longitude }) → { current: { temperature, feelsLike, humidity, windSpeed, code }, hourly: [{ time, probability, precipitation, code }], daily: [{ date, code, max, min, feelsMax, feelsMin, precipitationProbability, precipitationSum, windMax, uvMax, sunrise, sunset }] }`（2026-12-05）：一次请求 Open-Meteo 的当前读数、48 小时逐时降水与 16 天逐日（`timezone=auto`、`temperature_unit=celsius`、`wind_speed_unit=kmh`），校验坐标与每个字段；`hourly` 最多 48 条、`daily` 最多 16 条，日期与时刻为城市本地 ISO 字符串，`sunrise` / `sunset` 在无日出日落的日子为空串。前端展示今天加未来 14 天。不新增事件、Tauri 权限或原生持久化文件。
 

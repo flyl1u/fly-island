@@ -1,5 +1,6 @@
 import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
+import * as worldClock from "../sections/worldClock.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
 
@@ -293,6 +294,7 @@ const es: Translations = {
       offWorkCountdown: "Fin de jornada",
       history: "Historial de notificaciones",
       forecast: "Clima",
+      worldClock: "Reloj mundial",
     },
     agentPage: "AI Agent",
     drawer: "Cajón",
@@ -951,7 +953,9 @@ const es: Translations = {
     settingsHint: "Haz clic en el tiempo de la isla para ver la previsión de 15 días y qué ponerte.",
     rainAlerts: "Mostrar avisos de lluvia en la isla",
   },
-  externalStorage: externalStorage.es,  quickLinks: {
+  worldClock: worldClock.es,
+  externalStorage: externalStorage.es,
+  quickLinks: {
     panelTitle: "Enlaces rápidos",
     count: (count) => `${count} ${count === 1 ? "enlace" : "enlaces"}`,
     empty: "Aún no hay enlaces. Añade uno en ajustes.",
@@ -1402,14 +1406,18 @@ const es: Translations = {
         locate: "localizar",
         locating: "Ubicando…",
         locatedByIp: "Localiza tu ciudad desde tu red. Si está mal (por ejemplo, detrás de una VPN), busque su ciudad arriba.",
-        locationFailed: "La ubicación falló. Active la ubicación de Windows en Configuración y vuelva a intentarlo.",
-        openLocationSettings: "Abrir configuración de ubicación",
-        privacy: "El tiempo por Open-Meteo, actualizado cada 30 minutos. La ubicación se lee solo cuando hace clic en Localizar; el respaldo de la red es aproximado.",
+        locationFailed: "No se pudo determinar tu ubicación. Comprueba la conexión o busca una ciudad.",
+        autoLocate: "Ubicación automática",
+        autoLocateDescription: "Comprueba tu ciudad en segundo plano al iniciar y cada 6 horas. Se desactiva al elegir una ciudad.",
+        autoLocateManual: "Ciudad seleccionada. Se desactivó la ubicación automática.",
+        autoLocateUpdated: "Se actualizó la ciudad según tu red.",
+        autoLocateUnchanged: "Ubicación de red comprobada. Se mantuvo la ciudad actual.",
+        autoLocateSaveFailed: "No se pudo guardar la ubicación automática o la ciudad. Inténtalo de nuevo.",
+        privacy: "Pronóstico de Open-Meteo, actualizado cada 30 minutos. La ubicación por red es aproximada.",
         clockReplaced: "El Reloj Centrado posee la visualización de la hora; El clima todavía funciona.",
         weatherChecking: "Buen tiempo...",
         weatherOk: (temperature) => `Tiempo recibido: ${temperature}C`,
         weatherFailed: (reason) => `No pude recuperar el clima; la isla reintenta en breve: ${reason}`,
-        locationDetail: (reason) => `Razón: ${reason}`,
         timeLabel: (time) => `Hora actual ${time}`,
         weatherLabel: (city, condition, temperature) => `${city} · ${condition} · ${temperature}C`,
         conditions: {
@@ -1533,7 +1541,8 @@ const es: Translations = {
           plugin_install_cancelled: "Instalación cancelada.",
         },
         items: {
-          "externalStorage": { name: "Almacenamiento externo", description: "Consulte antes de leer una unidad USB o un disco externo, explore y administre archivos en la isla y arrástrelos al explorador o a un chat." },          quickLinks: {
+          "externalStorage": { name: "Almacenamiento externo", description: "Consulte antes de leer una unidad USB o un disco externo, explore y administre archivos en la isla y arrástrelos al explorador o a un chat." },
+          quickLinks: {
             name: "Enlaces rápidos",
             description: "Guarda sitios frecuentes en la isla y ábrelos con el navegador predeterminado. Añade o quita enlaces en ajustes.",
           },

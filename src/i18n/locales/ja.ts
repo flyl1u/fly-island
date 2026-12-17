@@ -1,5 +1,6 @@
 import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
+import * as worldClock from "../sections/worldClock.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
 
@@ -293,6 +294,7 @@ const ja: Translations = {
       offWorkCountdown: "退勤まで",
       history: "通知履歴",
       forecast: "天気",
+      worldClock: "世界時計",
     },
     agentPage: "AI Agent",
     drawer: "収納ボックス",
@@ -951,7 +953,9 @@ const ja: Translations = {
     settingsHint: "アイランドの天気をクリックすると、15日間の予報と服装の目安が見られます。",
     rainAlerts: "アイランドに降雨の通知を表示",
   },
-  externalStorage: externalStorage.ja,  quickLinks: {
+  worldClock: worldClock.ja,
+  externalStorage: externalStorage.ja,
+  quickLinks: {
     panelTitle: "クイックリンク",
     count: (count) => `${count} 件`,
     empty: "リンクはまだありません。設定で追加してください。",
@@ -1402,14 +1406,18 @@ const ja: Translations = {
         locate: "位置を特定する",
         locating: "探しています…",
         locatedByIp: "ネットワークからあなたの都市を見つけます。間違っている場合 (VPN の背後など)、上記であなたの都市を検索してください。",
-        locationFailed: "位置特定に失敗しました。 [設定] で Windows の位置情報をオンにして、もう一度試してください。",
-        openLocationSettings: "位置情報の設定を開く",
-        privacy: "Open-Meteo による天気情報。30 分ごとに更新されます。 [検索] をクリックした場合、場所は読み取り専用です。ネットワーク フォールバックはおおよその値です。",
+        locationFailed: "位置情報を取得できませんでした。接続を確認するか、都市を検索してください。",
+        autoLocate: "自動位置情報",
+        autoLocateDescription: "起動時と6時間ごとに現在の都市をバックグラウンドで確認します。都市を選ぶとオフになります。",
+        autoLocateManual: "都市を選択したため、自動位置情報をオフにしました。",
+        autoLocateUpdated: "ネットワークの位置情報から都市を更新しました。",
+        autoLocateUnchanged: "ネットワークの位置を確認しました。現在の都市を維持します。",
+        autoLocateSaveFailed: "自動位置情報の設定または都市を保存できませんでした。もう一度お試しください。",
+        privacy: "天気は Open-Meteo が提供し、30分ごとに更新されます。ネットワークの位置はおおよそのものです。",
         clockReplaced: "中央の時計が時間表示を担当します。天気はまだ機能します。",
         weatherChecking: "天気を取得中…",
         weatherOk: (temperature) => `受信した天気: ${temperature}C`,
         weatherFailed: (reason) => `天気を取得できませんでした。島は間もなく再試行します: ${reason}`,
-        locationDetail: (reason) => `理由: ${reason}`,
         timeLabel: (time) => `現在時刻 ${time}`,
         weatherLabel: (city, condition, temperature) => `${city} · ${condition} · ${temperature}C`,
         conditions: {
@@ -1533,7 +1541,8 @@ const ja: Translations = {
           plugin_install_cancelled: "インストールがキャンセルされました。",
         },
         items: {
-          "externalStorage": { name: "外部ストレージ", description: "USB メモリや外付けディスクの読み取り前に確認し、島上でファイルを閲覧・管理してエクスプローラーやチャットへドラッグできます。" },          quickLinks: {
+          "externalStorage": { name: "外部ストレージ", description: "USB メモリや外付けディスクの読み取り前に確認し、島上でファイルを閲覧・管理してエクスプローラーやチャットへドラッグできます。" },
+          quickLinks: {
             name: "クイックリンク",
             description: "よく使うサイトを島に置き、タップすると既定のブラウザーで開きます。設定で追加・削除できます。",
           },

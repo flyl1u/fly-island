@@ -2,6 +2,7 @@ import { act } from "react";
 import { TRANSLATIONS } from "../../src/i18n";
 import { CLOCK_WEATHER_KEY, loadClockWeatherSettings } from "../../src/features/weather/storage";
 import { DISABLED_NATIVE_PLUGINS_KEY, NATIVE_PLUGINS_KEY, setNativePluginInstalled } from "../../src/features/plugins/native";
+import { weatherLocationCalls } from "./settingsMocks";
 
 export function prepareClockWeatherSettings(installed: boolean, automated: boolean) {
   localStorage.removeItem(DISABLED_NATIVE_PLUGINS_KEY);
@@ -46,6 +47,8 @@ export async function checkClockWeatherSettingsPage(
   };
 
   await openPage("clockWeather");
+  check(!saved().autoLocate && !toggle(t.autoLocate).checked && weatherLocationCalls.length === 0,
+    "Automatic location is off by default and sends no requests when opening settings");
   check(Boolean(cityInput()) && currentCity() === t.noCity && cityInput().placeholder === t.cityPlaceholder,
     "The standalone settings page says when no city is selected");
   await act(async () => toggle(t.showClock).click());
@@ -69,6 +72,34 @@ export async function checkClockWeatherSettingsPage(
   const row = cityInput().closest(".settings-row")!;
   check(row.scrollWidth <= row.clientWidth, "The location controls fit a narrow row");
 
+  await act(async () => toggle(t.showWeather).click());
+  check(toggle(t.autoLocate).disabled && weatherLocationCalls.length === 0,
+    "Turning weather off disables automatic location without starting a request");
+  await act(async () => toggle(t.showWeather).click());
+  await act(async () => toggle(t.autoLocate).click());
+  const located = "深圳市 · 广东省";
+  check(saved().autoLocate && saved().location?.name === located && weatherLocationCalls.join() === "true"
+    && document.body.textContent?.includes(t.autoLocateUpdated), "Turning automatic location on immediately locates silently");
+  await search("Beijing");
+  await act(async () => document.querySelector<HTMLButtonElement>(".clock-weather-settings__cities button")!.click());
+  check(!toggle(t.autoLocate).checked && !saved().autoLocate && saved().location?.name === selected
+    && document.body.textContent?.includes(t.autoLocateManual), "Picking a city saves it and explains that automatic location has been switched off");
+  const autoRow = toggle(t.autoLocate).closest(".settings-row")!;
+  check(autoRow.scrollWidth <= autoRow.clientWidth, "The automatic location controls and feedback fit the available width");
+  const worldClockSearch = document.querySelector<HTMLInputElement>(
+    `input[aria-label='${TRANSLATIONS[locale].worldClock.searchAriaLabel}']`,
+  );
+  const worldClockGroup = worldClockSearch?.closest(".settings-group");
+  check(worldClockGroup && worldClockGroup.scrollWidth <= worldClockGroup.clientWidth
+    && autoRow.getBoundingClientRect().bottom <= worldClockGroup.getBoundingClientRect().top,
+    "Automatic location and world clock settings coexist without overlap or horizontal clipping");
+  const searchStyle = getComputedStyle(worldClockSearch!);
+  const textMeasure = document.createElement("canvas").getContext("2d")!;
+  textMeasure.font = `${searchStyle.fontWeight} ${searchStyle.fontSize} ${searchStyle.fontFamily}`;
+  const searchTextWidth = worldClockSearch!.clientWidth - parseFloat(searchStyle.paddingLeft) - parseFloat(searchStyle.paddingRight);
+  check(textMeasure.measureText(worldClockSearch!.placeholder).width <= searchTextWidth,
+    "The world clock search hint fits the narrow settings window");
+
   const selectedRecord = localStorage.getItem(CLOCK_WEATHER_KEY);
   await act(async () => setNativePluginInstalled("clockWeather", false));
   check(!document.querySelector(".settings-sidebar__item[data-category='clockWeather']")
@@ -81,7 +112,9 @@ export async function checkClockWeatherSettingsPage(
     "Reinstalling restores the selected city on the weather page");
 
   await act(async () => document.querySelector<HTMLButtonElement>(`button[aria-label='${t.locate}']`)!.click());
-  const located = "深圳市 · 广东省";
-  check(saved().location?.name === located && currentCity() === t.currentCity(located),
+  check(saved().location?.name === located && currentCity() === t.currentCity(located) && weatherLocationCalls.join() === "true,false",
     "Clicking Locate explicitly replaces the saved city");
+  await act(async () => toggle(t.autoLocate).click());
+  check(saved().autoLocate && saved().location?.name === located && document.body.textContent?.includes(t.autoLocateUnchanged),
+    "Automatic location keeps the selected city when the network position has not moved");
 }

@@ -88,6 +88,7 @@ type IslandShellProps = {
   collapsedLyrics?: import("../../features/media/lyrics/lrc").LyricLine[] | null;
   lyricsPreview?: boolean;
   collapsedLayout: readonly CollapsedSlot[];
+  showSecondaryClock?: boolean;
   battery?: BatterySnapshot | null;
   batteryEstimate?: BatteryPowerEstimate | null;
   batteryDisplay: BatteryDisplayMode;
@@ -178,6 +179,7 @@ export function IslandShell({
   collapsedLyrics,
   lyricsPreview,
   collapsedLayout,
+  showSecondaryClock,
   battery,
   batteryEstimate,
   batteryDisplay,
@@ -333,6 +335,7 @@ export function IslandShell({
             collapsedLyrics={collapsedLyrics}
             lyricPreviewText={lyricsPreview ? t.settings.lyrics.widthSample : undefined}
             collapsedLayout={collapsedLayout}
+            showSecondaryClock={showSecondaryClock}
             battery={battery}
             batteryEstimate={batteryEstimate}
             batteryDisplay={batteryDisplay}

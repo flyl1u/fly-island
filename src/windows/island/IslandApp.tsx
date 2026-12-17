@@ -11,7 +11,7 @@ import { collapsedMessageText } from "../../features/messages/messagePreview";
 import { useIslandNotices } from "./useIslandNotices";
 // The page panels; before IslandShell so their CSS keeps its place in the cascade.
 import { IslandPages } from "./IslandPages";
-import { useTranslation } from "../../i18n";
+import { useLocale, useTranslation } from "../../i18n";
 import { useSettingsPresentation } from "../settings/useSettingsPresentation";
 import { useSettingsNavigation } from "./useSettingsNavigation";
 import { useIslandSettings } from "../../features/appearance/useIslandSettings";
@@ -55,7 +55,7 @@ import { useSettingsPageHeight } from "./useSettingsPageHeight";
 import { useIslandMemoryPressure } from "./useIslandMemoryPressure";
 import { useIslandPickerOpen } from "../../lib/islandPicker";
 import { usePluginAlerts } from "./usePluginAlerts";
-import { useClockWeather, useForecast, useRainAlert, rainAlertText } from "../../features/weather";
+import { useAutoLocate, useClockWeather, useForecast, useRainAlert, rainAlertText } from "../../features/weather";
 import { useExternalStorageAlerts } from "./useExternalStorageAlerts";
 import { TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT } from "./layout";
 // Must stay the last import: IslandApp.css overrides the feature styles above.
@@ -115,7 +115,9 @@ export function IslandApp() {
   const { clipboardHistory } = clipboard;
 
   const clockWeather = useClockWeather();
+  useAutoLocate(clockWeather.installed, clockWeather.settings, useLocale().locale);
   const forecastLocation = clockWeather.installed && clockWeather.settings.showWeather ? clockWeather.settings.location : null;
+  const hasWorldClocks = clockWeather.installed && clockWeather.settings.worldClocks.length > 0;
   const { features, openEnabledPage } = useIslandFeatures({
     settings,
     clipboardEnabled: clipboardHistory.settings.enabled,
@@ -126,6 +128,7 @@ export function IslandApp() {
     page: currentPage,
     hasBattery: battery.snapshot !== null,
     forecastEnabled: forecastLocation !== null,
+    worldClockEnabled: clockWeather.installed && (clockWeather.settings.showClock || hasWorldClocks),
     messageSource,
     setPage,
     setMessageSource,
@@ -135,10 +138,9 @@ export function IslandApp() {
     features.pluginPages?.some((entry) => entry.id === "device-battery") ?? false,
     mode === "collapsed" && !isTucked && !game.quiet && !hasMessagePreview && quotaAlert === null,
   );
-  const rainAlertsEnabled = clockWeather.settings.rainAlerts;
-  const forecast = useForecast((mode === "expanded" && page === "forecast") || rainAlertsEnabled, forecastLocation);
+  const forecast = useForecast((mode === "expanded" && page === "forecast") || clockWeather.settings.rainAlerts, forecastLocation);
   const rainAlert = useRainAlert(
-    rainAlertsEnabled ? forecast : null,
+    clockWeather.settings.rainAlerts ? forecast : null,
     forecastLocation,
     mode === "collapsed" && !isTucked && !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert,
   );
@@ -228,6 +230,7 @@ export function IslandApp() {
     showBatteryHistory: settings.batteryHistoryEnabled,
     vinylMusic: settings.musicPageStyle === "vinyl" && Boolean(media.mediaState.title),
     forecastDays: page === "forecast" ? forecast?.daily.length ?? 0 : 0,
+    worldClockCount: page === "worldClock" ? clockWeather.settings.worldClocks.length : 0,
   }));
   const scheme = useDocumentTheme(settings);
   const colors = useMemo(() => resolveSchemeColors(settings, scheme), [settings, scheme]);
@@ -274,7 +277,8 @@ export function IslandApp() {
   const { openTranslator, shortcutAvailable } = useIslandTranslation(settings.translationEnabled, features.translation, mode, page, openIslandPage, collapseIsland);
   const pageBar = useIslandPageBar(settings, setSettings, features, {
     translationShortcutAvailable: shortcutAvailable,
-    shelfCount: fileShelf.items.length, battery: battery.snapshot, collapsedWeatherVisible: statusFit.weather,
+    shelfCount: fileShelf.items.length, battery: battery.snapshot, collapsedWeatherVisible: statusFit.weather, collapsedClockVisible: statusFit.clock,
+    worldClockBarAvailable: hasWorldClocks || (clockWeather.installed && clockWeather.settings.showClock && settings.worldClockShowInBar),
     activePage: mode === "expanded" ? page : undefined,
   });
   useHeaderWheelPages({
@@ -325,6 +329,7 @@ export function IslandApp() {
         collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden.filter((slot) => !todoIconPreview || slot !== "todoIcon"),
           ...(media.showWaveform ? [] : ["music" as const]),
           ...(statusFit.clock ? [] : ["clock" as const]), ...(statusFit.weather ? [] : ["weather" as const])])}
+        showSecondaryClock={statusFit.secondaryClock}
         battery={battery.collapsedSnapshot}
         batteryEstimate={battery.estimate}
         batteryDisplay={settings.batteryDisplayMode}

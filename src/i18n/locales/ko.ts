@@ -1,5 +1,6 @@
 import { ko as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
+import * as worldClock from "../sections/worldClock.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
 
@@ -293,6 +294,7 @@ const ko: Translations = {
       offWorkCountdown: "퇴근까지",
       history: "알림 기록",
       forecast: "날씨",
+      worldClock: "세계 시계",
     },
     agentPage: "AI Agent",
     drawer: "보관함",
@@ -951,7 +953,9 @@ const ko: Translations = {
     settingsHint: "아일랜드의 날씨를 클릭하면 15일 예보와 옷차림 안내를 볼 수 있습니다.",
     rainAlerts: "아일랜드에 강수 알림 표시",
   },
-  externalStorage: externalStorage.ko,  quickLinks: {
+  worldClock: worldClock.ko,
+  externalStorage: externalStorage.ko,
+  quickLinks: {
     panelTitle: "빠른 링크",
     count: (count) => `링크 ${count}개`,
     empty: "아직 링크가 없습니다. 설정에서 추가하세요.",
@@ -1402,14 +1406,18 @@ const ko: Translations = {
         locate: "찾기",
         locating: "찾는 중…",
         locatedByIp: "네트워크에서 귀하의 도시를 찾았습니다. 잘못된 경우(예: VPN 뒤에 있는 경우) 위에서 도시를 검색하세요.",
-        locationFailed: "위치 파악에 실패했습니다. 설정에서 Windows 위치를 켜고 다시 시도해 보세요.",
-        openLocationSettings: "위치 설정 열기",
-        privacy: "Open-Meteo의 날씨는 30분마다 새로 고쳐집니다. 위치는 찾기를 클릭한 경우에만 읽혀집니다. 네트워크 대체는 대략적인 것입니다.",
+        locationFailed: "위치를 찾지 못했습니다. 네트워크를 확인하거나 도시를 검색하세요.",
+        autoLocate: "자동 위치",
+        autoLocateDescription: "시작할 때와 6시간마다 현재 도시를 백그라운드에서 확인합니다. 도시를 선택하면 자동으로 꺼집니다.",
+        autoLocateManual: "도시를 선택하여 자동 위치가 꺼졌습니다.",
+        autoLocateUpdated: "네트워크 위치를 기준으로 도시를 업데이트했습니다.",
+        autoLocateUnchanged: "네트워크 위치를 확인했으며 현재 도시를 유지합니다.",
+        autoLocateSaveFailed: "자동 위치 설정 또는 도시를 저장하지 못했습니다. 다시 시도하세요.",
+        privacy: "날씨 정보는 Open-Meteo에서 제공하며 30분마다 갱신됩니다. 네트워크 위치는 대략적인 위치입니다.",
         clockReplaced: "중앙 시계는 시간 표시를 소유합니다. 날씨는 여전히 작동합니다.",
         weatherChecking: "날씨를 가져오는 중…",
         weatherOk: (temperature) => `수신된 날씨: ${temperature}C`,
         weatherFailed: (reason) => `날씨를 가져올 수 없습니다. 섬이 곧 재시도합니다: ${reason}`,
-        locationDetail: (reason) => `이유: ${reason}`,
         timeLabel: (time) => `현재 시간 ${time}`,
         weatherLabel: (city, condition, temperature) => `${city} · ${condition} · ${temperature}C`,
         conditions: {
@@ -1533,7 +1541,8 @@ const ko: Translations = {
           plugin_install_cancelled: "설치가 취소되었습니다.",
         },
         items: {
-          "externalStorage": { name: "외부 저장 장치", description: "USB 드라이브나 외장 디스크를 읽기 전에 확인하고, 섬에서 파일을 탐색·관리한 뒤 탐색기나 채팅으로 끌어다 놓을 수 있습니다." },          quickLinks: {
+          "externalStorage": { name: "외부 저장 장치", description: "USB 드라이브나 외장 디스크를 읽기 전에 확인하고, 섬에서 파일을 탐색·관리한 뒤 탐색기나 채팅으로 끌어다 놓을 수 있습니다." },
+          quickLinks: {
             name: "빠른 링크",
             description: "자주 쓰는 사이트를 섬에 두고 누르면 기본 브라우저에서 엽니다. 설정에서 추가하고 삭제할 수 있습니다.",
           },

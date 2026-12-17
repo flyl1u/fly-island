@@ -11,8 +11,8 @@ export function searchWeatherCities(name: string, language: LocaleCode): Promise
 export type WeatherLocationSource = "windows" | "ip";
 export type LocatedWeather = { location: WeatherLocation; source: WeatherLocationSource };
 
-export function locateWeather(language: LocaleCode): Promise<LocatedWeather> {
-  return invoke("locate_weather", { language: language === "zh-CN" ? "zh" : "en" });
+export function locateWeather(language: LocaleCode, silent = false): Promise<LocatedWeather> {
+  return invoke("locate_weather", { language: language === "zh-CN" ? "zh" : language, silent });
 }
 export function getCurrentWeather(latitude: number, longitude: number): Promise<WeatherReading> {
   return invoke("get_current_weather", { latitude, longitude });

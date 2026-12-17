@@ -197,6 +197,7 @@ export function SettingsPanel({
     if (section === "translation") changeCategory("translation");
     if (section === "music") changeCategory("music");
     if (section === "devices") changeCategory("devices");
+    if (section === "clockWeather") changeCategory("clockWeather");
     if (section === "mail") changeCategory("messages");
     if (section === "updates") changeCategory("about");
     if (section === "plugins") changeCategory("plugins");

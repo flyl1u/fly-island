@@ -257,7 +257,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     await drag(".dot-button--todo", ".dot-button--clipboard");
     const savedOrder = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").pageOrder as string[] | undefined;
     const visibleOrder = `music,clipboard,todo,shelf,translation,qq${query.has("clockWeather") ? ",forecast" : ""}`;
-    check(dotOrder().join() === visibleOrder && savedOrder?.filter((id) => dotOrder().includes(id)).join() === visibleOrder && savedOrder?.length === 7 + Number(query.has("clockWeather") || query.has("centeredClock")) && (!query.has("centeredClock") || savedOrder.includes("forecast")) && island().className === pageBefore,
+    check(dotOrder().join() === visibleOrder && savedOrder?.filter((id) => dotOrder().includes(id)).join() === visibleOrder && savedOrder?.length === 7 + 2 * Number(query.has("clockWeather") || query.has("centeredClock")) && (!query.has("centeredClock") || savedOrder.includes("forecast")) && island().className === pageBefore,
       `拖动页面圆点可以调整顺序并保存，拖完不切页（${dotOrder().join()}）`);
     await drag(".dot-button--todo", ".dot-button--music");
     check(dotOrder()[0] === "todo", "圆点可以拖回原来的位置");

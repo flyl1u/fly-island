@@ -20,6 +20,7 @@ import * as eyeCare from "../sections/eyeCare.ts";
 import * as offWorkCountdown from "../sections/offWorkCountdown.ts";
 import * as quickLinks from "../sections/quickLinks.ts";
 import * as forecast from "../sections/forecast.ts";
+import * as worldClock from "../sections/worldClock.ts";
 import * as pluginPanel from "../sections/pluginPanel.ts";
 import * as screenshot from "../sections/screenshot.ts";
 import * as settings from "../sections/settings/index.ts";
@@ -56,6 +57,7 @@ const en: Translations = {
   eyeCare: eyeCare.en,
   deviceBattery,
   forecast: forecast.en,
+  worldClock: worldClock.en,
   externalStorage: externalStorage.en,
   quickLinks: quickLinks.en,
   offWorkCountdown: offWorkCountdown.en,

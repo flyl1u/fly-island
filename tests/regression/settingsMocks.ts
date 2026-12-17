@@ -8,6 +8,7 @@ import type { MusicShortcuts } from "../../src/features/media/shortcuts";
 
 let revision = 0;
 export const commands: string[] = [];
+export const weatherLocationCalls: boolean[] = [];
 export const todoIconTemplate = { location: null as string | null };
 let workbuddy: WorkbuddyState = { status: "signedOut" };
 export async function setMockWorkbuddy(state: WorkbuddyState) {
@@ -42,7 +43,10 @@ mockIPC((command, payload) => {
       { family: "Microsoft YaHei", label: args.locale === "zh-CN" ? "微软雅黑" : "Microsoft YaHei" },
     ];
     case "search_weather_cities": return [{ name: "北京 · 中国", latitude: 39.9, longitude: 116.4 }];
-    case "locate_weather": return { location: { name: "深圳市 · 广东省", latitude: 22.54, longitude: 114.06 }, source: "windows" };
+    case "locate_weather": {
+      weatherLocationCalls.push(args.silent === true);
+      return { location: { name: "深圳市 · 广东省", latitude: 22.54, longitude: 114.06 }, source: args.silent ? "ip" : "windows" };
+    }
     case "get_current_weather": return { temperature: 23, code: 2, observedAt: Date.now(), fetchedAt: Date.now() };
     case "get_notification_capture_config": return { enabled: false, captureSound: "off", apps: [] };
     case "get_captured_notifications":

@@ -4,17 +4,22 @@ import { normalizeClockWeatherSettings, normalizeWeatherCache, normalizeWeatherL
   WEATHER_MAX_AGE_MS, fitClockWeather, formatClock, nextMinuteDelay, formatTemperature } from "../../src/features/weather/model.ts";
 import { normalizeCollapsedHidden, placeCollapsedLayout, visibleCollapsedSlots } from "../../src/features/appearance/collapsedLayout.ts";
 import { normalizeBehaviorSettings } from "../../src/features/appearance/normalizeBehaviorSettings.ts";
+import { shouldUpdateWeatherLocation } from "../../src/features/weather/autoLocateDistance.ts";
 import { CLOCK_WEATHER_KEY, loadClockWeatherSettings, saveClockWeatherSettings } from "../../src/features/weather/storage.ts";
 
 const location = { name: "Beijing", latitude: 39.9, longitude: 116.4 };
 const now = 1795089700000;
 const cache = { ...location, temperature: 23.2, code: 2, observedAt: now - 100000, fetchedAt: now };
+const defaultPreferences = {
+  showClock: true, showWeather: true, rainAlerts: false, autoLocate: false,
+  location: null, worldClocks: [], showSecondaryClock: true,
+};
 
 test("clock and weather default on; malformed preferences and coordinates are tolerated", () => {
   for (const value of [null, [], "bad", undefined]) {
-    assert.deepEqual(normalizeClockWeatherSettings(value), { showClock: true, showWeather: true, rainAlerts: false, location: null });
+    assert.deepEqual(normalizeClockWeatherSettings(value), defaultPreferences);
   }
-  assert.deepEqual(normalizeClockWeatherSettings({ showClock: false, location }), { showClock: false, showWeather: true, rainAlerts: false, location });
+  assert.deepEqual(normalizeClockWeatherSettings({ showClock: false, location }), { ...defaultPreferences, showClock: false, location });
   for (const value of [{ ...location, latitude: NaN }, { ...location, longitude: 181 }, { ...location, latitude: "39" }, {}]) {
     assert.equal(normalizeWeatherLocation(value), null);
   }
@@ -90,12 +95,22 @@ test("each display toggle keeps a city and other preferences written by another 
   const values = mockClockWeatherStorage(t, { showClock: true, showWeather: true, location });
   const oldSettings = loadClockWeatherSettings();
   const newCity = { name: "深圳市 · 广东省", latitude: 22.54, longitude: 114.06 };
-  values.set(CLOCK_WEATHER_KEY, JSON.stringify({ showClock: true, showWeather: false, rainAlerts: true, location: newCity }));
+  const worldClocks = [{ id: "london", timeZone: "Europe/London", label: "London" }];
+  const latest = { ...defaultPreferences, showWeather: false, rainAlerts: true, autoLocate: true,
+    location: newCity, worldClocks, showSecondaryClock: false };
+  values.set(CLOCK_WEATHER_KEY, JSON.stringify(latest));
 
   assert.equal(saveClockWeatherSettings({ showClock: !oldSettings.showClock }), true);
-  assert.deepEqual(loadClockWeatherSettings(), { showClock: false, showWeather: false, rainAlerts: true, location: newCity });
+  assert.deepEqual(loadClockWeatherSettings(), { ...latest, showClock: false });
   assert.equal(saveClockWeatherSettings({ showWeather: true }), true);
-  assert.deepEqual(loadClockWeatherSettings(), { showClock: false, showWeather: true, rainAlerts: true, location: newCity });
+  assert.deepEqual(loadClockWeatherSettings(), { ...latest, showClock: false, showWeather: true });
+
+  assert.equal(saveClockWeatherSettings({ showSecondaryClock: true }), true);
+  assert.deepEqual(loadClockWeatherSettings(), { ...latest, showClock: false, showWeather: true, showSecondaryClock: true });
+  assert.equal(saveClockWeatherSettings({ location, autoLocate: false }), true);
+  assert.deepEqual(loadClockWeatherSettings(), {
+    ...latest, showClock: false, showWeather: true, showSecondaryClock: true, autoLocate: false, location,
+  });
 });
 
 test("the install defaults keep a city chosen after the market first read its settings", (t) => {
@@ -104,7 +119,7 @@ test("the install defaults keep a city chosen after the market first read its se
   values.set(CLOCK_WEATHER_KEY, JSON.stringify({ showClock: false, showWeather: false, location }));
 
   assert.equal(saveClockWeatherSettings({ showClock: true, showWeather: true }), true);
-  assert.deepEqual(loadClockWeatherSettings(), { showClock: true, showWeather: true, rainAlerts: false, location });
+  assert.deepEqual(loadClockWeatherSettings(), { ...defaultPreferences, location });
 });
 
 test("a selected or located city keeps new display preferences and accepts long names and signed coordinates", (t) => {
@@ -113,7 +128,9 @@ test("a selected or located city keeps new display preferences and accepts long 
   values.set(CLOCK_WEATHER_KEY, JSON.stringify({ showClock: false, showWeather: false, location }));
 
   assert.equal(saveClockWeatherSettings({ location: city }), true);
-  assert.deepEqual(loadClockWeatherSettings(), { showClock: false, showWeather: false, rainAlerts: false, location: { ...city, name: city.name.slice(0, 200) } });
+  assert.deepEqual(loadClockWeatherSettings(), {
+    ...defaultPreferences, showClock: false, showWeather: false, location: { ...city, name: city.name.slice(0, 200) },
+  });
 });
 
 test("invalid location results and failed writes leave the persisted city available on reload", (t) => {
@@ -125,7 +142,7 @@ test("invalid location results and failed writes leave the persisted city availa
   }
   globalThis.window.localStorage.setItem = () => { throw new Error("Quota exceeded"); };
   assert.equal(saveClockWeatherSettings({ location: { name: "Another city", latitude: -10, longitude: -20 } }), false);
-  assert.deepEqual(loadClockWeatherSettings(), { showClock: true, showWeather: false, rainAlerts: false, location });
+  assert.deepEqual(loadClockWeatherSettings(), { ...defaultPreferences, showWeather: false, location });
 });
 
 test("a reading saved a hair away from the chosen point still matches the city", async () => {
@@ -138,13 +155,23 @@ test("a reading saved a hair away from the chosen point still matches the city",
   assert.deepEqual([1, 2, 3, 4, 0].map(nextWeatherDelay), [30_000, 120_000, 600_000, WEATHER_REFRESH_MS, WEATHER_REFRESH_MS]);
 });
 
-test("manual width is the whole island: weather hides first, then the clock, never widening", () => {
-  // 240 wide with both: room is 240 - 36 - 64 = 140; clock 56 + weather 72 = 128 fits.
-  assert.deepEqual(fitClockWeather(240, true, true), { clock: true, weather: true });
+test("manual width is the whole island: secondary clock hides first, then weather, then clock, never widening", () => {
+  // 240 wide with clock + weather: room is 240 - 36 - 64 = 140; clock 56 + weather 72 = 128 fits.
+  assert.deepEqual(fitClockWeather(240, true, true), { clock: true, weather: true, secondaryClock: false });
   // Larger font scales need more room, so the weather goes first.
-  assert.deepEqual(fitClockWeather(240, true, true, 1.5), { clock: true, weather: false });
-  assert.deepEqual(fitClockWeather(150, true, true), { clock: false, weather: false });
-  assert.deepEqual(fitClockWeather(200, false, true), { clock: false, weather: true });
+  assert.deepEqual(fitClockWeather(240, true, true, 1.5), { clock: true, weather: false, secondaryClock: false });
+  assert.deepEqual(fitClockWeather(150, true, true), { clock: false, weather: false, secondaryClock: false });
+  assert.deepEqual(fitClockWeather(200, false, true), { clock: false, weather: true, secondaryClock: false });
   // Without the plugin nothing is shown.
-  assert.deepEqual(fitClockWeather(160, false, false), { clock: false, weather: false });
+  assert.deepEqual(fitClockWeather(160, false, false), { clock: false, weather: false, secondaryClock: false });
+});
+
+test("automatic location accepts the first city and ignores moves within 15 km", () => {
+  const shenzhen = { name: "深圳", latitude: 22.54, longitude: 114.06 };
+  assert.equal(shouldUpdateWeatherLocation(null, shenzhen), true);
+  assert.equal(shouldUpdateWeatherLocation(shenzhen, { ...shenzhen, name: "福田" }), false);
+  assert.equal(shouldUpdateWeatherLocation(shenzhen, { ...shenzhen, longitude: 114.205 }), false);
+  assert.equal(shouldUpdateWeatherLocation(shenzhen, { ...shenzhen, longitude: 114.21 }), true);
+  const nearDateLine = { name: "East", latitude: 0, longitude: 179.95 };
+  assert.equal(shouldUpdateWeatherLocation(nearDateLine, { ...nearDateLine, longitude: -179.95 }), false);
 });

@@ -68,6 +68,7 @@ export function useCollapsedTodo(
   const centerClock = isCenteredClockPosition(settings.collapsedLayout);
   const clockOn = clockWeather.installed && clockWeather.settings.showClock && !centeredClockOn
     && !settings.collapsedHidden.includes("clock");
+  const secondaryClockOn = clockOn && clockWeather.settings.showSecondaryClock && clockWeather.settings.worldClocks.length > 0;
   const weather = useCurrentWeather(clockWeather.installed && clockWeather.settings.showWeather && !settings.collapsedHidden.includes("weather"),
     clockWeather.settings.location);
   // Measure chrome for automatic width, and also while lyrics are active so a newly visible
@@ -172,7 +173,7 @@ export function useCollapsedTodo(
   const autoWidth = content.preferredWidth === undefined ? settings.collapsedAutoWidthMax
     : clamp(content.preferredWidth, settings.collapsedAutoWidthMin, settings.collapsedAutoWidthMax);
   const statusFit = fitClockWeather(widthPreview ?? (settings.collapsedAutoWidth ? autoWidth : settings.collapsedWidth),
-    clockOn, weather !== null, fontScale);
+    clockOn, weather !== null, fontScale, secondaryClockOn);
   const showingLyrics = collapsedItem === "lyrics" && (settings.showCollapsedText || lyricsPreview);
   const coverWidth = coverWanted && showingLyrics ? ARTWORK_WIDTH : 0;
   const uncountedWidth = widthPreview === undefined && showingLyrics ? chrome.shelfWidth : 0;

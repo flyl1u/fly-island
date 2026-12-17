@@ -28,7 +28,7 @@ import { MailOtpCode } from "../../features/messages/mail/MailOtpCode";
 import type { QQNotificationsController } from "../../features/messages/qq-notifications/QQNotifications";
 import type { WeChatRemindersController } from "../../features/messages/wechat/WeChatReminders";
 import type { TelegramNotificationsController } from "../../features/messages/telegram/useTelegramNotifications";
-import { CollapsedClock, CollapsedWeatherButton, RainAlertPopup, useClockWeather, useCurrentWeather, type RainAlert } from "../../features/weather";
+import { CollapsedClockButton, CollapsedWeatherButton, RainAlertPopup, useClockWeather, useCurrentWeather, type RainAlert } from "../../features/weather";
 import { CollapsedCenteredClock, useCenteredClock } from "../../features/centered-clock";
 import { useTranslation } from "../../i18n";
 import { TodoCountdown } from "../../features/todos/TodoCountdown";
@@ -73,6 +73,7 @@ type IslandCollapsedBarProps = {
   lyricPreviewText?: string;
   /** Where the text and each status icon sit, left to right (Settings → Appearance). */
   collapsedLayout: readonly CollapsedSlot[];
+  showSecondaryClock?: boolean;
   battery?: BatterySnapshot | null;
   batteryEstimate?: BatteryPowerEstimate | null;
   batteryDisplay: BatteryDisplayMode;
@@ -128,6 +129,7 @@ export function IslandCollapsedBar({
   collapsedLyrics = null,
   lyricPreviewText,
   collapsedLayout,
+  showSecondaryClock = false,
   battery,
   batteryEstimate,
   batteryDisplay,
@@ -222,7 +224,15 @@ export function IslandCollapsedBar({
         <span className={pulseClassName} />
       </button>
     ),
-    clock: clockWeatherVisible && <CollapsedClock active={!isExpanded && !isTucked} />,
+    clock: clockWeatherVisible && (
+      <CollapsedClockButton
+        active={!isExpanded && !isTucked}
+        secondary={showSecondaryClock ? clockWeather.settings.worldClocks[0] ?? null : null}
+        drag={drag}
+        wasDragged={() => didDragRef.current}
+        onOpen={() => onOpenPage("worldClock")}
+      />
+    ),
     centeredClock: !centerClock && clock,
     offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert
       && <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />,

@@ -311,8 +311,9 @@
   pointer-events: none;
 }
 
-/* The weather is a target now: pressing it opens the outlook page. */
-.island__weather-button {
+/* The weather and clock are interactive targets: pressing them opens forecast / world clock. */
+.island__weather-button,
+.island__clock-button {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -321,9 +322,16 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
+  transition: opacity 140ms ease;
 }
 
-.island__weather-button:focus-visible {
+.island__weather-button:hover,
+.island__clock-button:hover {
+  opacity: 0.86;
+}
+
+.island__weather-button:focus-visible,
+.island__clock-button:focus-visible {
   outline: 2px solid var(--color-focus-ring-soft);
   border-radius: var(--corner-sm);
 }

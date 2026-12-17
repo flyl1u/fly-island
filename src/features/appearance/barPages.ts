@@ -11,6 +11,7 @@ export type BarPageState = {
   shelfCount: number;
   battery: BatterySnapshot | null;
   collapsedWeatherVisible: boolean;
+  collapsedClockVisible?: boolean;
   /** An empty shelf stays reachable while it is open, including during a file drop. */
   activePage?: string;
 };
@@ -28,6 +29,8 @@ export function visibleBarPages(settings: IslandSettings, state: BarPageState, o
         return !settings.batteryHideWhenFullInBar || !isBatteryFullForBar(state.battery);
       case "forecast":
         return settings.weatherShowInBar || !state.collapsedWeatherVisible;
+      case "worldClock":
+        return settings.worldClockShowInBar || state.collapsedClockVisible === false;
       default:
         return true;
     }

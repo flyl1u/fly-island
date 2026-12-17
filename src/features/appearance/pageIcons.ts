@@ -1,4 +1,4 @@
-import { Bell, Clipboard, CloudSun, FolderInput, History, Languages, LayoutGrid, ListChecks, Music2, Puzzle, Timer, type LucideIcon } from "lucide-react";
+import { Bell, Clipboard, CloudSun, FolderInput, Globe, History, Languages, LayoutGrid, ListChecks, Music2, Puzzle, Timer, type LucideIcon } from "lucide-react";
 import { NotebookBatteryIcon } from "../battery/NotebookBatteryIcon";
 import { HardDiskIcon } from "../external-storage/DeviceIcons";
 import { QuickLinksPageDotIcon } from "../quick-links/QuickLinksPageIcon.tsx";
@@ -19,6 +19,7 @@ export const PAGE_ICONS: Record<BuiltinPageDot, LucideIcon> = {
   offWorkCountdown: Timer,
   history: History,
   forecast: CloudSun,
+  worldClock: Globe,
   qq: Bell,
 };
 

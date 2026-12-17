@@ -3,7 +3,7 @@ export type IslandMode = "collapsed" | "expanded";
 export type IslandDragSource = "collapsed" | "header" | "ctrl";
 
 /** The pages built into the island. */
-export type BuiltinPage = "todo" | "music" | "clipboard" | "shelf" | "qq" | "agents" | "translation" | "battery" | "offWorkCountdown" | "forecast" | "history";
+export type BuiltinPage = "todo" | "music" | "clipboard" | "shelf" | "qq" | "agents" | "translation" | "battery" | "offWorkCountdown" | "forecast" | "worldClock" | "history";
 
 /** A page an installed plugin brings, opened from its own button in the header. */
 export type PluginPage = `plugin:${string}`;
