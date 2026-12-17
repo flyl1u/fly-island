@@ -1,6 +1,7 @@
 /* Every tile picture is a circle: site icons, uploads, glyphs and initials alike. */
 .quick-link-icon {
   position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -10,6 +11,68 @@
   background: rgba(var(--overlay-rgb), 0.12);
   color: #fff;
   user-select: none;
+}
+
+/* Liquid-glass backing: a slow band of light turns behind the content while a fixed top specular
+   and inner rim give the circle thickness. Both sit behind every child (negative z-index inside
+   the isolated tile), so logos and letters stay crisp and never get hazy. */
+.quick-link-icon::before,
+.quick-link-icon::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.quick-link-icon::before {
+  inset: -28%;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg,
+    rgba(255, 255, 255, 0) 0deg,
+    rgba(255, 255, 255, 0.24) 52deg,
+    rgba(255, 255, 255, 0) 118deg,
+    rgba(172, 214, 255, 0.16) 196deg,
+    rgba(255, 255, 255, 0.2) 252deg,
+    rgba(255, 255, 255, 0) 318deg);
+  opacity: 0.78;
+  animation: quick-link-glass-turn 18s linear infinite;
+}
+
+.quick-link-icon::after {
+  inset: 0;
+  background:
+    radial-gradient(120% 78% at 28% 6%, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0) 56%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.1));
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.44),
+    inset 0 -8px 12px -6px rgba(0, 0, 0, 0.24),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+
+@keyframes quick-link-glass-turn {
+  to { transform: rotate(1turn); }
+}
+
+/* Hover wakes the light up a little faster and brighter without touching the measured box. */
+.quick-links-tile__icon:hover .quick-link-icon::before,
+.quick-links-tile__icon:focus-visible .quick-link-icon::before {
+  opacity: 1;
+  animation-duration: 5s;
+}
+
+.quick-links-tile__icon:hover .quick-link-icon::after,
+.quick-links-tile__icon:focus-visible .quick-link-icon::after {
+  background:
+    radial-gradient(120% 78% at 28% 6%, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0) 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.08));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-link-icon::before {
+    animation: none;
+    transform: rotate(32deg);
+  }
 }
 
 .quick-link-icon img {
@@ -30,6 +93,13 @@
 .quick-link-icon--clear {
   background: transparent;
   box-shadow: none;
+}
+
+/* "Transparent" really means no backing, so the glass layers step aside unless the tile is a
+   code-drawn monogram, whose gradient is its own artwork. */
+.quick-link-icon--clear:not(.quick-link-icon--monogram)::before,
+.quick-link-icon--clear:not(.quick-link-icon--monogram)::after {
+  display: none;
 }
 
 .quick-link-icon--site .quick-link-icon__image,
