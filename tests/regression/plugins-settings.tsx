@@ -121,6 +121,10 @@ try {
     const market = TRANSLATIONS[locale].settings.plugins.market;
     check(cards.length === NATIVE_PLUGINS.filter((plugin) => !plugin.delisted).length + PACKAGED_MARKET_PLUGINS.length && cards.every((card) => Math.abs(card.offsetWidth - card.offsetHeight) <= 1), "插件市场是一组方形卡片");
     check(!cards.some((card) => card.querySelector("h3")?.textContent === market.items.centeredClock.name), "已下架的居中时钟没装时不出现在插件市场");
+    check(cards.every((card) => {
+      const heading = card.querySelector("h3");
+      return heading !== null && heading.textContent !== null && heading.getAttribute("title") === heading.textContent;
+    }), "卡片名称悬浮显示完整名字");
     await checkPluginAuthors(cards, market.items, market.authors, check);
     const get = document.querySelector<HTMLButtonElement>(`button[aria-label='${market.installNamed(market.items.dingtalk.name)}']`)!;
     const dingtalkCard = get.closest<HTMLElement>(".plugin-card")!;

@@ -12,29 +12,30 @@ export function mockPluginAuthorAvatars() {
 }
 
 /** Card name key → the GitHub logins its authors link to, in the order they must show. */
-const CONTRIBUTED: Readonly<Record<string, string>> = {
-  telegram: "baiyu0111",
-  codebuddy: "yiumanlenong",
-  antigravity: "lilipeng0615-cyber",
-  calendarMarks: "gyl-coding",
-  battery: "QXiaoLingShang",
-  relay: "yiumanlenong",
-  centeredClock: "SeanWang114514",
-  appleMusicLyrics: "YTC0408",
-  screenshot: "Philipfanw",
-  "window-topmost": "Philipfanw",
-  offWorkCountdown: "yiumanlenong",
-  externalStorage: "ChenWooong",
-  minimax: "YTC0408",
-  "doubao-sessions": "Xiaoye450",
-  "device-battery": "Anobod1119",
-  "eye-care": "zloghs",
-  "wireless-battery": "zloghs",
+const CONTRIBUTED: Readonly<Record<string, readonly string[]>> = {
+  telegram: ["baiyu0111"],
+  codebuddy: ["yiumanlenong"],
+  antigravity: ["lilipeng0615-cyber"],
+  calendarMarks: ["gyl-coding"],
+  battery: ["QXiaoLingShang"],
+  relay: ["yiumanlenong", "flyl1u"],
+  centeredClock: ["SeanWang114514", "flyl1u"],
+  appleMusicLyrics: ["YTC0408", "flyl1u"],
+  screenshot: ["Philipfanw", "flyl1u"],
+  "window-topmost": ["Philipfanw"],
+  offWorkCountdown: ["yiumanlenong", "Miruku-H"],
+  externalStorage: ["ChenWooong"],
+  minimax: ["YTC0408"],
+  "doubao-sessions": ["Xiaoye450"],
+  "device-battery": ["Anobod1119", "SeanWang114514", "flyl1u"],
+  "eye-care": ["zloghs"],
+  "wireless-battery": ["zloghs"],
 };
 
 /**
- * Each card's authors: the contributor first and flyliu second, linked to GitHub, with their avatars
- * and the initial-letter fallback. The error is dispatched here, so no network is involved.
+ * Each card's authors: only the people who actually wrote or contributed to the plugin, linked to
+ * GitHub, with their avatars and the initial-letter fallback. The error is dispatched here, so no
+ * network is involved.
  */
 export async function checkPluginAuthors(
   cards: HTMLElement[],
@@ -44,15 +45,16 @@ export async function checkPluginAuthors(
 ) {
   const idByName = new Map(Object.entries(items).map(([id, item]) => [item.name, id]));
   const wrong = cards.filter((card) => {
-    const contributor = CONTRIBUTED[idByName.get(card.querySelector("h3")?.textContent ?? "") ?? ""];
-    const expected = contributor ? [contributor, "flyl1u"] : ["flyl1u"];
+    const contributors = CONTRIBUTED[idByName.get(card.querySelector("h3")?.textContent ?? "") ?? ""];
+    const expected = contributors ?? ["flyl1u"];
     const list = card.querySelector(`ul[aria-label='${listLabel}']`);
     const links = [...(list?.querySelectorAll<HTMLAnchorElement>("a") ?? [])];
     const names = links.map((link) => link.querySelector(".plugin-author__name")?.textContent);
     return links.map((link) => link.getAttribute("href")).join() !== expected.map((login) => `https://github.com/${login}`).join()
       || names.join() !== expected.map((login) => login === "flyl1u" ? "flyliu" : login).join();
   });
-  check(cards.length > 0 && wrong.length === 0, "Cards list the contributor first and flyliu second, each linked to GitHub; our own list flyliu once");
+  check(cards.length > 0 && wrong.length === 0,
+    "Cards list only the plugin's actual authors, each linked to GitHub; flyliu appears only on plugins he actually PR'd");
 
   const oneLine = () => [...document.querySelectorAll<HTMLElement>(".plugin-card .plugin-authors")].every((row) => {
     const tops = [...row.children].map((item) => item.getBoundingClientRect().top);
@@ -69,14 +71,15 @@ export async function checkPluginAuthors(
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 0))));
   });
   const fixture = document.getElementById("fixture")!;
-  const wideOk = oneLine() && namesShown("antigravity");
+  const wideOk = oneLine() && namesShown("dingtalk");
   fixture.style.width = "168px";
   await settle();
-  check(wideOk && oneLine() && !namesShown("antigravity") && namesShown("dingtalk"),
+  const narrow = oneLine();
+  check(wideOk && narrow && !namesShown("relay") && namesShown("dingtalk"),
     "Authors stay on one line; a crowded row shows avatars alone and a short one keeps the name");
   fixture.style.width = "";
   await settle();
-  check(namesShown("antigravity"), "A card with room again shows the names again");
+  check(namesShown("dingtalk"), "A card with room again shows the names again");
 
   const authors = [...document.querySelectorAll<HTMLAnchorElement>(".plugin-card .plugin-author")];
   // Wait for the shared fetch/decode promises, including requests still in flight when the
