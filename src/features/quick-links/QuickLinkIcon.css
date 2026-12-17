@@ -1,5 +1,6 @@
 /* Every tile picture is a circle: site icons, uploads, glyphs and initials alike. */
 .quick-link-icon {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -17,27 +18,62 @@
   object-fit: cover;
 }
 
-/* Official logos fill the whole circle: no coloured backing showing through the mark. */
+/* Official and uploaded artwork sits on a faint neutral plate with an even inset, so transparent
+   or odd-sized marks never touch the circle edge and read uniformly beside one another. */
 .quick-link-icon--site,
 .quick-link-icon--upload {
-  background: transparent;
+  background: rgba(var(--overlay-rgb), 0.08);
+  box-shadow: inset 0 0 0 1px rgba(var(--overlay-rgb), 0.12);
 }
 
 /* "Transparent" on the palette clears the backing for every source, glyphs included. */
 .quick-link-icon--clear {
   background: transparent;
+  box-shadow: none;
 }
 
 .quick-link-icon--site .quick-link-icon__image,
 .quick-link-icon--upload .quick-link-icon__image {
   width: 100%;
   height: 100%;
+  box-sizing: border-box;
+  padding: 10%;
+  object-fit: contain;
+  transition: opacity 0.16s ease;
+}
+
+/* A freshly requested mark stays hidden while its real pixel size is being measured. */
+.quick-link-icon__image--pending {
+  opacity: 0;
 }
 
 /* Wordmarks and tall marks keep their whole shape inside the circle, inset from the edge. */
-.quick-link-icon__image--wide {
-  padding: 14%;
+.quick-link-icon--site .quick-link-icon__image--wide,
+.quick-link-icon--upload .quick-link-icon__image--wide {
+  padding: 16%;
   object-fit: contain;
+}
+
+/* Site fallback drawn in code: a soft gradient disc with the name's initial. No third-party art. */
+.quick-link-icon--monogram,
+.quick-link-icon__monogram {
+  font-family: var(--island-font-family, inherit);
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #fff;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.quick-link-icon__monogram {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 .quick-link-icon--letter {

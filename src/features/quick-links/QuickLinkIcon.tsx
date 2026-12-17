@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen, Briefcase, Camera, Code2, Coffee, Gamepad2, Globe2, Heart,
   Music2, Plane, ShoppingBag, Star, Upload,
@@ -25,13 +25,36 @@ function initial(name: string): string {
   return [...value][0]?.toUpperCase() ?? "?";
 }
 
+/** Whether the picture on a site tile is worth showing at this size. */
+type Fit = "pending" | "sharp" | "blurry";
+
+/**
+ * A code-drawn tile for sites without a usable mark: a soft two-tone gradient picked
+ * deterministically from the address (or the link's own colour) behind the name's initial.
+ * Original artwork, so no third-party logo or trademark is ever redistributed.
+ */
+function monogramTint(link: QuickLink): CSSProperties {
+  const seed = link.url || link.name || "?";
+  let hash = 0;
+  for (const char of seed) hash = (Math.imul(hash, 31) + (char.codePointAt(0) ?? 0)) >>> 0;
+  const hue = hash % 360;
+  if (link.color && link.color !== QUICK_LINK_TRANSPARENT) {
+    return {
+      background: `linear-gradient(150deg, ${link.color}, color-mix(in srgb, ${link.color} 80%, #0d1b2a))`,
+    };
+  }
+  return {
+    background: `linear-gradient(145deg, hsl(${hue} 60% 60%), hsl(${(hue + 28) % 360} 54% 44%))`,
+  };
+}
+
 /**
  * A link's tile picture: the site's own high-resolution icon (the address stored with the link),
- * an uploaded image, a built-in glyph, or the name's initial.
+ * an uploaded image, a built-in glyph, or a code-drawn initial.
  *
- * Every tile is a circle. A link without a stored mark shows its initial and asks the page for its
- * own icons; a mark that is only a 16–32px favicon is swapped for the sharper artwork the site or
- * the icon services publish, once that lookup answers — the tile paints first and sharpens later.
+ * Every tile is a circle. A stored mark is only painted while it is genuinely sharp; a 16–32px
+ * favicon is screened out at once and replaced by the monogram tile, while the site's own icons
+ * and the icon services are asked for better artwork — the tile paints first and sharpens later.
  */
 export function QuickLinkIcon({ link, size = 48 }: { link: QuickLink; size?: number }) {
   const source = link.icon?.source ?? "site";
@@ -47,8 +70,8 @@ export function QuickLinkIcon({ link, size = 48 }: { link: QuickLink; size?: num
   const [attempt, setAttempt] = useState(0);
   const [sharper, setSharper] = useState<string | null>(null);
   const [wide, setWide] = useState(false);
-  /** The picture on screen is smaller than a sharp tile needs, so a lookup is worth its cost. */
-  const [blurry, setBlurry] = useState(false);
+  /** A small mark is never stretched: the monogram stands in until a sharp picture loads. */
+  const [fit, setFit] = useState<Fit>("pending");
   /** Upgrades that would not load, so the tile does not retry them in a loop. */
   const broken = useRef(new Set<string>());
   /** The last address whose missing-icon lookup already ran, so an empty result is not retried. */
@@ -57,57 +80,61 @@ export function QuickLinkIcon({ link, size = 48 }: { link: QuickLink; size?: num
     setAttempt(0);
     setSharper(null);
     setWide(false);
-    setBlurry(false);
+    setFit("pending");
     lookedUp.current = "";
     broken.current.clear();
   }, [chain, link.url]);
 
+  const target = source === "site" ? sharper ?? chain[attempt] : undefined;
+  useEffect(() => {
+    setFit("pending");
+    setWide(false);
+  }, [target]);
+
   // Resolve a missing mark from the page itself, or replace a blurry favicon with the larger
-  // artwork the site declares and the icon services keep.
+  // artwork the site declares and the icon services keep. Only marks that clear SHARP_EDGE are kept.
   useEffect(() => {
     if (source !== "site") return;
-    const current = sharper ?? chain[attempt];
-    if (current && !blurry) return;
-    if (!current && lookedUp.current === link.url) return;
-    if (!current) lookedUp.current = link.url;
+    if (target && fit !== "blurry") return;
+    if (!target && lookedUp.current === link.url) return;
+    if (!target) lookedUp.current = link.url;
     let active = true;
     void siteIcons(link.url).then(async (list) => {
       if (!active) return;
       const own = list[0];
-      if (!current) {
-        if (own && !broken.current.has(own.url)) setSharper(own.url);
-        return;
-      }
       // The site itself already carries a mark this sharp: use it instead of asking the services.
       if (own && own.score >= SHARP_EDGE) {
-        if (own.url !== current && !broken.current.has(own.url)) setSharper(own.url);
+        if (own.url !== target && !broken.current.has(own.url)) setSharper(own.url);
         return;
       }
       const found = await sharpestSiteIcon(link.url);
       if (!active || !found) return;
-      // Only replace the tile with something measurably better than what it can show now.
-      if (found.url !== current && found.score > (own?.score ?? 0) && !broken.current.has(found.url)) {
+      if (found.score >= SHARP_EDGE && found.url !== target && !broken.current.has(found.url)) {
         setSharper(found.url);
       }
     });
     return () => { active = false; };
-  }, [source, link.url, sharper, blurry, chain, attempt]);
+  }, [source, link.url, target, fit]);
 
   const clear = link.color === QUICK_LINK_TRANSPARENT;
   const style = {
     width: size, height: size, backgroundColor: clear ? "transparent" : link.color || undefined,
   } as const;
   const classes = `quick-link-icon quick-link-icon--${source}${clear ? " quick-link-icon--clear" : ""}`;
+  const letter = initial(link.name);
+  const tint = monogramTint(link);
+  const letterSize = Math.round(size * 0.42);
 
   const picture = (src: string) => (
     <img src={src} width={size} height={size} alt="" draggable={false}
-      className={wide ? "quick-link-icon__image quick-link-icon__image--wide" : "quick-link-icon__image"}
+      className={`quick-link-icon__image${wide ? " quick-link-icon__image--wide" : ""}${
+        source === "site" && fit === "pending" ? " quick-link-icon__image--pending" : ""}`}
       onLoad={(event) => {
         const image = event.currentTarget;
         if (image.naturalWidth > 0 && image.naturalHeight > 0) {
           const ratio = image.naturalWidth / image.naturalHeight;
           setWide(ratio > WIDE || ratio < 1 / WIDE);
-          setBlurry(Math.min(image.naturalWidth, image.naturalHeight) < SHARP_EDGE);
+          setFit(Math.min(image.naturalWidth, image.naturalHeight) >= SHARP_EDGE ? "sharp" : "blurry");
         }
       }}
       onError={() => {
@@ -118,8 +145,21 @@ export function QuickLinkIcon({ link, size = 48 }: { link: QuickLink; size?: num
   );
 
   if (source === "site") {
-    const target = sharper ?? chain[attempt];
-    if (target) return <span className={classes} style={style} aria-hidden="true">{picture(target)}</span>;
+    if (!target) {
+      return (
+        <span className={`${classes} quick-link-icon--monogram`}
+          style={{ ...style, ...tint, fontSize: letterSize }} aria-hidden="true">{letter}</span>
+      );
+    }
+    return (
+      <span className={classes} style={style} aria-hidden="true">
+        {fit !== "blurry" && picture(target)}
+        {fit !== "sharp" && (
+          <span className="quick-link-icon__monogram"
+            style={{ ...tint, fontSize: letterSize }} aria-hidden="true">{letter}</span>
+        )}
+      </span>
+    );
   }
   if (source === "upload") {
     if (saved) return <span className={classes} style={style} aria-hidden="true">{picture(saved)}</span>;

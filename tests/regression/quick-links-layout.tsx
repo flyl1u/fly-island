@@ -66,6 +66,15 @@ async function run() {
     && eyeButton().getAttribute("aria-label") === "隐藏图标名称",
   "搜索框锁定图标右侧有眼睛图标，垂直对齐");
 
+  // Sites without a usable mark get a code-drawn gradient tile behind the initial, never a
+  // stretched 16–32px favicon.
+  const fallbackTile = island().querySelector<HTMLElement>(".quick-links-tile .quick-link-icon")!;
+  check(fallbackTile.classList.contains("quick-link-icon--monogram")
+    && fallbackTile.textContent === "站"
+    && (getComputedStyle(fallbackTile).backgroundImage.includes("linear-gradient")
+      || (fallbackTile.getAttribute("style") ?? "").includes("linear-gradient")),
+  "无可用官方图标时显示代码生成的渐变首字母底图");
+
   const tileName = () => island().querySelector<HTMLElement>(".quick-links-tile__name")!;
   const tileBefore = island().querySelector<HTMLElement>(".quick-links-tile")!.getBoundingClientRect();
   check(getComputedStyle(tileName()).visibility === "visible"
