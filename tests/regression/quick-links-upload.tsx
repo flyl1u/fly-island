@@ -234,6 +234,39 @@ async function run() {
     && reopened.querySelector<HTMLImageElement>(".quick-links-editor__stage .quick-link-icon__image")!.getAttribute("src") === pickedSrc,
   "未收到变更事件时按取消处理：释放锁定并移除选择器");
 
+  // The custom colour swatch opens the system colour dialog: hold the island while it is up,
+  // apply the chosen colour when it commits, and release without changing anything on cancel.
+  const customSwatch = reopened.querySelector<HTMLButtonElement>(".quick-links-editor__swatch--custom")!;
+  const pickerInputField = reopened.querySelector<HTMLInputElement>(".quick-links-editor__picker")!;
+  const hex = () => reopened.querySelector<HTMLInputElement>(".quick-links-editor__hex")!.value;
+  const tint = () => reopened.querySelector<HTMLElement>(".quick-links-editor__preview")!.style.getPropertyValue("--ql-editor-tint");
+  check(hex() === "#3b3f47", "编辑页初始颜色为链接保存的底色");
+  await click(customSwatch);
+  check(isIslandPickerOpen() && pickerInputField.type === "color",
+    "点自定义色轮弹出系统取色器期间持有选择器锁定，岛不会收起卸载编辑页");
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    setter.call(pickerInputField, "#ff3366");
+    pickerInputField.dispatchEvent(new Event("input", { bubbles: true }));
+    pickerInputField.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  check(!isIslandPickerOpen() && hex() === "#ff3366" && tint() === "#ff3366"
+    && customSwatch.getAttribute("aria-pressed") === "true",
+  "取色确认后释放锁定，新颜色写入编辑页预览与颜色代码");
+
+  await click(customSwatch);
+  check(isIslandPickerOpen(), "再次打开取色器重新持有锁定");
+  await act(async () => { pickerInputField.dispatchEvent(new Event("cancel")); });
+  check(!isIslandPickerOpen() && hex() === "#ff3366" && tint() === "#ff3366",
+  "取消取色释放锁定且保留原来的颜色不变");
+
+  await click(customSwatch);
+  check(isIslandPickerOpen(), "取色器打开期间持续锁定");
+  await wait(230);
+  await act(async () => { window.dispatchEvent(new Event("pointerdown")); });
+  check(!isIslandPickerOpen() && hex() === "#ff3366",
+  "对话框关闭后的下一次页面交互即释放锁定，颜色不受影响");
+
   document.getElementById("results")!.textContent = messages.join("\n");
   document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";
 }

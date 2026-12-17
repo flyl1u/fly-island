@@ -66,6 +66,20 @@ async function run() {
     && eyeButton().getAttribute("aria-label") === "隐藏图标名称",
   "搜索框锁定图标右侧有眼睛图标，垂直对齐");
 
+  // The page keeps a side inset (and clips horizontally), so the search field's rounded ends,
+  // cast shadow and 3px focus ring are no longer sliced flat at the scroll container's edges.
+  const searchRow = island().querySelector<HTMLElement>(".quick-links-island__search")!;
+  const pageBox = panel().getBoundingClientRect();
+  const searchBox = searchRow.getBoundingClientRect();
+  const pageStyle = getComputedStyle(panel());
+  const insetLeft = searchBox.left - pageBox.left;
+  const insetRight = pageBox.right - searchBox.right;
+  check(parseFloat(pageStyle.paddingLeft) >= 6 && parseFloat(pageStyle.paddingRight) >= 6
+    && insetLeft >= 6 && insetRight >= 6 && Math.abs(insetLeft - insetRight) < 0.6
+    && pageStyle.overflowX === "hidden"
+    && getComputedStyle(searchRow).borderRadius !== "0px",
+  "搜索框左右与页面边缘留有对称内边距，圆角、投影与聚焦光环不再被左右裁切");
+
   // Legacy "site" icons read as letter tiles now: a code-drawn gradient material with the initial.
   const fallbackTile = island().querySelector<HTMLElement>(".quick-links-tile .quick-link-icon")!;
   check(fallbackTile.classList.contains("quick-link-icon--letter")

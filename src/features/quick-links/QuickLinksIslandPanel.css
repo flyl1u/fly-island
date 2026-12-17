@@ -7,7 +7,9 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 0 14px;
+  /* Side inset keeps rounded edges, the search field's cast shadow and its focus ring clear of
+     the scroll container's clip instead of being sliced flat at the left and right ends. */
+  padding: 12px 8px 14px;
   color: var(--text-1);
   font-family: var(--island-font-family);
   scrollbar-width: thin;

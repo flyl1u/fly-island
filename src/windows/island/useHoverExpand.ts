@@ -25,10 +25,13 @@ type HoverExpandOptions = {
 };
 
 // Typing goes into a focused text field; closing the panel under it would lose the draft.
+// A focused <select> is in the same position: its native option popup leaves the island shape,
+// so closing while it is open would unmount the control before the choice is committed.
 export function isEditingText() {
   const element = document.activeElement;
   return (
     element instanceof HTMLTextAreaElement ||
+    element instanceof HTMLSelectElement ||
     (element instanceof HTMLInputElement && !["button", "checkbox", "radio", "range", "submit"].includes(element.type)) ||
     (element instanceof HTMLElement && element.isContentEditable)
   );

@@ -1,4 +1,5 @@
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
+import { holdNativePicker } from "../../lib/nativePickerHold";
 import { useTranslation } from "../../i18n";
 import {
   normalizeQuickLinkColor, normalizeQuickLinkIcon, normalizeQuickLinkName, normalizeQuickLinkUploadOffset,
@@ -88,6 +89,18 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
     setIcon((prev) => prev.source === "upload"
       ? normalizeQuickLinkIcon({ ...prev, zoom: 1, offsetX: 0, offsetY: 0 })
       : prev);
+  };
+  /** The system colour dialog steals the focus and the cursor leaves the island; hold it open
+      until the dialog commits or closes so the chosen value still reaches the mounted form. */
+  const openColorPicker = () => {
+    const input = pickerRef.current;
+    if (!input) return;
+    const close = holdNativePicker(input);
+    try {
+      input.click();
+    } catch {
+      close("cancel");
+    }
   };
   const beginPan = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!hasUpload || (event.pointerType === "mouse" && event.button !== 0)) return;
@@ -251,7 +264,7 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
             <button type="button" title={text.customColor}
               className="quick-links-editor__swatch quick-links-editor__swatch--custom"
               aria-label={text.customColor} aria-pressed={isCustom}
-              onClick={() => pickerRef.current?.click()} />
+              onClick={openColorPicker} />
             <input ref={pickerRef} type="color" className="quick-links-editor__picker"
               aria-label={text.colorPicker} tabIndex={-1}
               value={chosen && !isClear ? chosen : DEFAULT_COLOR}
