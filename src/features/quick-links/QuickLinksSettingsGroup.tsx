@@ -9,12 +9,10 @@ import { QuickLinkTabs } from "./QuickLinkTabs.tsx";
 import {
   QUICK_LINK_TAB_NAME_MAX, makeQuickLink, quickLinkTabDisplayName, quickLinksInTab,
 } from "./quickLinks.ts";
-import { hostnameOf } from "./logoLookup.ts";
 import {
   CUSTOM_SEARCH_ENGINES_MAX, CUSTOM_SEARCH_ENGINE_NAME_MAX, CUSTOM_SEARCH_ENGINE_TEMPLATE_MAX,
   SEARCH_ENGINE_IDS,
 } from "./searchEngines.ts";
-import { packedSiteIcon } from "./siteIconAssets.ts";
 import { siteIcons } from "./siteIcons.ts";
 import {
   addCustomSearchEngine, addQuickLink, addQuickLinkTab, removeCustomSearchEngine, removeQuickLinkTab,
@@ -58,9 +56,7 @@ export function QuickLinksSettingsGroup() {
       // Read the site's own high-resolution icon in the background; the tile falls back until it lands.
       void siteIcons(link.url).then((icons) => {
         const found = icons[0];
-        // A bundled mark is resolved from the pack on every paint, so the link must not store the
-        // build's hashed asset path — that address dies with the next release.
-        if (!found || found.url === packedSiteIcon(hostnameOf(link.url))) return;
+        if (!found) return;
         updateQuickLink({ ...routed, icon: { source: "site", value: found.url } });
       });
     }

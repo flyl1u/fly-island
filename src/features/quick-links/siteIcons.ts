@@ -1,7 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { fetchSharpIcons, fetchSiteIcons, type SiteIconCandidate } from "./api.ts";
-import { hostnameOf, homepageOf, logoUrlFor } from "./logoLookup.ts";
-import { packedSiteIcon } from "./siteIconAssets.ts";
+import { homepageOf } from "./logoLookup.ts";
 
 /**
  * Icon lookup, following the MONKNOW new-tab extension: read the icons a site declares for itself
@@ -17,9 +16,6 @@ import { packedSiteIcon } from "./siteIconAssets.ts";
 
 /** A mark at least this large is sharp on a 48px tile even at 2× pixel density. */
 export const SHARP_EDGE = 120;
-
-/** What the Rust side counts a vector mark as, so vectors beat small bitmaps but not big ones. */
-const VECTOR_SCORE = SHARP_EDGE;
 
 export type { SiteIconCandidate };
 
@@ -50,53 +46,20 @@ function queued<T>(task: () => Promise<T>): Promise<T> {
   });
 }
 
-/** The vector brand mark for a page's origin, or "" when the origin is not a real domain. */
-export function brandIconFor(pageUrl: string): string {
-  return logoUrlFor(hostnameOf(homepageOf(pageUrl)));
-}
-
-/**
- * What a bundled mark is worth. The files are normalised to 192px, so a site that really publishes
- * 256px or more still wins the ordering, while everything the pack was collected for (16–64px
- * favicons, PNG-only touch icons) loses to it.
- */
-const PACK_SCORE = 192;
-
-function brandCandidate(home: string): SiteIconCandidate | null {
-  const url = brandIconFor(home);
-  if (!url) return null;
-  // The endpoint answers with a real vector for most brands, so it is treated as sharp.
-  return { url, width: 0, height: 0, vector: true, score: VECTOR_SCORE };
-}
-
-/** The shipped mark for the sites the pack covers, or null for the rest. */
-function packCandidate(home: string): SiteIconCandidate | null {
-  const url = packedSiteIcon(hostnameOf(home));
-  if (!url) return null;
-  return { url, width: PACK_SCORE, height: PACK_SCORE, vector: false, score: PACK_SCORE };
-}
-
 function sharpestFirst(list: readonly SiteIconCandidate[]): SiteIconCandidate[] {
   return [...list].sort((left, right) => right.score - left.score || right.width - left.width);
 }
 
 /**
- * Icons the plugin can show for the page, sharpest first: the bundled mark when the pack covers the
- * site, then what the page declares for itself. Concurrent callers share one request, and a browser
- * build (no Rust side) resolves to the pack and the brand endpoint alone.
+ * Icons the page declares for itself, sharpest first. Concurrent callers share one request, and a
+ * browser build (no Rust side) resolves to an empty list.
  */
 export function siteIcons(pageUrl: string): Promise<SiteIconCandidate[]> {
   const home = homepageOf(pageUrl);
   if (!home) return Promise.resolve([]);
   let pending = declared.get(home);
   if (!pending) {
-    pending = queued(() => (isTauri() ? fetchSiteIcons(home) : Promise.resolve([]))).then((found) => {
-      const list = [...found];
-      for (const extra of [packCandidate(home), brandCandidate(home)]) {
-        if (extra && !list.some((icon) => icon.url === extra.url)) list.push(extra);
-      }
-      return sharpestFirst(list);
-    });
+    pending = queued(() => (isTauri() ? fetchSiteIcons(home) : Promise.resolve([]))).then(sharpestFirst);
     declared.set(home, pending);
   }
   return pending;

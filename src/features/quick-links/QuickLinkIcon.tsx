@@ -5,8 +5,6 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { QUICK_LINK_GLYPHS, QUICK_LINK_TRANSPARENT, quickLinkLetterLayout, type QuickLinkGlyph } from "./quickLinks.ts";
-import { hostnameOf, logoUrlFor } from "./logoLookup.ts";
-import { packedSiteIcon } from "./siteIconAssets.ts";
 import { SHARP_EDGE, sharpestSiteIcon, siteIcons } from "./siteIcons.ts";
 import type { QuickLink } from "./types.ts";
 import "./QuickLinkIcon.css";
@@ -28,30 +26,23 @@ function initial(name: string): string {
 }
 
 /**
- * A link's tile picture: the site's own high-resolution icon (the address stored with the link,
- * then the keyless brand mark), an uploaded image, a built-in glyph, or the name's initial.
+ * A link's tile picture: the site's own high-resolution icon (the address stored with the link),
+ * an uploaded image, a built-in glyph, or the name's initial.
  *
- * Every tile is a circle. A mark that only exists as a 16–32px favicon is swapped for the sharper
- * one the icon services keep, once that lookup answers — the tile paints first and sharpens later.
+ * Every tile is a circle. A link without a stored mark shows its initial and asks the page for its
+ * own icons; a mark that is only a 16–32px favicon is swapped for the sharper artwork the site or
+ * the icon services publish, once that lookup answers — the tile paints first and sharpens later.
  */
 export function QuickLinkIcon({ link, size = 48 }: { link: QuickLink; size?: number }) {
   const source = link.icon?.source ?? "site";
   const saved = link.icon?.value;
-  const domain = hostnameOf(link.url);
-  const brand = logoUrlFor(domain);
-  /** The mark that ships with the plugin: no network, and sharp at every tile size. */
-  const pack = packedSiteIcon(domain);
 
-  // Failures walk down the chain instead of emptying the tile. A bundled mark goes first, so a link
-  // whose stored address points at a 32px favicon still paints sharp without waiting for a lookup.
+  // Failures walk down the chain instead of emptying the tile; a stored http(s) mark is the only
+  // synchronous picture a site icon has, since bundled artwork was removed in favour of live fetch.
   const chain = useMemo(() => {
     if (source !== "site") return [];
-    const list: string[] = [];
-    if (pack) list.push(pack);
-    if (saved && /^https?:\/\//i.test(saved) && !list.includes(saved)) list.push(saved);
-    if (brand && !list.includes(brand)) list.push(brand);
-    return list;
-  }, [source, saved, brand, pack]);
+    return saved && /^https?:\/\//i.test(saved) ? [saved] : [];
+  }, [source, saved]);
 
   const [attempt, setAttempt] = useState(0);
   const [sharper, setSharper] = useState<string | null>(null);
@@ -60,32 +51,47 @@ export function QuickLinkIcon({ link, size = 48 }: { link: QuickLink; size?: num
   const [blurry, setBlurry] = useState(false);
   /** Upgrades that would not load, so the tile does not retry them in a loop. */
   const broken = useRef(new Set<string>());
+  /** The last address whose missing-icon lookup already ran, so an empty result is not retried. */
+  const lookedUp = useRef("");
   useEffect(() => {
     setAttempt(0);
     setSharper(null);
     setWide(false);
     setBlurry(false);
-  }, [chain]);
+    lookedUp.current = "";
+    broken.current.clear();
+  }, [chain, link.url]);
 
-  // A site that only publishes a small favicon gets the icon services' larger artwork instead.
-  // The lookup only starts once the tile has painted something small: a sharp mark costs nothing.
+  // Resolve a missing mark from the page itself, or replace a blurry favicon with the larger
+  // artwork the site declares and the icon services keep.
   useEffect(() => {
-    if (source !== "site" || sharper || !blurry) return;
+    if (source !== "site") return;
+    const current = sharper ?? chain[attempt];
+    if (current && !blurry) return;
+    if (!current && lookedUp.current === link.url) return;
+    if (!current) lookedUp.current = link.url;
     let active = true;
     void siteIcons(link.url).then(async (list) => {
       if (!active) return;
-      const own = list.find((icon) => icon.url !== brand);
-      // The site itself already carries a mark this sharp: nothing to upgrade.
-      if (own && own.score >= SHARP_EDGE) return;
+      const own = list[0];
+      if (!current) {
+        if (own && !broken.current.has(own.url)) setSharper(own.url);
+        return;
+      }
+      // The site itself already carries a mark this sharp: use it instead of asking the services.
+      if (own && own.score >= SHARP_EDGE) {
+        if (own.url !== current && !broken.current.has(own.url)) setSharper(own.url);
+        return;
+      }
       const found = await sharpestSiteIcon(link.url);
       if (!active || !found) return;
       // Only replace the tile with something measurably better than what it can show now.
-      if (found.url !== chain[attempt] && found.score > (own?.score ?? 0) && !broken.current.has(found.url)) {
+      if (found.url !== current && found.score > (own?.score ?? 0) && !broken.current.has(found.url)) {
         setSharper(found.url);
       }
     });
     return () => { active = false; };
-  }, [source, link.url, sharper, blurry, chain, attempt, brand]);
+  }, [source, link.url, sharper, blurry, chain, attempt]);
 
   const clear = link.color === QUICK_LINK_TRANSPARENT;
   const style = {

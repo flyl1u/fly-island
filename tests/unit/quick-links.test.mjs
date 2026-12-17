@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import { getQuickLinksIslandHeight, quickLinksGridRows } from "../../src/features/quick-links/islandHeight.ts";
 import {
   DEFAULT_QUICK_LINKS, DEFAULT_QUICK_LINK_TABS, makeQuickLink, normalizeQuickLinkColor,
@@ -12,8 +10,7 @@ import {
   transferQuickLinkToTab,
 } from "../../src/features/quick-links/quickLinks.ts";
 import { buildSearchUrl, normalizeSearchEngine } from "../../src/features/quick-links/searchEngines.ts";
-import { PACKED_SITES, packedDomainFor } from "../../src/features/quick-links/siteIconPack.ts";
-import { firstSearchDomain, homepageOf, localDomainFor, logoSearchUrl, logoUrlFor } from "../../src/features/quick-links/logoLookup.ts";
+import { homepageOf, localDomainFor } from "../../src/features/quick-links/logoLookup.ts";
 
 test("网址只放行 http 与 https，裸域名补 https", () => {
   assert.equal(normalizeQuickLinkUrl("github.com"), "https://github.com/");
@@ -122,24 +119,6 @@ test("全称按视觉宽度拆行，不会把最后一个字孤立成一行", ()
   assert.ok(quickLinkLetterLayout(20, "腾讯文档").fontSize >= 20 * 0.13);
 });
 
-test("随包图标清单与资源文件一一对应", () => {
-  const dir = fileURLToPath(new URL("../../src/assets/quick-links/site-icons/", import.meta.url));
-  const files = readdirSync(dir).filter((name) => name.endsWith(".png")).map((name) => name.slice(0, -4));
-  // 清单或目录单边改动（漏放文件、改了域名忘了同步）都会让这条断言失败。
-  assert.deepEqual([...PACKED_SITES].sort(), files.sort());
-  assert.equal(new Set(PACKED_SITES).size, PACKED_SITES.length);
-});
-
-test("图标包按域名向上归属，子域落到主域", () => {
-  assert.equal(packedDomainFor("www.baidu.com"), "baidu.com");
-  assert.equal(packedDomainFor("mail.qq.com"), "qq.com");
-  assert.equal(packedDomainFor("docs.qq.com"), "docs.qq.com");
-  assert.equal(packedDomainFor("music.163.com"), "music.163.com");
-  assert.equal(packedDomainFor("WWW.BAIDU.COM."), "baidu.com");
-  assert.equal(packedDomainFor("example.org"), null);
-  assert.equal(packedDomainFor(""), null);
-});
-
 test("页面地址归一为源，供图标抓取使用", () => {
   assert.equal(homepageOf("https://www.baidu.com/s?wd=x"), "https://www.baidu.com");
   assert.equal(homepageOf("baidu.com"), "https://baidu.com");
@@ -156,7 +135,7 @@ test("搜索引擎只接受三者，查询串按各自参数编码", () => {
   assert.equal(buildSearchUrl("google", "  "), "https://www.google.com/search");
 });
 
-test("网址或名称可解析为高清 logo 域名，中文别名走本地表", () => {
+test("网址或名称可解析为站点域名，中文别名走本地表", () => {
   assert.equal(localDomainFor("https://www.baidu.com/s?wd=x"), "baidu.com");
   assert.equal(localDomainFor("baidu.com"), "baidu.com");
   assert.equal(localDomainFor("百度"), "baidu.com");
@@ -164,11 +143,6 @@ test("网址或名称可解析为高清 logo 域名，中文别名走本地表",
   assert.equal(localDomainFor("百度一下"), "baidu.com");
   assert.equal(localDomainFor("GitHub"), "github.com");
   assert.equal(localDomainFor("未知品牌"), "");
-  assert.equal(logoUrlFor("baidu.com"), "https://logoapi.sh/icon/baidu.com.svg");
-  assert.equal(logoUrlFor("not a domain"), "");
-  assert.equal(logoSearchUrl("百度"), "https://logoapi.sh/search?q=%E7%99%BE%E5%BA%A6");
-  assert.equal(firstSearchDomain({ results: [{ domain: "Baidu.COM" }] }), "baidu.com");
-  assert.equal(firstSearchDomain({ results: [] }), "");
 });
 
 test("岛上页面以五行网格排布，编辑态需要更高的面板", () => {

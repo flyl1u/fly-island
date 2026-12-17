@@ -4,9 +4,8 @@ import {
   normalizeQuickLinkColor, normalizeQuickLinkIcon, normalizeQuickLinkUrl, QUICK_LINK_PALETTE,
   QUICK_LINK_TRANSPARENT,
 } from "./quickLinks.ts";
-import { hostnameOf, localDomainFor } from "./logoLookup.ts";
-import { packedSiteIcon } from "./siteIconAssets.ts";
-import { brandIconFor, forgetSiteIcons, watchSiteIcons } from "./siteIcons.ts";
+import { localDomainFor } from "./logoLookup.ts";
+import { forgetSiteIcons, watchSiteIcons } from "./siteIcons.ts";
 import { QuickLinkIcon } from "./QuickLinkIcon.tsx";
 import type { QuickLink, QuickLinkIconSource, QuickLinkLetterMode } from "./types.ts";
 import { updateQuickLink } from "./useQuickLinks.ts";
@@ -52,18 +51,13 @@ function pageFor(url: string, name: string): string {
 }
 
 /**
- * The editor's icon chain, best picture first. A bundled mark leads, so a covered site shows sharp
- * before any request is made; the brand mark fills in for the rest until the page is read.
+ * The editor's icon chain, best picture first. The page is read shortly after the address settles
+ * (debounced so typing does not crawl on every keystroke); until then the tile shows the initial.
  */
 function useIconChain(page: string): string[] {
-  const heads = useMemo(() => {
-    const pack = packedSiteIcon(hostnameOf(page));
-    const brand = brandIconFor(page);
-    return [pack, brand].filter((url): url is string => Boolean(url));
-  }, [page]);
-  const [chain, setChain] = useState<string[]>(heads);
+  const [chain, setChain] = useState<string[]>([]);
   useEffect(() => {
-    setChain(heads);
+    setChain([]);
     let stop: (() => void) | undefined;
     const timer = window.setTimeout(() => {
       stop = watchSiteIcons(page, (icons) => {
@@ -72,7 +66,7 @@ function useIconChain(page: string): string[] {
       });
     }, 350);
     return () => { window.clearTimeout(timer); stop?.(); };
-  }, [page, heads]);
+  }, [page]);
   return chain;
 }
 

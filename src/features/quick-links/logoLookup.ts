@@ -1,4 +1,4 @@
-// Pure helpers for resolving a site's high-resolution logo. The node tests load this file
+// Pure helpers for resolving a site's domain and homepage. The node tests load this file
 // directly, so it must not import React, Tauri or the DOM.
 
 /** Common Chinese nicknames and brand names that a logo search service cannot map on its own. */
@@ -63,44 +63,15 @@ export function homepageOf(value: unknown): string {
   }
 }
 
-/** A domain with a dot, so brand names like "baidu" are not mistaken for hosts. */function isDomain(value: string): boolean {
-  return /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(value);
-}
-
 /**
  * Resolve a typed name or address to a domain using local aliases and common domains.
- * Returns "" when the service's /search endpoint should be consulted instead.
+ * Returns "" when the name does not match a known alias.
  */
 export function localDomainFor(value: unknown): string {
   if (typeof value !== "string") return "";
   const input = value.trim().toLowerCase();
   if (!input) return "";
   const host = hostnameOf(input);
-  if (host && isDomain(host)) return host;
+  if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(host)) return host;
   return NAME_ALIASES[input] ?? NAME_ALIASES[input.replace(/\s+/g, " ")] ?? "";
-}
-
-/** The square, transparent SVG logo endpoint (keyless; PNG/SVG catalogue with favicon fallback). */
-export function logoUrlFor(domain: string): string {
-  if (!isDomain(domain)) return "";
-  return `https://logoapi.sh/icon/${domain}.svg`;
-}
-
-/** The keyless name→domain search endpoint used when local aliases do not match. */
-export function logoSearchUrl(name: string): string {
-  const query = name.trim().slice(0, 80);
-  return `https://logoapi.sh/search?q=${encodeURIComponent(query)}`;
-}
-
-/** Extract the first usable domain from a logo search JSON response. */
-export function firstSearchDomain(payload: unknown): string {
-  if (!payload || typeof payload !== "object") return "";
-  const results = (payload as { results?: unknown }).results;
-  if (!Array.isArray(results)) return "";
-  for (const item of results) {
-    if (!item || typeof item !== "object") continue;
-    const domain = (item as { domain?: unknown }).domain;
-    if (typeof domain === "string" && isDomain(domain.toLowerCase())) return domain.toLowerCase();
-  }
-  return "";
 }

@@ -114,6 +114,10 @@ fn download_bytes(url: &str, timeout: &str) -> Result<Vec<u8>, String> {
             "-q",
             "-fsSL",
             "--compressed",
+            "--proto",
+            "=http,https",
+            "--proto-redir",
+            "=http,https",
             "--max-time",
             timeout,
             "--max-redirs",
@@ -122,6 +126,7 @@ fn download_bytes(url: &str, timeout: &str) -> Result<Vec<u8>, String> {
             "1500000",
             "-A",
             USER_AGENT,
+            "--",
             url,
         ])
         .output()
@@ -230,14 +235,6 @@ fn provider_icons(host: &str) -> Vec<Candidate> {
     ]
 }
 
-/// The keyless vector brand mark; measured like everything else because some of its SVG replies
-/// only wrap a 32px bitmap.
-fn brand_icon(host: &str) -> Option<Candidate> {
-    let bare = bare_host(host);
-    bare.contains('.')
-        .then(|| Candidate { url: format!("https://logoapi.sh/icon/{bare}.svg"), declared: 0, timeout: ICON_TIMEOUT })
-}
-
 /// The size a downloaded mark actually has; `vector` marks have no fixed pixels.
 fn svg_size(patterns: &Patterns, bytes: &[u8]) -> Option<(u32, u32, bool)> {
     let head: &[u8] = &bytes[..bytes.len().min(24_000)];
@@ -321,7 +318,7 @@ fn probe(patterns: &Patterns, candidates: Vec<Candidate>) -> Vec<SiteIcon> {
         .into_iter()
         .filter(|candidate| unique.insert(candidate.url.clone()))
         .collect();
-    ordered.sort_by(|left, right| right.declared.cmp(&left.declared));
+    ordered.sort_by_key(|left| std::cmp::Reverse(left.declared));
     ordered.truncate(MAX_CANDIDATES);
 
     let (sender, receiver) = mpsc::channel::<SiteIcon>();
@@ -351,14 +348,18 @@ fn origin_of(page_url: &str) -> Result<(String, String), String> {
     if !matches!(target.scheme(), "http" | "https") {
         return Err("只支持 http 与 https 网址".to_string());
     }
-    let origin = format!("{}://{}", target.scheme(), target.host_str().unwrap_or_default());
-    Ok((origin, target.host_str().unwrap_or_default().to_string()))
+    let host = target.host_str().unwrap_or_default().to_string();
+    let origin = match target.port() {
+        Some(port) => format!("{}://{host}:{port}", target.scheme()),
+        None => format!("{}://{host}", target.scheme()),
+    };
+    Ok((origin, host))
 }
 
-/// What the page itself advertises: declared links, manifest tiles, the usual touch-icon paths,
-/// `/favicon.ico`, and the keyless brand mark.
+/// What the page itself advertises: declared links, manifest tiles, the usual touch-icon paths
+/// and `/favicon.ico`.
 fn collect_declared(page_url: &str) -> Result<Vec<SiteIcon>, String> {
-    let (origin, host) = origin_of(page_url)?;
+    let (origin, _) = origin_of(page_url)?;
     let page = page_url.trim().to_string();
     let patterns = Patterns::new()?;
 
@@ -377,7 +378,6 @@ fn collect_declared(page_url: &str) -> Result<Vec<SiteIcon>, String> {
         }
     }
     candidates.extend(default_paths(&origin));
-    candidates.extend(brand_icon(&host));
     candidates.push(Candidate { url: format!("{origin}/favicon.ico"), declared: 0, timeout: ICON_TIMEOUT });
 
     Ok(probe(&patterns, candidates))
@@ -462,6 +462,24 @@ mod tests {
     fn data_uris_are_not_candidates() {
         assert_eq!(absolute("https://example.com/", "data:;base64,="), None);
         assert_eq!(absolute("https://example.com/", ""), None);
+    }
+
+    #[test]
+    fn origin_keeps_non_default_ports() {
+        assert_eq!(
+            origin_of("http://localhost:8080/path").expect("origin"),
+            ("http://localhost:8080".to_string(), "localhost".to_string())
+        );
+        assert_eq!(
+            origin_of("https://example.com:8443/").expect("origin"),
+            ("https://example.com:8443".to_string(), "example.com".to_string())
+        );
+        // A port equal to the scheme's default is dropped, matching what the browser requests.
+        assert_eq!(
+            origin_of("https://example.com:443/").expect("origin"),
+            ("https://example.com".to_string(), "example.com".to_string())
+        );
+        assert_eq!(origin_of("ftp://example.com/"), Err("只支持 http 与 https 网址".to_string()));
     }
 
     #[test]
