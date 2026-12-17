@@ -74,13 +74,8 @@
   to { transform: rotate(1turn); }
 }
 
-/* Hover lets the beam glide faster and brighter without touching the measured box. */
-.quick-links-tile__icon:hover .quick-link-icon::before,
-.quick-links-tile__icon:focus-visible .quick-link-icon::before {
-  opacity: 1;
-  animation-duration: 5.5s;
-}
-
+/* Hover only deepens the tile's cast and inner highlight; the glass beam keeps its own slow
+   rotation instead of speeding up into a hover halo. */
 .quick-links-tile__icon:hover .quick-link-icon,
 .quick-links-tile__icon:focus-visible .quick-link-icon {
   box-shadow:

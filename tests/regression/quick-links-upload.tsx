@@ -4,6 +4,7 @@ import { act, StrictMode } from "react";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { createRoot } from "react-dom/client";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
+import { isIslandPickerOpen } from "../../src/lib/islandPicker";
 import { QuickLinksIslandPanel } from "../../src/features/quick-links/QuickLinksIslandPanel";
 import {
   QUICK_LINKS_ACTIVE_TAB_KEY, QUICK_LINKS_KEY, QUICK_LINKS_TABS_KEY,
@@ -175,6 +176,63 @@ async function run() {
     && Math.abs(px(reopenedPreview.style.left) + 32) < 0.6
     && px(reopenedPreview.style.top) === 0,
   "点击重置回到默认 100% 的 1:1 居中裁剪");
+
+  // The native chooser keeps a picker lock so the island cannot collapse and unmount the editor
+  // while the dialog is up; the picked file still lands after the dialog hands focus back.
+  const pickerInput = () => document.querySelector<HTMLInputElement>('body > input[type="file"]');
+  const uploadSource = reopened.querySelectorAll<HTMLButtonElement>(".quick-links-editor__source")[1]!;
+  await click(uploadSource);
+  check(isIslandPickerOpen() && pickerInput() !== null && pickerInput()!.accept === "image/*"
+    && island().querySelector(".quick-links-editor") === reopened,
+  "点上传弹出系统选择图片对话框期间持有选择器锁定，岛不会自行收起卸载编辑页");
+
+  const pickedCanvas = document.createElement("canvas");
+  pickedCanvas.width = 40;
+  pickedCanvas.height = 80;
+  const pickedContext = pickedCanvas.getContext("2d")!;
+  pickedContext.fillStyle = "#22aa66";
+  pickedContext.fillRect(0, 0, 40, 80);
+  const pickedBlob = await new Promise<Blob>((resolve) => {
+    pickedCanvas.toBlob((value) => resolve(value!), "image/png");
+  });
+  const activePicker = pickerInput()!;
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([pickedBlob], "picked.png", { type: "image/png" }));
+  await act(async () => {
+    activePicker.files = transfer.files;
+    activePicker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  let uploaded: HTMLImageElement | null = null;
+  for (let i = 0; i < 80 && !uploaded; i += 1) {
+    await wait(25);
+    const image = reopened.querySelector<HTMLImageElement>(".quick-links-editor__stage .quick-link-icon__image");
+    if (image && image.getAttribute("src") !== WIDE) uploaded = image;
+  }
+  const pickedZoom = reopened.querySelector<HTMLInputElement>(".quick-links-editor__zoom")!;
+  check(uploaded !== null && (uploaded.getAttribute("src") ?? "").startsWith("data:image/png;base64,")
+    && !isIslandPickerOpen() && pickerInput() === null
+    && pickedZoom.value === "1" && reopened.querySelector<HTMLButtonElement>(".quick-links-editor__zoom-reset")!.disabled
+    && Math.abs(px(uploaded.style.width) - 64) < 0.6 && Math.abs(px(uploaded.style.height) - 128) < 0.6
+    && px(uploaded.style.top) === -32,
+  "对话框关闭后所选图片生效并替换图标，锁定释放且选择器清理干净，裁剪按新图重置为 1:1 居中");
+
+  const pickedSrc = uploaded!.getAttribute("src");
+  await click(uploadSource);
+  const cancelPicker = pickerInput();
+  await act(async () => { cancelPicker?.dispatchEvent(new Event("cancel")); });
+  check(cancelPicker !== null && !isIslandPickerOpen() && pickerInput() === null
+    && reopened.querySelector<HTMLImageElement>(".quick-links-editor__stage .quick-link-icon__image")!.getAttribute("src") === pickedSrc,
+  "取消选择图片后释放锁定并保留原图标不变");
+
+  await click(uploadSource);
+  check(isIslandPickerOpen() && pickerInput() !== null, "再次打开选择器时重新持有锁定");
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  await wait(80);
+  check(isIslandPickerOpen(), "窗口恢复焦点后先短暂等待可能迟到的文件变更事件");
+  await wait(420);
+  check(!isIslandPickerOpen() && pickerInput() === null
+    && reopened.querySelector<HTMLImageElement>(".quick-links-editor__stage .quick-link-icon__image")!.getAttribute("src") === pickedSrc,
+  "未收到变更事件时按取消处理：释放锁定并移除选择器");
 
   document.getElementById("results")!.textContent = messages.join("\n");
   document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

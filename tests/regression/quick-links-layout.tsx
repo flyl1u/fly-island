@@ -200,6 +200,17 @@ async function run() {
     && getComputedStyle(stageIconClass()).backdropFilter.includes("blur")
     && getComputedStyle(stageIconClass(), "::after").backgroundImage.includes("linear-gradient"),
   "图标底板为清澈玻璃材质：内高光、背景模糊与渐变玻璃边");
+  const beamStyle = getComputedStyle(stageIconClass(), "::before");
+  const hoverBeamRules = [...document.styleSheets].flatMap((sheet) => {
+    try {
+      return [...sheet.cssRules].map((rule) => rule.cssText);
+    } catch {
+      return [];
+    }
+  }).filter((css) => css.includes(".quick-link-icon::before") && css.includes(":hover"));
+  check(beamStyle.animationName === "quick-link-glass-turn" && beamStyle.animationDuration === "16s"
+    && hoverBeamRules.length === 0,
+  "悬停不再触发图标光晕加速旋转，仅保留图标自身缓慢的液态玻璃光带");
   const paleSwatch = colorsRow.querySelector<HTMLButtonElement>('.quick-links-editor__swatch[aria-label="#d9dde3"]')!;
   await click(paleSwatch);
   check(stageIconClass().classList.contains("quick-link-icon--ink-dark"),

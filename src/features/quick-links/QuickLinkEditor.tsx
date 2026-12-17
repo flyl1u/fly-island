@@ -6,6 +6,7 @@ import {
   QUICK_LINK_UPLOAD_ZOOM_MAX, QUICK_LINK_UPLOAD_ZOOM_MIN, QUICK_LINK_UPLOAD_ZOOM_STEP,
 } from "./quickLinks.ts";
 import { QuickLinkIcon } from "./QuickLinkIcon.tsx";
+import { pickQuickLinkImage } from "./quickLinkImagePicker.ts";
 import type { QuickLink, QuickLinkIconSource, QuickLinkLetterMode } from "./types.ts";
 import { addQuickLink, updateQuickLink } from "./useQuickLinks.ts";
 import "./QuickLinkEditor.css";
@@ -56,7 +57,6 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
   const [invalid, setInvalid] = useState(false);
   const [uploadError, setUploadError] = useState(false);
   const [panning, setPanning] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
   const panRef = useRef<{
     pointerId: number; clientX: number; clientY: number;
@@ -126,12 +126,17 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
     setPanning(false);
   };
 
-  const pickImage = (file: File | undefined) => {
-    if (!file || !file.type.startsWith("image/")) { setUploadError(true); return; }
-    void readImage(file).then((value) => {
+  const chooseUpload = async () => {
+    const file = await pickQuickLinkImage();
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setUploadError(true); return; }
+    try {
+      const value = await readImage(file);
       setUploadError(false);
       setIcon(normalizeQuickLinkIcon({ source: "upload", value }));
-    }).catch(() => setUploadError(true));
+    } catch {
+      setUploadError(true);
+    }
   };
 
   const save = () => {
@@ -182,7 +187,7 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
               aria-pressed={icon.source === source}
               title={source === "letter" ? text.letterIcon : undefined}
               onClick={() => {
-                if (source === "upload") { fileRef.current?.click(); return; }
+                if (source === "upload") { void chooseUpload(); return; }
                 // Clicking "letter" again flips between the initial and the whole name.
                 if (icon.source === "letter") {
                   setIcon(normalizeQuickLinkIcon({ source, value: letterMode === "full" ? "initial" : "full" }));
@@ -195,8 +200,6 @@ export function QuickLinkEditor({ link, isNew = false, onDone }: {
             </button>
           ))}
         </div>
-        <input ref={fileRef} type="file" accept="image/*" hidden aria-hidden="true"
-          onChange={(event) => { pickImage(event.target.files?.[0]); event.target.value = ""; }} />
         {uploadError && <p className="quick-links-editor__error" role="alert">{text.uploadFailed}</p>}
 
         {hasUpload && (
