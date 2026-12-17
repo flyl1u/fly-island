@@ -1,16 +1,17 @@
 # Fly Island code signing policy
 
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). Signing is planned and depends on Foundation approval. Check the Windows digital signature on a specific release asset to verify its publisher.
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). The Foundation approved Fly Island on December 17, 2026. Trusted CI integration and test signing are in progress. We will identify the first production-signed version here after publication. Through v3.7.1, update packages use Tauri updater signatures only. Check the Windows digital signature on the specific asset to verify its publisher.
 
-The current updater and plugin publishing process is separate from this planned Authenticode workflow; releases follow the [release gate](docs/updater.md#发布前门槛).
+Independent marketplace plugins remain outside this Authenticode workflow. Releases follow the [release gate](docs/updater.md#发布前门槛).
 
 [Fly Island](https://github.com/flyl1u/fly-island) is licensed under the [GNU General Public License v3.0](LICENSE).
 
 ## Scope and approvals
 
-- Only official Windows release artifacts built from a version tag in the public repository on GitHub-hosted Windows Actions runners are eligible. The intended scope covers the Fly Island executable and its NSIS and MSI installers.
+- Only official Windows artifacts built from a protected version tag in the public repository on GitHub-hosted Windows Actions runners are eligible. We reject locally built submissions. The first request covers the NSIS and MSI variants of the Fly Island executable and the NSIS uninstaller. The second covers both finished installers.
+- Test and release signing use separate SignPath policies. Disposable dry-run and test certificates are for validation only. Every public installer, including a beta, must pass the release policy once this workflow goes live.
 - Project owner and maintainer [flyl1u](https://github.com/flyl1u) is the authorized committer, reviews outside contributions and manually approves each release signing request. Each team member with signing access must use multifactor authentication for GitHub and SignPath.
-- Releases use the final files returned by SignPath. After verifying the Authenticode signatures, the release workflow creates Tauri updater signatures and the update manifest from those same files. Signing credentials remain in protected services or environments.
+- CI verifies Authenticode and compares installed files with the signed payloads. The maintainer's controlled Windows machine verifies the final installers again, signs those same bytes with the existing local Tauri updater key, generates the manifest and checksums, and publishes the reviewed draft. The updater private key stays on that machine.
 
 ## Privacy and network access
 

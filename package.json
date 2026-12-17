@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "build:web-demo": "vite build --config vite.web-demo.config.ts",
     "release": "node scripts/release/release.mjs",
+    "release:signed": "node scripts/release/release-signed.mjs",
     "release:prepare": "node scripts/release/prepare-wireless-battery.mjs",
     "release:plugins": "node scripts/release/release-plugins.mjs",
     "tauri": "tauri",
