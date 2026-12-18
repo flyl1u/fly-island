@@ -18,6 +18,88 @@ if (!$tool) {
     $tool = Get-ChildItem "$sdk\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
         Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
 }
+function Assert-UntrustedTestRoot([string]$File, [Security.Cryptography.X509Certificates.X509Certificate2]$Certificate) {
+    # PowerShell can report UnknownError for several distinct WinTrust failures.
+    if (-not ('FlyIsland.Authenticode' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+namespace FlyIsland {
+    public static class Authenticode {
+        public const uint CERT_E_UNTRUSTEDROOT = 0x800B0109;
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct WINTRUST_FILE_INFO {
+            public uint cbStruct;
+            public string pcwszFilePath;
+            public IntPtr hFile, pgKnownSubject;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct WINTRUST_DATA {
+            public uint cbStruct;
+            public IntPtr pPolicyCallbackData, pSIPClientData;
+            public uint dwUIChoice, fdwRevocationChecks, dwUnionChoice;
+            public IntPtr pFile;
+            public uint dwStateAction;
+            public IntPtr hWVTStateData, pwszURLReference;
+            public uint dwProvFlags, dwUIContext;
+            public IntPtr pSignatureSettings;
+        }
+
+        [DllImport("wintrust.dll", ExactSpelling = true)]
+        static extern uint WinVerifyTrust(IntPtr hwnd, ref Guid action, ref WINTRUST_DATA data);
+
+        public static uint VerifyFile(string path) {
+            Guid action = new Guid("00AAC56B-CD44-11D0-8CC2-00C04FC295EE"); // WINTRUST_ACTION_GENERIC_VERIFY_V2
+            var file = new WINTRUST_FILE_INFO {
+                cbStruct = (uint)Marshal.SizeOf(typeof(WINTRUST_FILE_INFO)), pcwszFilePath = path
+            };
+            var data = new WINTRUST_DATA {
+                cbStruct = (uint)Marshal.SizeOf(typeof(WINTRUST_DATA)),
+                dwUIChoice = 2, // WTD_UI_NONE
+                dwUnionChoice = 1, // WTD_CHOICE_FILE
+                dwStateAction = 1, // WTD_STATEACTION_VERIFY
+                pFile = Marshal.AllocHGlobal((int)file.cbStruct)
+            };
+            try {
+                Marshal.StructureToPtr(file, data.pFile, false);
+                try {
+                    return WinVerifyTrust(new IntPtr(-1), ref action, ref data);
+                } finally {
+                    data.dwStateAction = 2; // WTD_STATEACTION_CLOSE
+                    WinVerifyTrust(new IntPtr(-1), ref action, ref data);
+                    Marshal.DestroyStructure(data.pFile, typeof(WINTRUST_FILE_INFO));
+                }
+            } finally {
+                Marshal.FreeHGlobal(data.pFile);
+            }
+        }
+    }
+}
+'@
+    }
+    $result = [FlyIsland.Authenticode]::VerifyFile($File)
+    if ($result -ne [FlyIsland.Authenticode]::CERT_E_UNTRUSTEDROOT) {
+        throw ('Unexpected WinVerifyTrust result for {0}: 0x{1:X8}' -f $File, $result)
+    }
+    $now = [DateTime]::UtcNow
+    if ($Certificate.NotBefore.ToUniversalTime() -gt $now -or $Certificate.NotAfter.ToUniversalTime() -lt $now) {
+        throw "Test certificate outside its validity period on $File"
+    }
+    $chain = [Security.Cryptography.X509Certificates.X509Chain]::new()
+    try {
+        $chain.ChainPolicy.RevocationMode = 'NoCheck'
+        [void]$chain.ChainPolicy.ApplicationPolicy.Add([Security.Cryptography.Oid]::new('1.3.6.1.5.5.7.3.3'))
+        if ($chain.Build($Certificate) -or $chain.ChainStatus.Count -ne 1 -or
+            $chain.ChainStatus[0].Status -ne 'UntrustedRoot') {
+            throw "Unexpected test certificate chain status on $File"
+        }
+    } finally {
+        $chain.Dispose()
+    }
+}
 function Get-MsiProductVersion([string]$File) {
     $installer = $db = $view = $record = $null
     try {
@@ -53,9 +135,11 @@ foreach ($inputPath in $Path) {
     $eku = $cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.37' }
     if (!$eku -or '1.3.6.1.5.5.7.3.3' -notin $eku.EnhancedKeyUsages.Value) { throw 'Missing Code Signing EKU' }
     if ($sig.Status -ne 'Valid') {
-        if ($Mode -ne 'test' -or !$AllowUntrustedTestRoot -or !$ExpectedThumbprint -or $sig.Status -ne 'NotTrusted') {
+        if ($Mode -ne 'test' -or !$AllowUntrustedTestRoot -or !$ExpectedThumbprint -or
+            $sig.Status -notin @('NotTrusted', 'UnknownError')) {
             throw "Invalid $Mode signature on $($file.Name) ($($sig.Status))"
         }
+        Assert-UntrustedTestRoot $file.FullName $cert
         Write-Warning "TEST ONLY: allowing explicitly pinned untrusted test root for $($file.Name)"
     }
     if ($Mode -eq 'release') {

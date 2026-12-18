@@ -189,7 +189,7 @@ v3.7.1 继续使用上面的本机发布流程。新流程验证完成前保留 
 
 1. 先在 Actions → Windows release 手动运行默认 `dry-run`。它只在一次性 runner 上使用临时证书演练两遍打包，不产生可信发布包。Tauri 会按安装格式分别改写主程序。第二遍只回填已签文件，若格式标记、卸载器字节或回调集合变化则停下排查，不跳过比对。
 2. 按[发布前门槛](#发布前门槛)合入版本及说明。`docs/releases/v<version>.md` 的下载区附绝对链接 [Code signing policy](https://github.com/flyl1u/fly-island/blob/main/CODE_SIGNING_POLICY.md)。最新 main 的 push CI 成功后，由维护者为同一提交推送受保护的 `v<version>` 标签。至公开前暂停 main 合入，禁止移动已用标签。
-3. 在该标签上手动 `workflow_dispatch` 选择 `test`，核对来源及两轮结果。仅测试允许在显式授权及精确指纹匹配下接受 NotTrusted。测试工件标记 test-only，留存 7 天，永不上传 Release。再对同一标签新开 `release` 运行（用户可下载的 beta 也选 release）。维护者在 SignPath 先审批三项内层，再审批两个外层。每轮等待 3600 秒，超时先按运行摘要或 SignPath 后台核对原请求，处理完旧请求再新开运行，不使用 Re-run。CI 在独立 runner 上安装 NSIS、管理解包 MSI，并逐一核对签名与内层哈希。中间工件保留 2 天，可能对读者可见。
+3. 在该标签上手动 `workflow_dispatch` 选择 `test`，核对来源及两轮结果。仅测试模式可在显式授权、签名证书指纹精确匹配且证书当前有效时，接受 WinVerifyTrust 返回 `CERT_E_UNTRUSTEDROOT`（`0x800B0109`）且证书链唯一错误为未受信任测试根的签名。测试工件标记 test-only，留存 7 天，永不上传 Release。再对同一标签新开 `release` 运行（用户可下载的 beta 也选 release）。维护者在 SignPath 先审批三项内层，再审批两个外层。每轮等待 3600 秒，超时先按运行摘要或 SignPath 后台核对原请求，处理完旧请求再新开运行，不使用 Re-run。CI 在独立 runner 上安装 NSIS、管理解包 MSI，并逐一核对签名与内层哈希。中间工件保留 2 天，可能对读者可见。
 4. 正式运行成功后 14 天内，在本机执行 `pnpm release:signed --from-run <run-id> --draft-only`。脚本核验来源、归档、签名和版本后才解锁本机更新密钥，给最终两包绑定原应用版本签名并验签。只创建草稿，六件资产的验收记录保存在 `%USERPROFILE%\.tauri\fly-island\release-receipts\`。保留这份记录，丢失或资产变化会阻断公开。
 5. 检查草稿、签名和安装结果，再在同一机器执行 `pnpm release:signed --publish-draft <release-id> --from-run <run-id>`。复验后公开并同步 beta-channel。若公开后 beta 同步报错，先核对现有清单，再用已公开版本的清单单独修复，不能重发同版本或覆盖更高版本。用旧版 NSIS 和 MSI 两套安装分别验证应用内升级、安装格式和插件索引。独立插件仍走原流程。
 
