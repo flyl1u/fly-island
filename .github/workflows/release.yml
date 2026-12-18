@@ -1,133 +1,353 @@
-name: Windows release dry run
+name: Windows release
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: Signing mode (dry-run uses a disposable certificate)
+        options: [dry-run, test, release]
+        default: dry-run
+        required: true
 
-permissions:
-  contents: read
+permissions: {}
+concurrency:
+  group: release-signpath
+  cancel-in-progress: false
+
+env:
+  MODE: ${{ inputs.mode }}
 
 jobs:
-  build-unsigned:
+  gate:
     runs-on: windows-latest
-    env:
-      CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
-
+    permissions: { contents: read, actions: read, checks: read }
+    outputs:
+      version: ${{ steps.gate.outputs.version }}
+      msi_version: ${{ steps.gate.outputs.msi_version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 26
-          cache: pnpm
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/release-origin.mjs
 
-      # Same version as rust-toolchain.toml and ci.yml.
-      - uses: dtolnay/rust-toolchain@master
+  build-inner:
+    needs: gate
+    runs-on: windows-latest
+    permissions: { contents: read }
+    env:
+      APP_VERSION: ${{ needs.gate.outputs.version }}
+      MSI_VERSION: ${{ needs.gate.outputs.msi_version }}
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+      TAURI_UPDATER_PUBKEY_SHA256: ${{ vars.TAURI_UPDATER_PUBKEY_SHA256 }}
+    outputs:
+      inner_artifact_id: ${{ steps.inner.outputs.artifact-id }}
+      key_hash: ${{ steps.collect.outputs.key_hash }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: 1.99.1
-
-      - uses: Swatinem/rust-cache@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - name: Compile once and collect per-format payloads
+        id: collect
+        run: |
+          if ($env:MODE -ne 'dry-run') {
+            if ([string]::IsNullOrWhiteSpace($env:TAURI_UPDATER_PUBKEY)) { throw 'Missing updater public key' }
+            $key = $env:TAURI_UPDATER_PUBKEY.Trim().TrimStart([char]0xfeff).Trim()
+            $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($key))).ToLowerInvariant()
+            "key_hash=$hash" >> $env:GITHUB_OUTPUT
+          }
+          ./scripts/release/windows-bundle.ps1 -Phase collect
+      - id: inner
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          workspaces: src-tauri
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Check frontend
-        run: pnpm check
-
-      - name: Validate version and prepare MSI configuration
-        id: version
-        shell: pwsh
-        run: |
-          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $cargo = Get-Content src-tauri/Cargo.toml -Raw
-          $cargoVersion = [regex]::Match($cargo, '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
-          if ($version -ne $packageVersion -or $version -ne $cargoVersion) {
-            throw "Release versions disagree (Tauri: $version, package: $packageVersion, Cargo: $cargoVersion)."
-          }
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
-            throw "The selected tag must be v$version."
-          }
-
-          $wixVersion = @'
-          import { msiVersion } from "./scripts/release/msi-version.mjs";
-          console.log(msiVersion(process.argv[2]) ?? "");
-          '@ | node --input-type=module - $version
-          if ($LASTEXITCODE -ne 0) { throw 'Could not determine MSI version.' }
-          "value=$version" >> $env:GITHUB_OUTPUT
-          "wix=$wixVersion" >> $env:GITHUB_OUTPUT
-
-      - name: Build unsigned Windows installers
-        shell: pwsh
-        env:
-          MSI_VERSION: ${{ steps.version.outputs.wix }}
-        run: |
-          $config = @{ bundle = @{ createUpdaterArtifacts = $false } }
-          if ($env:MSI_VERSION) {
-            $config.bundle.windows = @{ wix = @{ version = $env:MSI_VERSION } }
-          }
-          $configPath = Join-Path $env:RUNNER_TEMP 'fly-island-unsigned.conf.json'
-          $config | ConvertTo-Json -Depth 8 | Set-Content -Path $configPath
-          pnpm tauri build --ci --no-sign --config $configPath --bundles 'nsis,msi'
-          if ($LASTEXITCODE -ne 0) { throw 'Tauri packaging failed.' }
-
-      - name: Verify and stage unsigned artifacts
-        shell: pwsh
-        env:
-          APP_VERSION: ${{ steps.version.outputs.value }}
-          MSI_VERSION: ${{ steps.version.outputs.wix }}
-        run: |
-          $release = Join-Path $env:CARGO_TARGET_DIR 'release'
-          $app = Join-Path $release 'fly-island.exe'
-          $nsis = Join-Path $release "bundle/nsis/fly-island_${env:APP_VERSION}_x64-setup.exe"
-          $msiNames = @("fly-island_${env:APP_VERSION}_x64_en-US.msi")
-          if ($env:MSI_VERSION) { $msiNames += "fly-island_${env:MSI_VERSION}_x64_en-US.msi" }
-          $msis = @($msiNames | ForEach-Object { Join-Path $release "bundle/msi/$_" } |
-            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
-          if ($msis.Count -ne 1) { throw "Expected one matching MSI, found $($msis.Count)." }
-
-          $paths = @($app, $nsis, $msis[0])
-          foreach ($path in $paths) {
-            $file = Get-Item -LiteralPath $path
-            if ($file.Length -eq 0) { throw "Empty artifact: $path" }
-            if ((Get-AuthenticodeSignature -LiteralPath $path).Status -ne 'NotSigned') {
-              throw "Expected an unsigned artifact: $path"
-            }
-            if (Test-Path -LiteralPath "$path.sig") { throw "Unexpected updater signature: $path.sig" }
-          }
-
-          $staging = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'fly-island-unsigned')
-          foreach ($path in $paths) {
-            Copy-Item -LiteralPath $path -Destination $staging.FullName
-          }
-
-      - name: Upload unsigned artifacts for testing
-        id: unsigned
-        uses: actions/upload-artifact@v4
-        with:
-          name: fly-island-unsigned-windows-x64
-          path: ${{ runner.temp }}/fly-island-unsigned
+          name: fly-island-inner-unsigned
+          path: ${{ runner.temp }}/island/inner-unsigned
           if-no-files-found: error
+          retention-days: 2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fly-island-raw-exe
+          path: ${{ runner.temp }}/island/raw
+          if-no-files-found: error
+          retention-days: 2
+      - name: Exercise replay using a disposable certificate on this runner only
+        if: inputs.mode == 'dry-run'
+        timeout-minutes: 20
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP island
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Fly Island ephemeral dry run' -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My
+          try {
+            $public = Join-Path $root 'ephemeral.cer'
+            Export-Certificate -Cert $cert -FilePath $public | Out-Null
+            Import-Certificate -FilePath $public -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+            foreach ($layer in 'inner','outer') {
+              if ($layer -eq 'outer') { ./scripts/release/windows-bundle.ps1 -Phase replay }
+              $dir = Join-Path $root "$layer-signed"
+              Copy-Item -LiteralPath (Join-Path $root "$layer-unsigned") -Destination $dir -Recurse
+              $files = @(Get-ChildItem $dir -File -Recurse)
+              foreach ($file in $files) {
+                Set-AuthenticodeSignature -LiteralPath $file.FullName -Certificate $cert -HashAlgorithm SHA256 | Out-Null
+              }
+              if ($layer -eq 'inner') {
+                ./scripts/release/verify-authenticode.ps1 -Mode ephemeral -Path $files.FullName -ExpectedThumbprint $cert.Thumbprint
+              }
+            }
+            ./scripts/release/verify-windows-bundle.ps1 -Mode ephemeral -ExpectedThumbprint $cert.Thumbprint
+          } finally {
+            Remove-Item -LiteralPath "Cert:\LocalMachine\Root\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
+          }
 
-      # SignPath phase (pending Foundation approval):
-      # Export steps.unsigned.outputs.artifact-id as a build job output and submit it with
-      # signpath/github-action-submit-signing-request@v3 in a protected job with
-      # actions: read, contents: read and SIGNPATH_API_TOKEN. Configure the
-      # organization ID, project, signing policy and artifact configuration slugs.
-      # Exercise test-signing first. Release signing requires manual approval and
-      # the workflow must download the returned files into a separate directory.
+  sign-inner:
+    needs: [gate, build-inner]
+    if: inputs.mode != 'dry-run'
+    runs-on: windows-latest
+    environment: ${{ inputs.mode == 'release' && 'signpath-release' || 'signpath-test' }}
+    permissions: { actions: read, contents: read }
+    timeout-minutes: 90
+    outputs:
+      request_id: ${{ steps.sign.outputs.signing-request-id }}
+      thumbprint: ${{ steps.config.outputs.thumbprint }}
+      subject: ${{ steps.config.outputs.subject }}
+      issuer: ${{ steps.config.outputs.issuer }}
+    steps:
+      - name: Check protected configuration and main before submitting
+        id: config
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+          ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          CONFIG: ${{ vars.SIGNPATH_INNER_CONFIG_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          THUMBPRINT: ${{ vars.SIGNPATH_EXPECTED_THUMBPRINT }}
+          SUBJECT: ${{ vars.SIGNPATH_EXPECTED_SUBJECT }}
+          ISSUER: ${{ vars.SIGNPATH_EXPECTED_ISSUER }}
+        run: |
+          foreach ($v in $env:ORG,$env:PROJECT,$env:CONFIG,$env:POLICY,$env:THUMBPRINT) {
+            if ([string]::IsNullOrWhiteSpace($v)) { throw 'Missing required SignPath configuration' }
+          }
+          if ($env:HAS_TOKEN -ne 'true' -or $env:THUMBPRINT -notmatch '^[a-f0-9]{40}$') { throw 'Missing token or invalid certificate pin' }
+          if ($env:GITHUB_RUN_ATTEMPT -ne '1') { throw 'Do not resubmit a previous signing run' }
+          $head = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha
+          if ($LASTEXITCODE -or $head -cne $env:GITHUB_SHA) { throw 'main changed' }
+          foreach ($name in 'thumbprint','subject','issuer') {
+            $value = [Environment]::GetEnvironmentVariable($name.ToUpperInvariant())
+            if ($value -match '[\r\n]') { throw 'Invalid certificate configuration' }
+            "$name=$value" >> $env:GITHUB_OUTPUT
+          }
+      - id: sign
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_INNER_CONFIG_SLUG }}
+          github-artifact-id: ${{ needs.build-inner.outputs.inner_artifact_id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/island/inner-signed
+      - name: Record request ID for manual recovery
+        if: always()
+        env:
+          REQUEST_ID: ${{ steps.sign.outputs.signing-request-id }}
+        run: |
+          "SignPath inner request ID $env:REQUEST_ID" >> $env:GITHUB_STEP_SUMMARY
+          if (!$env:REQUEST_ID) { throw 'Check SignPath before starting another run' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fly-island-inner-signed
+          path: ${{ runner.temp }}/island/inner-signed
+          if-no-files-found: error
+          retention-days: 2
 
-      # Draft release phase (pending signing integration):
-      # Verify signatures, publishers and versions on the returned artifacts.
-      # Use the existing Tauri updater key against the final NSIS and MSI bytes
-      # (tauri signer sign), then generate latest.json and SHA256SUMS.txt from
-      # those files. Enable contents: write only in the protected draft-release
-      # job. Inject the matching updater public key when building the release,
-      # with automatic updater artifact generation still disabled. Leave stable
-      # and beta manifests untouched until manual publication.
+  bundle-outer:
+    needs: [gate, build-inner, sign-inner]
+    if: inputs.mode != 'dry-run'
+    runs-on: windows-latest
+    permissions: { contents: read, actions: read }
+    env:
+      APP_VERSION: ${{ needs.gate.outputs.version }}
+      MSI_VERSION: ${{ needs.gate.outputs.msi_version }}
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+      TAURI_UPDATER_PUBKEY_SHA256: ${{ needs.build-inner.outputs.key_hash }}
+      SIGNPATH_EXPECTED_THUMBPRINT: ${{ needs.sign-inner.outputs.thumbprint }}
+      SIGNPATH_EXPECTED_SUBJECT: ${{ needs.sign-inner.outputs.subject }}
+      SIGNPATH_EXPECTED_ISSUER: ${{ needs.sign-inner.outputs.issuer }}
+    outputs:
+      outer_artifact_id: ${{ steps.outer.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: 1.99.1
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: fly-island-raw-exe
+          path: ${{ runner.temp }}/island/raw
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: fly-island-inner-signed
+          path: ${{ runner.temp }}/island/inner-signed
+      - name: Verify payloads and replay without recompiling
+        run: |
+          if (!$env:SIGNPATH_EXPECTED_THUMBPRINT -or !$env:TAURI_UPDATER_PUBKEY_SHA256) { throw 'Missing certificate or key pin' }
+          $inner = @(Get-ChildItem "$env:RUNNER_TEMP/island/inner-signed" -File -Recurse -Force)
+          ./scripts/release/verify-authenticode.ps1 -Mode $env:MODE -Path $inner.FullName -AllowUntrustedTestRoot:($env:MODE -eq 'test')
+          ./scripts/release/windows-bundle.ps1 -Phase replay
+      - id: outer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fly-island-outer-unsigned
+          path: ${{ runner.temp }}/island/outer-unsigned
+          if-no-files-found: error
+          retention-days: 2
+
+  sign-outer:
+    needs: [gate, bundle-outer]
+    if: inputs.mode != 'dry-run'
+    runs-on: windows-latest
+    environment: ${{ inputs.mode == 'release' && 'signpath-release' || 'signpath-test' }}
+    permissions: { actions: read, contents: read }
+    timeout-minutes: 90
+    outputs:
+      request_id: ${{ steps.sign.outputs.signing-request-id }}
+      thumbprint: ${{ steps.config.outputs.thumbprint }}
+      subject: ${{ steps.config.outputs.subject }}
+      issuer: ${{ steps.config.outputs.issuer }}
+    steps:
+      - name: Check protected configuration and main before submitting
+        id: config
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+          ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          CONFIG: ${{ vars.SIGNPATH_OUTER_CONFIG_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          THUMBPRINT: ${{ vars.SIGNPATH_EXPECTED_THUMBPRINT }}
+          SUBJECT: ${{ vars.SIGNPATH_EXPECTED_SUBJECT }}
+          ISSUER: ${{ vars.SIGNPATH_EXPECTED_ISSUER }}
+        run: |
+          foreach ($v in $env:ORG,$env:PROJECT,$env:CONFIG,$env:POLICY,$env:THUMBPRINT) {
+            if ([string]::IsNullOrWhiteSpace($v)) { throw 'Missing required SignPath configuration' }
+          }
+          if ($env:HAS_TOKEN -ne 'true' -or $env:THUMBPRINT -notmatch '^[a-f0-9]{40}$') { throw 'Missing token or invalid certificate pin' }
+          if ($env:GITHUB_RUN_ATTEMPT -ne '1') { throw 'Do not resubmit a previous signing run' }
+          $head = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha
+          if ($LASTEXITCODE -or $head -cne $env:GITHUB_SHA) { throw 'main changed' }
+          foreach ($name in 'thumbprint','subject','issuer') {
+            $value = [Environment]::GetEnvironmentVariable($name.ToUpperInvariant())
+            if ($value -match '[\r\n]') { throw 'Invalid certificate configuration' }
+            "$name=$value" >> $env:GITHUB_OUTPUT
+          }
+      - id: sign
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_OUTER_CONFIG_SLUG }}
+          github-artifact-id: ${{ needs.bundle-outer.outputs.outer_artifact_id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/island/outer-signed
+      - name: Record request ID for manual recovery
+        if: always()
+        env:
+          REQUEST_ID: ${{ steps.sign.outputs.signing-request-id }}
+        run: |
+          "SignPath outer request ID $env:REQUEST_ID" >> $env:GITHUB_STEP_SUMMARY
+          if (!$env:REQUEST_ID) { throw 'Check SignPath before starting another run' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fly-island-outer-signed
+          path: ${{ runner.temp }}/island/outer-signed
+          if-no-files-found: error
+          retention-days: 2
+
+  verify-final:
+    needs: [gate, build-inner, sign-inner, sign-outer]
+    if: inputs.mode != 'dry-run'
+    runs-on: windows-latest
+    permissions: { actions: read, contents: read }
+    env:
+      APP_VERSION: ${{ needs.gate.outputs.version }}
+      MSI_VERSION: ${{ needs.gate.outputs.msi_version }}
+      KEY_HASH: ${{ needs.build-inner.outputs.key_hash }}
+      INNER_REQUEST: ${{ needs.sign-inner.outputs.request_id }}
+      OUTER_REQUEST: ${{ needs.sign-outer.outputs.request_id }}
+      INNER_PIN: ${{ needs.sign-inner.outputs.thumbprint }}
+      SIGNPATH_EXPECTED_THUMBPRINT: ${{ needs.sign-outer.outputs.thumbprint }}
+      SIGNPATH_EXPECTED_SUBJECT: ${{ needs.sign-outer.outputs.subject }}
+      SIGNPATH_EXPECTED_ISSUER: ${{ needs.sign-outer.outputs.issuer }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: fly-island-inner-signed
+          path: ${{ runner.temp }}/island/inner-signed
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: fly-island-outer-signed
+          path: ${{ runner.temp }}/island/outer-signed
+      - name: Verify outer signatures and installed bytes on a fresh runner
+        timeout-minutes: 15
+        run: |
+          if (!$env:INNER_REQUEST -or !$env:OUTER_REQUEST -or !$env:KEY_HASH -or !$env:INNER_PIN -or $env:INNER_PIN -ne $env:SIGNPATH_EXPECTED_THUMBPRINT) {
+            throw 'Missing requests or inconsistent certificate pins'
+          }
+          $outer = Join-Path $env:RUNNER_TEMP 'island/outer-signed'
+          $hashes = @{}
+          ./scripts/release/verify-windows-bundle.ps1 -Mode $env:MODE -ExpectedThumbprint $env:SIGNPATH_EXPECTED_THUMBPRINT -Hashes $hashes
+          @{
+            repo = $env:GITHUB_REPOSITORY; mode = $env:MODE; tag = $env:GITHUB_REF_NAME; sha = $env:GITHUB_SHA
+            run_id = $env:GITHUB_RUN_ID; run_attempt = $env:GITHUB_RUN_ATTEMPT; files = $hashes
+            inner_request_id = $env:INNER_REQUEST; outer_request_id = $env:OUTER_REQUEST
+            updater_key_sha256 = $env:KEY_HASH; test_only = ($env:MODE -eq 'test')
+          } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $outer 'provenance.json') -Encoding utf8NoBOM
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.mode == 'release'
+        with:
+          name: fly-island-signed-windows-x64
+          path: ${{ runner.temp }}/island/outer-signed
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload test-only installers
+        if: inputs.mode == 'test'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fly-island-test-signed-windows-x64
+          path: ${{ runner.temp }}/island/outer-signed
+          if-no-files-found: error
+          retention-days: 7

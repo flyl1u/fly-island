@@ -18,6 +18,7 @@
 //   TAURI_UPDATER_ENDPOINTS  comma or newline separated list, overrides the
 //                            endpoints from tauri.conf.json (self-hosting, forks)
 import { readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 const TARGET = "src-tauri/tauri.release.conf.json";
 
@@ -32,6 +33,21 @@ if (!pubkey) {
 }
 
 const base = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8"));
+const publicOnly = process.argv.includes("--ci-pubkey-only");
+if (publicOnly) {
+  const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+  const cargo = readFileSync("src-tauri/Cargo.toml", "utf8").match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+  const url = "https://github.com/flyl1u/fly-island/releases/latest/download/latest.json";
+  const official = [url, "https://ghfast.top/" + url, "https://gh-proxy.com/" + url];
+  if (!version || version !== base.version || version !== cargo || process.env.TAURI_RELEASE_VERSION ||
+      process.env.TAURI_UPDATER_ENDPOINTS || JSON.stringify(base.plugins.updater.endpoints) !== JSON.stringify(official)) {
+    throw new Error("Unexpected CI release version or updater endpoint override");
+  }
+  const expected = process.env.TAURI_UPDATER_PUBKEY_SHA256;
+  if (expected && createHash("sha256").update(pubkey).digest("hex") !== expected.toLowerCase()) {
+    throw new Error("Updater public key digest mismatch");
+  }
+}
 const shippedKey = (base.plugins?.updater?.pubkey ?? "").trim();
 if (shippedKey && shippedKey !== pubkey) {
   console.error(
@@ -48,9 +64,13 @@ const overlay = {
     },
   },
   bundle: {
-    createUpdaterArtifacts: true,
+    createUpdaterArtifacts: !publicOnly,
   },
 };
+if (publicOnly) {
+  overlay.version = base.version;
+  overlay.plugins.updater.endpoints = base.plugins.updater.endpoints;
+}
 
 const endpoints = (process.env.TAURI_UPDATER_ENDPOINTS ?? "")
   .split(/[\n,]/)

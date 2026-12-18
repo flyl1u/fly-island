@@ -173,7 +173,25 @@ pnpm tauri signer generate -w $env:USERPROFILE\.tauri\fly-island.key
 
      正式版两个都应是新版本；beta 版只有第二个是，第一个仍是上一个正式版。
 
-自动化正式发布也应从最新、干净的 `main` 运行 `pnpm release`（不是游离 HEAD），在受保护的环境配置上述签名变量及 `gh` 凭据，不得绕过门槛自行拼接上传步骤。目前 `.github/workflows/release.yml` 是手动触发的 Windows 未签名构建演练，不是正式发布。
+v3.7.1 继续使用上面的本机发布流程。新流程验证完成前保留 `pnpm release`，不要对同一版本同时使用两套流程。
+
+## SignPath 正式发版流程（`pnpm release:signed`）
+
+接入验证中。CI 只做受信任构建、Windows 签名和验收。维护者在干净的 Windows `main` 上签更新包并发布。沿用已发行版本的 `updater.key.pub` 和对应私钥，换钥会让旧版拒绝更新，也会影响官方插件索引。私钥和 DPAPI 口令留在本机，不把上节的 CI 私钥变量带入此流程。
+
+### 一次性配置
+
+1. 在 SignPath 绑定本仓库与 GitHub.com 可信构建，确认允许受保护的版本标签、来源验证、双端 MFA、CI 提交账号和人工审批人。按实际批准的产品名和版本限制配置两份 ZIP，路径从归档根开始，每项恰好一份。内层为 `nsis/fly-island.exe`、`msi/fly-island.exe`、`nsis/uninstall.exe`。外层为 `fly-island_<version>_x64-setup.exe`、`fly-island_<version>_x64_en-US.msi`（预发布的 MSI 也接受 `msiVersion` 的数字版本）。只签这些文件，保留已签内部字节。不要将第三方 DLL、哈希清单或市场插件送签。
+2. GitHub Settings → Actions → Variables 配置 `SIGNPATH_ORGANIZATION_ID`、`SIGNPATH_PROJECT_SLUG`、`SIGNPATH_INNER_CONFIG_SLUG`、`SIGNPATH_OUTER_CONFIG_SLUG`、`TAURI_UPDATER_PUBKEY`。建议同时设 `TAURI_UPDATER_PUBKEY_SHA256`，取去 BOM 和首尾空白的原公钥 UTF-8 文本 SHA-256。本机可额外设相同摘要。不要在本机设置 CI 公私钥覆盖变量。
+3. 预建 `signpath-test`、`signpath-release` 两个 Environments，仅允许受保护的 `v*` 标签，限制标签创建和改写。各自配置变量 `SIGNPATH_SIGNING_POLICY_SLUG`、`SIGNPATH_EXPECTED_THUMBPRINT`（该策略证书的 40 位十六进制指纹），可另设 `SIGNPATH_EXPECTED_SUBJECT`、`SIGNPATH_EXPECTED_ISSUER` 完整字符串。两轮使用同一策略证书。各环境的 `SIGNPATH_API_TOKEN` Secret 只给对应提交账号。正式策略逐次人工批准。按人员情况加 GitHub reviewer，避免单人维护时禁止唯一审批者自审。证书轮换时先核对新指纹。上述证书约束也可设为本机环境变量供二次核验。
+
+### 每次发布
+
+1. 先在 Actions → Windows release 手动运行默认 `dry-run`。它只在一次性 runner 上使用临时证书演练两遍打包，不产生可信发布包。Tauri 会按安装格式分别改写主程序。第二遍只回填已签文件，若格式标记、卸载器字节或回调集合变化则停下排查，不跳过比对。
+2. 按[发布前门槛](#发布前门槛)合入版本及说明。`docs/releases/v<version>.md` 的下载区附绝对链接 [Code signing policy](https://github.com/flyl1u/fly-island/blob/main/CODE_SIGNING_POLICY.md)。最新 main 的 push CI 成功后，由维护者为同一提交推送受保护的 `v<version>` 标签。至公开前暂停 main 合入，禁止移动已用标签。
+3. 在该标签上手动 `workflow_dispatch` 选择 `test`，核对来源及两轮结果。仅测试允许在显式授权及精确指纹匹配下接受 NotTrusted。测试工件标记 test-only，留存 7 天，永不上传 Release。再对同一标签新开 `release` 运行（用户可下载的 beta 也选 release）。维护者在 SignPath 先审批三项内层，再审批两个外层。每轮等待 3600 秒，超时先按运行摘要或 SignPath 后台核对原请求，处理完旧请求再新开运行，不使用 Re-run。CI 在独立 runner 上安装 NSIS、管理解包 MSI，并逐一核对签名与内层哈希。中间工件保留 2 天，可能对读者可见。
+4. 正式运行成功后 14 天内，在本机执行 `pnpm release:signed --from-run <run-id> --draft-only`。脚本核验来源、归档、签名和版本后才解锁本机更新密钥，给最终两包绑定原应用版本签名并验签。只创建草稿，六件资产的验收记录保存在 `%USERPROFILE%\.tauri\fly-island\release-receipts\`。保留这份记录，丢失或资产变化会阻断公开。
+5. 检查草稿、签名和安装结果，再在同一机器执行 `pnpm release:signed --publish-draft <release-id> --from-run <run-id>`。复验后公开并同步 beta-channel。若公开后 beta 同步报错，先核对现有清单，再用已公开版本的清单单独修复，不能重发同版本或覆盖更高版本。用旧版 NSIS 和 MSI 两套安装分别验证应用内升级、安装格式和插件索引。独立插件仍走原流程。
 
 ## 撤回有问题的版本
 
