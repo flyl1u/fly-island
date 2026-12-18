@@ -113,6 +113,19 @@ function prepareAssets(root, input, version, notes) {
   return [...signed, ...signed.map((path) => path + ".sig"), join(root, "release/bundle/nsis/latest.json"), sums];
 }
 
+export function assertTagAvailable(tag, query = api) {
+  const release = query("releases/tags/" + tag, { allow404: true });
+  requireValue(release === null, "Release already exists for " + tag + " (ID " + release?.id + ")");
+  // GitHub's tag endpoint can return 404 for a draft visible to the authenticated maintainer.
+  for (let page = 1; ; page++) {
+    const entries = query("releases?per_page=100&page=" + page);
+    requireValue(Array.isArray(entries), "Cannot verify existing drafts");
+    const existing = entries.find((entry) => entry.tag_name === tag);
+    if (existing) throw new Error((existing.draft ? "Draft" : "Release") + " already exists for " + tag + " (ID " + existing.id + ")");
+    if (entries.length < 100) return;
+  }
+}
+
 export function checkDraft(remote, id, tag, expected) {
   requireValue(String(remote.id) === id && remote.draft === true && remote.tag_name === tag &&
     remote.assets.length === 6 && Object.keys(expected).length === 6, "Unexpected draft or asset count");
@@ -160,14 +173,13 @@ function main() {
   const receipt = (id) => join(receipts, run + "-" + id + ".json");
   const pre = isPrerelease(version);
   try {
-    if (!publish) {
-      requireValue(api("releases/tags/" + tag, { allow404: true }) === null, "A release already exists for this tag");
-    }
+    if (!publish) assertTagAvailable(tag);
     const input = download(root, run, version, sha);
     if (!publish) {
       const paths = prepareAssets(root, input, version, notes);
       const assets = hashes(paths);
       gate();
+      assertTagAvailable(tag);
       release("create", tag, "--verify-tag", "--draft", "--title", tag, "--notes-file", notes, ...(pre ? ["--prerelease"] : []), ...paths);
       const id = release("view", tag, "--json", "databaseId", "--jq", ".databaseId");
       requireValue(/^[1-9]\d*$/.test(id), "Missing draft ID");

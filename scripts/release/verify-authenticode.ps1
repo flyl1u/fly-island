@@ -19,11 +19,27 @@ if (!$tool) {
         Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
 }
 function Get-MsiProductVersion([string]$File) {
-    $installer = New-Object -ComObject WindowsInstaller.Installer
-    $db = $installer.OpenDatabase($File, 0)
-    $view = $db.OpenView('SELECT `Value` FROM `Property` WHERE `Property`=''ProductVersion''')
-    $view.Execute()
-    try { return $view.Fetch().StringData(1) } finally { $view.Close() }
+    $installer = $db = $view = $record = $null
+    try {
+        $installer = New-Object -ComObject WindowsInstaller.Installer
+        $db = $installer.OpenDatabase($File, 0)
+        $view = $db.OpenView('SELECT `Value` FROM `Property` WHERE `Property`=''ProductVersion''')
+        # COM methods can emit null pipeline items alongside the scalar version.
+        [void]$view.Execute()
+        $record = $view.Fetch()
+        if ($null -eq $record) { throw 'MSI has no ProductVersion' }
+        return [string]$record.StringData(1)
+    } finally {
+        try {
+            if ($null -ne $view) { [void]$view.Close() }
+        } finally {
+            foreach ($object in $record,$view,$db,$installer) {
+                if ($null -ne $object -and [Runtime.InteropServices.Marshal]::IsComObject($object)) {
+                    [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($object)
+                }
+            }
+        }
+    }
 }
 foreach ($inputPath in $Path) {
     $file = Get-Item -LiteralPath $inputPath -Force
@@ -52,7 +68,9 @@ foreach ($inputPath in $Path) {
     if ($file.Extension -eq '.msi') {
         $expected = if ($MsiVersion) { $MsiVersion } else { $Version }
         $actual = Get-MsiProductVersion $file.FullName
-        if ($actual -cne $expected) { throw "MSI ProductVersion mismatch ($actual vs $expected)" }
+        if ($actual -isnot [string] -or !$actual.Trim() -or $actual.Trim() -cne $expected) {
+            throw "MSI ProductVersion mismatch ($actual vs $expected)"
+        }
     } elseif ($file.Extension -eq '.exe') {
         $actual = $file.VersionInfo.ProductVersion
         if ($actual -cne $Version -and $actual -cne "$Version.0") { throw "PE ProductVersion mismatch on $($file.Name) ($actual vs $Version)" }

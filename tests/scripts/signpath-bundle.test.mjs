@@ -70,6 +70,53 @@ test("collect captures both patched programs and NSIS temp uninstaller, replay r
   }
 });
 
+test("Windows Installer returns a scalar ProductVersion and releases the database immediately", { skip: process.platform !== "win32" }, (t) => {
+  const { root } = fixture(t);
+  // Exercise the real Windows Installer COM API with a metadata-only MSI. Stub only the certificate check.
+  const script = `
+    $ErrorActionPreference = 'Stop'
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    $db = $installer.OpenDatabase($env:FIXTURE, 3)
+    try {
+      foreach ($sql in 'CREATE TABLE \`Property\` (\`Property\` CHAR(72) NOT NULL, \`Value\` CHAR(0) NOT NULL LOCALIZABLE PRIMARY KEY \`Property\`)',
+                       'INSERT INTO \`Property\` (\`Property\`, \`Value\`) VALUES (''ProductVersion'', ''3.7.1'')') {
+        $query = $db.OpenView($sql)
+        try { [void]$query.Execute() } finally {
+          [void]$query.Close()
+          [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($query)
+        }
+      }
+      [void]$db.Commit()
+    } finally {
+      [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($db)
+      [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($installer)
+    }
+    function Get-AuthenticodeSignature([string]$LiteralPath) {
+      $eku = @{ Oid = @{ Value = '2.5.29.37' }; EnhancedKeyUsages = @{ Value = '1.3.6.1.5.5.7.3.3' } }
+      return @{ Status = 'Valid'; SignatureType = 'Authenticode'; SignerCertificate = @{ Thumbprint = 'fixture'; Extensions = @($eku) } }
+    }
+    . ./scripts/release/verify-authenticode.ps1 -Mode ephemeral -ExpectedThumbprint fixture -Path $env:FIXTURE -Version 3.7.1
+    $value = Get-MsiProductVersion $env:FIXTURE
+    if ($value -isnot [string] -or $value -cne '3.7.1') { throw 'Expected exactly one version string' }
+    [IO.File]::Open($env:FIXTURE, 'Open', 'ReadWrite', 'None').Dispose()
+  `;
+  const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    env: { SystemRoot: process.env.SystemRoot, FIXTURE: join(root, "fixture.msi") }, windowsHide: true, encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("makensis can vary drive-letter and directory casing only for the same Windows TEMP", { skip: process.platform !== "win32" }, (t) => {
+  const opts = fixture(t);
+  const bytes = "MZ--NullsoftInst";
+  const path = opts.put("tmp/nstCAFE.tmp", bytes);
+  const otherCase = path.replace(/^[A-Za-z]/, (drive) => drive === drive.toUpperCase() ? drive.toLowerCase() : drive.toUpperCase())
+    .replace(/\\tmp\\nstCAFE/, "\\TMP\\nstCAFE");
+  callback(otherCase, opts);
+  assert.equal(readFileSync(join(opts.root, "inner-unsigned/nsis/uninstall.exe"), "utf8"), bytes);
+  assert.throws(() => callback(opts.put("tmp-other/nstCAFE.tmp", bytes), opts), /Unexpected/);
+});
+
 test("unexpected callbacks, swapped markers and premature signatures fail closed while tool DLLs and outer bytes stay intact", (t) => {
   const opts = fixture(t);
   const { put } = opts;

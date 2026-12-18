@@ -89,6 +89,7 @@ jobs:
           retention-days: 2
       - name: Exercise replay using a disposable certificate on this runner only
         if: inputs.mode == 'dry-run'
+        timeout-minutes: 20
         run: |
           $root = Join-Path $env:RUNNER_TEMP island
           $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Fly Island ephemeral dry run' -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My
@@ -104,8 +105,11 @@ jobs:
               foreach ($file in $files) {
                 Set-AuthenticodeSignature -LiteralPath $file.FullName -Certificate $cert -HashAlgorithm SHA256 | Out-Null
               }
-              ./scripts/release/verify-authenticode.ps1 -Mode ephemeral -Path $files.FullName -ExpectedThumbprint $cert.Thumbprint
+              if ($layer -eq 'inner') {
+                ./scripts/release/verify-authenticode.ps1 -Mode ephemeral -Path $files.FullName -ExpectedThumbprint $cert.Thumbprint
+              }
             }
+            ./scripts/release/verify-windows-bundle.ps1 -Mode ephemeral -ExpectedThumbprint $cert.Thumbprint
           } finally {
             Remove-Item -LiteralPath "Cert:\LocalMachine\Root\$($cert.Thumbprint)" -ErrorAction SilentlyContinue
             Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
@@ -323,44 +327,9 @@ jobs:
           if (!$env:INNER_REQUEST -or !$env:OUTER_REQUEST -or !$env:KEY_HASH -or !$env:INNER_PIN -or $env:INNER_PIN -ne $env:SIGNPATH_EXPECTED_THUMBPRINT) {
             throw 'Missing requests or inconsistent certificate pins'
           }
-          $root = Join-Path $env:RUNNER_TEMP island
-          $inner = Join-Path $root 'inner-signed'
-          $outer = Join-Path $root 'outer-signed'
-          $setup = Join-Path $outer "fly-island_$($env:APP_VERSION)_x64-setup.exe"
-          $versions = @($env:APP_VERSION,$env:MSI_VERSION) | Where-Object { $_ }
-          $msis = @($versions | ForEach-Object { Join-Path $outer "fly-island_$($_)_x64_en-US.msi" } | Where-Object { Test-Path -LiteralPath $_ })
-          if ($msis.Count -ne 1 -or @(Get-ChildItem $outer -Recurse -Force).Count -ne 2 -or
-              @(Get-ChildItem $inner -File -Recurse -Force).Count -ne 3) { throw 'Unexpected signed artifact set' }
-          $msi = $msis[0]
-          $verify = @{ Mode = $env:MODE; AllowUntrustedTestRoot = ($env:MODE -eq 'test') }
-          ./scripts/release/verify-authenticode.ps1 @verify -Path @($setup,$msi)
+          $outer = Join-Path $env:RUNNER_TEMP 'island/outer-signed'
           $hashes = @{}
-          function Get-Digest([string]$File) { (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLowerInvariant() }
-          foreach ($file in $setup,$msi) { $hashes[(Split-Path $file -Leaf)] = Get-Digest $file }
-          foreach ($name in 'nsis/fly-island.exe','msi/fly-island.exe','nsis/uninstall.exe') {
-            $hashes[$name] = Get-Digest (Join-Path $inner $name)
-          }
-          $nsisDir = Join-Path $root 'installed-nsis'
-          $msiDir = Join-Path $root 'extracted-msi'
-          $nsisInstall = Start-Process -FilePath $setup -ArgumentList "/S /D=$nsisDir" -Wait -PassThru -WindowStyle Hidden
-          if ($nsisInstall.ExitCode) { throw 'NSIS silent install failed' }
-          $msiInstall = Start-Process -FilePath msiexec.exe -ArgumentList ('/a "{0}" /qn /norestart TARGETDIR="{1}"' -f $msi,$msiDir) -Wait -PassThru -WindowStyle Hidden
-          if ($msiInstall.ExitCode) { throw 'MSI administrative extraction failed' }
-          $msiApps = @(Get-ChildItem -LiteralPath $msiDir -Recurse -File -Filter 'fly-island.exe')
-          if ($msiApps.Count -ne 1) { throw 'Expected one MSI payload' }
-          $installed = @{
-            'nsis/fly-island.exe' = Join-Path $nsisDir 'fly-island.exe'
-            'nsis/uninstall.exe' = Join-Path $nsisDir 'uninstall.exe'
-            'msi/fly-island.exe' = $msiApps[0].FullName
-          }
-          foreach ($name in $installed.Keys) {
-            $file = $installed[$name]
-            ./scripts/release/verify-authenticode.ps1 @verify -Path $file
-            if ((Get-Digest $file) -cne $hashes[$name]) { throw "Installed bytes differ for $name" }
-          }
-          foreach ($file in $setup,$msi) {
-            if ((Get-Digest $file) -cne $hashes[(Split-Path $file -Leaf)]) { throw 'Outer file changed' }
-          }
+          ./scripts/release/verify-windows-bundle.ps1 -Mode $env:MODE -ExpectedThumbprint $env:SIGNPATH_EXPECTED_THUMBPRINT -Hashes $hashes
           @{
             repo = $env:GITHUB_REPOSITORY; mode = $env:MODE; tag = $env:GITHUB_REF_NAME; sha = $env:GITHUB_SHA
             run_id = $env:GITHUB_RUN_ID; run_attempt = $env:GITHUB_RUN_ATTEMPT; files = $hashes

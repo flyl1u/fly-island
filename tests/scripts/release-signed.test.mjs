@@ -9,7 +9,7 @@ import { test } from "node:test";
 import {
   artifactName, innerNames, installers, releaseArtifact, repo, sha256, unpack, verifyArchive, verifyProvenance, verifySource,
 } from "../../scripts/release/release-origin.mjs";
-import { checkDraft, signFile, updateBeta, verifyUpdater } from "../../scripts/release/release-signed.mjs";
+import { assertTagAvailable, checkDraft, signFile, updateBeta, verifyUpdater } from "../../scripts/release/release-signed.mjs";
 
 const sha = "a".repeat(40), version = "1.2.3-beta.4", tag = "v" + version;
 const nsis = "fly-island_" + version + "_x64-setup.exe", msi = "fly-island_1.2.3.4_x64_en-US.msi";
@@ -130,6 +130,22 @@ test("Tauri minisign wrapper binds both the file bytes and the trusted version a
   assert.throws(() => verifyUpdater(signature, key, version, nsis, bytes));
   assert.throws(() => verifyUpdater(signature, key, "1.2.3.4", msi, bytes));
   assert.throws(() => verifyUpdater(signature, key, version, msi, Buffer.from("changed")));
+});
+
+test("a tag lookup 404 cannot hide a same-tag draft on a later page", () => {
+  const query = (path, options) => {
+    if (path === "releases/tags/" + tag) {
+      assert.deepEqual(options, { allow404: true });
+      return null;
+    }
+    if (path === "releases?per_page=100&page=1") return Array(100).fill({ tag_name: "other", draft: true });
+    assert.equal(path, "releases?per_page=100&page=2");
+    return [{ tag_name: tag, draft: true, id: 4567 }];
+  };
+  assert.throws(() => assertTagAvailable(tag, query), /Draft already exists.*ID 4567/);
+  assert.throws(() => assertTagAvailable(tag, () => ({ id: 123 })), /Release already exists.*ID 123/);
+  assert.throws(() => assertTagAvailable(tag, () => null), /Cannot verify/);
+  assertTagAvailable(tag, (path) => path.includes("/tags/") ? null : []);
 });
 
 test("draft receipt rejects missing, altered, unpublished upload state or wrong draft ID", () => {

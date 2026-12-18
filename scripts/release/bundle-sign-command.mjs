@@ -29,7 +29,8 @@ function identify(path, bytes, { root, release, format, version }) {
     return format + "/" + name;
   }
   // makensis uses GetTempFileName("nst") for !uninstfinalize. Limit it to our own TEMP.
-  if (format === "nsis" && dirname(path) === join(root, "tmp") && /^nst[a-f0-9]{1,4}\.tmp$/i.test(basename(path)) &&
+  // path.relative normalizes directory casing on Windows, including the drive letter.
+  if (format === "nsis" && relative(resolve(root, "tmp"), dirname(path)) === "" && /^nst[a-f0-9]{1,4}\.tmp$/i.test(basename(path)) &&
       bytes.subarray(0, 2).toString() === "MZ" && bytes.includes("NullsoftInst")) return "nsis/uninstall.exe";
   if (tools[format].includes(name) || name === "WebView2Loader.dll") return null;
   const allowed = format === "msi" ? msiNames(version).map((suffix) => "fly-island" + suffix)
