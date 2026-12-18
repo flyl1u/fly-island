@@ -1,0 +1,498 @@
+/* Keep the search field (34), tiles (66, rows 14px apart), tabs, hint and edit panel in step with islandHeight.ts. */
+.quick-links-island {
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* Side inset keeps rounded edges, the search field's cast shadow and its focus ring clear of
+     the scroll container's clip instead of being sliced flat at the left and right ends. */
+  padding: 12px 8px 14px;
+  color: var(--text-1);
+  font-family: var(--island-font-family);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--overlay-rgb), 0.32) transparent;
+}
+
+/* The edit page stretches the island to its measured form height, so it never scrolls. */
+.quick-links-island--editing { overflow-y: hidden; }
+
+/* Slim, rounded scrollbar in the island's own language instead of the browser default. */
+.quick-links-island::-webkit-scrollbar {
+  width: 6px;
+}
+.quick-links-island::-webkit-scrollbar-track {
+  background: transparent;
+}
+.quick-links-island::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-pill, 999px);
+  background: rgba(var(--overlay-rgb), 0.28);
+}
+.quick-links-island::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--overlay-rgb), 0.46);
+}
+
+/* The search row borrows the translation page's field: a quiet white layer, a hairline edge and
+   the island's own corner shape, with the engine switcher as a pill inside it. */
+.quick-links-island__search {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--color-white-a10);
+  border-radius: var(--corner-md);
+  corner-shape: var(--corner-shape);
+  background: var(--color-white-a08);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.quick-links-island__search:focus-within {
+  border-color: rgba(var(--overlay-rgb), 0.3);
+  background: rgba(var(--overlay-rgb), 0.1);
+}
+
+.quick-links-island__search-go {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.quick-links-island__search-go:hover {
+  color: var(--text-1);
+}
+
+.quick-links-island__engine-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+/* The engine switcher is a pill of plain words — no logo, the name is the affordance. */
+.quick-links-island__engine {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 5px 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--overlay-rgb), 0.09);
+  color: var(--text-2);
+  font-family: var(--island-font-family);
+  font-size: var(--island-text-size-secondary, 12px);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.quick-links-island__engine-label {
+  max-width: 56px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quick-links-island__engine:hover {
+  background: rgba(var(--overlay-rgb), 0.16);
+  color: var(--text-1);
+}
+
+.quick-links-island__engine[aria-expanded="true"] {
+  border-color: var(--color-accent);
+  color: var(--text-1);
+}
+
+.quick-links-island__engine-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 120px;
+  max-height: 240px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: var(--space-xs);
+  border: 1px solid rgba(var(--overlay-rgb), 0.16);
+  border-radius: var(--corner-md);
+  background: var(--color-panel-solid, #23262c);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.quick-links-island__engine-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--corner-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--island-font-family);
+  font-size: var(--island-text-size, 13px);
+  text-align: left;
+  cursor: pointer;
+}
+
+.quick-links-island__engine-option:hover,
+.quick-links-island__engine-option--active {
+  background: rgba(var(--overlay-rgb), 0.14);
+  color: var(--text-1);
+}
+
+/* The order lock and the name eye: quiet 24px round toggles in the search row. */
+.quick-links-island__lock,
+.quick-links-island__eye {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--overlay-rgb), 0.09);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.quick-links-island__lock:hover,
+.quick-links-island__eye:hover {
+  background: rgba(var(--overlay-rgb), 0.16);
+  color: var(--text-1);
+}
+
+.quick-links-island__lock--open,
+.quick-links-island__eye--active {
+  background: rgba(var(--overlay-rgb), 0.18);
+  color: var(--color-accent);
+}
+
+.quick-links-island__lock:focus-visible,
+.quick-links-island__eye:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.quick-links-island__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-1);
+  font-family: var(--island-font-family);
+  font-size: var(--island-text-size, 13px);
+}
+
+.quick-links-island__input::placeholder {
+  color: var(--text-placeholder);
+}
+
+.quick-links-island__grid {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  row-gap: 14px;
+  column-gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+/* Only past three rows does the grid scroll; within three rows it fits the island exactly. */
+.quick-links-island__grid--scroll {
+  max-height: 226px; /* 3 × 66 + 2 × 14, keep in step with islandHeight.ts */
+  overflow-y: auto;
+  margin-right: -4px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--overlay-rgb), 0.32) transparent;
+}
+
+.quick-links-island__grid--scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.quick-links-island__grid--scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.quick-links-island__grid--scroll::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-pill, 999px);
+  background: rgba(var(--overlay-rgb), 0.28);
+}
+
+.quick-links-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Tiles scrolled past the three visible rows skip paint and animation work; the intrinsic
+   row height keeps the scroll extent identical before a tile is first rendered. */
+.quick-links-island__grid--scroll .quick-links-tile {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 66px;
+}
+
+.quick-links-tile__frame {
+  position: relative;
+  width: 48px;
+  height: 48px;
+}
+
+.quick-links-tile__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.quick-links-island__grid img {
+  -webkit-user-drag: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.quick-links-tile__icon > .quick-link-icon {
+  transition: filter 140ms ease, transform 140ms ease, opacity 140ms ease;
+}
+
+.quick-links-tile--context .quick-link-icon {
+  filter: blur(3px) brightness(0.62);
+}
+
+.quick-links-island--unlocked .quick-links-island__grid {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.quick-links-island--unlocked .quick-links-tile__icon {
+  cursor: grab;
+  touch-action: none;
+}
+
+.quick-links-tile--dragging {
+  position: relative;
+  z-index: 2;
+}
+
+.quick-links-island--dragging .quick-links-tile__icon {
+  cursor: grabbing;
+}
+
+.quick-links-tile--dragging .quick-links-tile__icon {
+  background: rgba(var(--overlay-rgb), 0.08);
+  outline: 1px dashed rgba(var(--overlay-rgb), 0.36);
+  outline-offset: 2px;
+}
+
+.quick-links-tile--dragging .quick-link-icon {
+  opacity: 0.24;
+  transform: scale(0.9);
+  filter: grayscale(0.25);
+}
+
+.quick-links-tile--dragging .quick-links-tile__name {
+  color: var(--text-3);
+}
+
+/* The lifted copy that follows the pointer while a tile is dragged; the source tile stays as a slot. */
+.quick-links-island__drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 72px;
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-200px, -200px, 0);
+}
+
+.quick-links-island__drag-ghost-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  transform-origin: center;
+  transition: transform 170ms cubic-bezier(0.22, 0.8, 0.28, 1), opacity 150ms ease;
+}
+
+/* Over another group pill the lifted tile shrinks, ready to be tucked into that tab on release. */
+.quick-links-island__drag-ghost--over-tab .quick-links-island__drag-ghost-icon {
+  transform: scale(0.52);
+  opacity: 0.9;
+}
+
+.quick-links-island__drag-ghost-icon > .quick-link-icon {
+  transform: scale(1.12);
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.42));
+}
+
+.quick-links-island__drag-ghost-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-family: var(--island-font-family, inherit);
+  font-size: var(--island-text-size-secondary, 11px);
+  line-height: 14px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: opacity 140ms ease;
+}
+
+.quick-links-island__drag-ghost--over-tab .quick-links-island__drag-ghost-name {
+  opacity: 0;
+}
+
+.quick-links-island__drag-ghost--no-name .quick-links-island__drag-ghost-name {
+  display: none;
+}
+
+/* Right-click actions sit on the blurred tile itself: edit outlined blue, delete outlined red. */
+.quick-links-tile__actions {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.quick-links-tile__action {
+  pointer-events: auto;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(10, 13, 18, 0.66);
+  font-family: var(--island-font-family);
+  font-size: var(--island-text-size-secondary, 10px);
+  line-height: 15px;
+  cursor: pointer;
+}
+
+.quick-links-tile__action--edit {
+  border: 1px solid #5fa8e8;
+  color: #8ec7f5;
+}
+
+.quick-links-tile__action--delete {
+  border: 1px solid #ff5a54;
+  color: #ff9a95;
+}
+
+.quick-links-tile__action:hover {
+  background: rgba(10, 13, 18, 0.82);
+}
+
+.quick-links-tile__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: var(--island-text-size-secondary, 11px);
+  line-height: 14px;
+  text-align: center;
+  transition: opacity 140ms ease;
+}
+
+/* The eye toggle hides names but keeps their 14px line, so tiles never shift. */
+.quick-links-island--names-hidden .quick-links-tile__name {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.quick-links-island__empty {
+  flex: 0 0 auto;
+  margin: 0;
+  /* One icon row tall (66px: 48 + 4 + 14): an empty tab matches a single-row tab. */
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-3);
+  font-size: var(--island-text-size-secondary, 12px);
+  font-weight: 400;
+}
+
+.quick-links-island__error {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--color-danger, #ff9b8f);
+  font-size: var(--island-text-size-secondary, 12px);
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.quick-links-island__hint {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--island-text-size-secondary, 11px);
+  line-height: 14px;
+}
+
+.quick-links-island__edit { display: flex; flex: 0 1 auto; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+
+.quick-links-island__edit-head { display: flex; align-items: center; gap: var(--space-sm); min-height: 32px; padding: 0 2px; }
+
+.quick-links-island__edit-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(14px * var(--island-font-scale, 1));
+  font-weight: var(--island-text-weight);
+}
+
+.quick-links-island__edit-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.quick-links-island__edit-close:hover {
+  background: rgba(var(--overlay-rgb), 0.1);
+  color: var(--text-1);
+}

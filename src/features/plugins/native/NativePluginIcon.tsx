@@ -23,6 +23,7 @@ import eyeCareIcon from "../../../assets/plugins/eye-care.svg";
 import offWorkCountdownIcon from "../../../assets/plugins/off-work-countdown.svg";
 import wirelessBatteryIcon from "../../../assets/plugins/wireless-battery.svg";
 import externalStorageIcon from "../../../assets/plugins/external-storage.svg";
+import quickLinksIcon from "../../../assets/plugins/quick-links.svg";
 import type { MarketPluginId } from "./catalog";
 import "./NativePluginIcon.css";
 
@@ -53,6 +54,7 @@ const APP_ICONS: Readonly<Record<MarketPluginId, string>> = {
   "wireless-battery": wirelessBatteryIcon,
   offWorkCountdown: offWorkCountdownIcon,
   "externalStorage": externalStorageIcon,
+  quickLinks: quickLinksIcon,
 };
 
 /** Marks that are round themselves: no square shadow behind them on the card. */

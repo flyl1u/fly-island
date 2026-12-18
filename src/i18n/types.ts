@@ -17,6 +17,7 @@ import type { DeviceBatteryText } from "./sections/deviceBattery";
 import type { ExternalStorageText } from "./sections/externalStorage";
 import type { EyeCareText } from "./sections/eyeCare";
 import type { OffWorkCountdownText } from "./sections/offWorkCountdown";
+import type { QuickLinksText } from "./sections/quickLinks";
 import type { ForecastText } from "./sections/forecast";
 import type { WorldClockText } from "./sections/worldClock";
 import type { PluginPanelText } from "./sections/pluginPanel";
@@ -67,6 +68,8 @@ export type Translations = {
   externalStorage: ExternalStorageText;
   /** The off-work countdown plugin's panel, collapsed readout and settings. */
   offWorkCountdown: OffWorkCountdownText;
+  /** The quick-links plugin's page and settings. */
+  quickLinks: QuickLinksText;
 
   /** 截图覆盖层：工具、属性面板与出错提示。 */
   screenshot: ScreenshotText;

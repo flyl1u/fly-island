@@ -1,0 +1,297 @@
+/*
+ * The link editor is a small studio card: a live preview stage on the left, the two text fields
+ * on top of the right column, then the icon and colour pickers (QuickLinkEditorControls.css),
+ * with the actions along the foot. Everything follows the island tokens so light and dark themes
+ * keep the same depth.
+ */
+.quick-links-editor {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  grid-template-areas:
+    "preview fields"
+    "preview visual"
+    "colors colors"
+    "actions actions";
+  column-gap: 14px;
+  row-gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--color-white-a08);
+  border-radius: var(--corner-xl);
+  corner-shape: var(--corner-shape);
+  background:
+    linear-gradient(180deg, var(--color-white-a06), transparent 46%),
+    rgba(var(--overlay-rgb), 0.03);
+  box-shadow:
+    inset 0 1px 0 rgba(var(--overlay-rgb), 0.08),
+    0 10px 26px rgba(0, 0, 0, calc(0.18 - var(--is-light) * 0.14));
+}
+
+/* Left rail: the tile as it will look, lit by the chosen colour. */
+.quick-links-editor__preview {
+  grid-area: preview;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 10px 14px;
+  border: 1px solid var(--color-white-a06);
+  border-radius: var(--corner-lg);
+  corner-shape: var(--corner-shape);
+  background:
+    linear-gradient(180deg, var(--color-white-a06), transparent 72%),
+    rgba(var(--overlay-rgb), 0.03);
+}
+
+.quick-links-editor__preview .quick-links-editor__label {
+  align-self: flex-start;
+}
+
+.quick-links-editor__stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 96px;
+  height: 96px;
+  margin-top: 2px;
+  border: 1px solid var(--color-white-a08);
+  border-radius: var(--corner-xl);
+  corner-shape: var(--corner-shape);
+  background:
+    radial-gradient(120% 120% at 50% 0%, rgba(var(--overlay-rgb), 0.14), transparent 64%),
+    rgba(var(--overlay-rgb), 0.04);
+  box-shadow:
+    inset 0 1px 0 rgba(var(--overlay-rgb), 0.14),
+    0 8px 20px rgba(0, 0, 0, calc(0.24 - var(--is-light) * 0.18));
+}
+
+.quick-links-editor__stage::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  background: var(--ql-editor-tint, var(--color-accent));
+  filter: blur(16px);
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+.quick-links-editor__stage > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* An uploaded picture can be dragged inside the stage to choose which part the 1:1 crop keeps. */
+.quick-links-editor__stage--pannable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.quick-links-editor__stage--panning {
+  cursor: grabbing;
+}
+
+.quick-links-editor__preview-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+  text-align: center;
+}
+
+/* Shared small caps-style caption used by the rail and the pickers. */
+.quick-links-editor__label {
+  color: var(--text-3);
+  font-size: var(--island-text-size-secondary, 11px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 14px;
+}
+
+.quick-links-editor__fields {
+  grid-area: fields;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  gap: 8px 10px;
+  align-items: start;
+  min-width: 0;
+}
+
+.quick-links-editor__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.quick-links-editor__field > span {
+  padding-left: 1px;
+  color: var(--text-3);
+  font-size: var(--island-text-size-secondary, 11px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 14px;
+}
+
+.quick-links-editor__field input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--color-white-a12);
+  border-radius: var(--corner-md);
+  corner-shape: var(--corner-shape);
+  background: var(--color-white-a06);
+  color: var(--text-1);
+  font-family: var(--island-font-family, inherit);
+  font-size: var(--island-text-size, 13px);
+  line-height: 1.2;
+  outline: none;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, calc(0.14 - var(--is-light) * 0.1));
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+.quick-links-editor__field input::placeholder {
+  color: var(--text-placeholder);
+}
+
+.quick-links-editor__field input:hover {
+  border-color: var(--color-white-a18);
+  background: var(--color-white-a08);
+}
+
+.quick-links-editor__field input:focus {
+  border-color: color-mix(in srgb, var(--color-accent) 70%, transparent);
+  background: var(--color-white-a08);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent);
+}
+
+.quick-links-editor__field input[aria-invalid="true"],
+.quick-links-editor__field input[aria-invalid="true"]:focus {
+  border-color: var(--color-danger, #ff9b8f);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger, #ff9b8f) 18%, transparent);
+}
+
+.quick-links-editor__fields > .quick-links-editor__error {
+  grid-column: 1 / -1;
+}
+
+.quick-links-editor__visual {
+  grid-area: visual;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.quick-links-editor__error {
+  margin: 0;
+  padding-left: 2px;
+  color: var(--color-error-text, #ff9aa9);
+  font-size: var(--island-text-size-secondary, 11px);
+  line-height: 15px;
+}
+
+.quick-links-editor__actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-white-a06);
+}
+
+.quick-links-editor__cancel,
+.quick-links-editor__save {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  font-family: var(--island-font-family, inherit);
+  font-size: var(--island-text-size, 13px);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, filter 140ms ease, box-shadow 140ms ease, transform 80ms ease;
+}
+
+.quick-links-editor__cancel {
+  border: 1px solid var(--color-white-a12);
+  background: var(--color-white-a04);
+  color: var(--text-2);
+}
+
+.quick-links-editor__cancel:hover {
+  border-color: var(--color-white-a18);
+  background: var(--color-white-a08);
+  color: var(--text-1);
+}
+
+.quick-links-editor__save {
+  min-width: 76px;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 70%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 88%, var(--color-inverse)), var(--color-accent));
+  color: var(--color-inverse-ink);
+  box-shadow:
+    0 4px 14px color-mix(in srgb, var(--color-accent) 26%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.quick-links-editor__save:hover {
+  filter: brightness(1.06);
+}
+
+.quick-links-editor__cancel:active,
+.quick-links-editor__save:active {
+  transform: translateY(1px);
+}
+
+@media (max-width: 480px) {
+  .quick-links-editor__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 460px) {
+  .quick-links-editor {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "preview" "fields" "visual" "colors" "actions";
+  }
+
+  .quick-links-editor__preview {
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 10px;
+  }
+
+  .quick-links-editor__preview .quick-links-editor__label {
+    display: none;
+  }
+
+  .quick-links-editor__stage {
+    width: 72px;
+    height: 72px;
+    margin-top: 0;
+  }
+
+  .quick-links-editor__preview-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-links-editor__field input,
+  .quick-links-editor__cancel,
+  .quick-links-editor__save {
+    transition: none;
+  }
+}

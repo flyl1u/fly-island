@@ -1,6 +1,7 @@
 import { Bell, Clipboard, CloudSun, FolderInput, Globe, History, Languages, LayoutGrid, ListChecks, Music2, Puzzle, Timer, type LucideIcon } from "lucide-react";
 import { NotebookBatteryIcon } from "../battery/NotebookBatteryIcon";
 import { HardDiskIcon } from "../external-storage/DeviceIcons";
+import { QuickLinksPageDotIcon } from "../quick-links/QuickLinksPageIcon.tsx";
 import { PLUGIN_PANEL_ICONS } from "../plugins/panel";
 import type { LocaleCode, Translations } from "../../i18n";
 import { isPluginBarPage, type BarPluginPage } from "./barRegistry";
@@ -37,7 +38,9 @@ export function barPageVisual(page: PageDot, plugins: readonly PluginVisual[], t
       : page.slice("plugin:".length);
     const Icon = page === "plugin:externalStorage"
       ? HardDiskIcon
-      : (plugin ? PLUGIN_PANEL_ICONS[plugin.icon] : Puzzle);
+      : page === "plugin:quickLinks"
+        ? QuickLinksPageDotIcon
+        : (plugin ? PLUGIN_PANEL_ICONS[plugin.icon] : Puzzle);
     return { Icon, label };
   }
   return { Icon: PAGE_ICONS[page], label: page === "qq" ? t.messages.title : t.island.pageNames[page] };

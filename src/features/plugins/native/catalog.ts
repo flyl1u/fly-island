@@ -3,7 +3,7 @@
 
 import marketPackageIds from "../../../../plugins/market-packages.json" with { type: "json" };
 
-export type NativePluginId = "dingtalk" | "feishu" | "wecom" | "telegram" | "cursor" | "kimiCode" | "codebuddy" | "antigravity" | "zcode" | "hermes" | "clockWeather" | "calendarMarks" | "battery" | "centeredClock" | "relay" | "appleMusicLyrics" | "screenshot" | "offWorkCountdown" | "window-topmost" | "externalStorage";
+export type NativePluginId = "dingtalk" | "feishu" | "wecom" | "telegram" | "cursor" | "kimiCode" | "codebuddy" | "antigravity" | "zcode" | "hermes" | "clockWeather" | "calendarMarks" | "battery" | "centeredClock" | "relay" | "appleMusicLyrics" | "screenshot" | "offWorkCountdown" | "window-topmost" | "externalStorage" | "quickLinks";
 
 /** Where an installed plugin shows up: the Messages page, the Agent page or the collapsed island. */
 export type NativePluginKind = "messages" | "agent" | "island";
@@ -81,6 +81,7 @@ export const NATIVE_PLUGINS: readonly NativePlugin[] = [
   { id: "battery", kind: "island", accent: "#8fd9a8", authors: withFlyliu(contributed("QXiaoLingShang")), settings: { placement: "standalone", category: "battery" } },
   { id: "offWorkCountdown", kind: "island", accent: "#f0a35e", authors: contributed("yiumanlenong", "Miruku-H"), settings: { placement: "standalone" } },
   { id: "externalStorage", kind: "island", accent: "#6fb6a8", authors: contributed("ChenWooong"), settings: { placement: "standalone" } },
+  { id: "quickLinks", kind: "island", accent: "#5fa8e8", authors: contributed("ChenWooong"), settings: { placement: "standalone" } },
 ];
 
 export const PACKAGED_MARKET_PLUGINS = [

@@ -1,0 +1,180 @@
+/* Every tile is a circle: letter tiles and uploaded pictures share one crystal-glass material. */
+.quick-link-icon {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgba(var(--overlay-rgb), 0.12);
+  color: #fff;
+  user-select: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1.5px 2.5px rgba(0, 0, 0, 0.32),
+    0 1px 2px rgba(0, 0, 0, 0.28),
+    0 8px 18px -8px rgba(0, 0, 0, 0.46);
+  -webkit-backdrop-filter: blur(4px) saturate(150%);
+  backdrop-filter: blur(4px) saturate(150%);
+}
+
+/* Two glass layers sit at negative z-index inside the isolated tile, so the glyph and uploaded
+   artwork always paint above them and stay crisp: a slow beam of refracted light (::before) and
+   a razor-thin Fresnel rim (::after) cut out with a mask so it reads as real glass thickness. */
+.quick-link-icon::before,
+.quick-link-icon::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.quick-link-icon::before {
+  inset: -36%;
+  border-radius: 50%;
+  background:
+    linear-gradient(115deg,
+      rgba(255, 255, 255, 0) 28%,
+      rgba(255, 255, 255, 0.05) 37%,
+      rgba(255, 255, 255, 0.3) 45%,
+      rgba(255, 255, 255, 0.46) 50%,
+      rgba(255, 255, 255, 0.3) 55%,
+      rgba(255, 255, 255, 0.05) 63%,
+      rgba(255, 255, 255, 0) 72%),
+    linear-gradient(115deg,
+      rgba(255, 255, 255, 0) 73%,
+      rgba(196, 228, 255, 0.2) 81%,
+      rgba(255, 255, 255, 0) 89%);
+  mix-blend-mode: screen;
+  opacity: 0.85;
+  animation: quick-link-glass-turn 16s linear infinite;
+}
+
+.quick-link-icon::after {
+  inset: 0;
+  padding: 1px;
+  background: linear-gradient(152deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 255, 255, 0.4) 14%,
+    rgba(255, 255, 255, 0.08) 34%,
+    rgba(255, 255, 255, 0) 52%,
+    rgba(255, 255, 255, 0.12) 74%,
+    rgba(255, 255, 255, 0.48) 92%,
+    rgba(255, 255, 255, 0.74) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+@keyframes quick-link-glass-turn {
+  to { transform: rotate(1turn); }
+}
+
+/* Hover only deepens the tile's cast and inner highlight; the glass beam keeps its own slow
+   rotation instead of speeding up into a hover halo. */
+.quick-links-tile__icon:hover .quick-link-icon,
+.quick-links-tile__icon:focus-visible .quick-link-icon {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -1.5px 2.5px rgba(0, 0, 0, 0.28),
+    0 1px 2px rgba(0, 0, 0, 0.26),
+    0 10px 22px -8px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-link-icon::before {
+    animation: none;
+    transform: rotate(-24deg);
+  }
+}
+
+/* "Transparent" on the palette clears the backing completely: no plate, no rim, no light. */
+.quick-link-icon--clear {
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.quick-link-icon--clear::before,
+.quick-link-icon--clear::after {
+  display: none;
+}
+
+/* Uploaded artwork sits on a clear glass plate with a calm inset; the rim stays visible around
+   it so a user-picked image reads as part of the same material family. */
+.quick-link-icon--upload {
+  background:
+    radial-gradient(42% 30% at 30% 14%, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 74%),
+    radial-gradient(60% 32% at 54% 106%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 72%),
+    linear-gradient(160deg, rgba(var(--overlay-rgb), 0.2), rgba(var(--overlay-rgb), 0.06));
+}
+
+/* Uploaded artwork fills the circle with a centred 1:1 cover crop by default; its exact box
+   (width, height, left, top) is computed by the component from the picture's real ratio, the
+   chosen zoom and the crop offsets, so the same crop renders at 32, 48 and 64px alike. */
+.quick-link-icon--upload .quick-link-icon__image {
+  position: absolute;
+  display: block;
+  max-width: none;
+  border: 0;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 120ms ease;
+}
+
+/* A photographed tile still wears the crystal-glass shell: the light beam sweeps across the
+   picture and the Fresnel rim sits on top, so the upload belongs to the same material family. */
+.quick-link-icon--upload::before {
+  z-index: 1;
+  opacity: 0.42;
+}
+
+.quick-link-icon--upload::after {
+  z-index: 2;
+}
+
+/* Letter tiles: iOS-like semibold type with a quiet etched shadow over the lit material. */
+.quick-link-icon--letter,
+.quick-link-icon--letter-full {
+  font-family: var(--island-font-family, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", sans-serif);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.98);
+  text-transform: uppercase;
+  text-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.28), 0 0 14px rgba(255, 255, 255, 0.14);
+}
+
+/* Pale tiles (butter yellow, mist white, custom pastels) switch to dark ink so the name stays
+   legible instead of white-on-white. */
+.quick-link-icon--ink-dark {
+  color: rgba(14, 20, 28, 0.9);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+/* The full name: the lines and the type size come from the component, so the block never leaves
+   an orphan character, and the flex column keeps every line centred in the circle. */
+.quick-link-icon--letter-full {
+  flex-direction: column;
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: 0.01em;
+  text-align: center;
+  text-transform: none;
+  text-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.28);
+}
+
+.quick-link-icon--letter-full.quick-link-icon--ink-dark {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.quick-link-icon__line {
+  display: block;
+  white-space: nowrap;
+}

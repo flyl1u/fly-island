@@ -1,0 +1,391 @@
+/* Icon sources and the colour well used inside the link editor card. */
+.quick-links-editor__source:focus-visible,
+.quick-links-editor__letter-mode:focus-visible,
+.quick-links-editor__zoom:focus-visible,
+.quick-links-editor__zoom-reset:focus-visible,
+.quick-links-editor__swatch:focus-visible,
+.quick-links-editor__hex:focus-visible,
+.quick-links-editor__cancel:focus-visible,
+.quick-links-editor__save:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* One segmented well for the two icon sources; the chosen chip lifts off the track. */
+.quick-links-editor__sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--color-white-a06);
+  border-radius: var(--corner-lg);
+  corner-shape: var(--corner-shape);
+  background: rgba(var(--overlay-rgb), 0.04);
+}
+
+.quick-links-editor__source {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--corner-md);
+  corner-shape: var(--corner-shape);
+  background: transparent;
+  color: var(--text-3);
+  font-family: var(--island-font-family, inherit);
+  font-size: var(--island-text-size-secondary, 11px);
+  line-height: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.quick-links-editor__source:hover {
+  background: var(--color-white-a06);
+  color: var(--text-2);
+}
+
+.quick-links-editor__source--active,
+.quick-links-editor__source--active:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 52%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-white-a06));
+  color: var(--text-1);
+  box-shadow:
+    inset 0 1px 0 var(--color-white-a12),
+    0 2px 8px rgba(0, 0, 0, calc(0.16 - var(--is-light) * 0.12));
+}
+
+/* Letter tile: pick the initial or the whole name, right under the source row. */
+.quick-links-editor__letter-modes {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--color-white-a06);
+  border-radius: var(--corner-md);
+  background: rgba(var(--overlay-rgb), 0.04);
+}
+
+.quick-links-editor__letter-mode {
+  flex: 1 1 0;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--island-font-family, inherit);
+  font-size: var(--island-text-size-secondary, 11px);
+  line-height: 1;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.quick-links-editor__letter-mode:hover {
+  background: var(--color-white-a06);
+  color: var(--text-1);
+}
+
+.quick-links-editor__letter-mode--active,
+.quick-links-editor__letter-mode--active:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  background: var(--color-white-a10);
+  color: var(--text-1);
+}
+
+/* Uploaded picture crop: a slider row matching the letter-mode well, with the zoom percentage
+   and a quiet reset pill; a one-line hint sits under it. */
+.quick-links-editor__upload-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.quick-links-editor__zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--color-white-a06);
+  border-radius: var(--corner-md);
+  background: rgba(var(--overlay-rgb), 0.04);
+}
+
+.quick-links-editor__zoom-label {
+  flex: 0 0 auto;
+  color: var(--text-3);
+  font-family: var(--island-font-family, inherit);
+  font-size: var(--island-text-size-secondary, 11px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+/* The track fills with the accent up to --quick-zoom-fill, set inline from the current zoom. */
+.quick-links-editor__zoom {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.quick-links-editor__zoom::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background:
+    linear-gradient(90deg,
+      color-mix(in srgb, var(--color-accent) 78%, transparent) 0 var(--quick-zoom-fill, 0%),
+      transparent var(--quick-zoom-fill, 0%) 100%),
+    var(--color-white-a12);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.2);
+}
+
+.quick-links-editor__zoom::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, color-mix(in srgb, var(--color-accent) 86%, #ffffff));
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.32),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.16);
+}
+
+.quick-links-editor__zoom::-moz-range-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-white-a12);
+}
+
+.quick-links-editor__zoom::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-accent) 78%, transparent);
+}
+
+.quick-links-editor__zoom::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, color-mix(in srgb, var(--color-accent) 86%, #ffffff));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.32);
+}
+
+.quick-links-editor__zoom-value {
+  flex: 0 0 auto;
+  min-width: 32px;
+  color: var(--text-1);
+  font-family: var(--island-font-family, inherit);
+  font-size: var(--island-text-size-secondary, 11px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 14px;
+  text-align: right;
+}
+
+.quick-links-editor__zoom-reset {
+  flex: 0 0 auto;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--color-white-a06);
+  color: var(--text-2);
+  font-family: var(--island-font-family, inherit);
+  font-size: var(--island-text-size-secondary, 10px);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.quick-links-editor__zoom-reset:hover:not(:disabled) {
+  border-color: var(--color-white-a18);
+  background: var(--color-white-a10);
+  color: var(--text-1);
+}
+
+.quick-links-editor__zoom-reset:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.quick-links-editor__zoom-hint {
+  padding-left: 2px;
+  color: var(--text-3);
+  font-family: var(--island-font-family, inherit);
+  font-size: var(--island-text-size-secondary, 10px);
+  line-height: 13px;
+}
+
+/* The colour section spans the card's full width: label on the left, then one well holding
+   every swatch and the hex code on the same line. */
+.quick-links-editor__colors {
+  grid-area: colors;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.quick-links-editor__colors > .quick-links-editor__label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Swatches and the hex readout share one quiet well, matching the source picker above. */
+.quick-links-editor__colors-row {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--color-white-a06);
+  border-radius: var(--corner-md);
+  background: rgba(var(--overlay-rgb), 0.04);
+}
+
+.quick-links-editor__palette {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* Round swatches with a soft inset rim; the last one opens the system picker. */
+.quick-links-editor__swatch {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, calc(0.12 + var(--is-light) * 0.04));
+  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.quick-links-editor__swatch:hover {
+  transform: scale(1.14);
+}
+
+.quick-links-editor__swatch--clear {
+  background-color: var(--color-white-a06);
+  background-image: linear-gradient(135deg, transparent 43%, var(--text-3) 43%, var(--text-3) 57%, transparent 57%);
+  box-shadow: inset 0 0 0 1px var(--color-white-a18);
+}
+
+/* The custom colour opens the picker: a smooth round colour wheel like a painter's disc. */
+.quick-links-editor__swatch--custom {
+  border: 0;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0.66) 0%, rgba(255, 255, 255, 0.22) 36%, rgba(255, 255, 255, 0) 68%),
+    conic-gradient(from 0deg,
+      #ff3333 0deg, #ff9d2e 46deg, #ffe43a 94deg, #63e04a 142deg,
+      #1fd9a0 184deg, #24d4ee 222deg, #3b82f6 262deg, #7c4dff 300deg,
+      #d946ef 336deg, #ff3333 360deg);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+    0 1px 3px rgba(0, 0, 0, calc(0.28 - var(--is-light) * 0.14));
+}
+
+.quick-links-editor__swatch--custom:hover {
+  transform: scale(1.14);
+}
+
+.quick-links-editor__swatch[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  box-shadow:
+    0 0 0 1px rgba(var(--overlay-rgb), 0.32),
+    0 2px 6px rgba(0, 0, 0, calc(0.18 - var(--is-light) * 0.1));
+  transform: scale(1.06);
+}
+
+.quick-links-editor__picker {
+  position: absolute;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.quick-links-editor__hex {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 66px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-3);
+  font-family: var(--island-font-family, inherit);
+  font-size: var(--island-text-size-secondary, 11px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  outline: none;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.quick-links-editor__hex::placeholder {
+  color: var(--text-placeholder);
+  text-transform: none;
+}
+
+.quick-links-editor__hex:hover {
+  background: var(--color-white-a06);
+  color: var(--text-1);
+}
+
+.quick-links-editor__hex:focus {
+  border-color: color-mix(in srgb, var(--color-accent) 70%, transparent);
+  background: rgba(var(--overlay-rgb), 0.07);
+  color: var(--text-1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-links-editor__source,
+  .quick-links-editor__letter-mode,
+  .quick-links-editor__zoom-reset,
+  .quick-links-editor__swatch,
+  .quick-links-editor__hex {
+    transition: none;
+  }
+
+  .quick-links-editor__swatch:hover,
+  .quick-links-editor__swatch[aria-pressed="true"] {
+    transform: none;
+  }
+}

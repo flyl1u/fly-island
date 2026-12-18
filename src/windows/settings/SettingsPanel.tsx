@@ -19,6 +19,7 @@ import { WindowTopmostSettingsPage } from "./WindowTopmostSettingsPage";
 import { ScreenshotPluginSettings } from "./ScreenshotPluginSettings";
 import { OffWorkCountdownSettingsPage } from "./OffWorkCountdownSettingsPage";
 import { ExternalStorageSettingsGroup } from "../../features/external-storage";
+import { QuickLinksSettingsGroup } from "../../features/quick-links/QuickLinksSettingsGroup.tsx";
 import { BatterySettings } from "../../features/battery/BatterySettings";
 import { isPluginSettingsFocus, SETTINGS_FOCUS_STORAGE_KEY, takeFocusRequest } from "./storage";
 import { useSettingsPanelPreview } from "./useSettingsPanelPreview";
@@ -55,6 +56,7 @@ const STANDALONE_SETTINGS_PAGES: Partial<Record<SettingsCategory, ComponentType<
   "plugin:window-topmost": WindowTopmostSettingsPage,
   "plugin:offWorkCountdown": OffWorkCountdownSettingsPage,
   "plugin:externalStorage": () => <ExternalStorageSettingsGroup />,
+  "plugin:quickLinks": () => <QuickLinksSettingsGroup />,
   devices: DeviceBatterySettings,
   battery: ({ settings, onSettingsChange, onPreview }) => <BatterySettings preferences={settings}
     onChange={(patch) => {

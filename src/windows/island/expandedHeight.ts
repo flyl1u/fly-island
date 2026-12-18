@@ -6,6 +6,7 @@ import type { AgentSessionSummary } from "../../features/agent-status/api";
 import { estimateAgentListHeight } from "../../features/agent-status/listHeight.ts";
 import { getEyeCareIslandHeight } from "../../features/eye-care/islandHeight.ts";
 import { getExternalStorageIslandHeight } from "../../features/external-storage/islandHeight.ts";
+import { getQuickLinksIslandHeight } from "../../features/quick-links/islandHeight.ts";
 import { getShelfLayout } from "../../features/file-shelf/fileShelf.ts";
 import type { IslandPage } from "./types";
 import type { PluginPageInfo } from "./features";
@@ -135,7 +136,7 @@ type ExpandedHeightInput = {
   /** Entries on the file shelf; its page fits their rows of tiles. */
   shelfItems?: number;
   /** The open plugin page's entries, buttons and whether it carries a note line; its page fits them. */
-  pluginPanel?: Pick<PluginPageInfo, "rows" | "actions" | "note" | "snooze" | "home" | "icons">;
+  pluginPanel?: Pick<PluginPageInfo, "rows" | "actions" | "note" | "snooze" | "home" | "icons" | "editing" | "editorHeight">;
   showBatteryHistory?: boolean;
   /** The music page shows a song in its vinyl style. */
   vinylMusic?: boolean;
@@ -256,6 +257,15 @@ export function getExpandedIslandHeight({
               pluginPanel?.home ?? false,
               pluginPanel?.icons ? "icons" : "list",
             ), maxPanelHeight)
+        : page === "plugin:quickLinks"
+          // The editor fits its measured form within the available panel height; when the form
+          // is taller than that, the edit wrapper scrolls inside the island instead of clipping.
+          ? Math.min(
+              getQuickLinksIslandHeight(
+                pluginPanel?.rows ?? 0, false, pluginPanel?.editing === true, pluginPanel?.editorHeight,
+              ),
+              maxPanelHeight,
+            )
         : page.startsWith("plugin:")
           ? Math.min(getPluginExpandedHeight(pluginPanel?.rows ?? 0, pluginPanel?.actions ?? 0), maxPanelHeight)
           : Math.min(messagePanelHeight(messageSource, isReadingMail), maxPanelHeight);

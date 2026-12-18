@@ -26,6 +26,7 @@ const CONTRIBUTED: Readonly<Record<string, readonly string[]>> = {
   "window-topmost": ["Philipfanw"],
   offWorkCountdown: ["yiumanlenong", "Miruku-H"],
   externalStorage: ["ChenWooong"],
+  quickLinks: ["ChenWooong"],
   minimax: ["YTC0408", "flyl1u"],
   "doubao-sessions": ["Xiaoye450", "flyl1u"],
   "device-battery": ["Anobod1119", "SeanWang114514", "flyl1u"],

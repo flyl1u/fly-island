@@ -1,0 +1,125 @@
+/* Pill tabs below the quick-links grid: five soft colours, one per tab position. */
+.quick-links-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 24px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Balances the "+" on the right so the tabs themselves sit exactly in the middle. */
+.quick-links-tabs__spacer {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 1px;
+}
+
+.quick-links-tab {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 24px;
+  padding: 0 11px;
+  border: 1px solid color-mix(in srgb, var(--quick-links-tab-color) 42%, transparent);
+  border-radius: var(--radius-pill, 999px);
+  background: color-mix(in srgb, var(--quick-links-tab-color) 16%, transparent);
+  color: var(--text-2);
+  font-family: var(--island-font-family);
+  font-size: var(--island-text-size-secondary, 11px);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease,
+    box-shadow 150ms ease, transform 150ms cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+.quick-links-tab--editing {
+  cursor: text;
+}
+
+.quick-links-tab__input {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  text-align: center;
+}
+
+.quick-links-tab__input::placeholder {
+  color: inherit;
+  opacity: 0.55;
+}
+
+/* While a dragged tile hovers this tab, the pill swells to show where it will land. */
+.quick-links-tab--drop-target,
+.quick-links-tab--drop-target:hover {
+  border-color: var(--quick-links-tab-color);
+  background: color-mix(in srgb, var(--quick-links-tab-color) 34%, transparent);
+  color: var(--text-1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--quick-links-tab-color) 26%, transparent);
+  transform: scale(1.12);
+}
+
+.quick-links-tab__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-links-tab:hover {
+  background: color-mix(in srgb, var(--quick-links-tab-color) 26%, transparent);
+  color: var(--text-1);
+}
+
+/* Selected tab: the pastel itself as the fill, with dark ink that stays readable on any theme. */
+.quick-links-tab--active,
+.quick-links-tab--active:hover {
+  border-color: transparent;
+  background: var(--quick-links-tab-color);
+  color: #1b2530;
+  font-weight: 600;
+  box-shadow: 0 1px 5px color-mix(in srgb, var(--quick-links-tab-color) 34%, transparent);
+}
+
+.quick-links-tabs__add {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px dashed rgba(var(--overlay-rgb), 0.28);
+  border-radius: var(--radius-pill, 999px);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.quick-links-tabs__add:hover:not(:disabled) {
+  border-color: rgba(var(--overlay-rgb), 0.46);
+  background: rgba(var(--overlay-rgb), 0.08);
+  color: var(--text-1);
+}
+
+.quick-links-tabs__add:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+.quick-links-tab:focus-visible,
+.quick-links-tabs__add:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
