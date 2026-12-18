@@ -70,16 +70,16 @@ test("collect captures both patched programs and NSIS temp uninstaller, replay r
   }
 });
 
-test("Windows Installer returns a scalar ProductVersion and releases the database immediately", { skip: process.platform !== "win32" }, (t) => {
-  const { root } = fixture(t);
-  // Exercise the real Windows Installer COM API with a metadata-only MSI. Stub only the certificate check.
-  const script = `
-    $ErrorActionPreference = 'Stop'
+const createMsi = `
+  function New-FixtureMsi($File, $Version) {
     $installer = New-Object -ComObject WindowsInstaller.Installer
-    $db = $installer.OpenDatabase($env:FIXTURE, 3)
+    $db = $installer.OpenDatabase($File, 3)
     try {
+      # Tiny MSI databases can report HashMismatch immediately after signing. Keep the OLE mini stream >= 4 KiB.
+      $marker = 'FixtureMarker' + ('Z' * 3900)
       foreach ($sql in 'CREATE TABLE \`Property\` (\`Property\` CHAR(72) NOT NULL, \`Value\` CHAR(0) NOT NULL LOCALIZABLE PRIMARY KEY \`Property\`)',
-                       'INSERT INTO \`Property\` (\`Property\`, \`Value\`) VALUES (''ProductVersion'', ''3.7.1'')') {
+                       ('INSERT INTO \`Property\` (\`Property\`, \`Value\`) VALUES (''ProductVersion'', ''{0}'')' -f $Version),
+                       ('INSERT INTO \`Property\` (\`Property\`, \`Value\`) VALUES (''ProductName'', ''{0}'')' -f $marker)) {
         $query = $db.OpenView($sql)
         try { [void]$query.Execute() } finally {
           [void]$query.Close()
@@ -91,6 +91,16 @@ test("Windows Installer returns a scalar ProductVersion and releases the databas
       [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($db)
       [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($installer)
     }
+  }
+`;
+
+test("Windows Installer returns a scalar ProductVersion and releases the database immediately", { skip: process.platform !== "win32" }, (t) => {
+  const { root } = fixture(t);
+  // Exercise the real Windows Installer COM API with a metadata-only MSI. Stub only the certificate check.
+  const script = `
+    $ErrorActionPreference = 'Stop'
+    ${createMsi}
+    New-FixtureMsi $env:FIXTURE 3.7.1
     function Get-AuthenticodeSignature([string]$LiteralPath) {
       $eku = @{ Oid = @{ Value = '2.5.29.37' }; EnhancedKeyUsages = @{ Value = '1.3.6.1.5.5.7.3.3' } }
       return @{ Status = 'Valid'; SignatureType = 'Authenticode'; SignerCertificate = @{ Thumbprint = 'fixture'; Extensions = @($eku) } }
@@ -104,6 +114,110 @@ test("Windows Installer returns a scalar ProductVersion and releases the databas
     env: { SystemRoot: process.env.SystemRoot, FIXTURE: join(root, "fixture.msi") }, windowsHide: true, encoding: "utf8",
   });
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("only explicitly pinned, intact test signatures may have an untrusted root on Windows", { skip: process.platform !== "win32" }, (t) => {
+  const { put } = fixture(t);
+  const script = put("test-signatures.ps1", String.raw`
+    $ErrorActionPreference = 'Stop'
+    Import-Module Microsoft.PowerShell.Security
+    $verify = './scripts/release/verify-authenticode.ps1'
+    $pe = Join-Path $PSScriptRoot 'fly-island_3.7.2-beta.2_x64-setup.exe'
+    $msi = Join-Path $PSScriptRoot 'fly-island_3.7.2-beta.2_x64_en-US.msi'
+    $expired = Join-Path $PSScriptRoot 'expired.exe'
+    Add-Type -OutputAssembly $pe -OutputType ConsoleApplication -TypeDefinition '
+      [assembly: System.Reflection.AssemblyInformationalVersion("3.7.2-beta.2")]
+      public class Fixture { public static void Main() {} }'
+    Copy-Item -LiteralPath $pe -Destination $expired
+    ${createMsi}
+    New-FixtureMsi $msi '3.7.2.2'
+
+    function Assert-Rejected([scriptblock]$Check, [string]$Reason) {
+      try { & $Check } catch {
+        if ($_.Exception.Message -notmatch $Reason) { throw }
+        return
+      }
+      throw "Unexpectedly accepted: $Check"
+    }
+    function Set-FixtureSignature($File, $Certificate) {
+      $null = Set-AuthenticodeSignature -LiteralPath $File -Certificate $Certificate -HashAlgorithm SHA256 -IncludeChain Signer
+      $sig = Get-AuthenticodeSignature -LiteralPath $File
+      if ($sig.SignerCertificate.Thumbprint -ne $Certificate.Thumbprint -or $sig.Status -notin 'UnknownError','NotTrusted') {
+        throw "Failed to create an untrusted signature on $File ($($sig.Status))"
+      }
+    }
+    function Remove-FixtureCertificate($Certificate) {
+      $path = "Cert:\CurrentUser\My\$($Certificate.Thumbprint)"
+      Remove-Item -LiteralPath $path -DeleteKey
+      if (Test-Path -LiteralPath $path) { throw 'Temporary certificate was not removed' }
+    }
+    $options = @{
+      Type = 'CodeSigningCert'
+      Subject = "CN=Fly Island signature fixture $([guid]::NewGuid())"
+      CertStoreLocation = 'Cert:\CurrentUser\My'
+      KeyExportPolicy = 'NonExportable'
+    }
+    $cert = New-SelfSignedCertificate @options
+    try {
+      $pin = $cert.Thumbprint
+      $test = @{ Mode = 'test'; AllowUntrustedTestRoot = $true; ExpectedThumbprint = $pin }
+      Set-FixtureSignature $pe $cert
+      Set-FixtureSignature $msi $cert
+      & $verify @test -Path @($pe,$msi) -ExpectedSubject $cert.Subject -ExpectedIssuer $cert.Issuer
+      Assert-Rejected { & $verify -Path $pe -Mode release -ExpectedThumbprint $pin } 'Invalid release signature'
+      Assert-Rejected { & $verify -Path $pe -Mode ephemeral -ExpectedThumbprint $pin } 'Invalid ephemeral signature'
+      Assert-Rejected { & $verify -Path $pe -Mode test -ExpectedThumbprint $pin } 'Invalid test signature'
+      Assert-Rejected { & $verify -Path $pe -Mode test -AllowUntrustedTestRoot } 'Invalid test signature'
+      Assert-Rejected { & $verify -Path $pe -Mode test -AllowUntrustedTestRoot -ExpectedThumbprint ('0' * 40) } 'Unexpected certificate'
+      Assert-Rejected { & $verify @test -Path $pe -ExpectedSubject 'CN=Other' } 'Unexpected certificate'
+      Assert-Rejected { & $verify @test -Path $msi -ExpectedIssuer 'CN=Other' } 'Unexpected certificate'
+      Assert-Rejected { & $verify @test -Path $pe -Version 3.7.2.0 } 'PE ProductVersion mismatch'
+      Assert-Rejected { & $verify @test -Path $msi -MsiVersion 3.7.2.1 } 'MSI ProductVersion mismatch'
+
+      foreach ($file in $pe,$msi) {
+        $original = Get-AuthenticodeSignature -LiteralPath $file
+        $bytes = [IO.File]::ReadAllBytes($file)
+        # Change the DOS stub or a non-version MSI property, leaving the signature and version fields intact.
+        $offset = if ($file -eq $pe) { 64 } else { [Text.Encoding]::ASCII.GetString($bytes).IndexOf('FixtureMarker') }
+        if ($offset -lt 0) { throw 'MSI marker missing' }
+        $bytes[$offset] = $bytes[$offset] -bxor 1
+        [IO.File]::WriteAllBytes($file, $bytes)
+        Assert-Rejected { & $verify @test -Path $file } 'Invalid test signature|Unexpected WinVerifyTrust result|Missing embedded signature'
+        # Even if PowerShell only reports UnknownError, WinTrust must recheck the actual bytes.
+        Assert-Rejected {
+          function Get-AuthenticodeSignature {
+            @{ Status = 'UnknownError'; SignatureType = 'Authenticode'; SignerCertificate = $original.SignerCertificate }
+          }
+          & $verify @test -Path $file
+        } 'Unexpected WinVerifyTrust result.*0x80096010'
+      }
+    } finally {
+      Remove-FixtureCertificate $cert
+    }
+
+    # Windows refuses to sign with an expired certificate. Verify the same signed PE on both sides of expiry.
+    $short = New-SelfSignedCertificate @options -NotBefore (Get-Date).AddMinutes(-5) -NotAfter (Get-Date).AddSeconds(10)
+    try {
+      Set-FixtureSignature $expired $short
+      $test.ExpectedThumbprint = $short.Thumbprint
+      & $verify @test -Path $expired
+      $delay = ($short.NotAfter.ToUniversalTime() - [DateTime]::UtcNow).TotalMilliseconds
+      if ($delay -gt 0) { Start-Sleep -Milliseconds ([int]$delay + 1100) }
+      if ($short.NotAfter.ToUniversalTime() -ge [DateTime]::UtcNow) { throw 'Certificate has not expired' }
+      Assert-Rejected { & $verify @test -Path $expired } 'outside its validity period|Unexpected WinVerifyTrust result.*0x800B0101|Invalid test signature'
+    } finally {
+      Remove-FixtureCertificate $short
+    }
+  `);
+  // Let Windows PowerShell discover its own modules when the parent shell is PowerShell 7.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toLowerCase() !== "psmodulepath"));
+  const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script], {
+    env: { ...env, APP_VERSION: "3.7.2-beta.2", MSI_VERSION: "3.7.2.2",
+      SIGNPATH_EXPECTED_THUMBPRINT: "", SIGNPATH_EXPECTED_SUBJECT: "", SIGNPATH_EXPECTED_ISSUER: "" },
+    windowsHide: true, encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /TEST ONLY: allowing explicitly pinned untrusted test root/);
 });
 
 test("makensis can vary drive-letter and directory casing only for the same Windows TEMP", { skip: process.platform !== "win32" }, (t) => {
