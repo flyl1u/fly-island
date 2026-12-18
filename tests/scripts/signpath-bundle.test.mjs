@@ -120,6 +120,7 @@ test("only explicitly pinned, intact test signatures may have an untrusted root 
   const { put } = fixture(t);
   const script = put("test-signatures.ps1", String.raw`
     $ErrorActionPreference = 'Stop'
+    Import-Module Microsoft.PowerShell.Security
     $verify = './scripts/release/verify-authenticode.ps1'
     $pe = Join-Path $PSScriptRoot 'fly-island_3.7.2-beta.2_x64-setup.exe'
     $msi = Join-Path $PSScriptRoot 'fly-island_3.7.2-beta.2_x64_en-US.msi'
@@ -208,8 +209,10 @@ test("only explicitly pinned, intact test signatures may have an untrusted root 
       Remove-FixtureCertificate $short
     }
   `);
+  // Let Windows PowerShell discover its own modules when the parent shell is PowerShell 7.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toLowerCase() !== "psmodulepath"));
   const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script], {
-    env: { ...process.env, APP_VERSION: "3.7.2-beta.2", MSI_VERSION: "3.7.2.2",
+    env: { ...env, APP_VERSION: "3.7.2-beta.2", MSI_VERSION: "3.7.2.2",
       SIGNPATH_EXPECTED_THUMBPRINT: "", SIGNPATH_EXPECTED_SUBJECT: "", SIGNPATH_EXPECTED_ISSUER: "" },
     windowsHide: true, encoding: "utf8",
   });
