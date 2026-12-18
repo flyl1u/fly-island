@@ -13,9 +13,18 @@ export type PluginAuthor = { name: string; url: string };
 const FLYLIU: PluginAuthor = { name: "flyliu", url: "https://github.com/flyl1u" };
 const OWN: readonly PluginAuthor[] = [FLYLIU];
 
-/** Someone else's plugin: its contributor first, then flyliu, who helped it land and fixed it. */
-function contributed(login: string, name = login): readonly PluginAuthor[] {
-  return [{ name, url: `https://github.com/${login}` }, FLYLIU];
+/** Verified community contributors in display order. */
+function contributed(...logins: string[]): readonly PluginAuthor[] {
+  return logins.map((login) => ({ name: login, url: `https://github.com/${login}` }));
+}
+
+/**
+ * Credit flyliu for substantial plugin work such as a feature, a major fix, or a security or
+ * architecture rewrite. Include historical direct pushes and original work in integration commits.
+ * Merging, importing, launch adaptation, re-review or minor fixes alone do not qualify.
+ */
+function withFlyliu(authors: readonly PluginAuthor[]): readonly PluginAuthor[] {
+  return [...authors, FLYLIU];
 }
 
 /** The kind of settings page a plugin belongs on. Rules: docs/design/settings.md, "插件设置归类规范（长期）". */
@@ -53,32 +62,32 @@ const AGENT_TOOLS = { placement: "agentTools" } as const;
 export const NATIVE_PLUGINS: readonly NativePlugin[] = [
   // Delisted 2026-12-03 (owner): the clock in the middle of the collapsed island is no longer offered.
   { id: "centeredClock", kind: "island", accent: "#b8a5ff", authors: contributed("SeanWang114514"), settings: { placement: "standalone", category: "centeredClock" }, delisted: true },
-  { id: "relay", kind: "agent", accent: "#82b7b4", authors: contributed("yiumanlenong"), settings: AGENT_TOOLS },
+  { id: "relay", kind: "agent", accent: "#82b7b4", authors: withFlyliu(contributed("yiumanlenong")), settings: AGENT_TOOLS },
   { id: "appleMusicLyrics", kind: "island", accent: "#f36a87", authors: contributed("YTC0408"), settings: { placement: "music" } },
   { id: "window-topmost", kind: "island", accent: "#69a6e5", authors: contributed("Philipfanw"), settings: { placement: "standalone" } },
-  { id: "screenshot", kind: "island", accent: "#7c9cff", authors: contributed("Philipfanw"), settings: { placement: "standalone", category: "screenshot" } },
+  { id: "screenshot", kind: "island", accent: "#7c9cff", authors: withFlyliu(contributed("Philipfanw", "lingwateryang")), settings: { placement: "standalone", category: "screenshot" } },
   { id: "dingtalk", kind: "messages", accent: "#0089ff", authors: OWN, settings: MESSAGES },
   { id: "feishu", kind: "messages", accent: "#3370ff", authors: OWN, settings: MESSAGES },
   { id: "wecom", kind: "messages", accent: "#0082f0", authors: OWN, settings: MESSAGES },
   { id: "telegram", kind: "messages", accent: "#2aabee", authors: contributed("baiyu0111"), settings: MESSAGES },
   { id: "cursor", kind: "agent", accent: "#c9c7c0", authors: OWN, settings: AGENT_TOOLS },
   { id: "kimiCode", kind: "agent", accent: "#8a8a8a", authors: OWN, settings: AGENT_TOOLS },
-  { id: "codebuddy", kind: "agent", accent: "#6c4dff", authors: contributed("yiumanlenong"), settings: AGENT_TOOLS },
-  { id: "antigravity", kind: "agent", accent: "#6dc487", authors: contributed("lilipeng0615-cyber"), settings: AGENT_TOOLS },
+  { id: "codebuddy", kind: "agent", accent: "#6c4dff", authors: withFlyliu(contributed("yiumanlenong")), settings: AGENT_TOOLS },
+  { id: "antigravity", kind: "agent", accent: "#6dc487", authors: withFlyliu(contributed("qorixkk")), settings: AGENT_TOOLS },
   { id: "zcode", kind: "agent", accent: "#7c8592", authors: OWN, settings: AGENT_TOOLS },
   { id: "hermes", kind: "agent", accent: "#b9a6ff", authors: OWN, settings: AGENT_TOOLS },
-  { id: "calendarMarks", kind: "island", accent: "#f29389", authors: contributed("gyl-coding"), settings: null },
+  { id: "calendarMarks", kind: "island", accent: "#f29389", authors: withFlyliu(contributed("gyl-coding", "yiumanlenong")), settings: null },
   { id: "clockWeather", kind: "island", accent: "#63b9b6", authors: OWN, settings: { placement: "standalone", category: "clockWeather" } },
-  { id: "battery", kind: "island", accent: "#8fd9a8", authors: contributed("QXiaoLingShang"), settings: { placement: "standalone", category: "battery" } },
-  { id: "offWorkCountdown", kind: "island", accent: "#f0a35e", authors: contributed("yiumanlenong"), settings: { placement: "standalone" } },
+  { id: "battery", kind: "island", accent: "#8fd9a8", authors: withFlyliu(contributed("QXiaoLingShang")), settings: { placement: "standalone", category: "battery" } },
+  { id: "offWorkCountdown", kind: "island", accent: "#f0a35e", authors: contributed("yiumanlenong", "Miruku-H"), settings: { placement: "standalone" } },
   { id: "externalStorage", kind: "island", accent: "#6fb6a8", authors: contributed("ChenWooong"), settings: { placement: "standalone" } },
   { id: "quickLinks", kind: "island", accent: "#5fa8e8", authors: contributed("ChenWooong"), settings: { placement: "standalone" } },
 ];
 
 export const PACKAGED_MARKET_PLUGINS = [
-  { id: "minimax", accent: "#0f9ef0", authors: contributed("YTC0408"), settings: AGENT_TOOLS },
-  { id: "doubao-sessions", accent: "#64a8ff", authors: contributed("Xiaoye450"), settings: AGENT_TOOLS },
-  { id: "device-battery", accent: "#54bbaf", authors: contributed("Anobod1119"),
+  { id: "minimax", accent: "#0f9ef0", authors: withFlyliu(contributed("YTC0408")), settings: AGENT_TOOLS },
+  { id: "doubao-sessions", accent: "#64a8ff", authors: withFlyliu(contributed("Xiaoye450")), settings: AGENT_TOOLS },
+  { id: "device-battery", accent: "#54bbaf", authors: withFlyliu(contributed("Anobod1119", "SeanWang114514")),
     settings: { placement: "standalone", category: "devices" } },
   { id: "eye-care", accent: "#e796a8", authors: contributed("zloghs"),
     settings: { placement: "standalone" } },

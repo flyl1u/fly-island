@@ -26,6 +26,7 @@ import {
   searchTimeZones,
 } from "../../src/features/weather/timeZones.ts";
 import { fitClockWeather, normalizeClockWeatherSettings } from "../../src/features/weather/model.ts";
+import { collapsedClockLayout } from "../../src/features/weather/collapsedClockLayout.ts";
 import { CLOCK_WEATHER_KEY, loadClockWeatherSettings, saveClockWeatherSettings } from "../../src/features/weather/storage.ts";
 import { getExpandedIslandHeight, getWorldClockExpandedHeight } from "../../src/windows/island/expandedHeight.ts";
 import { visibleBarPages } from "../../src/features/appearance/barPages.ts";
@@ -211,6 +212,62 @@ test("fitClockWeather drops secondary clock first, then weather, then primary ti
   // 120% font scale shrinks available room proportionally.
   assert.deepEqual(fitClockWeather(340, true, true, 1.2, true), { clock: true, weather: true, secondaryClock: false });
   assert.deepEqual(fitClockWeather(390, true, true, 1.2, true), { clock: true, weather: true, secondaryClock: true });
+});
+
+test("the default 275px auto range leaves bounded room for weather and a cross-day secondary clock", () => {
+  const settings = FIRST_LAUNCH_SETTINGS;
+  assert.equal(settings.collapsedAutoWidthMax, 275);
+  for (const [timeZone, date, dayOffset] of [
+    ["Asia/Tokyo", "2026-01-15T15:30:00Z", 1],
+    ["America/New_York", "2026-01-15T02:30:00Z", -1],
+  ]) {
+    const worldClocks = [{ id: timeZone, timeZone, label: timeZone.split("/")[1] }];
+    const preferences = normalizeClockWeatherSettings({ showClock: true, showWeather: true, worldClocks });
+    assert.equal(getWorldClockReading(preferences.worldClocks[0], new Date(date), "Asia/Shanghai").dayOffset, dayOffset);
+    const layout = collapsedClockLayout(settings, {
+      clock: preferences.showClock, weather: preferences.showWeather,
+      secondaryClock: preferences.showSecondaryClock && preferences.worldClocks.length > 0,
+    });
+    assert.equal(layout.range.min, settings.collapsedAutoWidthMin);
+    assert.equal(layout.range.max, 395);
+    assert.deepEqual(layout.fit, { clock: true, weather: true, secondaryClock: true });
+    assert.equal(layout.recommendedWidth, null);
+  }
+
+  for (const preferences of [
+    normalizeClockWeatherSettings({ worldClocks: [] }),
+    normalizeClockWeatherSettings({ worldClocks: [{ id: "tokyo", timeZone: "Asia/Tokyo", label: "Tokyo" }], showSecondaryClock: false }),
+  ]) {
+    const layout = collapsedClockLayout(settings, {
+      clock: true, weather: true, secondaryClock: preferences.showSecondaryClock && preferences.worldClocks.length > 0,
+    });
+    assert.equal(layout.range.max, 275);
+    assert.deepEqual(layout.fit, fitClockWeather(275, true, true));
+    assert.equal(layout.recommendedWidth, null);
+  }
+});
+
+test("a narrow manual or custom auto width uses the same budget for cropping and the settings hint", () => {
+  const slots = { clock: true, weather: true, secondaryClock: true };
+  const auto = FIRST_LAUNCH_SETTINGS;
+  const manual = { ...auto, collapsedAutoWidth: false, collapsedWidth: 260 };
+  const customAuto = { ...auto, collapsedAutoWidthMax: 260 };
+  for (const settings of [manual, customAuto]) {
+    const layout = collapsedClockLayout(settings, slots);
+    assert.deepEqual(layout.fit, { clock: true, weather: true, secondaryClock: false });
+    assert.equal(layout.range?.max, settings.collapsedAutoWidth ? 260 : undefined);
+    const wider = settings.collapsedAutoWidth
+      ? { ...settings, collapsedAutoWidthMax: layout.recommendedWidth }
+      : { ...settings, collapsedWidth: layout.recommendedWidth };
+    assert.deepEqual(collapsedClockLayout(wider, slots).fit, { clock: true, weather: true, secondaryClock: true });
+  }
+  assert.deepEqual(collapsedClockLayout({ ...manual, collapsedWidth: 180 }, slots).fit,
+    { clock: true, weather: false, secondaryClock: false });
+  assert.deepEqual(collapsedClockLayout({ ...manual, collapsedWidth: 160, islandFontPercent: 120 }, slots).fit,
+    { clock: false, weather: false, secondaryClock: false });
+  const lyrics = collapsedClockLayout(auto, { ...slots, preferredWidth: 250 });
+  assert.equal(lyrics.preferredWidth, 370);
+  assert.equal(lyrics.fit.secondaryClock, true);
 });
 
 test("world clock expanded height scales with item count and font scale, and bar fallback follows slim-bar rules", () => {

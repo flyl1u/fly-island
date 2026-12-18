@@ -16,7 +16,9 @@ import type { WeatherLocation } from "./model";
 import { WorldClockSettingsSection } from "./WorldClockSettingsSection";
 import "./ClockWeatherSettingsGroup.css";
 
-export function ClockWeatherSettingsGroup({ onPreview, barRow, clockBarRow }: { onPreview: () => void; barRow: ReactNode; clockBarRow?: ReactNode }) {
+export function ClockWeatherSettingsGroup({ onPreview, barRow, clockBarRow, onWidenForSecondaryClock }: {
+  onPreview: () => void; barRow: ReactNode; clockBarRow?: ReactNode; onWidenForSecondaryClock?: () => void;
+}) {
   const { installed, settings } = useClockWeather();
   const centeredClock = useCenteredClock();
   const t = useTranslation().settings.plugins.clockWeather;
@@ -177,5 +179,5 @@ export function ClockWeatherSettingsGroup({ onPreview, barRow, clockBarRow }: { 
       </>}
       onChange={(enabled) => { void changeAutoLocate(enabled); }} />
   </SettingsGroup>
-  <WorldClockSettingsSection onPreview={onPreview} clockBarRow={clockBarRow} /></>;
+  <WorldClockSettingsSection onPreview={onPreview} clockBarRow={clockBarRow} onWiden={onWidenForSecondaryClock} /></>;
 }

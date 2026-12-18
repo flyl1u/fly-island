@@ -43,7 +43,7 @@ export function PluginMarketCard({
         {icon}
         {installed && <span className="plugin-card__check" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}
       </span>
-      <h3 className="plugin-card__name">{name}</h3>
+      <h3 className="plugin-card__name" title={name}>{name}</h3>
     </div>
     <PluginAuthors authors={authors} label={t.authors} />
     {job ? <PluginCardProgress name={name} job={job} /> : <p className="plugin-card__description">{description}</p>}

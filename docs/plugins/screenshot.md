@@ -1,6 +1,8 @@
 # 截图插件
 
-基于社区 PR [#128](https://github.com/flyl1u/fly-island/pull/128) 的截图、标注、保存、OCR、贴图能力，由维护者适配现版原生插件目录与设置结构。
+作者 / Authors [Philipfanw](https://github.com/Philipfanw)、[lingwateryang](https://github.com/lingwateryang)、[flyliu](https://github.com/flyl1u)
+
+Philipfanw 提供截图、标注、保存、OCR 和贴图功能（[#128](https://github.com/flyl1u/fly-island/pull/128)），lingwateryang 修复截图灰屏和卡死问题（[#150](https://github.com/flyl1u/fly-island/pull/150)），flyliu 改进截图清晰度与标注操作（[#241](https://github.com/flyl1u/fly-island/pull/241)）。
 
 ## 使用
 

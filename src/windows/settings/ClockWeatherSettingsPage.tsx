@@ -15,12 +15,19 @@ export function ClockWeatherSettingsPage({ settings, onSettingsChange, onPreview
 }) {
   const t = useTranslation().settings.plugins.clockWeather;
   const tWorldClock = useTranslation().worldClock;
-  const weather = useCollapsedWeatherEntry(settings, !liveBarState);
+  const weather = useCollapsedWeatherEntry(settings);
   const forced = !settings.weatherShowInBar && weather.available && !(liveBarState?.collapsedWeatherVisible ?? weather.visible);
   const clockForced = !settings.worldClockShowInBar && weather.worldClockAvailable
     && !(liveBarState?.collapsedClockVisible ?? weather.clockVisible);
+  const recommendedWidth = weather.recommendedWidth;
   return <ClockWeatherSettingsGroup
     onPreview={() => onPreview("collapsed")}
+    onWidenForSecondaryClock={recommendedWidth === null ? undefined : () => {
+      onSettingsChange(settings.collapsedAutoWidth
+        ? { ...settings, collapsedAutoWidthMax: recommendedWidth }
+        : { ...settings, collapsedWidth: recommendedWidth });
+      onPreview("collapsed");
+    }}
     barRow={
       <SettingsToggleRow title={t.showInBar} checked={settings.weatherShowInBar} indent
         description={forced && <span className="settings-row__warning" role="status">{t.barRequired}</span>}

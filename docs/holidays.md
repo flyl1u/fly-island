@@ -1,6 +1,6 @@
 # 日历标记 / Calendar Marks
 
-作者 / Author [gyl-coding](https://github.com/gyl-coding) · [Fly Island #99](https://github.com/flyl1u/fly-island/pull/99)
+作者 / Authors [gyl-coding](https://github.com/gyl-coding)、[yiumanlenong](https://github.com/yiumanlenong)、[flyliu](https://github.com/flyl1u) · [Fly Island #99](https://github.com/flyl1u/fly-island/pull/99) · [#154](https://github.com/flyl1u/fly-island/pull/154)
 
 在设置 → 插件启用后，中文界面的待办日历显示中国大陆节假日、调休、节气、纪念日和农历。本月放假首日显示节日名，其余放假日显示「休」，调休上班显示「班」。每格只显示一条说明，周末日期用较淡的字色提示。悬停日期或在右侧查看所选日期，可以看到完整的农历和节假日信息。停用插件或切到英文界面后，隐藏这些标记。
 
