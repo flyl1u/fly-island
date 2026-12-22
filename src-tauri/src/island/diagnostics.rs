@@ -95,6 +95,8 @@ pub(super) fn track_topology(window: WebviewWindow) {
         .name("island-monitor-diagnostics".into())
         .spawn(move || {
             let mut previous: Option<Vec<Screen>> = None;
+            let mut composition = super::composition::CompositionWatch::new();
+            let hwnd = window.hwnd().ok();
             loop {
                 let Ok(monitors) = window.available_monitors() else {
                     break;
@@ -136,6 +138,9 @@ pub(super) fn track_topology(window: WebviewWindow) {
                     }
                 }
                 previous = Some(current);
+                if hwnd.is_some_and(crate::win32::window::is_visible) {
+                    composition.check(&window);
+                }
                 thread::sleep(Duration::from_secs(2));
             }
         });

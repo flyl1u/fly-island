@@ -126,6 +126,8 @@ AI 要执行命令、改文件时，直接在岛上点「允许」或「拒绝�
 2. 小岛出现在屏幕顶部，点一下就能展开。
 3. 在设置里打开想用的功能。新版本会自动更新。
 
+遇到[小岛变成黑块或展开时出现窗口边框](docs/investigations/island-window-troubleshooting.md)时，先从托盘打开「设置 → 关于 → 问题排查」，在退出前导出诊断包。
+
 <details>
 <summary><b>各功能怎么打开？</b></summary>
 
