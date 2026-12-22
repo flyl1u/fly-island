@@ -21,13 +21,17 @@
 
 [#258](https://github.com/flyl1u/fly-island/issues/258) 在 Windows 10（内部版本 18363）上记录到桌面窗口管理器 `dwm.exe` 崩溃。随后 Fly Island 仍记录了点击和展开，黑块的位置和高度与小岛窗口吻合。桌面合成异常后，窗口可能没能恢复透明显示。仅凭黑块无法判断哪个进程崩溃。
 
+较早的 [#235](https://github.com/flyl1u/fly-island/issues/235)（3.6.7 和 3.6.8）也记录过 `dwm.exe` 崩溃。出错模块 `udwm.dll` 的版本、异常代码和错误偏移量都与 #258 一致，但还不能据此认定黑块由同一原因引起。
+
 1. 在开始菜单搜索「事件查看器」，打开「Windows 日志 → 应用程序」，查看闪屏前后几分钟的记录。
 2. 找来源为 `Application Error` 的事件 1000，看「常规」里的出错应用程序是 `dwm.exe`、`fly-island.exe` 还是其他程序。参照[微软的事件字段示例](https://learn.microsoft.com/zh-cn/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior)，记下时间、应用名、模块名和版本、异常代码、错误偏移量。有对应的 `Windows Error Reporting` 事件 1001 时，也记下报告 ID。
 3. 对照异常时间查应用日志。比如 #258 里是 `dwm.exe`、`udwm.dll` 和 `0xc0000005`，之后还能找到 `[window] apply_stage_geometry`。如果只找到 Fly Island 的错误，或没有相关事件，也请照实说明。
 
-### 展开小岛时，多出带关闭按钮的大外框
+### 展开小岛时，多出一圈大外框
 
-[#252](https://github.com/flyl1u/fly-island/issues/252) 的 Windows 11 截图里，小岛仍可见，周围多了浅色标题栏、右上角的「×」和一圈边框，中间能看到桌面。截图能说明外框露了出来，无法据此认定是另一个程序弹窗或 `dwm.exe` 崩溃。
+用户在 [#252](https://github.com/flyl1u/fly-island/issues/252) 中反馈，在 Windows 11 上使用一段时间后，展开小岛时会出现大外框。
+
+截图中，小岛处于收起状态，Fly Island 的设置窗口已打开，停留在「关于」页。外框顶部有一条浅色窄边，右上角有个小「×」，框内能看到桌面。仅凭截图无法判断外框属于哪个程序，也无法确认 `dwm.exe` 是否崩溃。
 
 能操作小岛时，试一次收起再展开。记下是点击还是悬停触发、收起后边框是否还在、托盘隐藏时边框是否跟着消失。若只在某块屏幕出现，记下那块屏幕的分辨率和缩放比例。也按上面的步骤查看同一时间的 Windows 事件。
 
@@ -52,8 +56,9 @@ Windows 事件（时间、应用、模块及版本、异常代码、偏移量、
 附件（已检查的日志片段、截图或短录屏）：
 ```
 
-可以从[诊断包](diagnostic-log.md)里挑出这些信息，保留每行开头的时间：
+可以从[诊断包](diagnostic-log.md)里挑出以下信息。摘录日志时，请保留每行开头的时间。
 
 - `startup.log` 中的 `version` 和 `monitor` 记录包含版本和屏幕信息。
+- `island-settings.json` 里的 `material` 是导出时的质感。`classic` 对应「经典」，`liquidGlass` 对应「液态玻璃」，`frostedGlass` 对应「磨砂玻璃」。如果导出前切换过质感，请另写明异常发生时的选项。
 - 在 `recent-events.log` 或 `fly-island.log` 里找 `[island] mode`、`[window] apply_stage_geometry`（含 `target`、`scale`、`stage_height`）。附近如有 `stage_failed`、`glass_capture`、`reason=panic`，也请一并保留。
 - 若已开启「记录日志」，退出后还可查看磁盘日志末尾有无 `shutdown_complete`。这条记录表示应用执行了退出收尾，不能说明屏幕上的黑块已消失。
