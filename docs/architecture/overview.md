@@ -23,6 +23,8 @@
 
 各项数据存在哪里见 [data-storage.md](data-storage.md)。
 
+主窗口的原生样式由 `win32/island_stage.rs` 在创建后和 tao 切换鼠标穿透时保持无边框。Windows 8 起不能依赖合成切换消息，`island/composition.rs` 在已有的显示器检查线程上观察当前桌面的 DWM 窗口进程号。发现进程更替后，在主线程恢复透明合成并重绘主窗口和子窗口。托盘隐藏期间暂停检查，重新显示后再处理。该路径独立于液态玻璃的桌面采集。
+
 新用户默认偏好由 `features/onboarding/` 的静态快照与存储初始化负责；`windows/island/initializeDefaults.ts` 在配置恢复后、React 挂载及设置读取前用 Web Lock 协调各窗口，仅主窗口应用原生偏好。`features/appearance/index.ts` 公开 `FIRST_LAUNCH_SETTINGS`；老配置 normalize 继续使用独立的兼容默认值。任何现有应用键均阻止初始化，避免更新改动老用户配置。
 
 外观设置选择本机字体时，`features/appearance/api.ts` 经 `system/fonts.rs` 异步调用 `win32/fonts.rs` 枚举已安装字体。字体名称随外观设置保存，主岛和设置预览复用 `features/appearance/localFont.ts` 生成的字体栈。

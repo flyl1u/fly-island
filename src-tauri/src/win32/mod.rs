@@ -20,6 +20,7 @@ pub(crate) mod gdi_capture;
 pub(crate) mod hotkey;
 pub(crate) mod icon;
 pub(crate) mod ipv4_listeners;
+pub(crate) mod island_stage;
 pub(crate) mod input;
 pub(crate) mod known_folder;
 pub(crate) mod message_box;
