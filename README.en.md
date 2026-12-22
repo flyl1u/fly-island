@@ -127,6 +127,8 @@ Keep it open all day: on a Windows laptop with about 15 GB of memory, fly-island
 2. The island appears at the top of your screen. Click it to start.
 3. Turn on the features you want in Settings. New versions install automatically.
 
+If a black rectangle or window frame appears around the island, open Settings → About → Troubleshooting from the system tray and export a diagnostic bundle before quitting. [Troubleshooting guide (in Chinese)](docs/investigations/island-window-troubleshooting.md)
+
 <details>
 <summary><b>How do I turn on each feature?</b></summary>
 
