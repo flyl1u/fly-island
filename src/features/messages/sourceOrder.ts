@@ -26,7 +26,7 @@ export function saveSourceOrder(order: readonly MessageSource[]) {
  * their places, so switching one back on puts its tab where it was.
  */
 export function moveSource(order: readonly MessageSource[], visible: readonly MessageSource[], moving: MessageSource, target: MessageSource): MessageSource[] {
-  if (moving === target) return [...order];
+  if (moving === target || !visible.includes(moving) || !visible.includes(target)) return [...order];
   const shown = visible.filter((source) => source !== moving);
   const at = visible.indexOf(target) > visible.indexOf(moving) ? shown.indexOf(target) + 1 : shown.indexOf(target);
   shown.splice(at, 0, moving);

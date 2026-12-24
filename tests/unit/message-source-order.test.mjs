@@ -17,6 +17,12 @@ test("dragging a tab moves it among the visible tabs and leaves hidden ones in p
   assert.deepEqual(moveSource(order, visible, "qq", "qq"), order);
 });
 
+test("dragging a tab that is no longer visible leaves the order untouched", () => {
+  const order = ["qq", "wechat", "qqMail"];
+  assert.deepEqual(moveSource(order, ["qq", "wechat"], "qqMail", "qq"), order);
+  assert.deepEqual(moveSource(order, ["qq", "wechat"], "qq", "qqMail"), order);
+});
+
 test("installed plugins keep only known ids", () => {
   const installed = normalizeInstalledNativePlugins(["feishu", "nope", 3]);
   assert.equal(installed.feishu, true);

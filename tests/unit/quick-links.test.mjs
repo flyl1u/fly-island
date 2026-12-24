@@ -35,6 +35,9 @@ test("网址只放行 http 与 https，裸域名补 https", () => {
   assert.equal(normalizeQuickLinkUrl("file:///C:/Windows"), "");
   assert.equal(normalizeQuickLinkUrl("not a url"), "");
   assert.equal(normalizeQuickLinkUrl(42), "");
+  // A bare host with a port is not a custom scheme.
+  assert.equal(normalizeQuickLinkUrl("localhost:3000"), "https://localhost:3000/");
+  assert.equal(normalizeQuickLinkUrl("example.com:8080/path"), "https://example.com:8080/path");
 });
 
 test("首次读取给默认网址，空数组仍是用户清空的结果", () => {

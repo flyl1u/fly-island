@@ -52,7 +52,9 @@ function trimmed(value: unknown, max: number): string {
 export function normalizeQuickLinkUrl(value: unknown): string {
   const input = trimmed(value, QUICK_LINK_URL_MAX);
   if (!input) return "";
-  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(input) ? input : `https://${input}`;
+  // `host:port` also matches the scheme shape; it is a bare host, not a custom scheme.
+  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(input) && !/^[a-z][a-z0-9+.-]*:\d/i.test(input);
+  const candidate = hasScheme ? input : `https://${input}`;
   let url: URL;
   try {
     url = new URL(candidate);
