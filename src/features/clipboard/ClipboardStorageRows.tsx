@@ -38,7 +38,10 @@ export function ClipboardStorageRows() {
       setDraft(next.directory);
       setState("moved");
     } catch (failure) {
-      setError(String(failure));
+      // Match the two migration refusals in clipboard_history/location.rs.
+      if (failure === "clipboard-history-exists") setError(text.storageHistoryExists);
+      else if (failure === "clipboard-images-unavailable") setError(text.storageImagesUnavailable);
+      else setError(String(failure));
       setState("idle");
     }
   };

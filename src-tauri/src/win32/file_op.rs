@@ -7,16 +7,18 @@
 
 use std::{
     fs,
-    os::windows::ffi::OsStrExt,
+    os::windows::{ffi::OsStrExt, io::AsRawHandle},
     path::{Path, PathBuf},
 };
 
 use windows::{
     core::PCWSTR,
     Win32::{
-        Foundation::HWND,
+        Foundation::{HANDLE, HWND},
         Storage::FileSystem::{
-            GetFileAttributesW, SetFileAttributesW, FILE_ATTRIBUTE_HIDDEN, INVALID_FILE_ATTRIBUTES,
+            FileDispositionInfo, GetFileAttributesW, GetFileInformationByHandle, SetFileAttributesW,
+            SetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_HIDDEN,
+            FILE_DISPOSITION_INFO, INVALID_FILE_ATTRIBUTES,
         },
         System::Com::{CoCreateInstance, CLSCTX_ALL},
         UI::Shell::{
@@ -28,6 +30,29 @@ use windows::{
 };
 
 use super::{com::SingleThreadedApartment, ole::shell_path};
+
+/// A second hard link could make later writes change another file outside the managed folder.
+pub(crate) fn has_single_link(file: &fs::File) -> bool {
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: file owns the handle throughout the call and info is writable for the whole struct.
+    let read = unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) };
+    read.is_ok() && info.nNumberOfLinks == 1
+}
+
+/// Remove exactly the opened file on close. Never retry by name if the handle lacks DELETE.
+pub(crate) fn delete_open_file(file: &fs::File) -> std::io::Result<()> {
+    let info = FILE_DISPOSITION_INFO { DeleteFile: true };
+    // SAFETY: the borrowed handle stays open and info has the indicated class, size and lifetime.
+    unsafe {
+        SetFileInformationByHandle(
+            HANDLE(file.as_raw_handle()),
+            FileDispositionInfo,
+            std::ptr::from_ref(&info).cast(),
+            std::mem::size_of_val(&info) as u32,
+        )
+    }
+    .map_err(std::io::Error::from)
+}
 
 /// Why a delete to the Recycle Bin did not happen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

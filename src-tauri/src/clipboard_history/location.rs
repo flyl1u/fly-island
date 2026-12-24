@@ -8,17 +8,28 @@
 
 use serde::{Deserialize, Serialize};
 use std::{
-    fs,
-    io::{self, Read},
-    path::{Path, PathBuf},
+    collections::HashSet,
+    fs::{self, File, OpenOptions},
+    io::{self, Read, Write},
+    os::windows::fs::{MetadataExt, OpenOptionsExt},
+    path::{Component, Path, PathBuf},
+};
+use windows::Win32::Storage::FileSystem::{
+    DELETE, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+    FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
 };
 
 use super::image_access::managed_path;
-use super::store::{PersistedClipboardHistory, HISTORY_FILE_NAME, IMAGE_DIRECTORY_NAME};
-use super::ClipboardHistoryService;
+use super::store::{PersistedClipboardHistory, HISTORY_FILE_NAME, IMAGE_DIRECTORY_NAME, MAX_IMAGE_PNG_BYTES};
+use super::{ClipboardHistoryService, ClipboardHistoryState};
+use crate::win32::file_op::{delete_open_file, has_single_link};
 
 /// In the app data folder; listed in docs/architecture/contracts.md.
 pub(super) const POINTER_FILE_NAME: &str = "clipboard-location.json";
+
+// ClipboardStorageRows translates these recovery instructions in the active UI language.
+const HISTORY_EXISTS: &str = "clipboard-history-exists";
+const IMAGES_UNAVAILABLE: &str = "clipboard-images-unavailable";
 
 #[derive(Serialize, Deserialize)]
 struct Pointer {
@@ -61,15 +72,23 @@ pub(super) fn custom_directory(app_dir: &Path) -> Option<PathBuf> {
 fn write_pointer(app_dir: &Path, directory: Option<&Path>) -> Result<(), String> {
     let path = app_dir.join(POINTER_FILE_NAME);
     match directory {
-        None => match fs::remove_file(&path) {
-            Ok(()) => Ok(()),
+        None => match open_source(&path) {
+            Ok(file) => delete_open_file(&file).map_err(|error| format!("无法更新剪贴板存储位置：{error}")),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(error) => Err(format!("无法更新剪贴板存储位置：{error}")),
         },
         Some(directory) => {
             let content = serde_json::to_string(&Pointer { directory: directory.to_string_lossy().to_string() })
                 .map_err(|error| error.to_string())?;
-            fs::write(&path, content).map_err(|error| format!("无法保存剪贴板存储位置：{error}"))
+            // Do not truncate a link before checking what we actually opened.
+            let update = || -> io::Result<()> {
+                let mut file = OpenOptions::new().write(true).create(true).truncate(false)
+                    .share_mode(0).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0).open(&path)?;
+                verify_file(&file)?;
+                file.write_all(content.as_bytes())?;
+                file.set_len(content.len() as u64)
+            };
+            update().map_err(|error| format!("无法保存剪贴板存储位置：{error}"))
         }
     }
 }
@@ -82,23 +101,126 @@ fn same_directory(left: &Path, right: &Path) -> bool {
 }
 
 fn ensure_history_absent(history_path: &Path) -> Result<(), String> {
-    if history_path.try_exists().map_err(|error| format!("无法检查剪贴板历史文件：{error}"))? {
-        return Err(format!(
-            "该文件夹已有剪贴板历史（{HISTORY_FILE_NAME}），为避免覆盖，请换一个文件夹或先移走该文件。"
-        ));
+    match fs::symlink_metadata(history_path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!("无法检查剪贴板历史文件：{error}")),
+        Ok(_) => Err(HISTORY_EXISTS.to_string()),
+    }
+}
+
+/// A target file can appear while images are copying. Only roll back files we created.
+fn write_new_file(path: &Path, mut source: impl Read) -> io::Result<File> {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .access_mode(FILE_GENERIC_WRITE.0 | DELETE.0)
+        .share_mode(FILE_SHARE_READ.0)
+        .open(path)?;
+    io::copy(&mut source, &mut file).inspect_err(|_| {
+        let _ = delete_open_file(&file);
+    })?;
+    Ok(file)
+}
+
+fn verify_file(file: &File) -> io::Result<()> {
+    let metadata = file.metadata()?;
+    if !metadata.is_file() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0
+        || !has_single_link(file)
+    {
+        return Err(io::Error::other("Expected a regular file with a single link"));
     }
     Ok(())
 }
 
-/// A target file can appear while images are copying. Only roll back files we created.
-fn write_new_file(path: &Path, mut source: impl Read) -> io::Result<()> {
-    let mut file = fs::File::create_new(path)?;
-    let result = io::copy(&mut source, &mut file).map(|_| ());
-    if result.is_err() {
-        drop(file);
-        let _ = fs::remove_file(path);
+fn open_source(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.read(true).share_mode(FILE_SHARE_READ.0).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0);
+    // Read-only sources can still be copied. Their old copy will stay in place.
+    let file = options.access_mode(FILE_GENERIC_READ.0 | DELETE.0).open(path)
+        .or_else(|_| options.access_mode(FILE_GENERIC_READ.0).open(path))?;
+    verify_file(&file)?;
+    Ok(file)
+}
+
+// Pin each component before descending into it, including clipboard-images. Opening only
+// the final PNG with OPEN_REPARSE_POINT would still follow an enclosing junction.
+fn lock_folders(directory: &Path) -> io::Result<Vec<File>> {
+    if directory.components().any(|part| part == Component::ParentDir) {
+        return Err(io::Error::other("Unexpected parent directory"));
     }
-    result
+    let mut folders = Vec::new();
+    let ancestors = directory.ancestors().collect::<Vec<_>>();
+    for path in ancestors.into_iter().rev() {
+        let open = || OpenOptions::new()
+            .access_mode(FILE_READ_ATTRIBUTES.0)
+            .share_mode(FILE_SHARE_READ.0)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
+            .open(path);
+        let file = match open() {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                fs::create_dir(path)?;
+                open()?
+            }
+            result => result?,
+        };
+        let metadata = file.metadata()?;
+        if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
+            return Err(io::Error::other("Expected a regular folder"));
+        }
+        folders.push(file);
+    }
+    Ok(folders)
+}
+
+fn identical_images(mut source: &File, mut target: &File) -> io::Result<bool> {
+    let mut remaining = source.metadata()?.len();
+    if remaining == 0 || remaining > MAX_IMAGE_PNG_BYTES as u64 || target.metadata()?.len() != remaining {
+        return Ok(false);
+    }
+    let (mut left, mut right) = ([0; 8192], [0; 8192]);
+    while remaining > 0 {
+        let size = remaining.min(left.len() as u64) as usize;
+        source.read_exact(&mut left[..size])?;
+        target.read_exact(&mut right[..size])?;
+        if left[..size] != right[..size] {
+            return Ok(false);
+        }
+        remaining -= size as u64;
+    }
+    Ok(true)
+}
+
+#[derive(Default)]
+struct PendingCopies {
+    created: Vec<File>,
+    reused: Vec<File>,
+}
+
+impl PendingCopies {
+    fn copy_image(&mut self, source: &File, destination: &Path) -> io::Result<()> {
+        match write_new_file(destination, source) {
+            Ok(file) => self.created.push(file),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                let file = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ.0)
+                    .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0).open(destination)?;
+                verify_file(&file)?;
+                if !identical_images(source, &file)? {
+                    return Err(error);
+                }
+                self.reused.push(file);
+            }
+            Err(error) => return Err(error),
+        }
+        Ok(())
+    }
+}
+
+impl Drop for PendingCopies {
+    fn drop(&mut self) {
+        for file in &self.created {
+            let _ = delete_open_file(file);
+        }
+    }
 }
 
 impl ClipboardHistoryService {
@@ -133,56 +255,78 @@ impl ClipboardHistoryService {
             drop((state, location));
             return self.storage_info();
         }
-        let next = StorageLocation::in_dir(&target);
-        ensure_history_absent(&next.history_path)?;
-        fs::create_dir_all(&next.image_dir).map_err(|error| format!("无法创建剪贴板存储文件夹：{error}"))?;
-
-        let mut items = state.items.clone();
-        let mut copied: Vec<PathBuf> = Vec::new();
-        let mut sources: Vec<PathBuf> = Vec::new();
-        let undo = |copied: &[PathBuf]| copied.iter().for_each(|path| { let _ = fs::remove_file(path); });
-        for image in items.iter_mut().filter_map(|item| item.image.as_mut()) {
-            for stored in [&mut image.original_path, &mut image.thumbnail_path] {
-                // An image already gone stays as it is; the history row shows it as unavailable.
-                let Ok(source) = managed_path(&location.image_dir, stored) else { continue };
-                let Some(name) = source.file_name() else { continue };
-                let destination = next.image_dir.join(name);
-                if let Err(error) = fs::File::open(&source).and_then(|file| write_new_file(&destination, file)) {
-                    undo(&copied);
-                    return Err(format!("无法复制剪贴板图片：{error}"));
-                }
-                copied.push(destination.clone());
-                sources.push(source);
-                *stored = destination.to_string_lossy().to_string();
-            }
-        }
-        let history = PersistedClipboardHistory { settings: state.settings.clone(), items: items.clone() };
-        let written = serde_json::to_string_pretty(&history)
-            .map_err(|error| error.to_string())
-            .and_then(|content| write_new_file(&next.history_path, content.as_bytes())
-                .map_err(|error| format!("无法写入新的剪贴板文件夹：{error}")));
-        if let Err(error) = written {
-            undo(&copied);
-            return Err(error);
-        }
-        let pointed = if same_directory(&target, &self.app_dir) { None } else { Some(target.as_path()) };
-        if let Err(error) = write_pointer(&self.app_dir, pointed) {
-            undo(&copied);
-            let _ = fs::remove_file(&next.history_path);
-            return Err(error);
-        }
-
-        // Switched: the new copies are the history now; the old files can go.
-        state.items = items;
-        let previous = std::mem::replace(&mut *location, next);
+        migrate_history(&self.app_dir, &target, &mut location, &mut state)?;
         drop((state, location));
-        let _ = fs::remove_file(&previous.history_path);
-        sources.iter().for_each(|path| { let _ = fs::remove_file(path); });
-        // Only removes the folder when nothing else is left in it.
-        let _ = fs::remove_dir(&previous.image_dir);
         self.storage_info()
     }
 }
+
+fn migrate_history(
+    app_dir: &Path,
+    target: &Path,
+    location: &mut StorageLocation,
+    state: &mut ClipboardHistoryState,
+) -> Result<(), String> {
+    let next = StorageLocation::in_dir(target);
+    ensure_history_absent(&next.history_path)?;
+    let conflict = |_: io::Error| IMAGES_UNAVAILABLE.to_string();
+    let _folders = lock_folders(&next.image_dir).map_err(conflict)?;
+    let mut pending = PendingCopies::default();
+    let mut sources = Vec::new();
+    let mut seen = HashSet::new();
+    let mut items = state.items.clone();
+    let original_history = match open_source(&location.history_path) {
+        Ok(file) => Some(file),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(conflict(error)),
+    };
+    for image in items.iter_mut().filter_map(|item| item.image.as_mut()) {
+        for stored in [&mut image.original_path, &mut image.thumbnail_path] {
+            // An image already gone stays as it is; the history row shows it as unavailable.
+            let Ok(source) = managed_path(&location.image_dir, stored) else { continue };
+            let Some(name) = source.file_name() else { continue };
+            let destination = next.image_dir.join(name);
+            if seen.insert(source.clone()) {
+                if fs::symlink_metadata(&*stored).map_err(conflict)?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
+                    return Err(IMAGES_UNAVAILABLE.to_string());
+                }
+                let file = open_source(&source).map_err(conflict)?;
+                pending.copy_image(&file, &destination).map_err(conflict)?;
+                sources.push(file);
+            }
+            *stored = destination.to_string_lossy().to_string();
+        }
+    }
+    let history = PersistedClipboardHistory { settings: state.settings.clone(), items };
+    let content = serde_json::to_string_pretty(&history).map_err(|error| error.to_string())?;
+    pending.created.push(write_new_file(&next.history_path, content.as_bytes()).map_err(|error| {
+        if error.kind() == io::ErrorKind::AlreadyExists {
+            HISTORY_EXISTS.to_string()
+        } else {
+            format!("无法写入新的剪贴板文件夹：{error}")
+        }
+    })?);
+    let pointed = (!same_directory(target, app_dir)).then_some(target);
+    write_pointer(app_dir, pointed)?;
+
+    // Both new and reused files are pinned until the pointer and in-memory state agree.
+    state.items = history.items;
+    let previous = std::mem::replace(location, next);
+    pending.created.clear();
+    // If the old history cannot be removed, it still needs its images.
+    if original_history.is_some_and(|file| delete_open_file(&file).is_err()) {
+        return Ok(());
+    }
+    for file in sources {
+        let _ = delete_open_file(&file);
+    }
+    let _ = fs::remove_dir(&previous.image_dir);
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "location_migration_tests.rs"]
+mod migration_tests;
 
 #[cfg(test)]
 mod tests {
@@ -206,8 +350,7 @@ mod tests {
         fs::write(&path, original).expect("history file should be written");
 
         let error = ensure_history_absent(&path).expect_err("existing history must be refused");
-        assert!(error.contains("已有剪贴板历史"), "unexpected error: {error}");
-        assert!(error.contains("换一个文件夹") && error.contains("先移走"), "unexpected error: {error}");
+        assert_eq!(error, "clipboard-history-exists");
         assert_eq!(fs::read(&path).expect("history file should be readable"), original);
 
         fs::remove_dir_all(directory).expect("test directory should be removed");

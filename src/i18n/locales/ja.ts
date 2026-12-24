@@ -2262,6 +2262,8 @@ const ja: Translations = {
       storageFolder: "クリップボードデータフォルダー",
       storageHint: "フォルダーを変更すると、既存の履歴と画像も一緒に移動します。古いファイルはすべてがコピーされた後にのみ削除されます",
       storageMove: "ここに移動",
+      storageHistoryExists: "このフォルダーには clipboard-history.json があります。空のフォルダーを選ぶか、既存の履歴ファイルと画像フォルダーをバックアップしてから別の場所に移してください。",
+      storageImagesUnavailable: "画像を安全にコピーできません。画像を使用中のアプリを閉じ、リンクのない空のフォルダーを選んでください。",
       storageMoving: "移動中…",
       storageMoved: "移転しました",
       storageReset: "デフォルトのフォルダーを使用する",

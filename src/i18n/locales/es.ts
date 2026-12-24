@@ -2262,6 +2262,8 @@ const es: Translations = {
       storageFolder: "Carpeta de datos del portapapeles",
       storageHint: "Cambiar la carpeta mueve el historial y las imágenes existentes con ella; Los archivos antiguos se eliminan solo después de que todo se haya copiado.",
       storageMove: "Muévete aquí",
+      storageHistoryExists: "Esta carpeta ya contiene clipboard-history.json. Elige una carpeta vacía o haz una copia de seguridad y mueve el historial y la carpeta de imágenes.",
+      storageImagesUnavailable: "No se pueden copiar las imágenes de forma segura. Cierra las aplicaciones que las usen y elige una carpeta vacía sin enlaces.",
       storageMoving: "Moviéndose…",
       storageMoved: "movido",
       storageReset: "Usar carpeta predeterminada",

@@ -13,6 +13,8 @@ export type SettingsClipboardText = {
   storageTitle: string;
   storageFolder: string;
   storageHint: string;
+  storageHistoryExists: string;
+  storageImagesUnavailable: string;
   storageMove: string;
   storageMoving: string;
   storageMoved: string;
@@ -37,6 +39,8 @@ export const zhCN: SettingsClipboardText = {
   storageFolder: "剪贴板数据文件夹",
   storageHint: "更换文件夹时会把已有记录和图片一起移过去，全部复制成功后才删除旧文件",
   storageMove: "移动到此处",
+  storageHistoryExists: "目标文件夹已有 clipboard-history.json。请选择空文件夹，或先备份并移走原有的历史文件和图片文件夹。",
+  storageImagesUnavailable: "无法安全复制图片。请关闭占用图片的程序，选择不含链接的空文件夹后重试。",
   storageMoving: "正在移动…",
   storageMoved: "已移动",
   storageReset: "恢复默认位置",
@@ -60,6 +64,8 @@ export const en: SettingsClipboardText = {
   storageFolder: "Clipboard data folder",
   storageHint: "Changing the folder moves the existing history and images with it; old files are removed only after everything has been copied",
   storageMove: "Move here",
+  storageHistoryExists: "This folder already contains clipboard-history.json. Choose an empty folder or back up and move the existing history file and image folder first.",
+  storageImagesUnavailable: "Unable to copy images safely. Close any apps using the images and try an empty folder without links.",
   storageMoving: "Moving…",
   storageMoved: "Moved",
   storageReset: "Use default folder",

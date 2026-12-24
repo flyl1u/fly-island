@@ -2262,6 +2262,8 @@ const ko: Translations = {
       storageFolder: "클립보드 데이터 폴더",
       storageHint: "폴더를 변경하면 기존 기록과 이미지도 함께 이동됩니다. 오래된 파일은 모든 것이 복사된 후에만 제거됩니다.",
       storageMove: "여기로 이동",
+      storageHistoryExists: "이 폴더에 clipboard-history.json이 이미 있습니다. 빈 폴더를 선택하거나 기존 기록 파일과 이미지 폴더를 백업한 후 다른 곳으로 옮기세요.",
+      storageImagesUnavailable: "이미지를 안전하게 복사할 수 없습니다. 이미지를 사용 중인 앱을 닫고 링크가 없는 빈 폴더를 선택하세요.",
       storageMoving: "이동 중…",
       storageMoved: "이동됨",
       storageReset: "기본 폴더 사용",
