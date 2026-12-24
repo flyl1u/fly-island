@@ -16,7 +16,7 @@ use std::{
 };
 use windows::Win32::Storage::FileSystem::{
     DELETE, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
+    FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
 
 use super::image_access::managed_path;
@@ -30,6 +30,23 @@ pub(super) const POINTER_FILE_NAME: &str = "clipboard-location.json";
 // ClipboardStorageRows translates these recovery instructions in the active UI language.
 const HISTORY_EXISTS: &str = "clipboard-history-exists";
 const IMAGES_UNAVAILABLE: &str = "clipboard-images-unavailable";
+const INVALID_PATH: &str = "clipboard-path-invalid";
+const UNSAFE_FILE: &str = "clipboard-storage-unsafe";
+
+fn storage_error(error: io::Error) -> String {
+    use io::ErrorKind;
+    match error.raw_os_error() {
+        Some(32 | 33) => "clipboard-storage-in-use", // sharing or lock violation
+        Some(39 | 112) => "clipboard-storage-full",
+        Some(15 | 53 | 67 | 123 | 161 | 206 | 267) => INVALID_PATH,
+        _ => match error.kind() {
+            ErrorKind::PermissionDenied => "clipboard-storage-permission",
+            ErrorKind::NotFound | ErrorKind::NotADirectory | ErrorKind::InvalidInput => INVALID_PATH,
+            ErrorKind::InvalidData => UNSAFE_FILE,
+            _ => return error.to_string(),
+        },
+    }.to_string()
+}
 
 #[derive(Serialize, Deserialize)]
 struct Pointer {
@@ -72,10 +89,17 @@ pub(super) fn custom_directory(app_dir: &Path) -> Option<PathBuf> {
 fn write_pointer(app_dir: &Path, directory: Option<&Path>) -> Result<(), String> {
     let path = app_dir.join(POINTER_FILE_NAME);
     match directory {
-        None => match open_source(&path) {
-            Ok(file) => delete_open_file(&file).map_err(|error| format!("无法更新剪贴板存储位置：{error}")),
+        // Unlike old images the pointer must be removed. Report contention at open
+        // time instead of retrying without DELETE and later reporting access denied.
+        None => match OpenOptions::new()
+            .access_mode(FILE_GENERIC_READ.0 | DELETE.0)
+            .share_mode(FILE_SHARE_READ.0)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+            .open(&path)
+        {
+            Ok(file) => verify_file(&file).and_then(|()| delete_open_file(&file)).map_err(storage_error),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(format!("无法更新剪贴板存储位置：{error}")),
+            Err(error) => Err(storage_error(error)),
         },
         Some(directory) => {
             let content = serde_json::to_string(&Pointer { directory: directory.to_string_lossy().to_string() })
@@ -83,12 +107,12 @@ fn write_pointer(app_dir: &Path, directory: Option<&Path>) -> Result<(), String>
             // Do not truncate a link before checking what we actually opened.
             let update = || -> io::Result<()> {
                 let mut file = OpenOptions::new().write(true).create(true).truncate(false)
-                    .share_mode(0).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0).open(&path)?;
+                    .share_mode(FILE_SHARE_READ.0).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0).open(&path)?;
                 verify_file(&file)?;
                 file.write_all(content.as_bytes())?;
                 file.set_len(content.len() as u64)
             };
-            update().map_err(|error| format!("无法保存剪贴板存储位置：{error}"))
+            update().map_err(storage_error)
         }
     }
 }
@@ -103,7 +127,7 @@ fn same_directory(left: &Path, right: &Path) -> bool {
 fn ensure_history_absent(history_path: &Path) -> Result<(), String> {
     match fs::symlink_metadata(history_path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!("无法检查剪贴板历史文件：{error}")),
+        Err(error) => Err(storage_error(error)),
         Ok(_) => Err(HISTORY_EXISTS.to_string()),
     }
 }
@@ -122,12 +146,18 @@ fn write_new_file(path: &Path, mut source: impl Read) -> io::Result<File> {
     Ok(file)
 }
 
-fn verify_file(file: &File) -> io::Result<()> {
+fn verify_regular(file: &File) -> io::Result<()> {
     let metadata = file.metadata()?;
-    if !metadata.is_file() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0
-        || !has_single_link(file)
-    {
-        return Err(io::Error::other("Expected a regular file with a single link"));
+    if !metadata.is_file() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(())
+}
+
+fn verify_file(file: &File) -> io::Result<()> {
+    verify_regular(file)?;
+    if !has_single_link(file) {
+        return Err(io::ErrorKind::InvalidData.into());
     }
     Ok(())
 }
@@ -138,43 +168,32 @@ fn open_source(path: &Path) -> io::Result<File> {
     // Read-only sources can still be copied. Their old copy will stay in place.
     let file = options.access_mode(FILE_GENERIC_READ.0 | DELETE.0).open(path)
         .or_else(|_| options.access_mode(FILE_GENERIC_READ.0).open(path))?;
-    verify_file(&file)?;
+    // Removing one source name by handle leaves any other hard links intact.
+    verify_regular(&file)?;
     Ok(file)
 }
 
-// Pin each component before descending into it, including clipboard-images. Opening only
-// the final PNG with OPEN_REPARSE_POINT would still follow an enclosing junction.
-fn lock_folders(directory: &Path) -> io::Result<Vec<File>> {
-    if directory.components().any(|part| part == Component::ParentDir) {
-        return Err(io::Error::other("Unexpected parent directory"));
+// The selected folder may itself be redirected. Only open the resolved destination
+// and its managed subfolder, never the whole chain of user profile ancestors.
+fn open_folder(directory: &Path) -> io::Result<File> {
+    let file = OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(directory)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
+        return Err(io::ErrorKind::InvalidData.into());
     }
-    let mut folders = Vec::new();
-    let ancestors = directory.ancestors().collect::<Vec<_>>();
-    for path in ancestors.into_iter().rev() {
-        let open = || OpenOptions::new()
-            .access_mode(FILE_READ_ATTRIBUTES.0)
-            .share_mode(FILE_SHARE_READ.0)
-            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
-            .open(path);
-        let file = match open() {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                fs::create_dir(path)?;
-                open()?
-            }
-            result => result?,
-        };
-        let metadata = file.metadata()?;
-        if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
-            return Err(io::Error::other("Expected a regular folder"));
-        }
-        folders.push(file);
-    }
-    Ok(folders)
+    Ok(file)
 }
 
 fn identical_images(mut source: &File, mut target: &File) -> io::Result<bool> {
     let mut remaining = source.metadata()?.len();
-    if remaining == 0 || remaining > MAX_IMAGE_PNG_BYTES as u64 || target.metadata()?.len() != remaining {
+    if remaining == 0 || remaining > MAX_IMAGE_PNG_BYTES as u64 {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    if target.metadata()?.len() != remaining {
         return Ok(false);
     }
     let (mut left, mut right) = ([0; 8192], [0; 8192]);
@@ -245,8 +264,9 @@ impl ClipboardHistoryService {
     pub(super) fn move_storage(&self, target: &str) -> Result<ClipboardStorageInfo, String> {
         let target = target.trim();
         let target = if target.is_empty() { self.app_dir.clone() } else { PathBuf::from(target) };
-        if !target.is_absolute() {
-            return Err("请填写完整的文件夹路径，例如 D:\\Fly Island\\Clipboard。".to_string());
+        // Paths containing .. cannot be read back by managed_path.
+        if !target.is_absolute() || target.components().any(|part| part == Component::ParentDir) {
+            return Err(INVALID_PATH.to_string());
         }
         // Lock order as everywhere else: the state, then the location.
         let mut state = self.state.lock().map_err(|error| error.to_string())?;
@@ -269,16 +289,28 @@ fn migrate_history(
 ) -> Result<(), String> {
     let next = StorageLocation::in_dir(target);
     ensure_history_absent(&next.history_path)?;
-    let conflict = |_: io::Error| IMAGES_UNAVAILABLE.to_string();
-    let _folders = lock_folders(&next.image_dir).map_err(conflict)?;
+    let create = |path: &Path| fs::create_dir_all(path).map_err(|error| {
+        if error.kind() == io::ErrorKind::AlreadyExists { INVALID_PATH.to_string() } else { storage_error(error) }
+    });
+    create(target)?;
+    let root = fs::canonicalize(target).map_err(storage_error)?;
+    let _folder = open_folder(&root).map_err(storage_error)?;
+    let physical = StorageLocation::in_dir(&root);
+    create(&physical.image_dir)?;
+    let _images = open_folder(&physical.image_dir).map_err(storage_error)?;
+    if same_directory(&physical.image_dir, &location.image_dir) {
+        return Err(UNSAFE_FILE.to_string());
+    }
     let mut pending = PendingCopies::default();
     let mut sources = Vec::new();
     let mut seen = HashSet::new();
     let mut items = state.items.clone();
     let original_history = match open_source(&location.history_path) {
+        // A second history file could still reference the source images.
+        Ok(file) if !has_single_link(&file) => return Err(UNSAFE_FILE.to_string()),
         Ok(file) => Some(file),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => return Err(conflict(error)),
+        Err(error) => return Err(storage_error(error)),
     };
     for image in items.iter_mut().filter_map(|item| item.image.as_mut()) {
         for stored in [&mut image.original_path, &mut image.thumbnail_path] {
@@ -287,11 +319,17 @@ fn migrate_history(
             let Some(name) = source.file_name() else { continue };
             let destination = next.image_dir.join(name);
             if seen.insert(source.clone()) {
-                if fs::symlink_metadata(&*stored).map_err(conflict)?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
-                    return Err(IMAGES_UNAVAILABLE.to_string());
+                if fs::symlink_metadata(&*stored).map_err(storage_error)?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
+                    return Err(UNSAFE_FILE.to_string());
                 }
-                let file = open_source(&source).map_err(conflict)?;
-                pending.copy_image(&file, &destination).map_err(conflict)?;
+                let file = open_source(&source).map_err(storage_error)?;
+                pending.copy_image(&file, &physical.image_dir.join(name)).map_err(|error| {
+                    if error.kind() == io::ErrorKind::AlreadyExists {
+                        IMAGES_UNAVAILABLE.to_string()
+                    } else {
+                        storage_error(error)
+                    }
+                })?;
                 sources.push(file);
             }
             *stored = destination.to_string_lossy().to_string();
@@ -299,13 +337,17 @@ fn migrate_history(
     }
     let history = PersistedClipboardHistory { settings: state.settings.clone(), items };
     let content = serde_json::to_string_pretty(&history).map_err(|error| error.to_string())?;
-    pending.created.push(write_new_file(&next.history_path, content.as_bytes()).map_err(|error| {
+    pending.created.push(write_new_file(&physical.history_path, content.as_bytes()).map_err(|error| {
         if error.kind() == io::ErrorKind::AlreadyExists {
             HISTORY_EXISTS.to_string()
         } else {
-            format!("无法写入新的剪贴板文件夹：{error}")
+            storage_error(error)
         }
     })?);
+    // Keep the user's path in the pointer, but abort if a junction was retargeted.
+    if fs::canonicalize(target).map_err(storage_error)? != root {
+        return Err(INVALID_PATH.to_string());
+    }
     let pointed = (!same_directory(target, app_dir)).then_some(target);
     write_pointer(app_dir, pointed)?;
 

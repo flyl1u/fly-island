@@ -38,10 +38,16 @@ export function ClipboardStorageRows() {
       setDraft(next.directory);
       setState("moved");
     } catch (failure) {
-      // Match the two migration refusals in clipboard_history/location.rs.
-      if (failure === "clipboard-history-exists") setError(text.storageHistoryExists);
-      else if (failure === "clipboard-images-unavailable") setError(text.storageImagesUnavailable);
-      else setError(String(failure));
+      switch (failure) {
+        case "clipboard-history-exists": setError(text.storageHistoryExists); break;
+        case "clipboard-images-unavailable": setError(text.storageImagesUnavailable); break;
+        case "clipboard-path-invalid": setError(text.storageInvalidPath); break;
+        case "clipboard-storage-permission": setError(text.storagePermission); break;
+        case "clipboard-storage-in-use": setError(text.storageInUse); break;
+        case "clipboard-storage-full": setError(text.storageFull); break;
+        case "clipboard-storage-unsafe": setError(text.storageUnsafeFile); break;
+        default: setError(String(failure));
+      }
       setState("idle");
     }
   };

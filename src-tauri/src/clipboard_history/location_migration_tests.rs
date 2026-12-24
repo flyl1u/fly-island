@@ -147,7 +147,6 @@ fn a_late_history_conflict_cannot_replace_a_staged_or_reused_image() {
     let copied = f.images().join("a-thumb.png");
     let late = f.target.join(HISTORY_FILE_NAME);
     fs::write(&original, b"image").unwrap();
-    let _folders = lock_folders(&f.images()).unwrap();
     let mut pending = PendingCopies::default();
     ensure_history_absent(&late).unwrap();
     for path in [&original, &copied] {
@@ -171,7 +170,7 @@ fn a_writer_or_another_hard_link_prevents_reuse() {
     let image = f.images().join("a.png");
     fs::write(&image, b"image").unwrap();
     let writer = OpenOptions::new().write(true).open(&image).unwrap();
-    assert!(f.run().is_err());
+    assert_eq!(f.run().unwrap_err(), "clipboard-storage-in-use");
     f.check_originals();
     drop(writer);
     let other = f.root.join("other.png");
@@ -211,4 +210,147 @@ fn compare_checks_the_tail_after_multiple_chunks() {
     assert_eq!(fs::read(collision).unwrap(), bytes);
     assert_eq!(f.location.directory(), f.app);
     assert!(f.location.history_path.exists());
+}
+
+fn junction(link: &Path, target: &Path) {
+    use std::os::windows::process::CommandExt;
+    let output = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command",
+            "New-Item -ItemType Junction -Path $env:LINK_PATH -Target $env:LINK_TARGET -ErrorAction Stop | Out-Null"])
+        .env("LINK_PATH", link)
+        .env("LINK_TARGET", target)
+        .creation_flags(0x08000000)
+        .output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn redirected_target_and_app_data_round_trip_with_the_selected_paths() {
+    let mut f = Fixture::new();
+    let redirected = f.root.join("redirected");
+    fs::create_dir(&redirected).unwrap();
+    let alias = f.root.join("profile alias");
+    junction(&alias, &redirected);
+    let app = alias.join("app");
+    junction(&app, &f.app);
+    f.app = app;
+    f.target = alias.join("storage");
+    f.run().unwrap();
+    assert_eq!(custom_directory(&f.app).unwrap(), f.target);
+    assert_eq!(f.location.directory(), f.target);
+    let image = f.state.items[0].image.as_ref().unwrap();
+    assert_eq!(Path::new(&image.original_path), f.images().join("a.png"));
+    assert_eq!(fs::read(&image.original_path).unwrap(), b"image");
+    migrate_history(&f.app, &f.app, &mut f.location, &mut f.state).unwrap();
+    assert_eq!(fs::read(f.location.image_dir.join("a.png")).unwrap(), b"image");
+    assert_eq!(fs::read(f.location.image_dir.join("a-thumb.png")).unwrap(), b"thumbnail");
+    assert!(!f.app.join(POINTER_FILE_NAME).exists());
+    assert!(!f.target.join(HISTORY_FILE_NAME).exists());
+    fs::remove_dir(&f.app).unwrap();
+    fs::remove_dir(alias).unwrap();
+}
+
+#[test]
+fn a_redirected_image_subfolder_cannot_reuse_and_then_remove_the_source() {
+    let mut f = Fixture::new();
+    fs::remove_dir(f.images()).unwrap();
+    junction(&f.images(), &f.location.image_dir);
+    assert!(f.run().is_err());
+    f.check_originals();
+    assert!(!f.app.join(POINTER_FILE_NAME).exists());
+    fs::remove_dir(f.images()).unwrap();
+}
+
+#[test]
+fn a_shared_pointer_reader_and_a_source_hard_link_allow_migration() {
+    let mut f = Fixture::new();
+    let other = f.root.join("backup.png");
+    fs::hard_link(f.location.image_dir.join("a.png"), &other).unwrap();
+    let pointer = f.app.join(POINTER_FILE_NAME);
+    fs::write(&pointer, b"{}").unwrap();
+    let _reader = File::open(pointer).unwrap();
+    f.run().unwrap();
+    assert_eq!(fs::read(other).unwrap(), b"image");
+    assert_eq!(fs::read(f.images().join("a.png")).unwrap(), b"image");
+    assert_eq!(custom_directory(&f.app).unwrap(), f.target);
+}
+
+#[test]
+fn an_exclusive_pointer_writer_reports_contention_and_rolls_back() {
+    let mut f = Fixture::new();
+    let pointer = f.app.join(POINTER_FILE_NAME);
+    fs::write(&pointer, b"unchanged").unwrap();
+    let writer = OpenOptions::new().write(true).share_mode(0).open(&pointer).unwrap();
+    assert_eq!(f.run().unwrap_err(), "clipboard-storage-in-use");
+    drop(writer);
+    assert_eq!(fs::read(pointer).unwrap(), b"unchanged");
+    assert!(!f.images().join("a.png").exists());
+    assert!(!f.images().join("a-thumb.png").exists());
+    f.check_originals();
+}
+
+#[test]
+fn a_file_in_the_directory_path_is_not_reported_as_an_image_conflict() {
+    let mut f = Fixture::new();
+    let file = f.root.join("file");
+    fs::write(&file, b"keep").unwrap();
+    f.target = file.join("nested");
+    assert_eq!(f.run().unwrap_err(), "clipboard-path-invalid");
+    assert_eq!(fs::read(file).unwrap(), b"keep");
+    f.check_originals();
+}
+
+#[test]
+fn a_locked_image_folder_cannot_be_swapped_during_copy() {
+    let f = Fixture::new();
+    let guard = open_folder(&f.images()).unwrap();
+    let moved = f.root.join("moved");
+    assert!(fs::rename(f.images(), &moved).is_err());
+    drop(guard);
+    fs::rename(f.images(), moved).unwrap();
+}
+
+#[test]
+fn storage_errors_distinguish_permissions_contention_space_and_paths() {
+    for (code, key) in [
+        (5, "clipboard-storage-permission"),
+        (32, "clipboard-storage-in-use"),
+        (33, "clipboard-storage-in-use"),
+        (39, "clipboard-storage-full"),
+        (112, "clipboard-storage-full"),
+        (123, "clipboard-path-invalid"),
+        (267, "clipboard-path-invalid"),
+    ] {
+        assert_eq!(storage_error(io::Error::from_raw_os_error(code)), key);
+    }
+    let other = io::Error::from_raw_os_error(1117);
+    assert_eq!(other.to_string(), storage_error(other));
+}
+
+#[test]
+fn a_reader_blocking_pointer_removal_preserves_the_custom_store() {
+    let mut f = Fixture::new();
+    f.run().unwrap();
+    let pointer = f.app.join(POINTER_FILE_NAME);
+    let reader = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ.0).open(&pointer).unwrap();
+    let error = migrate_history(&f.app, &f.app, &mut f.location, &mut f.state).unwrap_err();
+    assert_eq!(error, "clipboard-storage-in-use");
+    assert_eq!(custom_directory(&f.app).unwrap(), f.target);
+    assert_eq!(f.location.directory(), f.target);
+    assert_eq!(fs::read(f.images().join("a.png")).unwrap(), b"image");
+    assert!(!f.app.join(HISTORY_FILE_NAME).exists());
+    assert!(!f.app.join(IMAGE_DIRECTORY_NAME).join("a.png").exists());
+    drop(reader);
+    migrate_history(&f.app, &f.app, &mut f.location, &mut f.state).unwrap();
+    assert!(!pointer.exists());
+}
+
+#[test]
+fn a_second_history_link_does_not_lose_its_source_images() {
+    let mut f = Fixture::new();
+    let copy = f.root.join("other.json");
+    fs::hard_link(&f.location.history_path, &copy).unwrap();
+    assert_eq!(f.run().unwrap_err(), "clipboard-storage-unsafe");
+    f.check_originals();
+    assert_eq!(fs::read(copy).unwrap(), b"original");
 }
