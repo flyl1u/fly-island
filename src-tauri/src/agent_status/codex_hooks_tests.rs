@@ -299,7 +299,13 @@ fn invalid_or_ambiguous_toml_is_never_overwritten_or_echoed() {
         let error = install_codex_status_hooks(&path, &running, &status, true).unwrap_err();
         assert!(!error.contains("do-not-print"));
         assert_eq!(fs::read_to_string(&path).unwrap(), original);
-        super::super::uninstall::remove_codex_hooks(&path).unwrap();
+        let result = super::super::uninstall::remove_codex_hooks(&path);
+        if original.contains("fly-island-agent-") {
+            let error = result.expect_err("an unremoved managed hook must be reported");
+            assert!(error.contains("config.toml") && !error.contains("do-not-print"));
+        } else {
+            result.unwrap();
+        }
         assert_eq!(fs::read_to_string(&path).unwrap(), original);
     }
     fs::remove_dir_all(directory).unwrap();

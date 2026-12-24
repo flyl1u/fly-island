@@ -3,13 +3,13 @@
 //! the island rewrites them once, for each agent whose config still holds a former hook, with the
 //! same install functions the settings button uses (which replace only the island's own entries).
 
-use std::{fs, path::Path};
+use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, Manager};
 
 use super::{
-    approval_hook, codex_version, install_agent_hook_scripts, install_claude_code_status_hooks,
-    install_codex_status_hooks, AGENT_RUNNING_SCRIPT_FILE_NAME, AGENT_STATUS_SCRIPT_FILE_NAME,
+    approval_hook, claude_hooks::{install_claude_code_status_hooks, ApprovalHook}, codex_version,
+    codex_hooks::install_codex_status_hooks, install_agent_hook_scripts, uninstall, AGENT_RUNNING_SCRIPT_FILE_NAME, AGENT_STATUS_SCRIPT_FILE_NAME,
 };
 use crate::{legacy_migration, system::windows_home_dir};
 
@@ -24,41 +24,93 @@ pub(crate) fn repair_legacy_hooks(app: &AppHandle) {
     });
 }
 
-fn has_legacy_hooks(path: &Path) -> bool {
-    fs::read_to_string(path).is_ok_and(|text| legacy_migration::contains_legacy_hook_signature(&text))
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Change {
+    Keep,
+    Install,
+    Remove,
+}
+
+pub(super) struct Scripts {
+    pub(super) root: PathBuf,
+    pub(super) asynchronous: bool,
+    pub(super) approval: Option<ApprovalHook>,
+}
+
+pub(super) fn prepare(root: PathBuf, home: &Path, codex: bool) -> Result<Scripts, String> {
+    install_agent_hook_scripts(&root)?;
+    Ok(Scripts {
+        root,
+        asynchronous: codex && codex_version::codex_runs_async_hooks(home) == Some(true),
+        approval: approval_hook(),
+    })
+}
+
+// Only installations depend on the shared scripts. Each config can fail independently.
+pub(super) fn apply(
+    home: &Path,
+    codex: Change,
+    claude: Change,
+    prepare_scripts: impl FnOnce() -> Result<Scripts, String>,
+) -> Vec<String> {
+    let codex_path = home.join(".codex/config.toml");
+    let claude_path = home.join(".claude/settings.json");
+    let mut errors = Vec::new();
+    if codex == Change::Remove {
+        errors.extend(uninstall::remove_codex_hooks(&codex_path).err());
+    }
+    if claude == Change::Remove {
+        errors.extend(uninstall::remove_claude_code_hooks(&claude_path).err());
+    }
+    if codex != Change::Install && claude != Change::Install {
+        return errors;
+    }
+    let scripts = match prepare_scripts() {
+        Ok(scripts) => scripts,
+        Err(error) => {
+            errors.push(format!("Hook scripts unavailable. Installation skipped. {error}"));
+            return errors;
+        }
+    };
+    let running = scripts.root.join(AGENT_RUNNING_SCRIPT_FILE_NAME);
+    let status = scripts.root.join(AGENT_STATUS_SCRIPT_FILE_NAME);
+    if codex == Change::Install {
+        errors.extend(install_codex_status_hooks(&codex_path, &running, &status, scripts.asynchronous).err());
+    }
+    if claude == Change::Install {
+        errors.extend(install_claude_code_status_hooks(&claude_path, &running, &status, scripts.approval.as_ref()).err());
+    }
+    errors
+}
+
+pub(super) fn finish(errors: Vec<String>) -> Result<(), String> {
+    if errors.is_empty() { Ok(()) } else { Err(errors.join("\n")) }
 }
 
 fn repair(app: &AppHandle) -> Result<(), String> {
-    let home_dir = windows_home_dir()?;
-    let codex_config_path = home_dir.join(".codex").join("config.toml");
-    let claude_config_path = home_dir.join(".claude").join("settings.json");
-    let codex = has_legacy_hooks(&codex_config_path);
-    let claude_code = has_legacy_hooks(&claude_config_path);
-    if !codex && !claude_code {
-        return Ok(());
-    }
-    let app_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| format!("Failed to resolve app data directory: {error}"))?;
-    install_agent_hook_scripts(&app_dir)?;
-    let running_script_path = app_dir.join(AGENT_RUNNING_SCRIPT_FILE_NAME);
-    let status_script_path = app_dir.join(AGENT_STATUS_SCRIPT_FILE_NAME);
-    if codex {
-        install_codex_status_hooks(
-            &codex_config_path,
-            &running_script_path,
-            &status_script_path,
-            codex_version::codex_runs_async_hooks(&home_dir) == Some(true),
-        )?;
-    }
-    if claude_code {
-        install_claude_code_status_hooks(
-            &claude_config_path,
-            &running_script_path,
-            &status_script_path,
-            approval_hook().as_ref(),
-        )?;
-    }
-    Ok(())
+    let home = windows_home_dir()?;
+    repair_at(&home, |codex| {
+        let root = app.path().app_data_dir().map_err(|error| error.to_string())?;
+        prepare(root, &home, codex)
+    })
 }
+
+fn repair_at(home: &Path, scripts: impl FnOnce(bool) -> Result<Scripts, String>) -> Result<(), String> {
+    let mut errors = Vec::new();
+    let mut change = |path: &str| match uninstall::read_config(&home.join(path)) {
+        Ok(Some(text)) if legacy_migration::contains_legacy_hook_signature(&text) => Change::Install,
+        Err(error) => {
+            errors.push(error);
+            Change::Keep
+        }
+        _ => Change::Keep,
+    };
+    let codex = change(".codex/config.toml");
+    let claude = change(".claude/settings.json");
+    errors.extend(apply(home, codex, claude, || scripts(codex == Change::Install)));
+    finish(errors)
+}
+
+#[cfg(test)]
+#[path = "hook_migration_tests.rs"]
+mod tests;

@@ -79,6 +79,9 @@ pub(super) fn install_claude_code_status_hooks(
             ));
         }
     }
+    if ambiguous_hooks(hooks) {
+        return Err(format!("Cannot safely replace customized Claude Code hooks in {}.", config_path.display()));
+    }
     install_claude_code_hook_events(hooks, entries);
 
     let json = serde_json::to_string_pretty(&config)
@@ -298,6 +301,9 @@ pub(super) fn remove_managed_claude_code_hooks(mut entry: Value) -> Option<Value
         return Some(entry);
     };
 
+    if hooks.is_empty() {
+        return Some(entry);
+    }
     hooks.retain(|hook| !value_contains_fly_island_hook_signature(hook));
     if hooks.is_empty() {
         None
@@ -307,7 +313,45 @@ pub(super) fn remove_managed_claude_code_hooks(mut entry: Value) -> Option<Value
 }
 
 pub(super) fn value_contains_fly_island_hook_signature(value: &Value) -> bool {
-    legacy_migration::value_contains_managed_hook_signature(value)
+    // Descriptions and unrelated settings may quote a script name without invoking it.
+    match value {
+        Value::String(text) => legacy_migration::contains_managed_hook_signature(text),
+        Value::Array(items) => items.iter().any(value_contains_fly_island_hook_signature),
+        Value::Object(fields) => fields.iter().any(|(key, value)| match key.as_str() {
+            "command" | "args" => legacy_migration::value_contains_managed_hook_signature(value),
+            "headers" => value.as_object().is_some_and(|headers| headers.iter().any(|(name, value)| {
+                legacy_migration::normalize_hook_text(name) == APPROVAL_HOOK_MARKER_HEADER
+                    && legacy_migration::value_contains_managed_hook_signature(value)
+            })),
+            _ if value.is_array() || value.is_object() => value_contains_fly_island_hook_signature(value),
+            _ => false,
+        }),
+        _ => false,
+    }
+}
+
+/// An old hook may share an event with ordinary user hooks. Do not drop extra keys
+/// attached to the managed entry itself when replacing or uninstalling it.
+pub(super) fn ambiguous_hooks(hooks: &Map<String, Value>) -> bool {
+    for value in hooks.values().filter(|value| value_contains_fly_island_hook_signature(value)) {
+        let Some(entries) = value.as_array() else { return true };
+        for entry in entries.iter().filter(|entry| value_contains_fly_island_hook_signature(entry)) {
+            let Some(fields) = entry.as_object() else { return true };
+            let Some(children) = entry.get("hooks").and_then(Value::as_array) else { return true };
+            if fields.keys().any(|k| !matches!(k.as_str(), "matcher" | "hooks")) {
+                return true;
+            }
+            for child in children.iter().filter(|v| value_contains_fly_island_hook_signature(v)) {
+                let Some(fields) = child.as_object() else { return true };
+                if fields.keys().any(|k| !matches!(
+                    k.as_str(), "type" | "command" | "args" | "async" | "timeout" | "headers" | "url"
+                )) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 pub(super) fn claude_code_match_all_hook_entry(mut entry: Value) -> Value {

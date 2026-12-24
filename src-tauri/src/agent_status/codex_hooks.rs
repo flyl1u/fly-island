@@ -174,8 +174,41 @@ pub(super) fn remove_managed_codex_hook_block(content: &str) -> Option<String> {
         }
     }
     next.push_str(content.get(cursor..)?);
-    Document::parse(&next).ok()?;
-    Some(next)
+    let cleaned = Document::parse(&next).ok()?;
+    // Inline arrays and custom representations can be valid TOML but unsafe to splice.
+    // Never report success or append another copy while an old command is still present.
+    (!has_managed_command(cleaned.as_table())).then_some(next)
+}
+
+pub(super) fn may_have_codex_hooks(content: &str) -> bool {
+    match Document::parse(content) {
+        Ok(doc) => has_managed_command(doc.as_table()),
+        // Never use a text match to delete anything. It only flags a possible leftover.
+        Err(_) => content.lines().any(|line| {
+            !line.trim_start().starts_with('#') && legacy_migration::contains_managed_hook_signature(line)
+        }),
+    }
+}
+
+fn has_managed_command(root: &Table) -> bool {
+    let mut remaining = ManagedCommand(false);
+    if let Some(hooks) = root.get("hooks") {
+        remaining.visit_item(hooks);
+    }
+    remaining.0
+}
+
+struct ManagedCommand(bool);
+
+impl<'doc> Visit<'doc> for ManagedCommand {
+    fn visit_table_like_kv(&mut self, key: &'doc str, item: &'doc Item) {
+        if matches!(key, "command" | "command_windows")
+            && item.as_str().is_some_and(legacy_migration::contains_managed_hook_signature)
+        {
+            self.0 = true;
+        }
+        self.visit_item(item);
+    }
 }
 
 #[derive(Default)]
