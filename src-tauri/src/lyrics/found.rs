@@ -242,7 +242,12 @@ pub(super) fn lrc_lines(lrc: &str) -> Vec<(u64, String)> {
             let (time, text) = rest.split_once(']')?;
             let (minutes, seconds) = time.split_once(':')?;
             let seconds: f64 = seconds.parse().ok()?;
-            let ms = minutes.parse::<u64>().ok()? * 60_000 + (seconds * 1000.0).round() as u64;
+            let extra = (seconds * 1000.0).round();
+            // A float-to-integer cast saturates, so reject overflow before conversion.
+            if seconds < 0.0 || !(0.0..u64::MAX as f64).contains(&extra) {
+                return None;
+            }
+            let ms = minutes.parse::<u64>().ok()?.checked_mul(60_000)?.checked_add(extra as u64)?;
             Some((ms, text.trim().to_string()))
         })
         .collect()
@@ -323,5 +328,13 @@ mod tests {
 ");
         assert_eq!(plain_text("<00:03.00>a<b> <x>c<00:04.00>"), "a<b> <x>c");
         assert_eq!(lrc_lines("[00:31.440]划一根\n[01:02.5]x\nno tag"), [(31_440, "划一根".to_string()), (62_500, "x".to_string())]);
+    }
+
+    #[test]
+    fn an_overflowing_time_tag_is_skipped() {
+        for time in ["18446744073709551615:00", "307445734561825:51.616", "00:1e19", "00:NaN", "00:inf", "00:-0.0001"] {
+            let input = format!("[{time}]skip\n[00:01.00]a");
+            assert_eq!(lrc_lines(&input), [(1_000, "a".to_string())], "{time}");
+        }
     }
 }
