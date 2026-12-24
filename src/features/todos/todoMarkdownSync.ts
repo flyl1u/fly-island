@@ -1,5 +1,5 @@
 import type { ConditionalTodoSaveResult, TodoMarkdownSnapshot } from "./api";
-import { formatTodoDocumentAsMarkdown } from "./markdown.ts";
+import { formatLegacyTodoDocumentAsMarkdown, formatTodoDocumentAsMarkdown } from "./markdown.ts";
 import { matchMarkdownTodos, mergeDailyMarkdown, mergeTodoDocuments, type DailyTodoDocument } from "./mergeDailyMarkdown.ts";
 import { parseDailyMarkdown } from "./parseDailyMarkdown.ts";
 
@@ -17,6 +17,13 @@ type SyncPorts = {
 };
 
 const format = (document: DailyTodoDocument) => formatTodoDocumentAsMarkdown(document.todos, document.dailyNote);
+const normalizeForComparison = (text: string) => text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trimEnd();
+/** Older versions wrote no marker; a file identical to our own legacy output is not an external edit. */
+function isUnchangedLegacyDocument(content: string, documents: DailyTodoDocument[]) {
+  const text = normalizeForComparison(content);
+  return documents.some((document) =>
+    normalizeForComparison(formatLegacyTodoDocumentAsMarkdown(document.todos, document.dailyNote)) === text);
+}
 export type TodoSyncResult = { filePath: string; deferred?: boolean; blocked?: boolean };
 
 /** One serialized reader/writer per day+directory. Polling itself never changes React state. */
@@ -48,6 +55,7 @@ export function createTodoMarkdownSync(ports: SyncPorts) {
     let local = originalLocal;
     let recovery: string | null = pendingRecovery;
     let incoming: DailyTodoDocument | null = null;
+    let legacyMatchesLocal = false;
     const external = snapshot.version !== knownVersion;
     const selfWritten = lastWrittenContent !== null && snapshot.content === lastWrittenContent;
     if (external && snapshot.content !== null && !selfWritten) {
@@ -57,20 +65,25 @@ export function createTodoMarkdownSync(ports: SyncPorts) {
         return deferred;
       }
       if (ports.now() - candidate.since < 350) return deferred;
-      const parsed = parseDailyMarkdown(snapshot.content);
-      // Never overwrite an empty/invalid file with a pending island autosave.
-      if (!parsed) return { ...deferred, blocked: true };
-      const mergeOptions = { createId: ports.createId, now: ports.now(), preferLocal: local.editedAt > (snapshot.modifiedAt ?? 0) };
-      const merged = mergeDailyMarkdown(base, local.document, parsed, mergeOptions);
-      incoming = merged.remote;
-      if (merged.conflicted) recovery = format(local.document);
-      local = { ...local, document: merged.document };
+      // An untouched legacy file is not an external edit: skip parsing/merging, but still run
+      // the normal dirty/save/version logic so pending island edits get written.
+      legacyMatchesLocal = isUnchangedLegacyDocument(snapshot.content, [local.document]);
+      if (!legacyMatchesLocal && !isUnchangedLegacyDocument(snapshot.content, [base])) {
+        const parsed = parseDailyMarkdown(snapshot.content);
+        // Never overwrite an empty/invalid file with a pending island autosave.
+        if (!parsed) return { ...deferred, blocked: true };
+        const mergeOptions = { createId: ports.createId, now: ports.now(), preferLocal: local.editedAt > (snapshot.modifiedAt ?? 0) };
+        const merged = mergeDailyMarkdown(base, local.document, parsed, mergeOptions);
+        incoming = merged.remote;
+        if (merged.conflicted) recovery = format(local.document);
+        local = { ...local, document: merged.document };
+      }
     } else if (external && knownVersion !== undefined && snapshot.version === null) {
       // A removed file can be the first half of an editor's atomic replacement.
       return { ...deferred, blocked: true };
     }
 
-    const reference = incoming ?? base;
+    const reference = incoming ?? (legacyMatchesLocal ? local.document : base);
     const dirty = format(local.document) !== format(reference);
     const shouldWrite = recovery !== null || (dirty && (explicitSave || ports.now() - local.editedAt >= 700))
       || (snapshot.version === null && Boolean(format(local.document)));

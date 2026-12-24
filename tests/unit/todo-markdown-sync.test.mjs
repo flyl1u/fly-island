@@ -107,3 +107,46 @@ test("derived update reminder is neither matched nor deleted", () => {
   const base = doc([update, task("a")]);
   assert.deepEqual(merge(base, base, "- [x] a").document.todos, [update, { ...base.todos[1], completed: true }]);
 });
+
+const roundTrip = (todos, dailyNote) => parseDailyMarkdown(formatTodoDocumentAsMarkdown(todos, dailyNote));
+
+test("note starting with a list round trips without turning into tasks", () => {
+  const todos = [task("写周报")];
+  const note = "- 会议纪要：周五发版\n- 别忘了备份";
+  const text = formatTodoDocumentAsMarkdown(todos, note);
+  assert.ok(text.includes("<!-- fly-island:note -->"));
+  assert.deepEqual(parseDailyMarkdown(text), {
+    todos: [{ title: "写周报", completed: false }], dailyNote: note,
+  });
+});
+
+test("list-only notes round trip as notes and cannot clear existing tasks", () => {
+  const note = "- one\n- two";
+  assert.deepEqual(roundTrip([], note), { todos: null, dailyNote: note });
+  assert.deepEqual(roundTrip([], "-"), { todos: null, dailyNote: "-" });
+  const base = doc([task("keep")], "old note");
+  assert.equal(parseDailyMarkdown(formatTodoDocumentAsMarkdown([], note)).todos, null);
+  assert.deepEqual(merge(base, base, formatTodoDocumentAsMarkdown([], note)).document.todos, base.todos);
+});
+
+test("a blank line before a leading list and a note that begins with the marker round trip", () => {
+  const todos = [task("a")];
+  for (const note of ["\n- a\n- b", "<!-- fly-island:note -->\n- nested", "<!-- fly-island:note -->"]) {
+    assert.deepEqual(roundTrip(todos, note), {
+      todos: [{ title: "a", completed: false }], dailyNote: note,
+    }, JSON.stringify(note));
+    assert.deepEqual(roundTrip([], note), { todos: null, dailyNote: note }, JSON.stringify(note));
+  }
+});
+
+test("notes that are not mistaken for tasks keep the old format verbatim", () => {
+  const todos = [task("写周报")];
+  assert.equal(formatTodoDocumentAsMarkdown(todos, "今天很顺利\n\n"), "- [ ] 写周报\n\n今天很顺利");
+  assert.equal(formatTodoDocumentAsMarkdown([], "only note"), "only note");
+  assert.equal(formatTodoDocumentAsMarkdown(todos, "  \n"), "- [ ] 写周报");
+  assert.equal(formatTodoDocumentAsMarkdown([], ""), "");
+  const note = "## Notes\n- mid list\n<!-- fly-island:note -->\nend";
+  assert.equal(formatTodoDocumentAsMarkdown(todos, note), `- [ ] 写周报\n\n${note}`);
+  assert.equal(formatTodoDocumentAsMarkdown([], note), note);
+  assert.deepEqual(roundTrip(todos, note), { todos: [{ title: "写周报", completed: false }], dailyNote: note });
+});
