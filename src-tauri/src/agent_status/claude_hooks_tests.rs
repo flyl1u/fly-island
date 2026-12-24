@@ -210,3 +210,16 @@ fn install_refuses_non_object_hooks_without_changing_settings() {
 
     fs::remove_dir_all(directory).expect("test directory should be removed");
 }
+
+#[test]
+fn an_unknown_event_shape_is_not_replaced_during_repair() {
+    let dir = test_directory("bad-event");
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("settings.json");
+    let original = r#"{"hooks":{"Stop":{"keep":"my hook"}}}"#;
+    fs::write(&path, original).unwrap();
+    let result = install_claude_code_status_hooks(&path, Path::new("r.cmd"), Path::new("s.ps1"), None);
+    assert!(result.unwrap_err().contains("hooks.Stop"));
+    assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    fs::remove_dir_all(dir).unwrap();
+}

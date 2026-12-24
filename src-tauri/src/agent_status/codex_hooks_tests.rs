@@ -188,29 +188,43 @@ fn reinstalling_keeps_tables_inserted_inside_the_block_and_writes_one_copy() {
 }
 
 #[test]
-fn removal_still_cleans_legacy_focusd_markers_and_hooks() {
-    let legacy = "\
-model = \"gpt-5\"
+fn removal_still_cleans_legacy_markers_and_hooks() {
+    let (marker, signature) = legacy_migration::legacy_hook_parts();
+    let legacy = format!(r#"model = "gpt-5"
 
-# BEGIN FocuSD Agent Status Hooks
+# BEGIN {marker}
 
 [[hooks.Stop]]
 [[hooks.Stop.hooks]]
-type = \"command\"
-command = \"cmd.exe /d /s /c \\\"\\\"C:\\\\Old\\\\focusd-agent-running.cmd\\\" codex\\\"\"
+type = "command"
+command = "cmd.exe /d /s /c \"\"C:\\Old\\{signature}running.cmd\" codex\""
 
-# END FocuSD Agent Status Hooks
+# END {marker}
 
 [mcp_servers.x]
-command = \"node\"
-";
-
-    let removed = remove_managed_codex_hook_block(legacy);
-
-    assert!(!removed.contains("focusd-agent-"));
-    assert!(!removed.contains("FocuSD"));
+command = "node"
+"#);
+    let removed = remove_managed_codex_hook_block(&legacy);
+    assert!(!removed.contains(signature));
+    assert!(!removed.contains(marker));
     assert!(!removed.contains("[[hooks.Stop]]"));
     assert!(removed.contains("model = \"gpt-5\""));
     assert!(removed.contains("[mcp_servers.x]"));
     assert!(removed.contains("command = \"node\""));
+}
+
+#[test]
+fn repair_handles_header_comments_without_removing_unrelated_hooks() {
+    let (running, status) = script_paths();
+    let original = concat!(
+        "[[hooks.Stop]]\r\n[[hooks.Stop.hooks]]\r\n# replaces fly-island-agent-running.cmd\r\n",
+        "command = \"mine\" # was fly-island-agent-running.cmd\r\n",
+    );
+    assert_eq!(remove_managed_codex_hook_block(original), original);
+    let block = build_codex_hook_block(&running, &status, true)
+        .replace("[[hooks.Stop]]", "[[hooks.Stop]] # comment")
+        .replace("[[hooks.Stop.hooks]]", "[[hooks.Stop.hooks]] # command")
+        .replace("Fly Island\\\\", "Fly #Island\\\\");
+    let removed = remove_managed_codex_hook_block(&format!("{original}{block}"));
+    assert_eq!(removed.trim_end(), original.trim_end());
 }

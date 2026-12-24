@@ -120,27 +120,26 @@ timeout = {approval_timeout}
 }
 
 pub(super) fn remove_managed_codex_hook_block(content: &str) -> String {
-    let normalized = legacy_migration::normalize_hook_text(content);
-    let without_markers = normalized
-        .lines()
+    let without_markers = content
+        .split_inclusive('\n')
         .filter(|line| {
-            !matches!(
-                line.trim(),
+            let trimmed = line.trim();
+            !trimmed.starts_with('#') || !matches!(
+                legacy_migration::normalize_hook_text(trimmed).as_str(),
                 FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN | FLY_ISLAND_AGENT_HOOK_BLOCK_END
             )
         })
-        .collect::<Vec<_>>()
-        .join("\n");
+        .collect::<String>();
     remove_legacy_codex_fly_island_hooks(&without_markers)
 }
 
 pub(super) fn remove_legacy_codex_fly_island_hooks(content: &str) -> String {
-    let lines = content.lines().collect::<Vec<_>>();
+    let lines = content.split_inclusive('\n').collect::<Vec<_>>();
     let mut next_lines: Vec<&str> = Vec::new();
     let mut index = 0;
 
     while index < lines.len() {
-        let trimmed = lines[index].trim();
+        let trimmed = table_header(lines[index]);
         if let Some(hook_path) = codex_hook_event_path(trimmed) {
             let start = index;
             index += 1;
@@ -154,7 +153,7 @@ pub(super) fn remove_legacy_codex_fly_island_hooks(content: &str) -> String {
             let mut removed_managed_child = false;
 
             while index < lines.len() {
-                let candidate = lines[index].trim();
+                let candidate = table_header(lines[index]);
                 if !is_codex_nested_hook_header_for(candidate, &hook_path) {
                     break;
                 }
@@ -165,8 +164,8 @@ pub(super) fn remove_legacy_codex_fly_island_hooks(content: &str) -> String {
                     index += 1;
                 }
 
-                let child_block = lines[child_start..index].join("\n");
-                if legacy_migration::contains_managed_hook_signature(&child_block) {
+                let managed = lines[child_start..index].iter().any(|line| is_managed_command(line));
+                if managed {
                     removed_managed_child = true;
                 } else {
                     kept_child_ranges.push(child_start..index);
@@ -193,7 +192,26 @@ pub(super) fn remove_legacy_codex_fly_island_hooks(content: &str) -> String {
         index += 1;
     }
 
-    next_lines.join("\n")
+    next_lines.concat()
+}
+
+fn table_header(line: &str) -> &str {
+    line.split_once('#').map_or(line, |(header, _)| header).trim()
+}
+
+fn is_managed_command(line: &str) -> bool {
+    let Some((key, value)) = line.split_once('=') else { return false };
+    if !matches!(key.trim(), "command" | "command_windows") {
+        return false;
+    }
+    // Read only the string: a '#' may be in the path, or start an unrelated comment.
+    let value = value.trim_start();
+    if let Some(literal) = value.strip_prefix('\'') {
+        return literal.split_once('\'').is_some_and(|(text, _)| legacy_migration::contains_managed_hook_signature(text));
+    }
+    // toml_basic_string writes the island's commands as JSON strings.
+    matches!(serde_json::Deserializer::from_str(value).into_iter::<String>().next(),
+        Some(Ok(text)) if legacy_migration::contains_managed_hook_signature(&text))
 }
 
 pub(super) fn codex_hook_event_path(header: &str) -> Option<String> {

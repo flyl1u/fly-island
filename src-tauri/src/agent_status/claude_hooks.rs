@@ -62,27 +62,24 @@ pub(super) fn install_claude_code_status_hooks(
         return Err("Claude Code settings.json must contain a JSON object.".to_string());
     };
 
-    match root.get("hooks").map(Value::is_object) {
-        Some(true) => {}
-        Some(false) => {
+    let hooks = root
+        .entry("hooks")
+        .or_insert_with(|| Value::Object(Map::new()))
+        .as_object_mut()
+        .ok_or_else(|| format!(
+            "Claude Code settings.json {} has a non-object hooks field; refusing to overwrite it.",
+            config_path.display()
+        ))?;
+    let entries = claude_code_installed_entries(running_script_path, status_script_path, approval);
+    for (event, _) in &entries {
+        if hooks.get(*event).is_some_and(|value| !value.is_array()) {
             return Err(format!(
-                "Claude Code settings.json {} has a non-object hooks field; refusing to overwrite it.",
+                "Claude Code settings.json {} has a non-array hooks.{event} field; refusing to overwrite it.",
                 config_path.display()
             ));
         }
-        None => {
-            root.insert("hooks".to_string(), Value::Object(Map::new()));
-        }
     }
-    let hooks = root
-        .get_mut("hooks")
-        .and_then(Value::as_object_mut)
-        .ok_or_else(|| "Failed to prepare Claude Code hooks object.".to_string())?;
-
-    install_claude_code_hook_events(
-        hooks,
-        claude_code_installed_entries(running_script_path, status_script_path, approval),
-    );
+    install_claude_code_hook_events(hooks, entries);
 
     let json = serde_json::to_string_pretty(&config)
         .map_err(|error| format!("Failed to serialize Claude Code settings.json: {error}"))?;
