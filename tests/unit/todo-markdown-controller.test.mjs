@@ -237,6 +237,31 @@ test("legacy file matching the current local document is not applied either", as
   assert.equal(h.applied.length, 0);
   assert.deepEqual(h.local(), edited);
   assert.equal(h.writes.length, 0);
+  await h.sync.poll();
+  await h.sync.save();
+  assert.equal(h.writes.length, 0);
+  assert.deepEqual(h.saved.map(entry => entry.document), [edited]);
+});
+
+test("legacy detection cannot authorize overwriting a truncated or corrupt file", async () => {
+  for (const text of ["", "  \r\n", "\uFEFF\r\n", "\uFFFD", "- \u0000"]) {
+    const h = harness(document([], text), text);
+    h.edit(document(["pending"]));
+    assert.equal((await h.stable()).blocked, true, JSON.stringify(text));
+    assert.equal((await h.sync.save()).blocked, true);
+    assert.equal(h.writes.length, 0);
+    assert.equal(h.saved.length, 0);
+  }
+});
+
+test("a truncated marker cannot erase the note or tasks", async () => {
+  const before = document(["keep", "also keep"], "- important");
+  for (const text of ["<!-- fly-island:note -->", "- [ ] keep\n\n<!-- fly-island:note -->\n "]) {
+    const h = harness(before, text);
+    assert.equal((await h.stable()).blocked, true);
+    assert.deepEqual(h.local(), before);
+    assert.equal(h.writes.length, 0);
+  }
 });
 
 test("unmarked file that does not match local legacy output keeps the existing parse behavior", async () => {

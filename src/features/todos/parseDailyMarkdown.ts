@@ -21,6 +21,8 @@ export function parseDailyMarkdown(content: string): ParsedDailyMarkdown | null 
     if (!line.trim()) continue;
     if (line.trim() === NOTE_MARKER) {
       noteStart = index + 1;
+      // A writer can be interrupted between the marker and the note.
+      if (!lines.slice(noteStart).some((part) => part.trim())) return null;
       break;
     }
     const item = /^\s*[-*+]\s+(.+?)\s*$/.exec(line);
