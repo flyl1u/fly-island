@@ -21,6 +21,7 @@ test("dragging a tab that is no longer visible leaves the order untouched", () =
   const order = ["qq", "wechat", "qqMail"];
   assert.deepEqual(moveSource(order, ["qq", "wechat"], "qqMail", "qq"), order);
   assert.deepEqual(moveSource(order, ["qq", "wechat"], "qq", "qqMail"), order);
+  assert.deepEqual(moveSource(order, ["qq", "wechat"], "wechat", "qqMail"), order);
 });
 
 test("installed plugins keep only known ids", () => {

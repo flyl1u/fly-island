@@ -52,9 +52,9 @@ function trimmed(value: unknown, max: number): string {
 export function normalizeQuickLinkUrl(value: unknown): string {
   const input = trimmed(value, QUICK_LINK_URL_MAX);
   if (!input) return "";
-  // `host:port` also matches the scheme shape; it is a bare host, not a custom scheme.
-  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(input) && !/^[a-z][a-z0-9+.-]*:\d/i.test(input);
-  const candidate = hasScheme ? input : `https://${input}`;
+  // Only infer a port on localhost or dotted hosts, never a numeric scheme payload or userinfo.
+  const bareHostPort = /^(?:localhost|(?:[a-z0-9-]+\.)+[a-z0-9-]+):\d+(?=[/?#]|$)/i.test(input);
+  const candidate = !bareHostPort && /^[a-z][a-z0-9+.-]*:/i.test(input) ? input : `https://${input}`;
   let url: URL;
   try {
     url = new URL(candidate);
