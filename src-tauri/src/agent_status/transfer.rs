@@ -17,23 +17,25 @@ pub(crate) async fn export(app: &AppHandle) -> Result<AgentTransfer, String> {
 impl AgentTransfer {
     /// Uses the new machine's paths and freshly generated approval endpoint, after setup.
     pub(crate) fn restore(&self, app: &AppHandle) -> Vec<String> {
-        let restore = || -> Result<(), String> {
-            let root = app.path().app_data_dir().map_err(|e| e.to_string())?;
-            let home = crate::system::windows_home_dir()?;
-            if self.codex || self.claude_code { install_agent_hook_scripts(&root)?; }
-            let running = root.join(AGENT_RUNNING_SCRIPT_FILE_NAME);
-            let status = root.join(AGENT_STATUS_SCRIPT_FILE_NAME);
-            let codex = home.join(".codex/config.toml");
-            let claude = home.join(".claude/settings.json");
-            if self.codex {
-                install_codex_status_hooks(&codex, &running, &status, codex_version::codex_runs_async_hooks(&home) == Some(true))?;
-            } else { uninstall::remove_codex_hooks(&codex)?; }
-            if self.claude_code {
-                install_claude_code_status_hooks(&claude, &running, &status, approval_hook().as_ref())?;
-            } else { uninstall::remove_claude_code_hooks(&claude)?; }
-            reply_marker::apply(self.reply_marker)?;
-            Ok(())
+        self.restore_at(crate::system::windows_home_dir(), |home| {
+            let root = app.path().app_data_dir().map_err(|error| error.to_string())?;
+            hook_migration::prepare(root, home, self.codex)
+        }, |enabled| reply_marker::apply(enabled).map(|_| ()))
+    }
+
+    pub(super) fn restore_at(
+        &self,
+        home: Result<std::path::PathBuf, String>,
+        scripts: impl FnOnce(&Path) -> Result<hook_migration::Scripts, String>,
+        marker: impl FnOnce(bool) -> Result<(), String>,
+    ) -> Vec<String> {
+        use hook_migration::Change::{Install, Remove};
+        let action = |enabled| if enabled { Install } else { Remove };
+        let mut errors = match home {
+            Ok(home) => hook_migration::apply(&home, action(self.codex), action(self.claude_code), || scripts(&home)),
+            Err(error) => vec![error],
         };
-        restore().err().into_iter().collect()
+        errors.extend(marker(self.reply_marker).err());
+        errors
     }
 }

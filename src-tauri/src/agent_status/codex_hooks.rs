@@ -1,6 +1,7 @@
 //! Managed hook block in the Codex `config.toml`.
 
-use std::{fs, path::Path};
+use std::{fs, ops::Range, path::Path};
+use toml_edit::{visit::Visit, Document, Item, Table};
 use crate::legacy_migration;
 
 use super::{
@@ -17,15 +18,33 @@ pub(super) fn install_codex_status_hooks(
     status_script_path: &Path,
     async_session_start: bool,
 ) -> Result<(), String> {
-    let content = fs::read_to_string(config_path).unwrap_or_default();
-    let content = remove_managed_codex_hook_block(&content);
+    let content = match fs::read_to_string(config_path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => {
+            return Err(format!(
+                "Failed to read Codex config {}: {error}",
+                config_path.display()
+            ));
+        }
+    };
+    // Never include parser diagnostics here. The offending line may contain credentials.
+    let invalid_config = || format!(
+        "Cannot safely update Codex config {}. Check the TOML and hook tables.",
+        config_path.display()
+    );
+    let cleaned = remove_managed_codex_hook_block(&content).ok_or_else(invalid_config)?;
     let block = build_codex_hook_block(running_script_path, status_script_path, async_session_start);
-    let mut next_content = content.trim_end().to_string();
+    let mut next_content = cleaned.trim_end().to_string();
     if !next_content.is_empty() {
         next_content.push_str("\n\n");
     }
     next_content.push_str(&block);
 
+    Document::parse(&next_content).map_err(|_| invalid_config())?;
+    if next_content == content {
+        return Ok(());
+    }
     write_text_file(config_path, &next_content)
 }
 
@@ -110,108 +129,134 @@ timeout = {approval_timeout}
     )
 }
 
-pub(super) fn remove_managed_codex_hook_block(content: &str) -> String {
-    let normalized = legacy_migration::normalize_hook_text(content);
-    let mut remaining = normalized.as_str();
-    let mut next_content = String::new();
-
-    while let Some(start) = remaining.find(FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN) {
-        next_content.push_str(&remaining[..start]);
-        let after_begin = &remaining[start..];
-        let Some(end) = after_begin.find(FLY_ISLAND_AGENT_HOOK_BLOCK_END) else {
-            remaining = "";
-            break;
-        };
-
-        remaining = &after_begin[end + FLY_ISLAND_AGENT_HOOK_BLOCK_END.len()..];
-        if let Some(stripped) = remaining.strip_prefix("\r\n") {
-            remaining = stripped;
-        } else if let Some(stripped) = remaining.strip_prefix('\n') {
-            remaining = stripped;
+// An event and its children need not be adjacent in TOML. Use their parsed relationship,
+// then splice only declarations out of the original text, leaving comments and user tables.
+pub(super) fn remove_managed_codex_hook_block(content: &str) -> Option<String> {
+    let doc = Document::parse(content).ok()?;
+    let mut remove = Vec::new();
+    if let Some(hooks) = doc.get("hooks").and_then(Item::as_table) {
+        for (_, item) in hooks {
+            let Some(events) = item.as_array_of_tables() else { continue };
+            for event in events {
+                collect_managed_declarations(event, &mut remove)?;
+            }
         }
     }
 
-    next_content.push_str(remaining);
-    remove_legacy_codex_fly_island_hooks(&next_content)
+    // A line identical to a marker can also appear inside a multiline TOML string.
+    let mut values = ValueSpans::default();
+    values.visit_table(doc.as_table());
+    let mut offset = 0;
+    for line in content.split_inclusive('\n') {
+        let trimmed = line.trim();
+        if trimmed.starts_with('#')
+            && matches!(
+                legacy_migration::normalize_hook_text(trimmed).as_str(),
+                FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN | FLY_ISLAND_AGENT_HOOK_BLOCK_END
+            )
+            && !values.0.iter().any(|span| span.contains(&offset))
+        {
+            remove.push(offset..offset + line.len());
+        }
+        offset += line.len();
+    }
+
+    remove.sort_unstable_by_key(|span| span.start);
+    let mut next = String::with_capacity(content.len());
+    let mut cursor = 0;
+    for span in remove {
+        next.push_str(content.get(cursor..span.start)?);
+        cursor = span.end;
+        if let Some(rest) = content.get(cursor..)?.split_inclusive('\n').next() {
+            if rest.trim().is_empty() {
+                cursor += rest.len();
+            }
+        }
+    }
+    next.push_str(content.get(cursor..)?);
+    let cleaned = Document::parse(&next).ok()?;
+    // Inline arrays and custom representations can be valid TOML but unsafe to splice.
+    // Never report success or append another copy while an old command is still present.
+    (!has_managed_command(cleaned.as_table())).then_some(next)
 }
 
-pub(super) fn remove_legacy_codex_fly_island_hooks(content: &str) -> String {
-    let lines = content.lines().collect::<Vec<_>>();
-    let mut next_lines: Vec<&str> = Vec::new();
-    let mut index = 0;
+pub(super) fn may_have_codex_hooks(content: &str) -> bool {
+    match Document::parse(content) {
+        Ok(doc) => has_managed_command(doc.as_table()),
+        // Never use a text match to delete anything. It only flags a possible leftover.
+        Err(_) => content.lines().any(|line| {
+            !line.trim_start().starts_with('#') && legacy_migration::contains_managed_hook_signature(line)
+        }),
+    }
+}
 
-    while index < lines.len() {
-        let trimmed = lines[index].trim();
-        if let Some(hook_path) = codex_hook_event_path(trimmed) {
-            let start = index;
-            index += 1;
+fn has_managed_command(root: &Table) -> bool {
+    let mut remaining = ManagedCommand(false);
+    if let Some(hooks) = root.get("hooks") {
+        remaining.visit_item(hooks);
+    }
+    remaining.0
+}
 
-            while index < lines.len() && !lines[index].trim().starts_with('[') {
-                index += 1;
-            }
+struct ManagedCommand(bool);
 
-            let metadata_end = index;
-            let mut kept_child_ranges = Vec::new();
-            let mut removed_managed_child = false;
+impl<'doc> Visit<'doc> for ManagedCommand {
+    fn visit_table_like_kv(&mut self, key: &'doc str, item: &'doc Item) {
+        if matches!(key, "command" | "command_windows")
+            && item.as_str().is_some_and(legacy_migration::contains_managed_hook_signature)
+        {
+            self.0 = true;
+        }
+        self.visit_item(item);
+    }
+}
 
-            while index < lines.len() {
-                let candidate = lines[index].trim();
-                if !is_codex_nested_hook_header_for(candidate, &hook_path) {
-                    break;
-                }
+#[derive(Default)]
+struct ValueSpans(Vec<Range<usize>>);
 
-                let child_start = index;
-                index += 1;
-                while index < lines.len() && !lines[index].trim().starts_with('[') {
-                    index += 1;
-                }
+impl<'doc> Visit<'doc> for ValueSpans {
+    fn visit_value(&mut self, value: &'doc toml_edit::Value) {
+        self.0.extend(value.span());
+    }
+}
 
-                let child_block = lines[child_start..index].join("\n");
-                if legacy_migration::contains_managed_hook_signature(&child_block) {
-                    removed_managed_child = true;
-                } else {
-                    kept_child_ranges.push(child_start..index);
-                }
-            }
-
-            if !removed_managed_child {
-                next_lines.extend_from_slice(&lines[start..index]);
-                continue;
-            }
-
-            if kept_child_ranges.is_empty() {
-                continue;
-            }
-
-            next_lines.extend_from_slice(&lines[start..metadata_end]);
-            for range in kept_child_ranges {
-                next_lines.extend_from_slice(&lines[range]);
-            }
+fn collect_managed_declarations(event: &Table, remove: &mut Vec<Range<usize>>) -> Option<()> {
+    let Some(children) = event.get("hooks").and_then(Item::as_array_of_tables) else {
+        return Some(());
+    };
+    let mut removed = 0;
+    for child in children {
+        let mut commands = ["command", "command_windows"]
+            .into_iter()
+            .filter_map(|key| child.get(key))
+            .map(|item| item.as_str().is_some_and(legacy_migration::contains_managed_hook_signature));
+        if !commands.clone().any(|managed| managed) {
             continue;
         }
-
-        next_lines.push(lines[index]);
-        index += 1;
+        // A user command sharing this entry, or an unexpected nested table, is ambiguous.
+        if !commands.all(|managed| managed) {
+            return None;
+        }
+        remove.push(child.span()?);
+        for (key, item) in child {
+            if !matches!(key, "type" | "command" | "command_windows" | "timeout" | "async" | "statusMessage") {
+                return None;
+            }
+            let value = item.as_value()?;
+            if value.is_array() || value.is_inline_table() {
+                return None;
+            }
+            remove.push(child.key(key)?.span()?.start..value.span()?.end);
+        }
+        removed += 1;
     }
-
-    next_lines.join("\n")
-}
-
-pub(super) fn codex_hook_event_path(header: &str) -> Option<String> {
-    if !header.starts_with("[[hooks.") || !header.ends_with("]]") {
-        return None;
+    if removed > 0 && removed == children.len() {
+        if event.len() != 1 {
+            return None;
+        }
+        remove.push(event.span()?);
     }
-
-    let hook_path = header.strip_prefix("[[")?.strip_suffix("]]")?;
-    if hook_path.ends_with(".hooks") {
-        return None;
-    }
-
-    Some(hook_path.to_string())
-}
-
-pub(super) fn is_codex_nested_hook_header_for(header: &str, hook_path: &str) -> bool {
-    header == format!("[[{hook_path}.hooks]]")
+    Some(())
 }
 
 pub(super) fn agent_running_command(script_path: &Path, provider: &str) -> String {
@@ -246,33 +291,5 @@ pub(super) fn toml_basic_string(value: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn prompt_submit_hook_only_marks_running() {
-        let block = build_codex_hook_block(
-            Path::new(r"C:\a b\fly-island-agent-running.cmd"),
-            Path::new(r"C:\a b\fly-island-agent-status.ps1"),
-            false,
-        );
-        assert!(!block.contains("async"));
-        let background = build_codex_hook_block(Path::new(r"C:\r.cmd"), Path::new(r"C:\s.ps1"), true);
-        assert!(background.contains("timeout = 15\nasync = true\n"));
-        assert_eq!(background.matches("async = true").count(), 1, "only SessionStart runs in the background");
-
-        assert!(block.contains(
-            r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\fly-island-agent-running.cmd\" codex\"""#
-        ));
-        assert!(!block.contains("capture"));
-        assert!(block.contains(
-            r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\fly-island-agent-running.cmd\" codex notification\"""#
-        ));
-        assert!(block.contains("[[hooks.SessionStart]]") && block.contains("[[hooks.PermissionRequest]]"));
-        assert!(block.contains(r#"fly-island-agent-session.ps1\" codex start"#));
-        assert_eq!(
-            agent_running_command(Path::new(r"C:\s.cmd"), "codex"),
-            r#"cmd.exe /d /s /c ""C:\s.cmd" codex""#
-        );
-    }
-}
+#[path = "codex_hooks_tests.rs"]
+mod tests;
