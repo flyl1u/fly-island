@@ -1,0 +1,216 @@
+use super::*;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+fn test_directory(name: &str) -> PathBuf {
+    let suffix = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("system clock must be after the epoch")
+        .as_nanos();
+    std::env::temp_dir().join(format!("fly-agent-codex-{name}-{}-{suffix}", std::process::id()))
+}
+
+fn script_paths() -> (PathBuf, PathBuf) {
+    (
+        PathBuf::from(r"C:\Fly Island\fly-island-agent-running.cmd"),
+        PathBuf::from(r"C:\Fly Island\fly-island-agent-status.ps1"),
+    )
+}
+
+#[test]
+fn prompt_submit_hook_only_marks_running() {
+    let block = build_codex_hook_block(
+        Path::new(r"C:\a b\fly-island-agent-running.cmd"),
+        Path::new(r"C:\a b\fly-island-agent-status.ps1"),
+        false,
+    );
+    assert!(!block.contains("async"));
+    let background = build_codex_hook_block(Path::new(r"C:\r.cmd"), Path::new(r"C:\s.ps1"), true);
+    assert!(background.contains("timeout = 15\nasync = true\n"));
+    assert_eq!(background.matches("async = true").count(), 1, "only SessionStart runs in the background");
+
+    assert!(block.contains(
+        r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\fly-island-agent-running.cmd\" codex\"""#
+    ));
+    assert!(!block.contains("capture"));
+    assert!(block.contains(
+        r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\fly-island-agent-running.cmd\" codex notification\"""#
+    ));
+    assert!(block.contains("[[hooks.SessionStart]]") && block.contains("[[hooks.PermissionRequest]]"));
+    assert!(block.contains(r#"fly-island-agent-session.ps1\" codex start"#));
+    assert_eq!(
+        agent_running_command(Path::new(r"C:\s.cmd"), "codex"),
+        r#"cmd.exe /d /s /c ""C:\s.cmd" codex""#
+    );
+}
+
+#[test]
+fn install_refuses_non_utf8_config_without_changing_bytes() {
+    let directory = test_directory("non-utf8");
+    fs::create_dir_all(&directory).expect("test directory should be created");
+    let config_path = directory.join("config.toml");
+    // GBK bytes for "中文" in a comment, followed by a setting.
+    let original = b"model = \"gpt-5\"\n# \xd6\xd0\xce\xc4\n".to_vec();
+    fs::write(&config_path, &original).expect("config should be written");
+    let (running, status) = script_paths();
+
+    let error = install_codex_status_hooks(&config_path, &running, &status, false)
+        .expect_err("a config that cannot be read as UTF-8 must not be overwritten");
+
+    assert!(error.contains(&config_path.display().to_string()), "error should name the path: {error}");
+    assert!(error.to_lowercase().contains("utf"), "error should name the reason: {error}");
+    assert_eq!(fs::read(&config_path).expect("config should still be readable"), original);
+
+    fs::remove_dir_all(directory).expect("test directory should be removed");
+}
+
+#[test]
+fn install_writes_hook_block_when_config_is_missing() {
+    let directory = test_directory("missing");
+    fs::create_dir_all(&directory).expect("test directory should be created");
+    let config_path = directory.join("config.toml");
+    let (running, status) = script_paths();
+
+    install_codex_status_hooks(&config_path, &running, &status, false)
+        .expect("a missing config is created");
+
+    let written = fs::read_to_string(&config_path).expect("config should be readable");
+    assert!(written.contains(FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN));
+    assert!(written.contains(FLY_ISLAND_AGENT_HOOK_BLOCK_END));
+    assert!(written.contains("fly-island-agent-running.cmd"));
+    assert!(written.contains("[[hooks.UserPromptSubmit]]"));
+
+    fs::remove_dir_all(directory).expect("test directory should be removed");
+}
+
+#[test]
+fn install_preserves_existing_user_config() {
+    let directory = test_directory("preserve");
+    fs::create_dir_all(&directory).expect("test directory should be created");
+    let config_path = directory.join("config.toml");
+    let original = "model = \"gpt-5\"\n\n[mcp_servers.x]\ncommand = \"node\"\n";
+    fs::write(&config_path, original).expect("config should be written");
+    let (running, status) = script_paths();
+
+    install_codex_status_hooks(&config_path, &running, &status, false)
+        .expect("an existing config is updated");
+
+    let written = fs::read_to_string(&config_path).expect("config should be readable");
+    assert!(written.contains("model = \"gpt-5\""));
+    assert!(written.contains("[mcp_servers.x]"));
+    assert!(written.contains("command = \"node\""));
+    assert!(written.contains(FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN));
+    assert!(written.contains(FLY_ISLAND_AGENT_HOOK_BLOCK_END));
+
+    fs::remove_dir_all(directory).expect("test directory should be removed");
+}
+
+#[test]
+fn removal_keeps_tables_and_user_hooks_inside_the_managed_block() {
+    let (running, status) = script_paths();
+    let installed = build_codex_hook_block(&running, &status, false);
+    let insert_at = installed.find("\n[[hooks.SessionStart]]").expect("SessionStart section should exist");
+    let mut content = format!(
+        "model = \"gpt-5\"\n\n{}{}\n{}",
+        &installed[..insert_at],
+        "\n[[hooks.Stop.hooks]]\ntype = \"command\"\ncommand = \"my-own-hook\"\n",
+        &installed[insert_at + 1..]
+    );
+    content = content.replace(
+        FLY_ISLAND_AGENT_HOOK_BLOCK_END,
+        "[tui]\ntheme = \"dark\"\n\n# END Fly Island Agent Status Hooks",
+    );
+    assert!(content.contains("my-own-hook") && content.contains("[tui]"));
+
+    let removed = remove_managed_codex_hook_block(&content);
+
+    assert!(!removed.contains(FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN));
+    assert!(!removed.contains(FLY_ISLAND_AGENT_HOOK_BLOCK_END));
+    assert!(!removed.contains("fly-island-agent-"));
+    assert!(removed.contains("model = \"gpt-5\""));
+    assert!(removed.contains("[tui]") && removed.contains("theme = \"dark\""));
+    assert!(removed.contains("[[hooks.Stop]]") && removed.contains("my-own-hook"));
+    assert!(!removed.contains("[[hooks.UserPromptSubmit]]"));
+    assert!(!removed.contains("[[hooks.PermissionRequest]]"));
+}
+
+#[test]
+fn removal_without_end_marker_keeps_config_after_the_begin_marker() {
+    let (running, status) = script_paths();
+    let installed = build_codex_hook_block(&running, &status, false);
+    let without_end = installed
+        .strip_suffix(FLY_ISLAND_AGENT_HOOK_BLOCK_END)
+        .expect("block should end with the END marker");
+    let content = format!(
+        "model = \"gpt-5\"\n\n{}\n[mcp_servers.x]\ncommand = \"node\"\n",
+        without_end.trim_end()
+    );
+
+    let removed = remove_managed_codex_hook_block(&content);
+
+    assert!(!removed.contains(FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN));
+    assert!(!removed.contains("fly-island-agent-"));
+    assert!(removed.contains("model = \"gpt-5\""));
+    assert!(removed.contains("[mcp_servers.x]"));
+    assert!(removed.contains("command = \"node\""));
+}
+
+#[test]
+fn reinstalling_keeps_tables_inserted_inside_the_block_and_writes_one_copy() {
+    let directory = test_directory("reinstall");
+    fs::create_dir_all(&directory).expect("test directory should be created");
+    let config_path = directory.join("config.toml");
+    let (running, status) = script_paths();
+    install_codex_status_hooks(&config_path, &running, &status, false).expect("first install succeeds");
+    let installed = fs::read_to_string(&config_path).expect("config should be readable");
+    let with_tui = installed.replace(
+        FLY_ISLAND_AGENT_HOOK_BLOCK_END,
+        "[tui]\ntheme = \"dark\"\n\n# END Fly Island Agent Status Hooks",
+    );
+    assert!(with_tui.contains("[tui]"));
+    fs::write(&config_path, with_tui).expect("edited config should be written");
+
+    install_codex_status_hooks(&config_path, &running, &status, false).expect("repair succeeds");
+
+    let repaired = fs::read_to_string(&config_path).expect("repaired config should be readable");
+    assert!(repaired.contains("[tui]") && repaired.contains("theme = \"dark\""));
+    assert_eq!(repaired.matches(FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN).count(), 1);
+    assert_eq!(repaired.matches(FLY_ISLAND_AGENT_HOOK_BLOCK_END).count(), 1);
+    assert_eq!(repaired.matches("[[hooks.UserPromptSubmit]]").count(), 1);
+    assert_eq!(repaired.matches("[[hooks.Stop.hooks]]").count(), 1);
+    assert_eq!(repaired.matches("[[hooks.SessionStart]]").count(), 1);
+    assert_eq!(repaired.matches("[[hooks.PermissionRequest]]").count(), 1);
+
+    fs::remove_dir_all(directory).expect("test directory should be removed");
+}
+
+#[test]
+fn removal_still_cleans_legacy_focusd_markers_and_hooks() {
+    let legacy = "\
+model = \"gpt-5\"
+
+# BEGIN FocuSD Agent Status Hooks
+
+[[hooks.Stop]]
+[[hooks.Stop.hooks]]
+type = \"command\"
+command = \"cmd.exe /d /s /c \\\"\\\"C:\\\\Old\\\\focusd-agent-running.cmd\\\" codex\\\"\"
+
+# END FocuSD Agent Status Hooks
+
+[mcp_servers.x]
+command = \"node\"
+";
+
+    let removed = remove_managed_codex_hook_block(legacy);
+
+    assert!(!removed.contains("focusd-agent-"));
+    assert!(!removed.contains("FocuSD"));
+    assert!(!removed.contains("[[hooks.Stop]]"));
+    assert!(removed.contains("model = \"gpt-5\""));
+    assert!(removed.contains("[mcp_servers.x]"));
+    assert!(removed.contains("command = \"node\""));
+}

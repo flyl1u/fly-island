@@ -17,7 +17,16 @@ pub(super) fn install_codex_status_hooks(
     status_script_path: &Path,
     async_session_start: bool,
 ) -> Result<(), String> {
-    let content = fs::read_to_string(config_path).unwrap_or_default();
+    let content = match fs::read_to_string(config_path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => {
+            return Err(format!(
+                "Failed to read Codex config {}: {error}",
+                config_path.display()
+            ));
+        }
+    };
     let content = remove_managed_codex_hook_block(&content);
     let block = build_codex_hook_block(running_script_path, status_script_path, async_session_start);
     let mut next_content = content.trim_end().to_string();
@@ -112,27 +121,17 @@ timeout = {approval_timeout}
 
 pub(super) fn remove_managed_codex_hook_block(content: &str) -> String {
     let normalized = legacy_migration::normalize_hook_text(content);
-    let mut remaining = normalized.as_str();
-    let mut next_content = String::new();
-
-    while let Some(start) = remaining.find(FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN) {
-        next_content.push_str(&remaining[..start]);
-        let after_begin = &remaining[start..];
-        let Some(end) = after_begin.find(FLY_ISLAND_AGENT_HOOK_BLOCK_END) else {
-            remaining = "";
-            break;
-        };
-
-        remaining = &after_begin[end + FLY_ISLAND_AGENT_HOOK_BLOCK_END.len()..];
-        if let Some(stripped) = remaining.strip_prefix("\r\n") {
-            remaining = stripped;
-        } else if let Some(stripped) = remaining.strip_prefix('\n') {
-            remaining = stripped;
-        }
-    }
-
-    next_content.push_str(remaining);
-    remove_legacy_codex_fly_island_hooks(&next_content)
+    let without_markers = normalized
+        .lines()
+        .filter(|line| {
+            !matches!(
+                line.trim(),
+                FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN | FLY_ISLAND_AGENT_HOOK_BLOCK_END
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    remove_legacy_codex_fly_island_hooks(&without_markers)
 }
 
 pub(super) fn remove_legacy_codex_fly_island_hooks(content: &str) -> String {
@@ -246,33 +245,5 @@ pub(super) fn toml_basic_string(value: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn prompt_submit_hook_only_marks_running() {
-        let block = build_codex_hook_block(
-            Path::new(r"C:\a b\fly-island-agent-running.cmd"),
-            Path::new(r"C:\a b\fly-island-agent-status.ps1"),
-            false,
-        );
-        assert!(!block.contains("async"));
-        let background = build_codex_hook_block(Path::new(r"C:\r.cmd"), Path::new(r"C:\s.ps1"), true);
-        assert!(background.contains("timeout = 15\nasync = true\n"));
-        assert_eq!(background.matches("async = true").count(), 1, "only SessionStart runs in the background");
-
-        assert!(block.contains(
-            r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\fly-island-agent-running.cmd\" codex\"""#
-        ));
-        assert!(!block.contains("capture"));
-        assert!(block.contains(
-            r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\fly-island-agent-running.cmd\" codex notification\"""#
-        ));
-        assert!(block.contains("[[hooks.SessionStart]]") && block.contains("[[hooks.PermissionRequest]]"));
-        assert!(block.contains(r#"fly-island-agent-session.ps1\" codex start"#));
-        assert_eq!(
-            agent_running_command(Path::new(r"C:\s.cmd"), "codex"),
-            r#"cmd.exe /d /s /c ""C:\s.cmd" codex""#
-        );
-    }
-}
+#[path = "codex_hooks_tests.rs"]
+mod tests;
