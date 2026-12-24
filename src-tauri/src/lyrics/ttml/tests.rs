@@ -85,6 +85,8 @@ fn a_replacement_takes_the_place_of_the_line() {
 #[test]
 fn broken_xml_has_no_lyrics() {
     assert!(parse_ttml("not xml at all").is_none());
+    assert!(parse_ttml("<tt><body/").is_none());
+    assert!(parse_ttml("<tt><body/中").is_none());
     assert!(parse_ttml(r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><p begin="1">x"#).is_none());
     assert!(parse_ttml(r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><div/></body></tt>"#).is_none());
     // Word times that overlap cannot be shown, so the line falls back to plain text.

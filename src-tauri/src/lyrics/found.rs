@@ -243,7 +243,8 @@ pub(super) fn lrc_lines(lrc: &str) -> Vec<(u64, String)> {
             let (minutes, seconds) = time.split_once(':')?;
             let seconds: f64 = seconds.parse().ok()?;
             let extra = (seconds * 1000.0).round();
-            if !extra.is_finite() || extra < 0.0 {
+            // A float-to-integer cast saturates, so reject overflow before conversion.
+            if seconds < 0.0 || !(0.0..u64::MAX as f64).contains(&extra) {
                 return None;
             }
             let ms = minutes.parse::<u64>().ok()?.checked_mul(60_000)?.checked_add(extra as u64)?;
@@ -331,7 +332,9 @@ mod tests {
 
     #[test]
     fn an_overflowing_time_tag_is_skipped() {
-        assert!(lrc_lines("[18446744073709551615:00]x").is_empty());
-        assert_eq!(lrc_lines("[00:01.00]a"), [(1_000, "a".to_string())]);
+        for time in ["18446744073709551615:00", "307445734561825:51.616", "00:1e19", "00:NaN", "00:inf", "00:-0.0001"] {
+            let input = format!("[{time}]skip\n[00:01.00]a");
+            assert_eq!(lrc_lines(&input), [(1_000, "a".to_string())], "{time}");
+        }
     }
 }

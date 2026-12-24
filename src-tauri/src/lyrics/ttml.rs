@@ -335,14 +335,15 @@ fn parse_start_tag(text: &str, at: usize) -> Option<StartTag<'_>> {
         match bytes.get(index) {
             None => return None,
             Some(b'>') => return Some(StartTag { name, attrs, self_closing: false, after: at + index + 2 }),
-            Some(b'/') => {
+            Some(b'/') if bytes.get(index + 1) == Some(&b'>') => {
                 return Some(StartTag {
                     name,
                     attrs,
-                    self_closing: bytes.get(index + 1) == Some(&b'>'),
+                    self_closing: true,
                     after: at + index + 3,
                 });
             }
+            Some(b'/') => return None,
             Some(_) => {}
         }
         let key_start = index;
