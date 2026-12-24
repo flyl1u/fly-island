@@ -9,11 +9,12 @@
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
+    io::{self, Read},
     path::{Path, PathBuf},
 };
 
 use super::image_access::managed_path;
-use super::store::{write_history_file, PersistedClipboardHistory, HISTORY_FILE_NAME, IMAGE_DIRECTORY_NAME};
+use super::store::{PersistedClipboardHistory, HISTORY_FILE_NAME, IMAGE_DIRECTORY_NAME};
 use super::ClipboardHistoryService;
 
 /// In the app data folder; listed in docs/architecture/contracts.md.
@@ -80,13 +81,24 @@ fn same_directory(left: &Path, right: &Path) -> bool {
     }
 }
 
-pub(super) fn ensure_history_absent(history_path: &Path) -> Result<(), String> {
-    if history_path.exists() {
+fn ensure_history_absent(history_path: &Path) -> Result<(), String> {
+    if history_path.try_exists().map_err(|error| format!("无法检查剪贴板历史文件：{error}"))? {
         return Err(format!(
             "该文件夹已有剪贴板历史（{HISTORY_FILE_NAME}），为避免覆盖，请换一个文件夹或先移走该文件。"
         ));
     }
     Ok(())
+}
+
+/// A target file can appear while images are copying. Only roll back files we created.
+fn write_new_file(path: &Path, mut source: impl Read) -> io::Result<()> {
+    let mut file = fs::File::create_new(path)?;
+    let result = io::copy(&mut source, &mut file).map(|_| ());
+    if result.is_err() {
+        drop(file);
+        let _ = fs::remove_file(path);
+    }
+    result
 }
 
 impl ClipboardHistoryService {
@@ -135,7 +147,7 @@ impl ClipboardHistoryService {
                 let Ok(source) = managed_path(&location.image_dir, stored) else { continue };
                 let Some(name) = source.file_name() else { continue };
                 let destination = next.image_dir.join(name);
-                if let Err(error) = fs::copy(&source, &destination) {
+                if let Err(error) = fs::File::open(&source).and_then(|file| write_new_file(&destination, file)) {
                     undo(&copied);
                     return Err(format!("无法复制剪贴板图片：{error}"));
                 }
@@ -147,7 +159,8 @@ impl ClipboardHistoryService {
         let history = PersistedClipboardHistory { settings: state.settings.clone(), items: items.clone() };
         let written = serde_json::to_string_pretty(&history)
             .map_err(|error| error.to_string())
-            .and_then(|content| write_history_file(&next.history_path, &content).map_err(|error| format!("无法写入新的剪贴板文件夹：{error}")));
+            .and_then(|content| write_new_file(&next.history_path, content.as_bytes())
+                .map_err(|error| format!("无法写入新的剪贴板文件夹：{error}")));
         if let Err(error) = written {
             undo(&copied);
             return Err(error);
@@ -210,5 +223,36 @@ mod tests {
         assert!(!path.exists());
 
         fs::remove_dir_all(directory).expect("test directory should be removed");
+    }
+
+    #[test]
+    fn a_late_history_file_and_an_existing_image_are_never_replaced() {
+        let directory = test_directory("collision");
+        fs::create_dir_all(&directory).unwrap();
+        ensure_history_absent(&directory.join(HISTORY_FILE_NAME)).unwrap();
+        for name in [HISTORY_FILE_NAME, "image.png"] {
+            let path = directory.join(name);
+            write_new_file(&path, &b"keep"[..]).unwrap();
+            let error = write_new_file(&path, &b"new"[..]).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+            assert_eq!(fs::read(path).unwrap(), b"keep");
+        }
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn failed_copy_removes_only_its_own_partial_file() {
+        struct Broken;
+        impl Read for Broken {
+            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+                Err(io::Error::other("read failed"))
+            }
+        }
+        let directory = test_directory("partial");
+        fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("image.png");
+        assert!(write_new_file(&path, (&b"partial"[..]).chain(Broken)).is_err());
+        assert!(!path.exists());
+        fs::remove_dir_all(directory).unwrap();
     }
 }
