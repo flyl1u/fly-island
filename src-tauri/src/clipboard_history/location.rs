@@ -80,6 +80,15 @@ fn same_directory(left: &Path, right: &Path) -> bool {
     }
 }
 
+pub(super) fn ensure_history_absent(history_path: &Path) -> Result<(), String> {
+    if history_path.exists() {
+        return Err(format!(
+            "该文件夹已有剪贴板历史（{HISTORY_FILE_NAME}），为避免覆盖，请换一个文件夹或先移走该文件。"
+        ));
+    }
+    Ok(())
+}
+
 impl ClipboardHistoryService {
     pub(super) fn history_path(&self) -> PathBuf {
         self.location.lock().map(|location| location.history_path.clone()).unwrap_or_default()
@@ -113,6 +122,7 @@ impl ClipboardHistoryService {
             return self.storage_info();
         }
         let next = StorageLocation::in_dir(&target);
+        ensure_history_absent(&next.history_path)?;
         fs::create_dir_all(&next.image_dir).map_err(|error| format!("无法创建剪贴板存储文件夹：{error}"))?;
 
         let mut items = state.items.clone();
@@ -158,5 +168,47 @@ impl ClipboardHistoryService {
         // Only removes the folder when nothing else is left in it.
         let _ = fs::remove_dir(&previous.image_dir);
         self.storage_info()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn test_directory(name: &str) -> PathBuf {
+        let suffix = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock must be after the epoch")
+            .as_nanos();
+        std::env::temp_dir().join(format!("fly-clipboard-location-{name}-{}-{suffix}", std::process::id()))
+    }
+
+    #[test]
+    fn existing_history_file_is_refused_and_left_unchanged() {
+        let directory = test_directory("existing");
+        fs::create_dir_all(&directory).expect("test directory should be created");
+        let path = directory.join(HISTORY_FILE_NAME);
+        let original = b"{\"items\":[\"keep\"]}";
+        fs::write(&path, original).expect("history file should be written");
+
+        let error = ensure_history_absent(&path).expect_err("existing history must be refused");
+        assert!(error.contains("已有剪贴板历史"), "unexpected error: {error}");
+        assert!(error.contains("换一个文件夹") && error.contains("先移走"), "unexpected error: {error}");
+        assert_eq!(fs::read(&path).expect("history file should be readable"), original);
+
+        fs::remove_dir_all(directory).expect("test directory should be removed");
+    }
+
+    #[test]
+    fn missing_history_file_is_allowed() {
+        let directory = test_directory("missing");
+        fs::create_dir_all(&directory).expect("test directory should be created");
+        let path = directory.join(HISTORY_FILE_NAME);
+
+        ensure_history_absent(&path).expect("missing history must be allowed");
+        assert!(!path.exists());
+
+        fs::remove_dir_all(directory).expect("test directory should be removed");
     }
 }

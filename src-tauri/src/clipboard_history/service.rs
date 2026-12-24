@@ -67,7 +67,7 @@ impl ClipboardHistoryService {
     ) -> Result<ClipboardHistorySnapshot, String> {
         let mut state = self.state.lock().map_err(|error| error.to_string())?;
         state.settings = settings.normalized();
-        let evicted = self.enforce_limit_locked(&mut state);
+        let evicted = self.enforce_limit_locked(&mut state, false);
         self.persist_locked(&state)?;
         let snapshot = Self::snapshot_locked(&state);
         drop(state);
@@ -400,7 +400,7 @@ impl ClipboardHistoryService {
             }
         };
         state.items.insert(0, item);
-        let evicted = self.enforce_limit_locked(&mut state);
+        let evicted = self.enforce_limit_locked(&mut state, true);
         self.persist_locked(&state)?;
         drop(state);
 
@@ -441,19 +441,10 @@ impl ClipboardHistoryService {
         })
     }
 
-    fn enforce_limit_locked(&self, state: &mut ClipboardHistoryState) -> Vec<String> {
+    fn enforce_limit_locked(&self, state: &mut ClipboardHistoryState, keep_newest: bool) -> Vec<String> {
+        let evicted = enforce_item_limit(&mut state.items, state.settings.max_items, keep_newest);
         let mut evicted_paths = Vec::new();
-        while state.items.len() > state.settings.max_items {
-            let removal_index = state
-                .items
-                .iter()
-                .rposition(|item| !item.favorite)
-                .or_else(|| state.items.len().checked_sub(1));
-            let Some(removal_index) = removal_index else {
-                break;
-            };
-
-            let item = state.items.remove(removal_index);
+        for item in evicted {
             self.remove_item_files(&item);
             if let Some(files) = item.files {
                 evicted_paths.extend(files);
@@ -713,6 +704,26 @@ fn retry_clipboard_write(
         "Failed to {action} after {CLIPBOARD_WRITE_RETRY_ATTEMPTS} attempts: {}",
         last_error.unwrap_or_else(|| "unknown error".to_string())
     ))
+}
+
+fn enforce_item_limit(
+    items: &mut Vec<ClipboardHistoryItem>,
+    max_items: usize,
+    keep_newest: bool,
+) -> Vec<ClipboardHistoryItem> {
+    let mut evicted = Vec::new();
+    while items.len() > max_items {
+        let removal_index = items
+            .iter()
+            .rposition(|item| !item.favorite)
+            .filter(|&index| !(keep_newest && index == 0))
+            .or_else(|| if keep_newest { None } else { items.len().checked_sub(1) });
+        let Some(removal_index) = removal_index else {
+            break;
+        };
+        evicted.push(items.remove(removal_index));
+    }
+    evicted
 }
 
 #[cfg(test)]
