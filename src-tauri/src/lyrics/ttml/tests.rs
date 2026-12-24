@@ -108,3 +108,9 @@ fn every_time_moves_ahead_so_the_lyrics_land_with_the_music() {
     let early = r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="0.500">晚</p></div></body></tt>"#;
     assert_eq!(parse_ttml(early).unwrap().0, [(0, "晚".to_string())]);
 }
+
+#[test]
+fn non_ascii_attribute_names_are_skipped_not_panicking() {
+    let ttml = r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="2" bàr="1s">晚</p></div></body></tt>"#;
+    assert_eq!(parse_ttml(ttml).unwrap().0, [(1_000, "晚".to_string())]);
+}

@@ -329,7 +329,7 @@ fn parse_start_tag(text: &str, at: usize) -> Option<StartTag<'_>> {
     let mut attrs = Vec::new();
     let mut index = name_end;
     loop {
-        while index < bytes.len() && (bytes[index] as char).is_whitespace() {
+        while index < bytes.len() && bytes[index].is_ascii_whitespace() {
             index += 1;
         }
         match bytes.get(index) {
@@ -350,19 +350,19 @@ fn parse_start_tag(text: &str, at: usize) -> Option<StartTag<'_>> {
             && bytes[index] != b'='
             && bytes[index] != b'>'
             && bytes[index] != b'/'
-            && !(bytes[index] as char).is_whitespace()
+            && !bytes[index].is_ascii_whitespace()
         {
             index += 1;
         }
         let key = rest[key_start..index].to_string();
-        while index < bytes.len() && (bytes[index] as char).is_whitespace() {
+        while index < bytes.len() && bytes[index].is_ascii_whitespace() {
             index += 1;
         }
         if bytes.get(index) != Some(&b'=') {
             return None;
         }
         index += 1;
-        while index < bytes.len() && (bytes[index] as char).is_whitespace() {
+        while index < bytes.len() && bytes[index].is_ascii_whitespace() {
             index += 1;
         }
         let quote = *bytes.get(index)?;

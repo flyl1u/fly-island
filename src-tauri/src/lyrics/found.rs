@@ -242,7 +242,11 @@ pub(super) fn lrc_lines(lrc: &str) -> Vec<(u64, String)> {
             let (time, text) = rest.split_once(']')?;
             let (minutes, seconds) = time.split_once(':')?;
             let seconds: f64 = seconds.parse().ok()?;
-            let ms = minutes.parse::<u64>().ok()? * 60_000 + (seconds * 1000.0).round() as u64;
+            let extra = (seconds * 1000.0).round();
+            if !extra.is_finite() || extra < 0.0 {
+                return None;
+            }
+            let ms = minutes.parse::<u64>().ok()?.checked_mul(60_000)?.checked_add(extra as u64)?;
             Some((ms, text.trim().to_string()))
         })
         .collect()
@@ -323,5 +327,11 @@ mod tests {
 ");
         assert_eq!(plain_text("<00:03.00>a<b> <x>c<00:04.00>"), "a<b> <x>c");
         assert_eq!(lrc_lines("[00:31.440]划一根\n[01:02.5]x\nno tag"), [(31_440, "划一根".to_string()), (62_500, "x".to_string())]);
+    }
+
+    #[test]
+    fn an_overflowing_time_tag_is_skipped() {
+        assert!(lrc_lines("[18446744073709551615:00]x").is_empty());
+        assert_eq!(lrc_lines("[00:01.00]a"), [(1_000, "a".to_string())]);
     }
 }
