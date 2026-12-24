@@ -48,6 +48,7 @@ sha2 = "0.10"
 semver = "1"
 zip = { version = "7", default-features = false, features = ["deflate"] }
 tokio = { version = "1", features = ["sync", "time", "process", "io-util", "macros"] }
+toml_edit = { version = "0.25.12", default-features = false, features = ["parse"] }
 tauri = { version = "~2.12.7", features = ["protocol-asset", "tray-icon"] }
 tauri-plugin-opener = "~2.7.3"
 tauri-plugin-dialog = "~2.8.4"

@@ -125,7 +125,7 @@ fn removal_keeps_tables_and_user_hooks_inside_the_managed_block() {
     );
     assert!(content.contains("my-own-hook") && content.contains("[tui]"));
 
-    let removed = remove_managed_codex_hook_block(&content);
+    let removed = remove_managed_codex_hook_block(&content).expect("valid mixed hooks");
 
     assert!(!removed.contains(FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN));
     assert!(!removed.contains(FLY_ISLAND_AGENT_HOOK_BLOCK_END));
@@ -149,7 +149,7 @@ fn removal_without_end_marker_keeps_config_after_the_begin_marker() {
         without_end.trim_end()
     );
 
-    let removed = remove_managed_codex_hook_block(&content);
+    let removed = remove_managed_codex_hook_block(&content).expect("valid partial block");
 
     assert!(!removed.contains(FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN));
     assert!(!removed.contains("fly-island-agent-"));
@@ -204,7 +204,7 @@ command = "cmd.exe /d /s /c \"\"C:\\Old\\{signature}running.cmd\" codex\""
 [mcp_servers.x]
 command = "node"
 "#);
-    let removed = remove_managed_codex_hook_block(&legacy);
+    let removed = remove_managed_codex_hook_block(&legacy).expect("valid legacy hooks");
     assert!(!removed.contains(signature));
     assert!(!removed.contains(marker));
     assert!(!removed.contains("[[hooks.Stop]]"));
@@ -220,11 +220,96 @@ fn repair_handles_header_comments_without_removing_unrelated_hooks() {
         "[[hooks.Stop]]\r\n[[hooks.Stop.hooks]]\r\n# replaces fly-island-agent-running.cmd\r\n",
         "command = \"mine\" # was fly-island-agent-running.cmd\r\n",
     );
-    assert_eq!(remove_managed_codex_hook_block(original), original);
+    assert_eq!(remove_managed_codex_hook_block(original).as_deref(), Some(original));
     let block = build_codex_hook_block(&running, &status, true)
         .replace("[[hooks.Stop]]", "[[hooks.Stop]] # comment")
         .replace("[[hooks.Stop.hooks]]", "[[hooks.Stop.hooks]] # command")
         .replace("Fly Island\\\\", "Fly #Island\\\\");
-    let removed = remove_managed_codex_hook_block(&format!("{original}{block}"));
-    assert_eq!(removed.trim_end(), original.trim_end());
+    let removed = remove_managed_codex_hook_block(&format!("{original}{block}")).expect("valid hooks");
+    assert!(removed.starts_with(original));
+    assert!(removed.contains("# comment") && removed.contains("# command"));
+    assert!(!removed[original.len()..].contains("fly-island-agent-"));
+}
+
+#[test]
+fn repair_and_uninstall_keep_comments_and_tables_between_permission_hooks() {
+    let directory = test_directory("interleaved");
+    let path = directory.join("config.toml");
+    let (running, status) = script_paths();
+    let install = || install_codex_status_hooks(&path, &running, &status, true).unwrap();
+    let read = || fs::read_to_string(&path).unwrap();
+    install();
+    let mut edited = read();
+    let last = edited.rfind("[[hooks.PermissionRequest.hooks]]").unwrap();
+    edited.insert_str(last, "# first child\n[tui]\ntheme = 'dark'\n");
+    edited = edited.replace(FLY_ISLAND_AGENT_HOOK_BLOCK_END, &format!(
+        "# second child\n{FLY_ISLAND_AGENT_HOOK_BLOCK_END}\n# my MCP settings\n# command = 'disabled'\n[mcp_servers.x]\ncommand = 'node'\n# last line"
+    ));
+    fs::write(&path, edited.replace('\n', "\r\n")).unwrap();
+    let check = |text: &str| {
+        let doc = Document::parse(text).unwrap();
+        assert_eq!(doc["tui"]["theme"].as_str(), Some("dark"));
+        assert_eq!(doc["mcp_servers"]["x"]["command"].as_str(), Some("node"));
+        for note in ["# first child", "# second child", "# my MCP settings", "# command = 'disabled'", "# last line"] {
+            assert_eq!(text.matches(note).count(), 1, "{note}");
+        }
+    };
+    install();
+    let repaired = read();
+    check(&repaired);
+    assert_eq!(repaired.matches("[[hooks.PermissionRequest.hooks]]").count(), 2);
+    install();
+    assert_eq!(read(), repaired);
+    super::super::uninstall::remove_codex_hooks(&path).unwrap();
+    let removed = read();
+    check(&removed);
+    assert!(!removed.contains("fly-island-agent-"));
+    super::super::uninstall::remove_codex_hooks(&path).unwrap();
+    assert_eq!(read(), removed);
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn marker_text_in_strings_and_non_adjacent_user_children_survive_removal() {
+    let example = format!(
+        "example = '''\n{FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN}\n[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ncommand = 'fly-island-agent-running.cmd'\n{FLY_ISLAND_AGENT_HOOK_BLOCK_END}\n'''\n"
+    );
+    let hooks = "[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ncommand='fly-island-agent-running.cmd'\n[tui]\nname='a'\n[[hooks.Stop.hooks]]\ncommand='mine'\n";
+    let next = remove_managed_codex_hook_block(&format!("{example}{hooks}")).unwrap();
+    assert!(next.starts_with(&example));
+    let doc = Document::parse(&next).unwrap();
+    assert_eq!(doc["hooks"]["Stop"][0]["hooks"][0]["command"].as_str(), Some("mine"));
+    assert_eq!(next.matches("fly-island-agent-running.cmd").count(), 1);
+}
+
+#[test]
+fn invalid_or_ambiguous_toml_is_never_overwritten_or_echoed() {
+    let directory = test_directory("invalid");
+    fs::create_dir_all(&directory).unwrap();
+    let path = directory.join("config.toml");
+    let (running, status) = script_paths();
+    for original in [
+        "secret = 'do-not-print\n",
+        "[tui]\n[tui]\n",
+        "hooks = 'do-not-print'\n",
+        "[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ncommand='do-not-print'\ncommand_windows='fly-island-agent-running.cmd'\n",
+        "[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ncommand='fly-island-agent-running.cmd'\nuser_notes='do-not-print'\n",
+    ] {
+        fs::write(&path, original).unwrap();
+        let error = install_codex_status_hooks(&path, &running, &status, true).unwrap_err();
+        assert!(!error.contains("do-not-print"));
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+        super::super::uninstall::remove_codex_hooks(&path).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    }
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn a_file_ending_in_only_user_comments_keeps_them_after_uninstall() {
+    let (running, status) = script_paths();
+    let block = build_codex_hook_block(&running, &status, false);
+    let tail = "# my notes\n# last comment";
+    let removed = remove_managed_codex_hook_block(&format!("{block}\n{tail}")).unwrap();
+    assert_eq!(removed.trim(), tail);
 }

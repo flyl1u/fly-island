@@ -59,7 +59,9 @@ pub(super) fn remove_codex_hooks(path: &Path) -> Result<(), String> {
     let Ok(content) = fs::read_to_string(path) else {
         return Ok(());
     };
-    let next = remove_managed_codex_hook_block(&content);
+    let Some(next) = remove_managed_codex_hook_block(&content) else {
+        return Ok(());
+    };
     if next == content {
         return Ok(());
     }
