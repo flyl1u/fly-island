@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { getLocalDateString } from "../../utils/date";
 import { getTodoSignature } from "./markdown";
+import { shouldRollover } from "./rollover.ts";
 import { clearLastSavedSignature, createTodoId, loadLastSavedSignature, saveLastSavedSignature } from "./storage";
 import type { TodoItem } from "./types";
 
@@ -20,8 +21,9 @@ type TodoRolloverOptions = {
 };
 
 /**
- * Starts a new day when the local date changes (checked on load and every
- * 30s): archives unsaved work, then carries incomplete todos over if enabled.
+ * Starts a new day when the local date moves past currentTodoDate (checked on
+ * load and every 30s): archives unsaved work, then carries incomplete todos
+ * over if enabled.
  */
 export function useTodoRollover({
   currentTodoDate,
@@ -100,7 +102,7 @@ export function useTodoRollover({
     didCheckDate.current = true;
     const today = getLocalDateString();
 
-    if (currentTodoDate !== today) {
+    if (shouldRollover(currentTodoDate, today)) {
       void rolloverToToday(today);
     }
   }, [currentTodoDate, rolloverToToday]);
@@ -109,7 +111,7 @@ export function useTodoRollover({
     const checkForNewDay = () => {
       const today = getLocalDateString();
 
-      if (currentTodoDate !== today) {
+      if (shouldRollover(currentTodoDate, today)) {
         void rolloverToToday(today);
       }
     };
