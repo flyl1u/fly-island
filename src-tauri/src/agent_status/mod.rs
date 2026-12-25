@@ -83,8 +83,6 @@ use tauri::{AppHandle, Manager};
 
 use crate::system::windows_home_dir;
 
-use claude_hooks::install_claude_code_status_hooks;
-use codex_hooks::install_codex_status_hooks;
 use hooks_state::{
     claude_code_hooks_state, codex_hooks_state, script_outdated, AgentHooksState, HookInstallState,
 };
@@ -249,26 +247,13 @@ fn install_agent_status_hooks_now(app: &AppHandle) -> Result<AgentHooksInstallRe
     fs::create_dir_all(&app_dir)
         .map_err(|error| format!("Failed to create app data directory: {error}"))?;
 
-    install_agent_hook_scripts(&app_dir)?;
-
-    let running_script_path = app_dir.join(AGENT_RUNNING_SCRIPT_FILE_NAME);
-    let status_script_path = app_dir.join(AGENT_STATUS_SCRIPT_FILE_NAME);
     let home_dir = windows_home_dir()?;
     let codex_config_path = home_dir.join(".codex").join("config.toml");
     let claude_config_path = home_dir.join(".claude").join("settings.json");
-
-    install_codex_status_hooks(
-        &codex_config_path,
-        &running_script_path,
-        &status_script_path,
-        codex_version::codex_runs_async_hooks(&home_dir) == Some(true),
-    )?;
-    install_claude_code_status_hooks(
-        &claude_config_path,
-        &running_script_path,
-        &status_script_path,
-        approval_hook().as_ref(),
-    )?;
+    use hook_migration::Change::Install;
+    hook_migration::finish(hook_migration::apply(&home_dir, Install, Install, || {
+        hook_migration::prepare(app_dir.clone(), &home_dir, true)
+    }))?;
 
     Ok(AgentHooksInstallResult {
         scripts_dir: app_dir.to_string_lossy().to_string(),

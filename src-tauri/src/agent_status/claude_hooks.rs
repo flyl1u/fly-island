@@ -37,10 +37,25 @@ pub(super) fn install_claude_code_status_hooks(
     status_script_path: &Path,
     approval: Option<&ApprovalHook>,
 ) -> Result<(), String> {
-    let mut config = match fs::read_to_string(config_path) {
-        Ok(content) if !content.trim().is_empty() => serde_json::from_str::<Value>(&content)
-            .map_err(|error| format!("Failed to parse Claude Code settings.json: {error}"))?,
-        _ => json!({}),
+    let content = match fs::read_to_string(config_path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => {
+            return Err(format!(
+                "Failed to read Claude Code settings.json {}: {error}",
+                config_path.display()
+            ));
+        }
+    };
+    let mut config = if content.trim().is_empty() {
+        json!({})
+    } else {
+        serde_json::from_str::<Value>(&content).map_err(|error| {
+            format!(
+                "Failed to parse Claude Code settings.json {}: {error}",
+                config_path.display()
+            )
+        })?
     };
 
     let Some(root) = config.as_object_mut() else {
@@ -49,18 +64,25 @@ pub(super) fn install_claude_code_status_hooks(
 
     let hooks = root
         .entry("hooks")
-        .or_insert_with(|| Value::Object(Map::new()));
-    if !hooks.is_object() {
-        *hooks = Value::Object(Map::new());
-    }
-    let hooks = hooks
+        .or_insert_with(|| Value::Object(Map::new()))
         .as_object_mut()
-        .ok_or_else(|| "Failed to prepare Claude Code hooks object.".to_string())?;
-
-    install_claude_code_hook_events(
-        hooks,
-        claude_code_installed_entries(running_script_path, status_script_path, approval),
-    );
+        .ok_or_else(|| format!(
+            "Claude Code settings.json {} has a non-object hooks field; refusing to overwrite it.",
+            config_path.display()
+        ))?;
+    let entries = claude_code_installed_entries(running_script_path, status_script_path, approval);
+    for (event, _) in &entries {
+        if hooks.get(*event).is_some_and(|value| !value.is_array()) {
+            return Err(format!(
+                "Claude Code settings.json {} has a non-array hooks.{event} field; refusing to overwrite it.",
+                config_path.display()
+            ));
+        }
+    }
+    if ambiguous_hooks(hooks) {
+        return Err(format!("Cannot safely replace customized Claude Code hooks in {}.", config_path.display()));
+    }
+    install_claude_code_hook_events(hooks, entries);
 
     let json = serde_json::to_string_pretty(&config)
         .map_err(|error| format!("Failed to serialize Claude Code settings.json: {error}"))?;
@@ -279,6 +301,9 @@ pub(super) fn remove_managed_claude_code_hooks(mut entry: Value) -> Option<Value
         return Some(entry);
     };
 
+    if hooks.is_empty() {
+        return Some(entry);
+    }
     hooks.retain(|hook| !value_contains_fly_island_hook_signature(hook));
     if hooks.is_empty() {
         None
@@ -288,7 +313,45 @@ pub(super) fn remove_managed_claude_code_hooks(mut entry: Value) -> Option<Value
 }
 
 pub(super) fn value_contains_fly_island_hook_signature(value: &Value) -> bool {
-    legacy_migration::value_contains_managed_hook_signature(value)
+    // Descriptions and unrelated settings may quote a script name without invoking it.
+    match value {
+        Value::String(text) => legacy_migration::contains_managed_hook_signature(text),
+        Value::Array(items) => items.iter().any(value_contains_fly_island_hook_signature),
+        Value::Object(fields) => fields.iter().any(|(key, value)| match key.as_str() {
+            "command" | "args" => legacy_migration::value_contains_managed_hook_signature(value),
+            "headers" => value.as_object().is_some_and(|headers| headers.iter().any(|(name, value)| {
+                legacy_migration::normalize_hook_text(name) == APPROVAL_HOOK_MARKER_HEADER
+                    && legacy_migration::value_contains_managed_hook_signature(value)
+            })),
+            _ if value.is_array() || value.is_object() => value_contains_fly_island_hook_signature(value),
+            _ => false,
+        }),
+        _ => false,
+    }
+}
+
+/// An old hook may share an event with ordinary user hooks. Do not drop extra keys
+/// attached to the managed entry itself when replacing or uninstalling it.
+pub(super) fn ambiguous_hooks(hooks: &Map<String, Value>) -> bool {
+    for value in hooks.values().filter(|value| value_contains_fly_island_hook_signature(value)) {
+        let Some(entries) = value.as_array() else { return true };
+        for entry in entries.iter().filter(|entry| value_contains_fly_island_hook_signature(entry)) {
+            let Some(fields) = entry.as_object() else { return true };
+            let Some(children) = entry.get("hooks").and_then(Value::as_array) else { return true };
+            if fields.keys().any(|k| !matches!(k.as_str(), "matcher" | "hooks")) {
+                return true;
+            }
+            for child in children.iter().filter(|v| value_contains_fly_island_hook_signature(v)) {
+                let Some(fields) = child.as_object() else { return true };
+                if fields.keys().any(|k| !matches!(
+                    k.as_str(), "type" | "command" | "args" | "async" | "timeout" | "headers" | "url"
+                )) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 pub(super) fn claude_code_match_all_hook_entry(mut entry: Value) -> Value {
@@ -359,118 +422,5 @@ pub(super) fn claude_code_hook_entry(command: &str, args: Vec<String>, timeout: 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn running_hook_passes_script_path_as_unquoted_argument() {
-        let path = Path::new(r"C:\Users\a b\fly-island-agent-running.cmd");
-        let entry = claude_code_running_hook_entry(path);
-        let args = entry["hooks"][0]["args"].as_array().unwrap();
-
-        assert_eq!(
-            args,
-            &vec![
-                json!("/d"),
-                json!("/c"),
-                json!(r"C:\Users\a b\fly-island-agent-running.cmd"),
-                json!("claudeCode"),
-            ]
-        );
-        assert!(args.iter().all(|arg| !arg.as_str().unwrap().contains('"')));
-    }
-
-    #[test]
-    fn only_waiting_notifications_save_their_input() {
-        let running = Path::new(r"C:\fly-island-agent-running.cmd");
-        let status = Path::new(r"C:\fly-island-agent-status.ps1");
-        let mut hooks = Map::new();
-        install_claude_code_hook_events(&mut hooks, claude_code_hook_entries(running, status));
-
-        let last_arg = |event: &str| {
-            hooks[event][0]["hooks"][0]["args"]
-                .as_array()
-                .unwrap()
-                .last()
-                .cloned()
-        };
-        // Prompts and tool calls only mark the session as running; nothing is saved.
-        assert_eq!(last_arg("UserPromptSubmit"), Some(json!("claudeCode")));
-        assert_eq!(last_arg("PreToolUse"), Some(json!("claudeCode")));
-        assert_eq!(last_arg("Notification"), Some(json!("notification")));
-        assert_eq!(
-            hooks["Notification"][0]["matcher"],
-            json!("permission_prompt|elicitation_dialog|agent_needs_input")
-        );
-        assert_eq!(last_arg("Stop"), Some(json!("completed")));
-        assert_eq!(last_arg("SubagentStop"), Some(json!("completed")));
-        assert_eq!(hooks["SubagentStop"][0]["hooks"][0]["async"], json!(true));
-        // Session start and end record the session's process and terminal, the start in the background.
-        assert_eq!(last_arg("SessionStart"), Some(json!("start")));
-        assert_eq!(hooks["SessionStart"][0]["hooks"][0]["async"], json!(true));
-        assert_eq!(last_arg("SessionEnd"), Some(json!("end")));
-        assert!(hooks["SessionEnd"][0]["hooks"][0].get("async").is_none());
-        assert!(hooks["SessionStart"][0]["hooks"][0]["args"][4]
-            .as_str()
-            .is_some_and(|path| path.ends_with("fly-island-agent-session.ps1")));
-        assert_eq!(last_arg("PermissionRequest"), Some(json!("notification")));
-        assert!(hooks["PermissionRequest"][0].get("matcher").is_none());
-    }
-
-    #[test]
-    fn approval_hook_sits_beside_the_status_hook_and_repair_replaces_it() {
-        let running = Path::new(r"C:\fly-island-agent-running.cmd");
-        let status = Path::new(r"C:\fly-island-agent-status.ps1");
-        let approval = |port: u16| ApprovalHook {
-            url: format!("http://127.0.0.1:{port}/claude/permission-request"),
-            question_url: Some(format!("http://127.0.0.1:{port}/claude/ask-user-question")),
-            activity_url: Some(format!("http://127.0.0.1:{port}/claude/activity")),
-            token: "t".to_string(),
-        };
-        let mine = json!({ "hooks": [{ "type": "command", "command": "my-own-hook" }] });
-        let mut hooks = Map::new();
-        hooks.insert("PermissionRequest".to_string(), json!([mine]));
-
-        install_claude_code_hook_events(&mut hooks, claude_code_installed_entries(running, status, Some(&approval(47830))));
-        // The endpoint moved to another port: Install/Repair writes the new address once.
-        install_claude_code_hook_events(&mut hooks, claude_code_installed_entries(running, status, Some(&approval(51000))));
-
-        let entries = hooks["PermissionRequest"].as_array().unwrap();
-        assert_eq!(entries.len(), 3, "the user's hook, the status hook and the approval hook");
-        assert_eq!(entries[0], mine);
-        assert_eq!(entries[1]["hooks"][0]["type"], json!("command"));
-        let hook = &entries[2]["hooks"][0];
-        assert_eq!(hook["type"], json!("http"));
-        assert_eq!(hook["url"], json!("http://127.0.0.1:51000/claude/permission-request"));
-        assert_eq!(hook["headers"]["Authorization"], json!("Bearer t"));
-        assert_eq!(hook["timeout"], json!(APPROVAL_HOOK_TIMEOUT_SECONDS));
-        assert!(value_contains_fly_island_hook_signature(hook));
-
-        // The question hook: after the match-all status hook, only for AskUserQuestion.
-        let pre_tool = hooks["PreToolUse"].as_array().unwrap();
-        assert_eq!(pre_tool.len(), 2, "the status hook and the question hook");
-        assert_eq!(pre_tool[0]["matcher"], json!("*"));
-        assert_eq!(pre_tool[1]["matcher"], json!("AskUserQuestion"));
-        let question = &pre_tool[1]["hooks"][0];
-        assert_eq!(question["url"], json!("http://127.0.0.1:51000/claude/ask-user-question"));
-        assert_eq!(question["timeout"], json!(APPROVAL_HOOK_TIMEOUT_SECONDS));
-        assert!(value_contains_fly_island_hook_signature(question));
-
-        // The activity hook: in the background, posting stdin to the new address, after each status hook.
-        for event in ACTIVITY_EVENTS {
-            let activity = &hooks[event].as_array().unwrap().last().unwrap()["hooks"][0];
-            assert_eq!((activity["command"].as_str(), activity["async"].as_bool()), (Some("curl.exe"), Some(true)), "{event}");
-            assert_eq!(activity["args"].as_array().unwrap().last(), Some(&json!("http://127.0.0.1:51000/claude/activity")));
-            assert!(activity["args"].as_array().unwrap().contains(&json!("@-")) && value_contains_fly_island_hook_signature(activity));
-        }
-        assert_eq!(hooks["Stop"].as_array().unwrap().len(), 2, "the status hook and one activity hook");
-        assert_eq!(hooks["PostToolUse"].as_array().unwrap().len(), 1);
-
-        // Without the endpoint only the status hooks are written, and the old approval hooks go.
-        install_claude_code_hook_events(&mut hooks, claude_code_installed_entries(running, status, None));
-        assert_eq!(hooks["PermissionRequest"].as_array().unwrap().len(), 2);
-        assert_eq!(hooks["PreToolUse"].as_array().unwrap().len(), 1);
-        assert_eq!(hooks["Stop"].as_array().unwrap().len(), 1);
-        assert!(hooks.get("PostToolUse").is_none() && hooks.get("PermissionDenied").is_none(), "emptied events are dropped");
-    }
-}
+#[path = "claude_hooks_tests.rs"]
+mod tests;
