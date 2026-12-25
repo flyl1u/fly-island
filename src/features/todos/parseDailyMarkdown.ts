@@ -1,5 +1,3 @@
-import { NOTE_MARKER } from "./markdown.ts";
-
 export type MarkdownTodo = { title: string; completed: boolean };
 
 export type ParsedDailyMarkdown = {
@@ -19,12 +17,6 @@ export function parseDailyMarkdown(content: string): ParsedDailyMarkdown | null 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     if (!line.trim()) continue;
-    if (line.trim() === NOTE_MARKER) {
-      noteStart = index + 1;
-      // A writer can be interrupted between the marker and the note.
-      if (!lines.slice(noteStart).some((part) => part.trim())) return null;
-      break;
-    }
     const item = /^\s*[-*+]\s+(.+?)\s*$/.exec(line);
     if (!item) {
       if (/^\s*[-*+]\s*$/.test(line)) return null;

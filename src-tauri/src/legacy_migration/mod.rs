@@ -364,11 +364,6 @@ pub(crate) fn contains_legacy_hook_signature(text: &str) -> bool {
     text.contains(OLD_HOOK_SIGNATURE)
 }
 
-#[cfg(test)]
-pub(crate) fn legacy_hook_parts() -> (&'static str, &'static str) {
-    (OLD_HOOK_MARKER, OLD_HOOK_SIGNATURE)
-}
-
 /// Recognises both signatures while preserving user-owned hooks.
 pub(crate) fn contains_managed_hook_signature(text: &str) -> bool {
     text.contains(NEW_HOOK_SIGNATURE) || text.contains(OLD_HOOK_SIGNATURE)

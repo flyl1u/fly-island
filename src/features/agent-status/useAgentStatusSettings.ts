@@ -73,20 +73,17 @@ export function useAgentStatusSettings() {
   const installAgentHooks = useCallback(async () => {
     setAgentHooksInstallState("installing");
     setAgentHooksInstallError("");
-    setAgentHooksInstallResult(null);
 
     try {
       const result = await installAgentStatusHooks();
       setAgentHooksInstallResult(result);
       setAgentHooksInstallState("installed");
       void refreshAgentStatus();
+      void refreshAgentHooksState();
     } catch (error) {
       console.error("Failed to install agent status hooks", error);
       setAgentHooksInstallError(getErrorMessage(error));
       setAgentHooksInstallState("error");
-    } finally {
-      // Either provider may have succeeded even when the other config needs attention.
-      void refreshAgentHooksState();
     }
   }, [refreshAgentHooksState, refreshAgentStatus]);
 
