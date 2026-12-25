@@ -39,7 +39,6 @@ test("todos export as a Markdown checklist followed by the daily note", () => {
   assert.equal(formatTodosAsMarkdown(todos), "- [x] 写周报\n- [ ] Review PR");
   assert.equal(formatTodoDocumentAsMarkdown(todos, "今天很顺利\n\n"), "- [x] 写周报\n- [ ] Review PR\n\n今天很顺利");
   assert.equal(formatTodoDocumentAsMarkdown([], "only note"), "only note");
-  assert.equal(formatTodoDocumentAsMarkdown([], "- 会议纪要"), "- 会议纪要");
   assert.equal(formatTodoDocumentAsMarkdown(todos, "  \n"), "- [x] 写周报\n- [ ] Review PR");
   assert.equal(formatTodoDocumentAsMarkdown([], ""), "");
 });

@@ -4,7 +4,7 @@ import { sessionLight, type SessionLight } from "./sessionLight.ts";
 import { sessionKey } from "./unseen.ts";
 
 /** Fields the Agent page shows or its alerts read; `updatedAt` is left out because it only feeds the age label. */
-const SHOWN_FIELDS = ["provider", "pluginId", "pluginAction", "sessionId", "cwd", "title", "model", "effort", "phase", "lastMessage", "turnStartedAt", "lastCompletedAt", "ownerPromptAt", "lastPrompt", "permissionMode", "subagents", "replyMarker", "replyAsks", "backgroundTasks", "remoteHost", "compacting", "closed", "contextTokens"] as const;
+const SHOWN_FIELDS = ["provider", "sessionId", "cwd", "title", "model", "effort", "phase", "lastMessage", "turnStartedAt", "lastCompletedAt", "ownerPromptAt", "lastPrompt", "permissionMode", "subagents", "replyMarker", "replyAsks", "backgroundTasks", "compacting", "closed", "contextTokens"] as const;
 
 export function sameAgentSessions(a: AgentSessionSummary[], b: AgentSessionSummary[]) {
   return (
@@ -16,10 +16,6 @@ export function sameAgentSessions(a: AgentSessionSummary[], b: AgentSessionSumma
         SHOWN_FIELDS.every((field) => session[field] === other[field]) &&
         session.host?.exe === other.host?.exe &&
         session.host?.name === other.host?.name &&
-        session.host?.kind === other.host?.kind &&
-        session.todos?.done === other.todos?.done &&
-        session.todos?.total === other.todos?.total &&
-        session.todos?.current === other.todos?.current &&
         session.currentTool?.name === other.currentTool?.name &&
         session.currentTool?.detail === other.currentTool?.detail &&
         Math.floor(session.updatedAt / 60_000) === Math.floor(other.updatedAt / 60_000)

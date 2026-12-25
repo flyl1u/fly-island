@@ -329,21 +329,20 @@ fn parse_start_tag(text: &str, at: usize) -> Option<StartTag<'_>> {
     let mut attrs = Vec::new();
     let mut index = name_end;
     loop {
-        while index < bytes.len() && bytes[index].is_ascii_whitespace() {
+        while index < bytes.len() && (bytes[index] as char).is_whitespace() {
             index += 1;
         }
         match bytes.get(index) {
             None => return None,
             Some(b'>') => return Some(StartTag { name, attrs, self_closing: false, after: at + index + 2 }),
-            Some(b'/') if bytes.get(index + 1) == Some(&b'>') => {
+            Some(b'/') => {
                 return Some(StartTag {
                     name,
                     attrs,
-                    self_closing: true,
+                    self_closing: bytes.get(index + 1) == Some(&b'>'),
                     after: at + index + 3,
                 });
             }
-            Some(b'/') => return None,
             Some(_) => {}
         }
         let key_start = index;
@@ -351,19 +350,19 @@ fn parse_start_tag(text: &str, at: usize) -> Option<StartTag<'_>> {
             && bytes[index] != b'='
             && bytes[index] != b'>'
             && bytes[index] != b'/'
-            && !bytes[index].is_ascii_whitespace()
+            && !(bytes[index] as char).is_whitespace()
         {
             index += 1;
         }
         let key = rest[key_start..index].to_string();
-        while index < bytes.len() && bytes[index].is_ascii_whitespace() {
+        while index < bytes.len() && (bytes[index] as char).is_whitespace() {
             index += 1;
         }
         if bytes.get(index) != Some(&b'=') {
             return None;
         }
         index += 1;
-        while index < bytes.len() && bytes[index].is_ascii_whitespace() {
+        while index < bytes.len() && (bytes[index] as char).is_whitespace() {
             index += 1;
         }
         let quote = *bytes.get(index)?;
