@@ -22,6 +22,11 @@ async function clickLive(selector: string) {
   await act(async () => {});
 }
 
+function glassFill(island: HTMLElement) {
+  const material = getComputedStyle(island.querySelector(".island__material")!);
+  return material.display === "contents" ? getComputedStyle(island).backgroundColor : material.backgroundColor;
+}
+
 /** From the open island: tuck it to the top edge, then open it again from there. */
 export async function checkTuckMorph({ tuckStyle, island, check, settle, interaction, click, checkShapeMotion }: TuckTour) {
   const morphs = tuckStyle !== "edge";
@@ -38,7 +43,18 @@ export async function checkTuckMorph({ tuckStyle, island, check, settle, interac
     `露边保留底部圆角并平滑高缩放边缘（${style.borderBottomLeftRadius} / ${style.filter}）`);
     await settle(450);
     check(getComputedStyle(island().querySelector(".island__material")!).clipPath === "none", "默认贴边样式也隐藏肩膀");
+    const liquid = island().classList.contains("island--material-liquidGlass") && !document.documentElement.dataset.glassBackdrop;
+    if (liquid) {
+      const tint = glassFill(island());
+      const alpha = Number(tint.match(/[\d.]+/g)?.[3] ?? 1);
+      check(alpha > 0 && alpha < 0.5, `贴边暂停捕获时，液态玻璃露边仍可透出桌面（${tint}）`);
+    }
     await click(".island__open-button");
+    if (liquid) {
+      await settle(450);
+      const tint = glassFill(island());
+      check(Number(tint.match(/[\d.]+/g)?.[3] ?? 1) >= 0.95, "重新展开等待首帧时恢复可读的玻璃底色");
+    }
     return;
   }
   const scale = Number.parseFloat(getComputedStyle(island()).getPropertyValue("--island-collapsed-scale")) || 1;
