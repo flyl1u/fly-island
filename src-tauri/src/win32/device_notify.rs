@@ -44,7 +44,8 @@ pub(crate) fn volume_event(message: u32, wparam: usize, lparam: isize) -> Option
     if header.dbch_devicetype != DBT_DEVTYP_VOLUME {
         return None;
     }
-    // The device type says a DEV_BROADCAST_VOLUME follows; verify the declared size covers it.
+    // The device type says a DEV_BROADCAST_VOLUME follows; check that the sender
+    // declared at least that many bytes before trusting anything in it.
     if (header.dbch_size as usize) < size_of::<DEV_BROADCAST_VOLUME>() {
         return None;
     }

@@ -1,0 +1,104 @@
+/* Sub-feature tabs above the Disk Management island panel. */
+.disk-mgmt {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.disk-mgmt-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 10px 4px;
+}
+
+.disk-mgmt-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 4px 12px;
+  border: 1px solid rgba(var(--ink-rgb), 0.06);
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.04);
+  color: var(--text-3);
+  font: inherit;
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.disk-mgmt-tab:hover {
+  color: var(--text-1);
+  background: rgba(var(--ink-rgb), 0.09);
+}
+
+.disk-mgmt-tab--active {
+  color: var(--text-1);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-accent) 16%, rgba(var(--ink-rgb), 0.05));
+  border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+.disk-mgmt-tab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.disk-mgmt-tab__badge {
+  margin-left: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
+  color: var(--color-accent);
+  font-size: calc(10px * var(--island-font-scale, 1));
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* The count lives in the tab row, not in a header inside the panel: a small
+   numeral keeps the information without stealing a line from the drive grid. */
+.disk-mgmt-tab__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.09);
+  color: var(--text-3);
+  font-size: calc(10px * var(--island-font-scale, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.disk-mgmt-tab--active .disk-mgmt-tab__count {
+  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  color: var(--text-1);
+}
+
+.disk-mgmt-tabs__spacer { flex: 1; }
+
+/* Refresh is the same round icon button on both tabs, parked at the far right. */
+.disk-mgmt-tab-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid rgba(var(--ink-rgb), 0.1);
+  border-radius: var(--corner-md);
+  background: rgba(var(--ink-rgb), 0.04);
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.disk-mgmt-tab-action:hover { background: rgba(var(--ink-rgb), 0.1); color: var(--text-1); }
+.disk-mgmt-tab-action:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+.disk-mgmt-body { flex: 1; min-height: 0; }

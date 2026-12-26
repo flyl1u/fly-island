@@ -1,5 +1,6 @@
 import { zhCN as deviceBattery } from "../sections/deviceBattery.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
+import * as diskManagement from "../sections/diskManagement.ts";
 import type { Translations } from "../types";
 import * as common from "../sections/common.ts";
 import * as messages from "../sections/messages.ts";
@@ -62,6 +63,7 @@ const zhCN: Translations = {
   forecast: forecast.zhCN,
   worldClock: worldClock.zhCN,
   externalStorage: externalStorage.zhCN,
+  diskManagement: diskManagement.zhCN,
   quickLinks: quickLinks.zhCN,
   offWorkCountdown: offWorkCountdown.zhCN,
 

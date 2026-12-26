@@ -15,6 +15,7 @@ import type { ClipboardText } from "./sections/clipboard";
 import type { FileShelfText } from "./sections/fileShelf";
 import type { DeviceBatteryText } from "./sections/deviceBattery";
 import type { ExternalStorageText } from "./sections/externalStorage";
+import type { DiskManagementText } from "./sections/diskManagement";
 import type { EyeCareText } from "./sections/eyeCare";
 import type { OffWorkCountdownText } from "./sections/offWorkCountdown";
 import type { QuickLinksText } from "./sections/quickLinks";
@@ -66,6 +67,7 @@ export type Translations = {
   /** The world clock page, collapsed dual clock and settings. */
   worldClock: WorldClockText;
   externalStorage: ExternalStorageText;
+  diskManagement: DiskManagementText;
   /** The off-work countdown plugin's panel, collapsed readout and settings. */
   offWorkCountdown: OffWorkCountdownText;
   /** The quick-links plugin's page and settings. */

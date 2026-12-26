@@ -10,7 +10,7 @@
 //! straight to the second step.
 
 use super::entries::{resolve, valid_name};
-use crate::win32::{drop_files, ole::shell_path};
+use crate::win32::{drop_files, file_op, ole::shell_path};
 use serde::Serialize;
 use std::{
     collections::HashMap,
@@ -18,6 +18,10 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
 };
+
+/// Windows reports a cross-volume rename with this error; other rename failures
+/// (a held file, an access denial) must not be retried as copy-then-delete.
+const ERROR_NOT_SAME_DEVICE: i32 = windows::Win32::Foundation::ERROR_NOT_SAME_DEVICE.0 as i32;
 
 /// A paste of more than this many top-level items is refused rather than freezing the host.
 const MAX_ITEMS: usize = 2000;
@@ -29,10 +33,6 @@ const MAX_COPIED: usize = 50_000;
 const MAX_SUFFIXES: usize = 1000;
 /// Length limit for the suffix, which has to leave room for a name and an extension.
 const MAX_SUFFIX_LEN: usize = 32;
-
-/// Windows `ERROR_NOT_SAME_DEVICE`: the only `fs::rename` failure that should
-/// fall back to copy-then-delete.
-const ERROR_NOT_SAME_DEVICE: i32 = 17;
 
 /// Used when the UI sends no choice for a source.
 const ACTION_COPY: &str = "copy";
@@ -47,6 +47,16 @@ pub(crate) struct PasteOutcome {
     pub copied: usize,
     pub moved: usize,
     pub skipped: usize,
+    /// Copies that landed but whose source could not be deleted after a cut.
+    pub partial: usize,
+}
+
+/// How a move ended. A copy that landed is never undone because deleting the
+/// source failed — that would destroy the only surviving copy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MoveState {
+    Complete,
+    SourceLeft,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -135,7 +145,6 @@ pub(crate) fn paste_into(
     let (items, cut) = collect(&destination)?;
     let suffix = checked_suffix(copy_suffix);
     let mut outcome = PasteOutcome::default();
-    let mut cleanup_errors: Vec<String> = Vec::new();
     for item in items {
         let action = choices
             .get(&item.path.to_string_lossy().into_owned())
@@ -163,64 +172,44 @@ pub(crate) fn paste_into(
                 }
             }
         };
-        if replace {
-            match replace_with(&item.path, &target, cut) {
-                Ok(()) => {
-                    if cut {
-                        outcome.moved += 1;
-                    } else {
-                        outcome.copied += 1;
+        let result = if replace {
+            replace_with(&item.path, &target, cut).map(|state| {
+                if cut {
+                    outcome.moved += 1;
+                    if state == MoveState::SourceLeft {
+                        outcome.partial += 1;
                     }
-                }
-                Err(ReplaceError::SourceCleanupFailed(error)) => {
+                } else {
                     outcome.copied += 1;
-                    cleanup_errors.push(format!(
-                        "{}: {error}",
-                        item.name.to_string_lossy()
-                    ));
                 }
-                Err(ReplaceError::RollbackFailed(message)) => {
-                    outcome.skipped += 1;
-                    cleanup_errors.push(format!(
-                        "{}: {message}",
-                        item.name.to_string_lossy()
-                    ));
-                }
-                Err(ReplaceError::Failed) => {
-                    outcome.skipped += 1;
-                }
-            }
+            })
         } else if cut {
-            match move_path(&item.path, &target) {
-                Ok(MoveOutcome::Moved) => outcome.moved += 1,
-                Ok(MoveOutcome::CopiedSourceRemains(error)) => {
-                    outcome.copied += 1;
-                    cleanup_errors.push(format!(
-                        "{}: {error}",
-                        item.name.to_string_lossy()
-                    ));
+            move_path(&item.path, &target).map(|state| {
+                outcome.moved += 1;
+                if state == MoveState::SourceLeft {
+                    outcome.partial += 1;
                 }
-                Err(_) => outcome.skipped += 1,
-            }
-        } else if copy_tree(&item.path, &target).is_ok() {
-            outcome.copied += 1;
+            })
         } else {
-            let _ = remove_any(&target);
+            copy_tree(&item.path, &target).map(|()| outcome.copied += 1)
+        };
+        if result.is_err() {
+            // `replace_with` already restores its own backup. A fresh target
+            // from a plain copy/move is ours to discard: leaving half a folder
+            // behind would look like a successful paste on the next refresh.
+            if !replace {
+                let _ = remove_any(&target);
+            }
             outcome.skipped += 1;
         }
     }
 
-    if cut && outcome.moved > 0 && outcome.skipped == 0 && cleanup_errors.is_empty() {
+    // A partially moved source must stay on the clipboard so it can be moved again.
+    if cut && outcome.moved > 0 && outcome.skipped == 0 && outcome.partial == 0 {
         let _ = with_clipboard(|clipboard| {
             clipboard.clear();
             Ok(())
         });
-    }
-    if !cleanup_errors.is_empty() {
-        return Err(format!(
-            "Copied to destination, but some source files could not be deleted: {}",
-            cleanup_errors.join("; ")
-        ));
     }
     Ok(outcome)
 }
@@ -385,71 +374,48 @@ fn file_size(path: &Path) -> u64 {
         .unwrap_or(0)
 }
 
-#[derive(Debug)]
-enum MoveOutcome {
-    Moved,
-    /// Cross-volume copy succeeded, so the destination is complete, but removing the source failed.
-    CopiedSourceRemains(io::Error),
-}
-
-#[derive(Debug)]
-enum ReplaceError {
-    /// Replacement failed before the new target was committed; the backup was restored.
-    Failed,
-    /// Replacement failed and restoring the backup also failed; carries the backup name.
-    RollbackFailed(String),
-    /// Replacement succeeded and the backup was removed, but deleting the cut source failed.
-    SourceCleanupFailed(io::Error),
-}
-
 /// Replaces `target` with `source` without ever leaving the target missing.
 ///
-/// The old file is moved aside first and only deleted once the new one is in
-/// place, so a failed paste (unplugged drive, full disk) leaves the original.
-/// For a cross-volume cut, once the copy succeeds the replacement is committed
-/// (backup removed) before removing the source — a source-delete failure must
-/// never roll back and delete the newly copied destination.
-fn replace_with(source: &Path, target: &Path, cut: bool) -> Result<(), ReplaceError> {
-    replace_with_strategy(source, target, cut, false)
+/// The old file is moved aside first, hidden, and only deleted once the new one
+/// is in place. If the new content landed, the replacement stands even when a
+/// later cleanup step fails: rolling it back would delete the only good copy.
+fn replace_with(source: &Path, target: &Path, cut: bool) -> io::Result<MoveState> {
+    let backup = sibling(target, "old")?;
+    fs::rename(target, &backup)?;
+    // Windows does not hide a renamed file by itself; without this the backup
+    // shows up in the listing when a later cleanup fails.
+    file_op::hide(&backup);
+    let result = if cut {
+        move_path(source, target)
+    } else {
+        copy_tree(source, target).map(|()| MoveState::Complete)
+    };
+    finish_replace(result, &backup, target)
 }
 
-fn replace_with_strategy(
-    source: &Path,
+/// A complete new target always stands. Only an incomplete one is rolled back,
+/// and if the rollback itself fails the surviving backup is named in the error.
+fn finish_replace(
+    result: io::Result<MoveState>,
+    backup: &Path,
     target: &Path,
-    cut: bool,
-    force_copy_move: bool,
-) -> Result<(), ReplaceError> {
-    let backup = sibling(target, "old").map_err(|_| ReplaceError::Failed)?;
-    fs::rename(target, &backup).map_err(|_| ReplaceError::Failed)?;
-    let _ = crate::win32::file_op::set_hidden(&backup);
-    let outcome = if cut {
-        move_path_inner(source, target, force_copy_move)
-    } else {
-        copy_tree(source, target).map(|()| MoveOutcome::Moved)
-    };
-    match outcome {
-        Ok(MoveOutcome::Moved) => {
-            let _ = remove_any(&backup);
-            Ok(())
-        }
-        Ok(MoveOutcome::CopiedSourceRemains(error)) => {
-            // The new target is complete — commit by removing the backup and never roll back.
-            let _ = remove_any(&backup);
-            Err(ReplaceError::SourceCleanupFailed(error))
+) -> io::Result<MoveState> {
+    match result {
+        Ok(state) => {
+            let _ = remove_any(backup);
+            Ok(state)
         }
         Err(error) => {
+            // The target is incomplete, so the original has to come back. If that
+            // fails, the backup is the only surviving copy: name it in the error.
             let _ = remove_any(target);
-            if let Err(restore_error) = fs::rename(&backup, target) {
-                let backup_name = backup
-                    .file_name()
-                    .map(|name| name.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| backup.display().to_string());
-                return Err(ReplaceError::RollbackFailed(format!(
-                    "{error}; could not restore backup {backup_name}: {restore_error}"
-                )));
+            match fs::rename(backup, target) {
+                Ok(()) => Err(error),
+                Err(restore) => Err(io::Error::other(format!(
+                    "{error}; the original is kept as {} and could not be restored ({restore})",
+                    backup.display()
+                ))),
             }
-            let _ = crate::win32::file_op::clear_hidden(target);
-            Err(ReplaceError::Failed)
         }
     }
 }
@@ -504,27 +470,27 @@ fn copy_entry(from: &Path, to: &Path, depth: usize, budget: &mut usize) -> io::R
     }
 }
 
-fn move_path(from: &Path, to: &Path) -> io::Result<MoveOutcome> {
-    move_path_inner(from, to, false)
+fn move_path(from: &Path, to: &Path) -> io::Result<MoveState> {
+    match fs::rename(from, to) {
+        Ok(()) => Ok(MoveState::Complete),
+        // Only a cross-volume rename needs the copy-then-delete fallback. A same
+        // volume failure (a file held open by Word, an access denial) says the
+        // move cannot happen; copying would leave two copies and deleting the
+        // source could then fail halfway through.
+        Err(error) if error.raw_os_error() == Some(ERROR_NOT_SAME_DEVICE) => {
+            copy_then_remove(from, to)
+        }
+        Err(error) => Err(error),
+    }
 }
 
-fn move_path_inner(from: &Path, to: &Path, force_copy_move: bool) -> io::Result<MoveOutcome> {
-    if !force_copy_move {
-        match fs::rename(from, to) {
-            Ok(()) => return Ok(MoveOutcome::Moved),
-            // Only fall back to copy-then-delete when crossing volumes (`ERROR_NOT_SAME_DEVICE`).
-            // Same-volume failures (e.g. a file locked by another app) must fail immediately.
-            Err(error) if error.raw_os_error() != Some(ERROR_NOT_SAME_DEVICE) => return Err(error),
-            Err(_) => {}
-        }
-    }
-    if let Err(error) = copy_tree(from, to) {
-        let _ = remove_any(to);
-        return Err(error);
-    }
+/// Copy first, then delete the source. The copy is the deliverable; a failed
+/// source deletion is reported as `SourceLeft` instead of undoing the copy.
+fn copy_then_remove(from: &Path, to: &Path) -> io::Result<MoveState> {
+    copy_tree(from, to)?;
     match remove_any(from) {
-        Ok(()) => Ok(MoveOutcome::Moved),
-        Err(error) => Ok(MoveOutcome::CopiedSourceRemains(error)),
+        Ok(()) => Ok(MoveState::Complete),
+        Err(_) => Ok(MoveState::SourceLeft),
     }
 }
 

@@ -1,5 +1,6 @@
 import { ko as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
+import * as diskManagement from "../sections/diskManagement.ts";
 import * as worldClock from "../sections/worldClock.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
@@ -955,6 +956,7 @@ const ko: Translations = {
   },
   worldClock: worldClock.ko,
   externalStorage: externalStorage.ko,
+  diskManagement: diskManagement.ko,
   quickLinks: {
     panelTitle: "빠른 링크",
     count: (count) => `링크 ${count}개`,
@@ -1551,7 +1553,7 @@ const ko: Translations = {
           plugin_install_cancelled: "설치가 취소되었습니다.",
         },
         items: {
-          "externalStorage": { name: "외부 저장 장치", description: "USB 드라이브나 외장 디스크를 읽기 전에 확인하고, 섬에서 파일을 탐색·관리한 뒤 탐색기나 채팅으로 끌어다 놓을 수 있습니다." },
+          "externalStorage": { name: "디스크 관리", description: "섬에서 로컬 디스크의 용량과 파일을 확인하고, 외부 저장 장치 하위 기능으로 USB 드라이브나 외장 디스크를 읽기 전에 확인한 뒤 파일을 탐색·관리하고 탐색기나 채팅으로 끌어다 놓을 수 있습니다." },
           quickLinks: {
             name: "빠른 링크",
             description: "자주 쓰는 사이트를 섬에 두고 누르면 기본 브라우저에서 엽니다. 설정에서 추가하고 삭제할 수 있습니다.",
