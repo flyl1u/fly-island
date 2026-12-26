@@ -26,6 +26,11 @@
   box-shadow: none;
 }
 
+/* Tucking pauses capture. The exposed edge has no text to protect from a sharp desktop. */
+.island--material-liquidGlass.island--tuck-edge {
+  --glass-tint-color: var(--glass-backdrop-tint-color);
+}
+
 /* Collapsed and open share one fill, so closing never swaps the background mid-spring. */
 :is(.island--material-liquidGlass, .island--material-frostedGlass).island--collapsed {
   box-shadow: none;
