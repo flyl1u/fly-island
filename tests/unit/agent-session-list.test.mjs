@@ -52,6 +52,16 @@ test("a poll with nothing new shown keeps the same list", () => {
   assert.equal(sameAgentSessions(list, [session({ lastMessage: "做完了" })]), false);
   assert.equal(sameAgentSessions(list, [session({ updatedAt: list[0].updatedAt + 61_000 })]), false);
   assert.equal(sameAgentSessions(list, []), false);
+  // Fields the list groups or renders by must count as a change too.
+  const base = [session({ host: { name: "Windows Terminal", exe: "wt.exe", kind: "app" }, todos: { done: 1, total: 3, current: "a" } })];
+  assert.equal(sameAgentSessions(base, [{ ...base[0], remoteHost: "zcm6" }]), false);
+  assert.equal(sameAgentSessions(base, [{ ...base[0], pluginId: "p1" }]), false);
+  assert.equal(sameAgentSessions(base, [{ ...base[0], pluginAction: "open" }]), false);
+  assert.equal(sameAgentSessions(base, [{ ...base[0], host: { ...base[0].host, kind: "terminal" } }]), false);
+  for (const field of [{ done: 2 }, { total: 4 }, { current: "b" }]) {
+    assert.equal(sameAgentSessions(base, [{ ...base[0], todos: { ...base[0].todos, ...field } }]), false);
+  }
+  assert.equal(sameAgentSessions(base, [{ ...base[0], todos: { done: 1, total: 3, current: "a" } }]), true);
 });
 
 test("labels for the session rows", () => {
