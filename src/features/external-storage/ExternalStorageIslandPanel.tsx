@@ -1,5 +1,5 @@
 import {
-  useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent,
+  useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
   Check, Copy, Folder, FolderOpen, Pencil, Scissors, Trash2,
@@ -23,6 +23,7 @@ import { PasteConflictDialog } from "./PasteConflictDialog";
 import { useExternalStorage } from "./useExternalStorage";
 import { useFileIcons } from "./useFileIcons";
 import { isRiskyFile, type ExternalEntry } from "./types";
+import { panelBackgroundHandlers } from "./panelBackground";
 import "./ExternalStorageIslandPanel.css";
 import "./ExternalStorageOverlays.css";
 
@@ -53,25 +54,9 @@ export function ExternalStorageIslandPanel() {
   /** A program from the card, waiting for the "open anyway" answer. */
   const [opening, setOpening] = useState<ExternalEntry | null>(null);
   const [snoozeMinutes, setSnoozeMinutes] = useState(state.preferences.snoozeMinutes);
-  /** True for clicks on the panel's own background, not on a row, button or menu. */
-  const onBlank = (target: EventTarget | null) => {
-    const node = target instanceof HTMLElement ? target : null;
-    if (!node) return false;
-    return node.closest(
-      ".ext-storage-row, .ext-storage-tile, .ext-storage-toolbar, .ext-storage-actions, "
-      + ".ext-storage-panel__head, .ext-storage-menu, .ext-storage-conflict, .ext-storage-toast, input, button",
-    ) === null;
-  };
-  // A single click on the background drops the selection; a double click goes up,
-  // the way Explorer's detail view behaves.
-  const onBackgroundClick = (event: MouseEvent<HTMLElement>) => {
-    if (onBlank(event.target)) setSelected([]);
-  };
-  const onBackgroundDoubleClick = (event: MouseEvent<HTMLElement>) => {
-    if (!onBlank(event.target)) return;
-    setSelected([]);
-    goUp();
-  };
+  // Shared with the local disk page: one click clears the selection, a double
+  // click on empty space goes up one level (or back to the landing page at root).
+  const background = panelBackgroundHandlers(goUp, () => setSelected([]));
 
   const entries = useMemo(
     () => sortEntries(state.entries, state.preferences.sortKey, state.preferences.sortAsc),
@@ -287,8 +272,7 @@ export function ExternalStorageIslandPanel() {
   }
 
   return (
-    <section className="ext-storage-panel ext-storage-panel--files" aria-label={t.title}
-      onClick={onBackgroundClick} onDoubleClick={onBackgroundDoubleClick}>
+    <section className="ext-storage-panel ext-storage-panel--files" aria-label={t.title} {...background}>
       <header className="ext-storage-panel__head" title={t.upHint}>
         <span className="ext-storage-device-switch" onDoubleClick={(event) => event.stopPropagation()}>
           <button type="button" className="ext-storage-icon-button" title={t.switchDevice}

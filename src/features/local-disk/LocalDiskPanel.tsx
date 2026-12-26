@@ -1,5 +1,5 @@
 import {
-  useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent,
+  useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Check, Copy, Folder, FolderOpen, HardDrive, Pencil, Scissors, Trash2 } from "lucide-react";
 import { useTranslation } from "../../i18n";
@@ -8,6 +8,7 @@ import { ExternalConfirmDialog } from "../external-storage/ExternalConfirm.tsx";
 import { ExternalStorageFileList } from "../external-storage/ExternalStorageFileList.tsx";
 import { pendingConflicts, sortEntries } from "../external-storage/state.ts";
 import { isRiskyFile, type ExternalEntry } from "../external-storage/types.ts";
+import { panelBackgroundHandlers } from "../external-storage/panelBackground.ts";
 import { useFileIcons } from "../external-storage/useFileIcons.ts";
 import {
   copySelection, deleteSelection, dragSelection, enterFolder, goUp, openSelection,
@@ -76,14 +77,10 @@ export function LocalDiskPanel() {
     node.setSelectionRange(0, renameSelectRef.current);
   }, [renaming]);
 
-  const onBlank = (target: EventTarget | null) => {
-    const node = target instanceof HTMLElement ? target : null;
-    if (!node) return false;
-    return node.closest(
-      ".ext-storage-row, .ext-storage-tile, .ext-storage-toolbar, .ext-storage-actions, "
-      + ".ext-storage-panel__head, .ext-storage-menu, .ext-storage-conflict, .ext-storage-toast, input, button",
-    ) === null;
-  };
+  // Same Explorer-style background navigation as the external storage page:
+  // one click drops the selection, a double click on empty space goes up one
+  // level and at the volume root returns to the local disk landing page.
+  const background = panelBackgroundHandlers(goUp, () => setSelected([]));
 
   const startRename = (path: string, entry?: ExternalEntry) => {
     const name = entry?.name ?? "";
@@ -218,9 +215,7 @@ export function LocalDiskPanel() {
   const conflict = pendingConflicts(state.pasteConflict) > 0 ? state.pasteConflict : null;
 
   return (
-    <section className="ext-storage-panel ext-storage-panel--files" aria-label={t.title}
-      onClick={(event: MouseEvent<HTMLElement>) => { if (onBlank(event.target)) setSelected([]); }}
-      onDoubleClick={(event: MouseEvent<HTMLElement>) => { if (onBlank(event.target)) { setSelected([]); goUp(); } }}>
+    <section className="ext-storage-panel ext-storage-panel--files" aria-label={t.title} {...background}>
       <header className="ext-storage-panel__head" title={t.upHint}>
         <span className="ext-storage-device-switch" onDoubleClick={(event) => event.stopPropagation()}>
           <button type="button" className="ext-storage-icon-button" title={d.switchDrive}

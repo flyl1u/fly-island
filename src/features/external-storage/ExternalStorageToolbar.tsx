@@ -44,7 +44,7 @@ export function ExternalStorageToolbar({ selectedCount, padRight }: Props) {
         <ArrowLeft size={13} {...ICON} />
       </button>
       <button type="button" className="ext-storage-icon-button" title={t.refresh} aria-label={t.refresh}
-        onClick={() => void loadDirectory(state.path)}>
+        disabled={state.busy} onClick={() => void loadDirectory(state.path)}>
         <RefreshCw size={13} {...ICON} />
       </button>
       <button type="button" className="ext-storage-icon-button" title={t.paste} aria-label={t.paste}
