@@ -91,6 +91,83 @@ fn a_failed_replace_restores_the_original() {
     let _ = fs::remove_dir_all(&root);
 }
 
+/// A copy that landed is never rolled back because the source could not be
+/// fully deleted. Reviewer's case: one held `.docx` in a folder aborts
+/// `remove_dir_all` halfway through.
+#[test]
+fn a_partial_source_delete_keeps_the_complete_copy() {
+    let root = scratch("partial");
+    let from = root.join("from");
+    let to = root.join("to");
+    fs::create_dir_all(&from).unwrap();
+    fs::write(from.join("a.jpg"), b"a").unwrap();
+    // Rust's default share mode allows DELETE; an explicit one without it
+    // is how a Word document blocks deletion on Windows.
+    use std::os::windows::fs::OpenOptionsExt;
+    fs::write(from.join("b.docx"), b"b").unwrap();
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .share_mode(windows::Win32::Storage::FileSystem::FILE_SHARE_READ.0
+            | windows::Win32::Storage::FileSystem::FILE_SHARE_WRITE.0)
+        .open(from.join("b.docx"))
+        .unwrap();
+    fs::write(from.join("c.jpg"), b"c").unwrap();
+
+    assert_eq!(copy_then_remove(&from, &to).unwrap(), MoveState::SourceLeft);
+    for name in ["a.jpg", "b.docx", "c.jpg"] {
+        assert!(to.join(name).exists(), "the copy lost {name}");
+    }
+    assert!(from.join("b.docx").exists(), "the held source was removed");
+    drop(held);
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A complete replacement survives a partial source cleanup, and a failed
+/// rollback names the backup instead of silently losing the original.
+#[test]
+fn a_partial_move_does_not_roll_back_the_replacement() {
+    let root = scratch("partial-replace");
+    let target = root.join("target.txt");
+    let backup = root.join(".__fly-old0-target.txt");
+    fs::write(&target, b"new").unwrap();
+    fs::write(&backup, b"old").unwrap();
+
+    assert_eq!(
+        finish_replace(Ok(MoveState::SourceLeft), &backup, &target).unwrap(),
+        MoveState::SourceLeft
+    );
+    assert_eq!(fs::read(&target).unwrap(), b"new", "a good copy was rolled back");
+
+    let missing = root.join(".__fly-old1-missing.txt");
+    let error = finish_replace(Err(io::Error::other("copy failed")), &missing, &target)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("copy failed"));
+    assert!(error.contains(".__fly-old1-missing.txt"), "the surviving backup was not named");
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// Same-volume rename failures must not fall back to a copy that could be
+/// deleted halfway through. A non-empty target makes the rename fail on the
+/// same volume, the way a held file does.
+#[test]
+fn a_same_volume_rename_failure_does_not_fall_back_to_copy() {
+    let root = scratch("held");
+    let from = root.join("from");
+    fs::create_dir_all(&from).unwrap();
+    fs::write(from.join("a.txt"), b"a").unwrap();
+    let to = root.join("to");
+    fs::create_dir_all(&to).unwrap();
+    fs::write(to.join("keep.txt"), b"keep").unwrap();
+
+    assert!(move_path(&from, &to).is_err());
+    assert!(!to.join("a.txt").exists(), "a failed move left a copied source");
+    assert_eq!(fs::read(from.join("a.txt")).unwrap(), b"a");
+    assert_eq!(fs::read(to.join("keep.txt")).unwrap(), b"keep");
+    let _ = fs::remove_dir_all(&root);
+}
+
 /// A link must never be walked: it could point anywhere on the host.
 #[test]
 fn links_are_not_copied() {
@@ -105,74 +182,5 @@ fn links_are_not_copied() {
             assert!(error.to_string().contains("symbolic links"));
         }
     }
-    let _ = fs::remove_dir_all(&root);
-}
-
-/// A same-volume cut+replace whose source contains a locked file must fail
-/// directly without falling back to partial delete, preserving both sides.
-#[test]
-fn same_volume_cut_replace_with_locked_file_loses_nothing() {
-    use std::os::windows::fs::OpenOptionsExt;
-
-    let root = scratch("cut-locked-same");
-    let source = root.join("src_photos");
-    let target = root.join("dst_photos");
-    fs::create_dir_all(&source).unwrap();
-    fs::create_dir_all(&target).unwrap();
-    fs::write(source.join("a.jpg"), b"a").unwrap();
-    fs::write(source.join("b.docx"), b"b").unwrap();
-    fs::write(source.join("c.jpg"), b"c").unwrap();
-    fs::write(target.join("old.txt"), b"old").unwrap();
-
-    // Hold b.docx open without FILE_SHARE_DELETE (share_mode = FILE_SHARE_READ).
-    let _lock = fs::OpenOptions::new()
-        .read(true)
-        .share_mode(1)
-        .open(source.join("b.docx"))
-        .unwrap();
-
-    let result = replace_with(&source, &target, true);
-    assert!(matches!(result, Err(ReplaceError::Failed)));
-    assert!(source.join("a.jpg").exists(), "a.jpg must not be deleted");
-    assert!(source.join("b.docx").exists());
-    assert!(source.join("c.jpg").exists());
-    assert_eq!(fs::read(target.join("old.txt")).unwrap(), b"old");
-
-    drop(_lock);
-    let _ = fs::remove_dir_all(&root);
-}
-
-/// In a cross-volume cut+replace, if copying succeeds and removing the source
-/// fails midway on a locked file, the newly copied destination must be kept
-/// (never rolled back) so no files are lost on both sides.
-#[test]
-fn cross_volume_cut_replace_keeps_copied_destination_when_source_cleanup_fails() {
-    use std::os::windows::fs::OpenOptionsExt;
-
-    let root = scratch("cut-locked-cross");
-    let source = root.join("src_photos");
-    let target = root.join("dst_photos");
-    fs::create_dir_all(&source).unwrap();
-    fs::create_dir_all(&target).unwrap();
-    fs::write(source.join("a.jpg"), b"a").unwrap();
-    fs::write(source.join("b.docx"), b"b").unwrap();
-    fs::write(source.join("c.jpg"), b"c").unwrap();
-    fs::write(target.join("old.txt"), b"old").unwrap();
-
-    let _lock = fs::OpenOptions::new()
-        .read(true)
-        .share_mode(1)
-        .open(source.join("b.docx"))
-        .unwrap();
-
-    let result = replace_with_strategy(&source, &target, true, true);
-    assert!(matches!(result, Err(ReplaceError::SourceCleanupFailed(_))));
-    // Destination has all three files intact; old backup is gone.
-    assert_eq!(fs::read(target.join("a.jpg")).unwrap(), b"a");
-    assert_eq!(fs::read(target.join("b.docx")).unwrap(), b"b");
-    assert_eq!(fs::read(target.join("c.jpg")).unwrap(), b"c");
-    assert!(!target.join("old.txt").exists());
-
-    drop(_lock);
     let _ = fs::remove_dir_all(&root);
 }

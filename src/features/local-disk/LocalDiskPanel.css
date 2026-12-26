@@ -1,0 +1,29 @@
+/* The 2-column grid and card styling live in the shared ExternalStorageOverlays.css. */
+.local-disk-homes--more {
+  max-height: 184px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.local-disk-hint { flex: none; }
+
+.local-disk-fold {
+  flex: none;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid rgba(var(--ink-rgb), 0.08);
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.04);
+  color: var(--text-3);
+  font: inherit;
+  font-size: 0.85em;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.local-disk-fold:hover { color: var(--text-1); background: rgba(var(--ink-rgb), 0.09); }
+.local-disk-fold:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.local-disk-fold svg { transition: transform 120ms ease; }
+.local-disk-fold--open svg { transform: rotate(180deg); }
+

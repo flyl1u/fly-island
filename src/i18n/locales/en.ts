@@ -1,5 +1,6 @@
 import { en as deviceBattery } from "../sections/deviceBattery.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
+import * as diskManagement from "../sections/diskManagement.ts";
 import type { Translations } from "../types";
 import * as common from "../sections/common.ts";
 import * as messages from "../sections/messages.ts";
@@ -59,6 +60,7 @@ const en: Translations = {
   forecast: forecast.en,
   worldClock: worldClock.en,
   externalStorage: externalStorage.en,
+  diskManagement: diskManagement.en,
   quickLinks: quickLinks.en,
   offWorkCountdown: offWorkCountdown.en,
 

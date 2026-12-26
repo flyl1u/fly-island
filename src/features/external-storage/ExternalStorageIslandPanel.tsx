@@ -251,7 +251,8 @@ export function ExternalStorageIslandPanel() {
           copy: t.copied, cut: t.cutDone, paste: t.pasted, rename: t.renamed,
           delete: t.deleted, purge: t.purged, eject: t.ejected,
         }[notice.kind];
-        return notice.count > 1 ? `${base} · ${notice.count}` : base;
+        const text = notice.count > 1 ? `${base} · ${notice.count}` : base;
+        return notice.partial > 0 ? `${text} · ${t.pastePartial} ${notice.partial}` : text;
       })()
     : "";
   const toast = notice ? (
@@ -324,6 +325,7 @@ export function ExternalStorageIslandPanel() {
         onRenameSubmit={() => void submitRename()}
         onRenameCancel={() => setRenaming(null)}
       />
+      {state.listTruncated && <p className="ext-storage-truncated">{t.listTruncated}</p>}
       <div className="ext-storage-actions ext-storage-actions--file">
         <button type="button" className="ext-storage-button" disabled={selected.length === 0}
           onClick={() => void copySelection(selected, false)}><Copy size={12} {...ICON} />{t.copy}</button>

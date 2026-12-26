@@ -1,0 +1,181 @@
+/** Copy for the Disk Management plugin: local disks and its external storage sub-feature. */
+export type DiskBus = "nvme" | "sata" | "scsi" | "atapi" | "ata" | "usb" | "raid" | "iscsi" | "sas" | "virtual" | "unknown";
+
+export type DiskManagementText = {
+  localTab: string;
+  externalTab: string;
+  pendingCount: (count: number) => string;
+  local: {
+    title: string;
+    drives: (count: number) => string;
+    noDrives: string;
+    noDrivesHint: string;
+    hint: string;
+    browseAction: string;
+    openDrive: string;
+    refresh: string;
+    usedOf: (used: string, total: string) => string;
+    usedPercent: (percent: number) => string;
+    detail: (fileSystem: string, bus: string) => string;
+    foldMore: (count: number) => string;
+    foldLess: string;
+    switchDrive: string;
+    busNames: Record<DiskBus, string>;
+  };
+  settings: {
+    localTitle: string;
+    maxRows: string;
+    maxRowsHint: string;
+  };
+};
+
+const busNamesEn: Record<DiskBus, string> = {
+  nvme: "NVMe", sata: "SATA", scsi: "SCSI", atapi: "ATAPI", ata: "ATA",
+  usb: "USB", raid: "RAID", iscsi: "iSCSI", sas: "SAS", virtual: "Virtual", unknown: "Disk",
+};
+
+export const zhCN: DiskManagementText = {
+  localTab: "本地磁盘",
+  externalTab: "外部存储",
+  pendingCount: (count) => `${count} 个待确认`,
+  local: {
+    title: "本地磁盘",
+    drives: (count) => `${count} 个磁盘`,
+    noDrives: "未发现本地固定磁盘",
+    noDrivesHint: "外接 U 盘与移动硬盘请切换到「外部存储」查看。",
+    hint: "单击选择，双击进入。",
+    browseAction: "浏览文件",
+    openDrive: "在资源管理器中打开",
+    refresh: "刷新",
+    usedOf: (used, total) => `已用 ${used} / 共 ${total}`,
+    usedPercent: (percent) => `已用 ${percent}%`,
+    detail: (fileSystem, bus) => `${fileSystem} · ${bus}`,
+    foldMore: (count) => `展开其余 ${count} 个磁盘`,
+    foldLess: "收起其余磁盘",
+    switchDrive: "切换本地磁盘",
+    busNames: { ...busNamesEn, virtual: "虚拟磁盘", unknown: "本地磁盘" },
+  },
+  settings: {
+    localTitle: "本地磁盘",
+    maxRows: "本地文件列表最多显示行数",
+    maxRowsHint: "超出后列表内滚动。",
+  },
+};
+
+export const en: DiskManagementText = {
+  localTab: "Local disks",
+  externalTab: "External storage",
+  pendingCount: (count) => `${count} pending`,
+  local: {
+    title: "Local disks",
+    drives: (count) => `${count} ${count === 1 ? "disk" : "disks"}`,
+    noDrives: "No local fixed disks found",
+    noDrivesHint: "Switch to “External storage” for USB sticks and external drives.",
+    hint: "Click to select, double-click to open.",
+    browseAction: "Browse files",
+    openDrive: "Open in Explorer",
+    refresh: "Refresh",
+    usedOf: (used, total) => `${used} used of ${total}`,
+    usedPercent: (percent) => `${percent}% used`,
+    detail: (fileSystem, bus) => `${fileSystem} · ${bus}`,
+    foldMore: (count) => `Show ${count} more ${count === 1 ? "disk" : "disks"}`,
+    foldLess: "Show fewer disks",
+    switchDrive: "Switch local disk",
+    busNames: busNamesEn,
+  },
+  settings: {
+    localTitle: "Local disks",
+    maxRows: "Visible local file rows",
+    maxRowsHint: "Longer lists scroll inside the panel.",
+  },
+};
+
+export const es: DiskManagementText = {
+  ...en,
+  localTab: "Discos locales",
+  externalTab: "Almacenamiento externo",
+  pendingCount: (count) => `${count} pendientes`,
+  local: {
+    ...en.local,
+    title: "Discos locales",
+    drives: (count) => `${count} ${count === 1 ? "disco" : "discos"}`,
+    noDrives: "No se encontraron discos fijos locales",
+    noDrivesHint: "Cambie a «Almacenamiento externo» para ver memorias USB y discos externos.",
+    hint: "Haga clic para seleccionar, doble clic para abrir.",
+    browseAction: "Explorar archivos",
+    openDrive: "Abrir en el explorador",
+    refresh: "Actualizar",
+    usedOf: (used, total) => `${used} usados de ${total}`,
+    usedPercent: (percent) => `${percent}% usado`,
+    detail: (fileSystem, bus) => `${fileSystem} · ${bus}`,
+    foldMore: (count) => `Mostrar ${count} ${count === 1 ? "disco más" : "discos más"}`,
+    foldLess: "Mostrar menos discos",
+    switchDrive: "Cambiar de disco local",
+    busNames: { ...busNamesEn, virtual: "Virtual", unknown: "Disco" },
+  },
+  settings: {
+    localTitle: "Discos locales",
+    maxRows: "Filas visibles de archivos locales",
+    maxRowsHint: "Las listas más largas se desplazan dentro del panel.",
+  },
+};
+
+export const ja: DiskManagementText = {
+  ...en,
+  localTab: "ローカルディスク",
+  externalTab: "外部ストレージ",
+  pendingCount: (count) => `${count} 件の確認待ち`,
+  local: {
+    ...en.local,
+    title: "ローカルディスク",
+    drives: (count) => `${count} 台のディスク`,
+    noDrives: "ローカルの固定ディスクが見つかりません",
+    noDrivesHint: "USB メモリや外付けディスクは「外部ストレージ」に切り替えてください。",
+    hint: "クリックで選択、ダブルクリックで開きます。",
+    browseAction: "ファイルを参照",
+    openDrive: "エクスプローラーで開く",
+    refresh: "更新",
+    usedOf: (used, total) => `${used} / ${total} 使用中`,
+    usedPercent: (percent) => `使用率 ${percent}%`,
+    detail: (fileSystem, bus) => `${fileSystem} · ${bus}`,
+    foldMore: (count) => `残り ${count} 台を表示`,
+    foldLess: "残りを折りたたむ",
+    switchDrive: "ローカルディスクを切り替え",
+    busNames: { ...busNamesEn, virtual: "仮想ディスク", unknown: "ディスク" },
+  },
+  settings: {
+    localTitle: "ローカルディスク",
+    maxRows: "ローカルファイルの表示行数",
+    maxRowsHint: "それ以上はパネル内でスクロールします。",
+  },
+};
+
+export const ko: DiskManagementText = {
+  ...en,
+  localTab: "로컬 디스크",
+  externalTab: "외부 저장 장치",
+  pendingCount: (count) => `${count}건 확인 대기`,
+  local: {
+    ...en.local,
+    title: "로컬 디스크",
+    drives: (count) => `디스크 ${count}개`,
+    noDrives: "로컬 고정 디스크를 찾지 못했습니다",
+    noDrivesHint: "USB 드라이브나 외장 디스크는 «외부 저장 장치»에서 확인하세요.",
+    hint: "클릭해 선택, 두 번 클릭해 엽니다.",
+    browseAction: "파일 탐색",
+    openDrive: "탐색기에서 열기",
+    refresh: "새로고침",
+    usedOf: (used, total) => `${total} 중 ${used} 사용`,
+    usedPercent: (percent) => `${percent}% 사용`,
+    detail: (fileSystem, bus) => `${fileSystem} · ${bus}`,
+    foldMore: (count) => `나머지 디스크 ${count}개 펼치기`,
+    foldLess: "나머지 접기",
+    switchDrive: "로컬 디스크 전환",
+    busNames: { ...busNamesEn, virtual: "가상 디스크", unknown: "디스크" },
+  },
+  settings: {
+    localTitle: "로컬 디스크",
+    maxRows: "로컬 파일 목록 표시 줄 수",
+    maxRowsHint: "그 이상은 패널 안에서 스크롤됩니다.",
+  },
+};

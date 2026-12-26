@@ -1,9 +1,9 @@
 import { useState } from "react";
 import {
-  ArrowLeft, ArrowUpDown, ArrowUpFromLine, Check, ClipboardPaste, LayoutGrid, List, RefreshCw,
+  ArrowLeft, ArrowUpDown, ArrowUpFromLine, Check, ClipboardPaste, ExternalLink, LayoutGrid, List, RefreshCw,
 } from "lucide-react";
 import { useTranslation } from "../../i18n";
-import { goUp, loadDirectory, pasteIntoCurrent, setPreferences } from "./store";
+import { goUp, loadDirectory, openCurrentFolderInExplorer, pasteIntoCurrent, setPreferences } from "./store";
 import { pendingConflicts } from "./state";
 import { useEjectConfirm } from "./ExternalConfirm";
 import { useExternalStorage } from "./useExternalStorage";
@@ -19,7 +19,7 @@ type Props = {
   padRight: number;
 };
 
-/** Left-to-right: navigation, paste, view toggle, sort, then eject on the far right. */
+/** Left-to-right: navigation, paste, view toggle, sort, Explorer, then eject on the far right. */
 export function ExternalStorageToolbar({ selectedCount, padRight }: Props) {
   const t = useTranslation().externalStorage;
   const state = useExternalStorage();
@@ -93,6 +93,10 @@ export function ExternalStorageToolbar({ selectedCount, padRight }: Props) {
       </span>
       <span className="ext-storage-toolbar__spacer" />
       {selectedCount > 0 && <span className="ext-storage-selected">{selectedCount}</span>}
+      <button type="button" className="ext-storage-icon-button" title={t.openInExplorer}
+        aria-label={t.openInExplorer} onClick={openCurrentFolderInExplorer}>
+        <ExternalLink size={13} {...ICON} />
+      </button>
       <button type="button" className="ext-storage-icon-button" title={t.eject} aria-label={t.eject}
         onClick={eject}>
         <ArrowUpFromLine size={13} {...ICON} />

@@ -1,5 +1,6 @@
 import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
+import * as diskManagement from "../sections/diskManagement.ts";
 import * as worldClock from "../sections/worldClock.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
@@ -955,6 +956,7 @@ const es: Translations = {
   },
   worldClock: worldClock.es,
   externalStorage: externalStorage.es,
+  diskManagement: diskManagement.es,
   quickLinks: {
     panelTitle: "Enlaces rápidos",
     count: (count) => `${count} ${count === 1 ? "enlace" : "enlaces"}`,
@@ -1551,7 +1553,7 @@ const es: Translations = {
           plugin_install_cancelled: "Instalación cancelada.",
         },
         items: {
-          "externalStorage": { name: "Almacenamiento externo", description: "Consulte antes de leer una unidad USB o un disco externo, explore y administre archivos en la isla y arrástrelos al explorador o a un chat." },
+          "externalStorage": { name: "Gestión de discos", description: "Consulte las unidades locales y sus archivos en la isla; la subfunción de almacenamiento externo pregunta antes de leer una unidad USB o un disco externo y permite explorar, gestionar y arrastrar archivos al explorador o a un chat." },
           quickLinks: {
             name: "Enlaces rápidos",
             description: "Guarda sitios frecuentes en la isla y ábrelos con el navegador predeterminado. Añade o quita enlaces en ajustes.",

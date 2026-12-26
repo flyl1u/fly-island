@@ -6,6 +6,7 @@ import type { AgentSessionSummary } from "../../features/agent-status/api";
 import { estimateAgentListHeight } from "../../features/agent-status/listHeight.ts";
 import { getEyeCareIslandHeight } from "../../features/eye-care/islandHeight.ts";
 import { getExternalStorageIslandHeight } from "../../features/external-storage/islandHeight.ts";
+import { getLocalDiskIslandHeight } from "../../features/local-disk/islandHeight.ts";
 import { getQuickLinksIslandHeight } from "../../features/quick-links/islandHeight.ts";
 import { getShelfLayout } from "../../features/file-shelf/fileShelf.ts";
 import type { IslandPage } from "./types";
@@ -136,7 +137,7 @@ type ExpandedHeightInput = {
   /** Entries on the file shelf; its page fits their rows of tiles. */
   shelfItems?: number;
   /** The open plugin page's entries, buttons and whether it carries a note line; its page fits them. */
-  pluginPanel?: Pick<PluginPageInfo, "rows" | "actions" | "note" | "snooze" | "home" | "icons" | "editing" | "editorHeight">;
+  pluginPanel?: Pick<PluginPageInfo, "rows" | "actions" | "note" | "snooze" | "home" | "icons" | "editing" | "editorHeight" | "diskTab" | "localDiskFold">;
   showBatteryHistory?: boolean;
   /** The music page shows a song in its vinyl style. */
   vinylMusic?: boolean;
@@ -250,13 +251,22 @@ export function getExpandedIslandHeight({
         : page === "plugin:eye-care"
           ? Math.min(getEyeCareIslandHeight(pluginPanel?.rows ?? 0, pluginPanel?.actions ?? 0, pluginPanel?.note ?? false), maxPanelHeight)
         : page === "plugin:externalStorage"
-          ? Math.min(getExternalStorageIslandHeight(
-              pluginPanel?.rows ?? 0,
-              pluginPanel?.note ?? false,
-              pluginPanel?.snooze ?? false,
-              pluginPanel?.home ?? false,
-              pluginPanel?.icons ? "icons" : "list",
-            ), maxPanelHeight)
+          ? pluginPanel?.diskTab === "local"
+            ? Math.min(getLocalDiskIslandHeight(
+                pluginPanel?.rows ?? 0,
+                pluginPanel?.home !== true,
+                pluginPanel?.icons ? "icons" : "list",
+                pluginPanel?.localDiskFold ?? false,
+                fontScale,
+              ), maxPanelHeight)
+            : Math.min(getExternalStorageIslandHeight(
+                pluginPanel?.rows ?? 0,
+                pluginPanel?.note ?? false,
+                pluginPanel?.snooze ?? false,
+                pluginPanel?.home ?? false,
+                pluginPanel?.icons ? "icons" : "list",
+                fontScale,
+              ) + 28, maxPanelHeight)
         : page === "plugin:quickLinks"
           // The editor fits its measured form within the available panel height; when the form
           // is taller than that, the edit wrapper scrolls inside the island instead of clipping.

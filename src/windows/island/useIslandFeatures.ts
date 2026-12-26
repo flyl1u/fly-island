@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { IslandSettings } from "../../features/appearance/types";
 import type { MessageView } from "../../features/messages/Messages";
 import type { MailController } from "../../features/messages/mail/MailPanel";
@@ -8,6 +8,8 @@ import { useNativePlugins, usePlugins } from "../../features/plugins";
 import { hasPending, useExternalStorage, useExternalStorageWatcher } from "../../features/external-storage";
 import { quickLinksInTab } from "../../features/quick-links/quickLinks.ts";
 import { useQuickLinkActiveTab, useQuickLinkEditorHeight, useQuickLinks, useQuickLinksEditing, useQuickLinkTabs } from "../../features/quick-links/useQuickLinks.ts";
+import { useLocalDisk } from "../../features/local-disk";
+import { getDiskTab, getDrivesExpanded, subscribeDiskTab, subscribeDrivesExpanded } from "../../features/local-disk/storage.ts";
 import { PLUGIN_RUNTIME_ENABLED } from "../../features/releaseFlags.ts";
 import { TRANSLATIONS } from "../../i18n";
 import { islandPageFor, pluginPageId, pluginPagesFrom, resolveIslandPage, resolveMessageSource, type IslandFeatures, type PluginPageInfo } from "./features";
@@ -70,6 +72,9 @@ export function useIslandFeatures({
     () => quickLinksInTab(quickLinks, quickLinkTabs, quickLinkActiveTab).length,
     [quickLinks, quickLinkTabs, quickLinkActiveTab],
   );
+  const local = useLocalDisk();
+  const diskTab = useSyncExternalStore(subscribeDiskTab, getDiskTab, getDiskTab);
+  const localDiskFold = useSyncExternalStore(subscribeDrivesExpanded, getDrivesExpanded, getDrivesExpanded);
   const office = useOfficeSources();
   const [captureEnabled, setCaptureEnabled] = useState(false);
   useEffect(() => {
@@ -88,7 +93,12 @@ export function useIslandFeatures({
     const pages: PluginPageInfo[] = [];
     if (externalEnabled) {
       const asking = hasPending(external);
-      const home = !asking && !external.browsingId && external.devices.length > 0;
+      const showExternal = diskTab === "external";
+      const externalBrowsing = external.browsingId !== null;
+      const localBrowsing = local.browsingId !== null;
+      const home = showExternal
+        ? !asking && !externalBrowsing && external.devices.length > 0
+        : !localBrowsing;
       pages.push({
         page: pluginPageId("externalStorage"),
         id: "externalStorage",
@@ -102,14 +112,22 @@ export function useIslandFeatures({
           ko: TRANSLATIONS.ko.externalStorage.title,
         },
         icon: "puzzle",
-        rows: external.browsingId
-          ? Math.min(external.preferences.maxRows, external.entries.length)
-          : asking ? 3 : external.devices.length,
-        actions: external.browsingId ? 2 : 0,
+        rows: showExternal
+          ? externalBrowsing
+            ? Math.min(external.preferences.maxRows, external.entries.length)
+            : asking ? 3 : external.devices.length
+          : localBrowsing
+            ? Math.min(local.preferences.maxRows, local.entries.length)
+            : Math.max(local.drives.length, 1),
+        actions: (showExternal ? externalBrowsing : localBrowsing) ? 2 : 0,
         note: asking,
         snooze: external.snoozeOpen,
         home,
-        icons: external.browsingId ? external.preferences.view === "icons" : false,
+        icons: showExternal
+          ? externalBrowsing && external.preferences.view === "icons"
+          : localBrowsing && local.preferences.view === "icons",
+        diskTab,
+        localDiskFold,
         attention: asking,
         islandAlert: false,
       });
@@ -136,7 +154,7 @@ export function useIslandFeatures({
       });
     }
     return pages;
-  }, [external, externalEnabled, quickLinksEnabled, quickLinksCount, quickLinksEditing, quickLinksEditorHeight]);
+  }, [external, externalEnabled, local, diskTab, localDiskFold, quickLinksEnabled, quickLinksCount, quickLinksEditing, quickLinksEditorHeight]);
   const pluginPages = useMemo(
     () => [
       ...(PLUGIN_RUNTIME_ENABLED ? pluginPagesFrom(plugins.registry.installed, plugins.live) : []),

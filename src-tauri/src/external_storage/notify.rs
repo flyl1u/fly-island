@@ -55,11 +55,14 @@ enum Signal {
     Stop,
 }
 
-static LIFECYCLE: Mutex<()> = Mutex::new(());
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static SIGNALS: Mutex<Option<Sender<Signal>>> = Mutex::new(None);
 static WINDOW: Mutex<Option<isize>> = Mutex::new(None);
 static LISTENER: Mutex<Option<std::thread::JoinHandle<()>>> = Mutex::new(None);
+/// Serialises start/stop. A stop in progress has already taken the channel and
+/// thread handles; a start that ran in parallel would either be seen as already
+/// running (and never install a listener) or be wiped by the old stop's cleanup.
+static TRANSITION: Mutex<()> = Mutex::new(());
 /// Set by `stop()` before it posts the close, so a listener still creating its
 /// window exits instead of entering a loop nobody is left to end.
 static STOPPING: AtomicBool = AtomicBool::new(false);
@@ -103,7 +106,7 @@ impl WindowMessages for DeviceWindow {
 
 /// Starts the listener once; later calls only refresh the device list.
 pub(crate) fn start(app: AppHandle) -> Result<(), String> {
-    let _lifecycle = lock(&LIFECYCLE);
+    let _transition = lock(&TRANSITION);
     *lock(&APP) = Some(app);
     if lock(&LISTENER).is_some() {
         emit_snapshot();
@@ -122,9 +125,14 @@ pub(crate) fn start(app: AppHandle) -> Result<(), String> {
 
 /// Stops the listener; safe to call even when it was never started.
 pub(crate) fn stop() -> Result<(), String> {
-    let _lifecycle = lock(&LIFECYCLE);
+    let _transition = lock(&TRANSITION);
+    // Take the channel here, not after the join: a start that waited on the
+    // transition lock installs its own sender afterwards and must not be wiped.
+    let signals = lock(&SIGNALS).take();
     // Wake the scan thread even if the window was never created.
-    signal(Signal::Stop);
+    if let Some(sender) = signals {
+        let _ = sender.send(Signal::Stop);
+    }
     *lock(&APP) = None;
     STOPPING.store(true, Ordering::SeqCst);
     let window = lock(&WINDOW).take();
@@ -139,7 +147,6 @@ pub(crate) fn stop() -> Result<(), String> {
     if let Some(listener) = listener {
         let _ = listener.join();
     }
-    *lock(&SIGNALS) = None;
     Ok(())
 }
 

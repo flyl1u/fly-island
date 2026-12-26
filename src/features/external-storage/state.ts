@@ -31,6 +31,8 @@ export type ExternalState = {
   /** Path relative to the volume root. */
   path: string;
   entries: ExternalEntry[];
+  /** The folder has more items than the host returns; show a hint instead of implying it is complete. */
+  listTruncated: boolean;
   error: string | null;
   /** Transient "copied / cut / renamed" confirmation; cleared by the store's timer. */
   notice: ExternalNotice | null;
@@ -53,6 +55,7 @@ export function initialState(preferences: ExternalPreferences, ignoredIds: reado
     snoozeOpen: false,
     path: "",
     entries: [],
+    listTruncated: false,
     error: null,
     notice: null,
     clipboard: { count: 0, cut: false },
@@ -165,6 +168,7 @@ export function answerYes(current: ExternalState, id: string): ExternalState {
     browsingId: id,
     path: "",
     entries: [],
+    listTruncated: false,
     error: null,
     notice: null,
     pasteConflict: null,

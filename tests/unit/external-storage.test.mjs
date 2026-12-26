@@ -130,6 +130,17 @@ test("sizes and island heights stay in the panel's range", () => {
   );
 });
 
+test("the external storage landing page uses the same two-column card rows as local disks", () => {
+  const home = (rows, fontScale = 1) => getExternalStorageIslandHeight(rows, false, false, true, "list", fontScale);
+  // Two cards share a row, so the second volume does not grow the island.
+  assert.equal(home(2), home(1));
+  // The third volume starts a new 84px row; the fourth joins it.
+  assert.equal(home(3) - home(2), 84);
+  assert.equal(home(4), home(3));
+  // Four-line cards grow with the island font scale, as on the local grid.
+  assert.ok(home(4, 1.2) > home(4));
+});
+
 const conflict = (name) => ({
   source: `D:\\drop\\${name}`, name, isDir: false, size: 10, targetSize: 20, copyName: `${name}_副本`,
 });
