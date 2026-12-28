@@ -16,6 +16,7 @@ mod plugin_host;
 mod eye_care;
 mod external_storage;
 mod local_disk;
+mod everything;
 mod device_battery;
 mod release_flags;
 mod messenger_activation;
@@ -189,6 +190,7 @@ pub fn run() {
             ; holidays
             ; notification_capture
             ; window_topmost
+            ; everything
         ))
         .build(context)
         .map(|app| {

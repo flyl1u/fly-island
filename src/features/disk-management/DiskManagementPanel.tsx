@@ -8,6 +8,7 @@ import { useExternalStorage } from "../external-storage/useExternalStorage.ts";
 import { LocalDiskPanel, useLocalDisk, useLocalDiskWatcher } from "../local-disk/index.ts";
 import { refreshDrives } from "../local-disk/store.ts";
 import { getDiskTab, setDiskTab, subscribeDiskTab, type DiskTab } from "../local-disk/storage.ts";
+import { DiskSearch } from "./DiskSearch.tsx";
 import "./DiskManagementPanel.css";
 
 const ICON = { strokeWidth: 1.5, absoluteStrokeWidth: true } as const;
@@ -70,7 +71,7 @@ export function DiskManagementPanel() {
               </span>
             )}
         </button>
-        <span className="disk-mgmt-tabs__spacer" />
+        <DiskSearch tab={tab} />
         <button type="button" className="disk-mgmt-tab-action"
           title={refreshLabel} aria-label={refreshLabel} onClick={() => void refresh()}>
           <RefreshCw size={13} {...ICON} />

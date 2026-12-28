@@ -79,7 +79,7 @@
   color: var(--text-1);
 }
 
-.disk-mgmt-tabs__spacer { flex: 1; }
+/* The search box takes the room between the tabs and the refresh button. */
 
 /* Refresh is the same round icon button on both tabs, parked at the far right. */
 .disk-mgmt-tab-action {

@@ -27,6 +27,18 @@ export type DiskManagementText = {
     maxRows: string;
     maxRowsHint: string;
   };
+  /** Search box backed by the locally installed Everything (voidtools). */
+  search: {
+    placeholder: string;
+    clear: string;
+    searching: string;
+    noResults: string;
+    noDrives: string;
+    notRunning: string;
+    failed: string;
+    results: (shown: number, total: number) => string;
+    reveal: string;
+  };
 };
 
 const busNamesEn: Record<DiskBus, string> = {
@@ -60,6 +72,17 @@ export const zhCN: DiskManagementText = {
     maxRows: "本地文件列表最多显示行数",
     maxRowsHint: "超出后列表内滚动。",
   },
+  search: {
+    placeholder: "搜索文件（Everything）",
+    clear: "清空",
+    searching: "正在搜索…",
+    noResults: "没有匹配的文件",
+    noDrives: "当前页面没有可用磁盘",
+    notRunning: "未检测到运行中的 Everything，请先启动它",
+    failed: "搜索失败",
+    results: (shown, total) => `当前磁盘 ${shown} 项 · 全库 ${total} 项`,
+    reveal: "在资源管理器中显示",
+  },
 };
 
 export const en: DiskManagementText = {
@@ -87,6 +110,17 @@ export const en: DiskManagementText = {
     localTitle: "Local disks",
     maxRows: "Visible local file rows",
     maxRowsHint: "Longer lists scroll inside the panel.",
+  },
+  search: {
+    placeholder: "Search files (Everything)",
+    clear: "Clear",
+    searching: "Searching…",
+    noResults: "No matching files",
+    noDrives: "No disks on this page",
+    notRunning: "Everything is not running — start it first",
+    failed: "Search failed",
+    results: (shown, total) => `${shown} here · ${total} in Everything`,
+    reveal: "Show in Explorer",
   },
 };
 
@@ -118,6 +152,17 @@ export const es: DiskManagementText = {
     maxRows: "Filas visibles de archivos locales",
     maxRowsHint: "Las listas más largas se desplazan dentro del panel.",
   },
+  search: {
+    placeholder: "Buscar archivos (Everything)",
+    clear: "Borrar",
+    searching: "Buscando…",
+    noResults: "No hay archivos coincidentes",
+    noDrives: "No hay discos en esta página",
+    notRunning: "Everything no está en ejecución; inícielo primero",
+    failed: "Error en la búsqueda",
+    results: (shown, total) => `${shown} aquí · ${total} en Everything`,
+    reveal: "Mostrar en el explorador",
+  },
 };
 
 export const ja: DiskManagementText = {
@@ -148,6 +193,17 @@ export const ja: DiskManagementText = {
     maxRows: "ローカルファイルの表示行数",
     maxRowsHint: "それ以上はパネル内でスクロールします。",
   },
+  search: {
+    placeholder: "ファイルを検索（Everything）",
+    clear: "クリア",
+    searching: "検索中…",
+    noResults: "一致するファイルがありません",
+    noDrives: "このページにディスクがありません",
+    notRunning: "Everything が起動していません。先に起動してください",
+    failed: "検索に失敗しました",
+    results: (shown, total) => `このディスク ${shown} 件・全体 ${total} 件`,
+    reveal: "エクスプローラーで表示",
+  },
 };
 
 export const ko: DiskManagementText = {
@@ -177,5 +233,16 @@ export const ko: DiskManagementText = {
     localTitle: "로컬 디스크",
     maxRows: "로컬 파일 목록 표시 줄 수",
     maxRowsHint: "그 이상은 패널 안에서 스크롤됩니다.",
+  },
+  search: {
+    placeholder: "파일 검색 (Everything)",
+    clear: "지우기",
+    searching: "검색 중…",
+    noResults: "일치하는 파일이 없습니다",
+    noDrives: "이 페이지에 디스크가 없습니다",
+    notRunning: "Everything이 실행 중이 아닙니다. 먼저 실행하세요",
+    failed: "검색 실패",
+    results: (shown, total) => `현재 디스크 ${shown}건 · 전체 ${total}건`,
+    reveal: "탐색기에서 표시",
   },
 };

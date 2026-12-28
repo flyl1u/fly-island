@@ -1,0 +1,128 @@
+/* Everything-backed search box in the Disk Management tab row. */
+.disk-mgmt-search {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 96px;
+  max-width: 360px;
+  display: flex;
+  align-items: center;
+}
+
+.disk-mgmt-search__field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid rgba(var(--ink-rgb), 0.1);
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.04);
+  color: var(--text-3);
+  transition: border-color 120ms ease, color 120ms ease;
+}
+.disk-mgmt-search__field:focus-within {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  color: var(--text-1);
+}
+.disk-mgmt-search__field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  font-size: calc(11px * var(--island-font-scale, 1));
+}
+.disk-mgmt-search__field input::placeholder { color: var(--text-3); }
+.disk-mgmt-search__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.disk-mgmt-search__clear:hover { color: var(--text-1); background: rgba(var(--ink-rgb), 0.1); }
+
+/* Floats over the sub-feature panel: it never changes the island's height. */
+.disk-mgmt-search__results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid rgba(var(--ink-rgb), 0.12);
+  border-radius: var(--corner-lg);
+  background: rgba(var(--panel-deep-rgb), 0.98);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.3);
+  scrollbar-width: thin;
+}
+
+.disk-mgmt-search__status {
+  margin: 2px 6px 4px;
+  color: var(--text-3);
+  font-size: calc(10px * var(--island-font-scale, 1));
+  line-height: 1.3;
+}
+.disk-mgmt-search__hit {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: default;
+}
+.disk-mgmt-search__hit:hover { background: rgba(var(--ink-rgb), 0.08); }
+.disk-mgmt-search__hit--picked {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+.disk-mgmt-search__icon { display: inline-flex; flex: none; color: var(--text-3); }
+.disk-mgmt-search__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.disk-mgmt-search__body strong,
+.disk-mgmt-search__body span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.disk-mgmt-search__body strong {
+  font-weight: 500;
+  color: var(--text-1);
+  font-size: calc(11px * var(--island-font-scale, 1));
+}
+.disk-mgmt-search__body span {
+  color: var(--text-3);
+  font-size: calc(10px * var(--island-font-scale, 1));
+}
+.disk-mgmt-search__reveal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.disk-mgmt-search__reveal:hover { color: var(--text-1); background: rgba(var(--ink-rgb), 0.12); }
+.disk-mgmt-search__reveal:focus-visible,
+.disk-mgmt-search__clear:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
