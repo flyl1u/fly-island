@@ -29,14 +29,19 @@ export type DiskManagementText = {
   };
   /** Search box backed by the locally installed Everything (voidtools). */
   search: {
+    title: string;
     placeholder: string;
     clear: string;
+    close: string;
     searching: string;
     noResults: string;
-    noDrives: string;
     notRunning: string;
     failed: string;
     results: (shown: number, total: number) => string;
+    sortHint: string;
+    nameColumn: string;
+    modifiedColumn: string;
+    sizeColumn: string;
     reveal: string;
   };
 };
@@ -73,14 +78,19 @@ export const zhCN: DiskManagementText = {
     maxRowsHint: "超出后列表内滚动。",
   },
   search: {
-    placeholder: "搜索文件（Everything）",
+    title: "搜索结果",
+    placeholder: "搜索全库文件（Everything）",
     clear: "清空",
+    close: "关闭",
     searching: "正在搜索…",
     noResults: "没有匹配的文件",
-    noDrives: "当前页面没有可用磁盘",
     notRunning: "未检测到运行中的 Everything，请先启动它",
     failed: "搜索失败",
-    results: (shown, total) => `当前磁盘 ${shown} 项 · 全库 ${total} 项`,
+    results: (shown, total) => `全库 ${total} 项 · 显示最新 ${shown} 项`,
+    sortHint: "按修改时间从新到旧",
+    nameColumn: "文件名称",
+    modifiedColumn: "修改时间",
+    sizeColumn: "大小",
     reveal: "在资源管理器中显示",
   },
 };
@@ -112,14 +122,19 @@ export const en: DiskManagementText = {
     maxRowsHint: "Longer lists scroll inside the panel.",
   },
   search: {
-    placeholder: "Search files (Everything)",
+    title: "Results",
+    placeholder: "Search all files (Everything)",
     clear: "Clear",
+    close: "Close",
     searching: "Searching…",
     noResults: "No matching files",
-    noDrives: "No disks on this page",
     notRunning: "Everything is not running — start it first",
     failed: "Search failed",
-    results: (shown, total) => `${shown} here · ${total} in Everything`,
+    results: (shown, total) => `${shown} newest of ${total} hits`,
+    sortHint: "Newest modified first",
+    nameColumn: "Name",
+    modifiedColumn: "Date modified",
+    sizeColumn: "Size",
     reveal: "Show in Explorer",
   },
 };
@@ -153,14 +168,19 @@ export const es: DiskManagementText = {
     maxRowsHint: "Las listas más largas se desplazan dentro del panel.",
   },
   search: {
-    placeholder: "Buscar archivos (Everything)",
+    title: "Resultados",
+    placeholder: "Buscar en todos los archivos (Everything)",
     clear: "Borrar",
+    close: "Cerrar",
     searching: "Buscando…",
     noResults: "No hay archivos coincidentes",
-    noDrives: "No hay discos en esta página",
     notRunning: "Everything no está en ejecución; inícielo primero",
     failed: "Error en la búsqueda",
-    results: (shown, total) => `${shown} aquí · ${total} en Everything`,
+    results: (shown, total) => `Los ${shown} más recientes de ${total} resultados`,
+    sortHint: "Más recientes primero",
+    nameColumn: "Nombre",
+    modifiedColumn: "Fecha de modificación",
+    sizeColumn: "Tamaño",
     reveal: "Mostrar en el explorador",
   },
 };
@@ -194,14 +214,19 @@ export const ja: DiskManagementText = {
     maxRowsHint: "それ以上はパネル内でスクロールします。",
   },
   search: {
-    placeholder: "ファイルを検索（Everything）",
+    title: "検索結果",
+    placeholder: "すべてのファイルを検索（Everything）",
     clear: "クリア",
+    close: "閉じる",
     searching: "検索中…",
     noResults: "一致するファイルがありません",
-    noDrives: "このページにディスクがありません",
     notRunning: "Everything が起動していません。先に起動してください",
     failed: "検索に失敗しました",
-    results: (shown, total) => `このディスク ${shown} 件・全体 ${total} 件`,
+    results: (shown, total) => `全体 ${total} 件中、最新 ${shown} 件`,
+    sortHint: "更新日時の新しい順",
+    nameColumn: "ファイル名",
+    modifiedColumn: "更新日時",
+    sizeColumn: "サイズ",
     reveal: "エクスプローラーで表示",
   },
 };
@@ -235,14 +260,19 @@ export const ko: DiskManagementText = {
     maxRowsHint: "그 이상은 패널 안에서 스크롤됩니다.",
   },
   search: {
-    placeholder: "파일 검색 (Everything)",
+    title: "검색 결과",
+    placeholder: "전체 파일 검색 (Everything)",
     clear: "지우기",
+    close: "닫기",
     searching: "검색 중…",
     noResults: "일치하는 파일이 없습니다",
-    noDrives: "이 페이지에 디스크가 없습니다",
     notRunning: "Everything이 실행 중이 아닙니다. 먼저 실행하세요",
     failed: "검색 실패",
-    results: (shown, total) => `현재 디스크 ${shown}건 · 전체 ${total}건`,
+    results: (shown, total) => `전체 ${total}건 중 최신 ${shown}건`,
+    sortHint: "수정일 최신순",
+    nameColumn: "이름",
+    modifiedColumn: "수정한 날짜",
+    sizeColumn: "크기",
     reveal: "탐색기에서 표시",
   },
 };

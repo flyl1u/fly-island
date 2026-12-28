@@ -71,7 +71,7 @@ export function DiskManagementPanel() {
               </span>
             )}
         </button>
-        <DiskSearch tab={tab} />
+        <DiskSearch />
         <button type="button" className="disk-mgmt-tab-action"
           title={refreshLabel} aria-label={refreshLabel} onClick={() => void refresh()}>
           <RefreshCw size={13} {...ICON} />

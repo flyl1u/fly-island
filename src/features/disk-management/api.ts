@@ -4,6 +4,10 @@ export type EverythingHit = {
   path: string;
   name: string;
   isDir: boolean;
+  /** Bytes; 0 for folders or unknown sizes. */
+  size: number;
+  /** Last-modified time as Unix milliseconds; 0 when unknown. */
+  modifiedMs: number;
 };
 
 export type EverythingSnapshot = {

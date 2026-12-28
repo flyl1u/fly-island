@@ -7,6 +7,7 @@
 }
 
 .disk-mgmt-tabs {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
@@ -79,7 +80,8 @@
   color: var(--text-1);
 }
 
-/* The search box takes the room between the tabs and the refresh button. */
+/* The search box is parked at the right of the tab row; its result panel is
+   anchored to this row and spans the full plugin width. */
 
 /* Refresh is the same round icon button on both tabs, parked at the far right. */
 .disk-mgmt-tab-action {

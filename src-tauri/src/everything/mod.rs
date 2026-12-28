@@ -11,13 +11,18 @@ mod ipc;
 
 use serde::Serialize;
 
-/// One hit as shown in the island.
+/// One hit as shown in the island. Everything supplies the metadata; when an
+/// older Everything omits it we fall back to the file system for that entry.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EverythingHit {
     pub path: String,
     pub name: String,
     pub is_dir: bool,
+    /// Size in bytes; folders and unknown sizes stay 0.
+    pub size: u64,
+    /// Last-modified time as Unix milliseconds; 0 when unknown.
+    pub modified_ms: i64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
