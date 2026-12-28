@@ -314,6 +314,11 @@ pub(crate) fn show_island(app: &AppHandle) -> Result<(), String> {
 fn show_island_window(app: &AppHandle, focus: bool) -> Result<(), String> {
     let window = main_window(app)?;
     apply_stage_geometry(&window, read_window_state(), false)?;
+    // tao can re-add the caption between startup and the first show; drop it again
+    // so Windows never paints a white title bar behind the transparent stage (#252).
+    if let Ok(hwnd) = window.hwnd() {
+        win32::island_stage::enforce_frameless(hwnd);
+    }
     window.show().map_err(|error| error.to_string())?;
     if focus {
         crate::system::window_focus::focus_window(&window)?;

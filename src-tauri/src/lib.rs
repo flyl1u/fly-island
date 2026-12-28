@@ -140,7 +140,18 @@ pub fn run() {
                 ) {
                     eprintln!("failed to size and position island window: {error}");
                 }
-                if !window.hwnd().is_ok_and(win32::island_stage::install) {
+                // SetWindowSubclass refuses any thread but the one owning the HWND,
+                // so queue the native frame fix on the main thread like composition.rs.
+                let stage = window.clone();
+                let (tx, rx) = std::sync::mpsc::sync_channel(1);
+                let on_main = stage.clone();
+                let queued = stage.run_on_main_thread(move || {
+                    let _ = tx.send(on_main.hwnd().is_ok_and(win32::island_stage::install));
+                });
+                let protected = queued.is_ok()
+                    && rx.recv_timeout(std::time::Duration::from_secs(1)).unwrap_or(false);
+                if !protected {
+                    app_log::event(app_log::Category::Window, "stage_frame", &[("reason", "install_failed")]);
                     eprintln!("failed to protect the island window's native frame or Alt+Tab state");
                 }
                 island::start_monitor_follow_loop(window.clone());

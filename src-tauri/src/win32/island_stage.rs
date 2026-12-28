@@ -31,11 +31,42 @@ pub(crate) fn compositor_pid() -> Option<u32> {
     (pid != 0).then_some(pid)
 }
 
-// tao 0.37 keeps caption styles even with decorations=false, hiding the frame via
-// WM_NCCALCSIZE. Windows can still paint it after a non-client repaint (#252).
+/// tao 0.37 keeps caption styles even with decorations=false, hiding the frame via
+/// WM_NCCALCSIZE. Windows can still paint it after a non-client repaint (#252).
 fn frameless(style: u32) -> u32 {
     let frame = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
     (style & !frame.0) | WS_POPUP.0
+}
+
+/// Strip any caption tao re-added and make DWM re-read the non-client frame.
+/// Idempotent: returns true only when the style actually changed.
+pub(crate) fn enforce_frameless(window: HWND) -> bool {
+    let (style, _) = super::window::styles(window);
+    let target = frameless(style);
+    if target == style {
+        return false;
+    }
+    // SAFETY: value-only style write on the owning thread; the frame refresh neither
+    // moves, sizes, shows nor focuses the stage.
+    unsafe {
+        SetWindowLongPtrW(window, GWL_STYLE, target as isize);
+        let _ = SetWindowPos(
+            window,
+            None,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+        );
+        let _ = RedrawWindow(
+            Some(window),
+            None,
+            None,
+            RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN,
+        );
+    }
+    true
 }
 
 unsafe extern "system" fn subclass_proc(
@@ -64,15 +95,12 @@ unsafe extern "system" fn subclass_proc(
 
 /// Run once on the thread that owns the main window, before it is shown.
 pub(crate) fn install(window: HWND) -> bool {
+    // Even when the subclass cannot be installed (e.g. comctl32 is unavailable),
+    // the caption must not survive: it paints the white title bar (#252).
+    enforce_frameless(window);
     // SAFETY: the callback uses no reference data and lives for the window's lifetime.
     let installed =
         unsafe { SetWindowSubclass(window, Some(subclass_proc), SUBCLASS_ID, 0) }.as_bool();
-    if installed {
-        let (style, _) = super::window::styles(window);
-        // SAFETY: only value flags on the owning thread. The task-switcher setup below
-        // writes GWL_EXSTYLE through both subclasses and flushes both with SWP_FRAMECHANGED.
-        unsafe { SetWindowLongPtrW(window, GWL_STYLE, frameless(style) as isize) };
-    }
     super::task_switcher::hide_from_task_switcher(window) && installed
 }
 
@@ -88,6 +116,8 @@ impl Drop for BlurRegion {
 /// Recreate the same alpha-composited surface tao requests only at WM_CREATE.
 /// This is independent of the optional glass backdrop and its capture support.
 pub(crate) fn restore_transparency(window: HWND) -> bool {
+    // A DWM restart can restore the cached caption frame along with the surface.
+    enforce_frameless(window);
     // SAFETY: value coordinates, matching tao's off-client blur region.
     let region = unsafe { CreateRectRgn(0, 0, -1, -1) };
     if region.is_invalid() {
@@ -178,6 +208,30 @@ mod tests {
                 assert_eq!(extended & hit.0, ex.0 & hit.0);
             }
         });
+    }
+
+    #[test]
+    fn stage_252_enforce_frameless_strips_a_restored_caption() {
+        let instance = message_window::module_instance().unwrap();
+        let class = "FlyIslandStageEnforceTest";
+        message_window::register_class::<TestStage>(instance, class).unwrap();
+        let hwnd = message_window::create_tool_popup_window(instance, class, "").unwrap();
+        // SAFETY: the test owns this hidden HWND and writes only value-style flags.
+        unsafe {
+            SetWindowLongPtrW(
+                hwnd,
+                GWL_STYLE,
+                (WS_CAPTION.0 | WS_SYSMENU.0 | WS_CLIPSIBLINGS.0) as isize,
+            );
+        }
+        assert!(enforce_frameless(hwnd), "a restored caption must be stripped");
+        let (style, _) = window::styles(hwnd);
+        assert_eq!(style & WS_CAPTION.0, 0);
+        assert_eq!(style & WS_SYSMENU.0, 0);
+        assert_ne!(style & WS_POPUP.0, 0);
+        assert!(!enforce_frameless(hwnd), "the frame refresh is idempotent");
+        message_window::destroy_window(hwnd).unwrap();
+        message_window::unregister_class(instance, class).unwrap();
     }
 
     #[test]
