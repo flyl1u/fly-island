@@ -87,6 +87,21 @@ test("the search box is tab-independent and spans the panel with metadata column
   }
 });
 
+test("the search box stays inside the island and uses a dark scrollbar", () => {
+  const css = read("../../src/features/disk-management/DiskSearch.css");
+  for (const token of ["flex: 0 1 230px", "min-width: 96px", "max-width: 230px",
+    "color-scheme: dark", "scrollbar-color:", "::-webkit-scrollbar-thumb"]) {
+    assert.ok(css.includes(token), `search box lost ${token}`);
+  }
+  assert.ok(!css.includes("flex: none;\n  width: 230px"),
+    "a fixed non-shrinking width pushes the box past the island at high DPI");
+  const panelCss = read("../../src/features/disk-management/DiskManagementPanel.css");
+  assert.ok(/^\.disk-mgmt-tabs \{[\s\S]*?min-width: 0;/m.test(panelCss),
+    "tab row must be allowed to shrink");
+  assert.ok(panelCss.includes(".disk-mgmt-tab { flex: none; min-width: 0; }"),
+    "tab labels keep their full text while only the search box shrinks");
+});
+
 test("island header shows the plugin icon, not the old removable drive", () => {
   const icons = read("../../src/features/appearance/pageIcons.ts");
   assert.ok(icons.includes("DiskManagementIcon"), "island page button still uses the old icon");

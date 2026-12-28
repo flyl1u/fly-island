@@ -12,6 +12,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   padding: 2px 10px 4px;
 }
 
@@ -33,6 +34,9 @@
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
+/* Only the search box shrinks; the two tab labels keep their full text. */
+.disk-mgmt-tab { flex: none; min-width: 0; }
+.disk-mgmt-tab > span:not([class]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .disk-mgmt-tab:hover {
   color: var(--text-1);

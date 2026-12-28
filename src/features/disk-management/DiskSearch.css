@@ -1,9 +1,12 @@
 /* Everything-backed search box, parked at the right of the tab row. Its result
-   panel anchors to the tab row instead, so it spans the whole plugin width. */
+   panel anchors to the tab row instead, so it spans the whole plugin width.
+   Shrinkable: at high DPI / large font scale the two tabs plus a fixed 230px box
+   would otherwise push the box and the refresh button past the island edge. */
 .disk-mgmt-search {
   position: static;
-  flex: none;
-  width: 230px;
+  flex: 0 1 230px;
+  min-width: 96px;
+  max-width: 230px;
   margin-left: auto;
   display: flex;
   align-items: center;
@@ -75,8 +78,19 @@
   border-radius: var(--corner-lg);
   background: rgba(var(--panel-deep-rgb), 0.98);
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.3);
+  /* Chromium's default light scrollbar renders as a white strip on the dark
+     panel. Keep it thin, dark and track-less so it blends into the surface. */
+  color-scheme: dark;
   scrollbar-width: thin;
+  scrollbar-color: rgba(var(--ink-rgb), 0.24) transparent;
 }
+.disk-mgmt-search__results::-webkit-scrollbar { width: 6px; }
+.disk-mgmt-search__results::-webkit-scrollbar-track { background: transparent; }
+.disk-mgmt-search__results::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.24);
+}
+.disk-mgmt-search__results::-webkit-scrollbar-thumb:hover { background: rgba(var(--ink-rgb), 0.38); }
 
 .disk-mgmt-search__head {
   display: flex;
