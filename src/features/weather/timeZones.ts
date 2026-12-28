@@ -221,10 +221,12 @@ function scoreAliases(aliases: string, needle: string): number {
 }
 
 function normalizeOffsetNeedle(raw: string): string | null {
-  const trimmed = raw.trim().toLowerCase().replace(/^gmt/, "utc");
-  if (/^utc[+-]\d{1,2}(:\d{2})?$/.test(trimmed)) return trimmed;
-  if (/^[+-]\d{1,2}(:\d{2})?$/.test(trimmed)) return `utc${trimmed}`;
-  return null;
+  const match = /^(?:utc|gmt)?([+-]\d{1,2})(:\d{2})?$/.exec(raw.trim().toLowerCase());
+  if (!match) return null;
+  // Same form as formatUtcOffset: "UTC+08:00" becomes "utc+8", "UTC+05:30" becomes "utc+5:30".
+  const hours = match[1].replace(/^([+-])0(?=\d)/, "$1");
+  const minutes = match[2] && match[2] !== ":00" ? match[2] : "";
+  return `utc${hours}${minutes}`;
 }
 
 /**
