@@ -11,8 +11,7 @@ mod ipc;
 
 use serde::Serialize;
 
-/// One hit as shown in the island. Everything supplies the metadata; when an
-/// older Everything omits it we fall back to the file system for that entry.
+/// One hit as shown in the island. All metadata comes from Everything's index.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EverythingHit {
@@ -43,6 +42,8 @@ fn absolute_path(path: &str) -> Result<&str, String> {
         || colon != Some(':')
         || !matches!(slash, Some('\\') | Some('/'))
         || path.chars().any(char::is_control)
+        || (!chars.as_str().is_empty()
+            && !chars.as_str().split(['\\', '/']).all(crate::external_storage::entries::valid_name))
     {
         return Err("Invalid absolute path".to_string());
     }

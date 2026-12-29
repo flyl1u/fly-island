@@ -15,7 +15,7 @@ use std::{
     ffi::c_void,
     iter::once,
     sync::{Mutex, OnceLock},
-    time::{Duration, Instant, UNIX_EPOCH},
+    time::{Duration, Instant},
 };
 
 use windows::{
@@ -67,6 +67,8 @@ const REPLY_TIMEOUT: Duration = Duration::from_millis(2_000);
 
 pub(crate) const MAX_QUERY_CHARS: usize = 255;
 pub(crate) const MAX_RESULTS: u32 = 100;
+// Even 100 full-length UTF-16 paths fit comfortably in this bound.
+const MAX_REPLY_BYTES: u32 = 8 * 1024 * 1024;
 
 /// Everything only processes one query per window; serialise our own callers.
 static QUERY_LOCK: Mutex<()> = Mutex::new(());
@@ -78,12 +80,12 @@ struct ReplyMessages;
 
 impl WindowMessages for ReplyMessages {
     fn handle(_: HWND, message: u32, _: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
-        if message != WM_COPYDATA {
+        if message != WM_COPYDATA || lparam.0 == 0 {
             return None;
         }
         // SAFETY: WM_COPYDATA always carries a valid COPYDATASTRUCT in lparam.
         let cds = unsafe { &*(lparam.0 as *const COPYDATASTRUCT) };
-        if cds.dwData != REPLY_MESSAGE || cds.lpData.is_null() || cds.cbData == 0 {
+        if cds.dwData != REPLY_MESSAGE || cds.lpData.is_null() || !(1..=MAX_REPLY_BYTES).contains(&cds.cbData) {
             return None;
         }
         // SAFETY: lpData points at cbData readable bytes owned by Everything for
@@ -141,7 +143,7 @@ fn sized_wide_at(bytes: &[u8], offset: usize) -> Option<(String, usize)> {
     let start = offset.checked_add(4)?;
     let end = start.checked_add(length.checked_mul(2)?)?;
     let after = end.checked_add(2)?;
-    if after > bytes.len() {
+    if length > 32_767 || after > bytes.len() || bytes[end..after] != [0, 0] {
         return None;
     }
     let mut units = Vec::with_capacity(length);
@@ -216,29 +218,6 @@ fn full_path(path: &str, name: &str) -> String {
     }
 }
 
-/// Older Everything builds may omit metadata bits; fill those from the file
-/// system so the island always has something to display.
-fn fill_missing_metadata(hits: &mut [EverythingHit]) {
-    for hit in hits {
-        if hit.modified_ms != 0 && (hit.is_dir || hit.size != 0) {
-            continue;
-        }
-        let Ok(metadata) = std::fs::metadata(&hit.path) else {
-            continue;
-        };
-        if !hit.is_dir && hit.size == 0 {
-            hit.size = metadata.len();
-        }
-        if hit.modified_ms == 0 {
-            if let Ok(modified) = metadata.modified() {
-                if let Ok(elapsed) = modified.duration_since(UNIX_EPOCH) {
-                    hit.modified_ms = i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX);
-                }
-            }
-        }
-    }
-}
-
 /// Parses `EVERYTHING_IPC_LIST2W`; every offset/length is bounds-checked so a
 /// malformed reply can never make us read outside the copied buffer. Results are
 /// stable-sorted newest first (Everything already sorted its whole index).
@@ -264,18 +243,23 @@ pub(crate) fn parse_list(bytes: &[u8], limit: usize) -> (u32, Vec<EverythingHit>
         else {
             continue;
         };
-        if name.is_empty() {
+        if !crate::external_storage::entries::valid_name(&name) {
+            continue;
+        }
+        let path = full_path(&path, &name);
+        if super::absolute_path(&path).is_err() {
             continue;
         }
         hits.push(EverythingHit {
-            path: full_path(&path, &name),
+            path,
             name,
             is_dir: item_flags & ITEM_FOLDER != 0,
             size: if item_flags & ITEM_FOLDER != 0 { 0 } else { size },
             modified_ms,
         });
     }
-    fill_missing_metadata(&mut hits);
+    // Missing metadata stays unknown. A reply must never initiate filesystem
+    // access (for example to an offline share) just to render a result.
     use std::cmp::Reverse;
     hits.sort_by_key(|hit| Reverse(hit.modified_ms));
     (total, hits)

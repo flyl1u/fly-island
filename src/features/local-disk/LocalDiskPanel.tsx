@@ -60,6 +60,7 @@ export function LocalDiskPanel() {
     setRenaming(null);
     setDriveMenu(false);
     setDeleting(null);
+    setOpening(null);
     anchorRef.current = null;
   }, [state.browsingId, state.path]);
   useEffect(() => {
@@ -110,8 +111,9 @@ export function LocalDiskPanel() {
   };
 
   useEffect(() => {
-    if (!browsing || renaming) return;
+    if (!browsing || renaming || opening || deleting || state.pasteConflict || state.busy) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable], [role=dialog], [role=listbox]")) return;
       if (event.ctrlKey || event.metaKey) {
         const key = event.key.toLowerCase();
         if (key === "c" || key === "x") {
@@ -146,7 +148,7 @@ export function LocalDiskPanel() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [browsing, renaming, selected, entries, deleting, t.copySuffix]);
+  }, [browsing, renaming, selected, entries, deleting, opening, state.pasteConflict, state.busy, t.copySuffix]);
 
   const press = (event: ReactPointerEvent, entry: ExternalEntry) => {
     pressRef.current = event.button === 0 ? { x: event.clientX, y: event.clientY, path: entry.path } : null;
@@ -173,7 +175,7 @@ export function LocalDiskPanel() {
     if (!request) return;
     setSelected([]);
     const done = await deleteSelection(request.paths, request.mode === "forever");
-    setDeleting(done ? null : request);
+    if (done) setDeleting((current) => current === request ? null : current);
   };
 
   const activate = (entry: ExternalEntry) => {

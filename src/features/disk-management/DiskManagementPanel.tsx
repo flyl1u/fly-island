@@ -1,6 +1,7 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { HardDrive, RefreshCw } from "lucide-react";
 import { useTranslation } from "../../i18n";
+import { ExternalConfirmDialog } from "../external-storage";
 import { HardDiskIcon } from "../external-storage/DeviceIcons.tsx";
 import { ExternalStorageIslandPanel } from "../external-storage/ExternalStorageIslandPanel.tsx";
 import { refreshDevices } from "../external-storage/store.ts";
@@ -9,6 +10,7 @@ import { LocalDiskPanel, useLocalDisk, useLocalDiskWatcher } from "../local-disk
 import { refreshDrives } from "../local-disk/store.ts";
 import { getDiskTab, setDiskTab, subscribeDiskTab, type DiskTab } from "../local-disk/storage.ts";
 import { DiskSearch } from "./DiskSearch.tsx";
+import { openEverythingPath, type EverythingHit } from "./api.ts";
 import "./DiskManagementPanel.css";
 
 const ICON = { strokeWidth: 1.5, absoluteStrokeWidth: true } as const;
@@ -28,6 +30,7 @@ export function DiskManagementPanel() {
   const external = useExternalStorage();
   const local = useLocalDisk();
   const pending = external.pendingIds.length;
+  const [opening, setOpening] = useState<EverythingHit | null>(null);
 
   useLocalDiskWatcher(true);
 
@@ -62,7 +65,7 @@ export function DiskManagementPanel() {
               </span>
             )}
         </button>
-        <DiskSearch />
+        <DiskSearch onConfirmOpen={setOpening} />
         <button type="button" className="disk-mgmt-tab-action"
           title={refreshLabel} aria-label={refreshLabel} onClick={() => void refresh()}>
           <RefreshCw size={13} {...ICON} />
@@ -71,6 +74,17 @@ export function DiskManagementPanel() {
       <div className="disk-mgmt-body" role="tabpanel">
         {tab === "local" ? <LocalDiskPanel /> : <ExternalStorageIslandPanel />}
       </div>
+      {opening && (
+        <ExternalConfirmDialog
+          title={t.search.openRiskTitle} hint={t.search.openRiskHint(opening.path)}
+          action={ext.openRiskAction} cancel={ext.cancel} danger
+          onCancel={() => setOpening(null)}
+          onConfirm={() => {
+            setOpening(null);
+            void openEverythingPath(opening.path).catch(() => {});
+          }}
+        />
+      )}
     </div>
   );
 }

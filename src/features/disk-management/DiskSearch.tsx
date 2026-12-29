@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { File as FileIcon, Folder, FolderOpen, Search, X } from "lucide-react";
 import { useTranslation } from "../../i18n";
+import { isRiskyFile } from "../external-storage";
 import { openEverythingPath, revealEverythingPath, searchEverything, type EverythingHit } from "./api.ts";
 import { formatModified, formatSize, sortByModifiedDesc } from "./searchFormat.ts";
 import "./DiskSearch.css";
@@ -14,7 +15,7 @@ const MAX_RESULTS = 50;
  * of the local/external tab. Results are newest-modified first and float across
  * the full panel width, giving long file names room to display completely.
  */
-export function DiskSearch() {
+export function DiskSearch({ onConfirmOpen }: { onConfirmOpen: (hit: EverythingHit) => void }) {
   const { diskManagement, localeTag } = useTranslation();
   const t = diskManagement.search;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -70,14 +71,24 @@ export function DiskSearch() {
   }, [open]);
 
   const clear = () => { setText(""); setOpen(false); setError(""); setHits([]); setTotal(0); };
-  const openHit = (hit: EverythingHit) => { void openEverythingPath(hit.path).catch(() => {}); };
+  const openHit = (hit: EverythingHit) => {
+    if (!open || busy) return;
+    if (isRiskyFile(hit.path)) {
+      setOpen(false);
+      onConfirmOpen(hit);
+      return;
+    }
+    void openEverythingPath(hit.path).catch(() => {});
+  };
   const reveal = (hit: EverythingHit) => { void revealEverythingPath(hit.path).catch(() => {}); };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // The file browser also handles Ctrl+V, Ctrl+X and Delete on window.
+    event.stopPropagation();
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") {
       // Keep the island's own Escape handler from collapsing the window.
       event.preventDefault();
-      event.stopPropagation();
       clear();
       return;
     }
@@ -101,7 +112,13 @@ export function DiskSearch() {
       <span className="disk-mgmt-search__field">
         <Search size={12} {...ICON} />
         <input type="text" value={text} placeholder={t.placeholder} aria-label={t.placeholder}
-          onChange={(event) => { setText(event.target.value); setOpen(true); }}
+          onChange={(event) => {
+            requestRef.current += 1;
+            setHits([]);
+            setPicked(null);
+            setText(event.target.value);
+            setOpen(true);
+          }}
           onFocus={() => setOpen(true)} onKeyDown={onKeyDown} />
         {text && (
           <button type="button" className="disk-mgmt-search__clear" title={t.clear} aria-label={t.clear}

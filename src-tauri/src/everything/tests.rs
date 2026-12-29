@@ -123,6 +123,17 @@ fn query_layout_matches_everything_ipc_query2() {
 }
 
 #[test]
+fn malformed_and_non_drive_hits_do_not_get_probed_or_offered() {
+    let entries = [
+        (0, "report.txt", "relative", 0, 0),
+        (0, "report.txt", r"\\sample\share", 0, 0),
+        (0, r"..\report.txt", "folder", 0, 0),
+        (0, "note:stream", "folder", 0, 0),
+    ];
+    assert_eq!(ipc::parse_list(&fake_list(&entries, 4, None), 4), (4, vec![]));
+}
+
+#[test]
 fn only_absolute_drive_paths_reach_the_shell() {
     assert_eq!(absolute_path("D:\\Work\\a.pdf"), Ok("D:\\Work\\a.pdf"));
     assert_eq!(absolute_path("C:/"), Ok("C:/"));

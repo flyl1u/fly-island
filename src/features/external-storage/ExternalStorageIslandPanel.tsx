@@ -89,6 +89,7 @@ export function ExternalStorageIslandPanel() {
     setRenaming(null);
     setDeviceMenu(false);
     setDeleting(null);
+    setOpening(null);
     anchorRef.current = null;
   }, [state.browsingId, state.path]);
   // A cut elsewhere (or a paste that replaced the folder) can remove entries
@@ -146,8 +147,9 @@ export function ExternalStorageIslandPanel() {
 
   // Explorer-style keys, active only while browsing the file list and not typing a name.
   useEffect(() => {
-    if (!browsing || renaming) return;
+    if (!browsing || renaming || opening || deleting || state.pasteConflict || state.busy) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable], [role=dialog], [role=listbox]")) return;
       if (event.ctrlKey || event.metaKey) {
         const key = event.key.toLowerCase();
         if (key === "c" || key === "x") {
@@ -182,7 +184,7 @@ export function ExternalStorageIslandPanel() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [browsing, renaming, selected, entries, deleting, t.copySuffix]);
+  }, [browsing, renaming, selected, entries, deleting, opening, state.pasteConflict, state.busy, t.copySuffix]);
 
   const press = (event: ReactPointerEvent, entry: ExternalEntry) => {
     pressRef.current = event.button === 0 ? { x: event.clientX, y: event.clientY, path: entry.path } : null;
@@ -212,7 +214,7 @@ export function ExternalStorageIslandPanel() {
     // Keep asking when nothing was deleted: the reason (usually "this drive has
     // no Recycle Bin") is shown inside the dialog, and the other mode is one click
     // away instead of a silent permanent delete.
-    setDeleting(done ? null : request);
+    if (done) setDeleting((current) => current === request ? null : current);
   };
 
   /** Folders open in place; programs on the card ask first; anything else opens. */

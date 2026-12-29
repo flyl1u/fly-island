@@ -1,5 +1,6 @@
 /* Sub-feature tabs above the Disk Management island panel. */
 .disk-mgmt {
+  position: relative;
   height: 100%;
   min-height: 0;
   display: flex;

@@ -54,7 +54,7 @@ test("Everything IPC backend uses IPC2 with date-modified descending sort", () =
 
 test("the search box is tab-independent and spans the panel with metadata columns", () => {
   const panel = read("../../src/features/disk-management/DiskManagementPanel.tsx");
-  assert.ok(panel.includes("<DiskSearch />"), "search box must not receive a tab");
+  assert.ok(panel.includes("<DiskSearch onConfirmOpen={setOpening} />"), "open risky hits only after confirmation");
   assert.ok(panel.includes("disk-mgmt-tab-action"), "refresh button moved");
   const search = read("../../src/features/disk-management/DiskSearch.tsx");
   for (const token of ["searchEverything", "openEverythingPath", "revealEverythingPath",
@@ -77,7 +77,7 @@ test("the search box is tab-independent and spans the panel with metadata column
   assert.equal(blocks.length, 5);
   for (const key of ["title:", "placeholder:", "clear:", "close:", "searching:", "noResults:",
     "notRunning:", "failed:", "results:", "sortHint:", "nameColumn:", "modifiedColumn:",
-    "sizeColumn:", "reveal:"]) {
+    "sizeColumn:", "reveal:", "openRiskTitle:", "openRiskHint:"]) {
     for (const block of blocks) {
       assert.ok(block.includes(key), `search key ${key} is missing in one of the five locales`);
     }

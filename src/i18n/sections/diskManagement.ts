@@ -43,6 +43,8 @@ export type DiskManagementText = {
     modifiedColumn: string;
     sizeColumn: string;
     reveal: string;
+    openRiskTitle: string;
+    openRiskHint: (path: string) => string;
   };
 };
 
@@ -92,6 +94,8 @@ export const zhCN: DiskManagementText = {
     modifiedColumn: "修改时间",
     sizeColumn: "大小",
     reveal: "在资源管理器中显示",
+    openRiskTitle: "确认打开此文件？",
+    openRiskHint: (path) => `打开“${path}”可能会运行程序。请先确认文件来源可信。`,
   },
 };
 
@@ -136,6 +140,8 @@ export const en: DiskManagementText = {
     modifiedColumn: "Date modified",
     sizeColumn: "Size",
     reveal: "Show in Explorer",
+    openRiskTitle: "Open this file?",
+    openRiskHint: (path) => `Opening “${path}” may run a program. Check that you trust its source.`,
   },
 };
 
@@ -182,6 +188,8 @@ export const es: DiskManagementText = {
     modifiedColumn: "Fecha de modificación",
     sizeColumn: "Tamaño",
     reveal: "Mostrar en el explorador",
+    openRiskTitle: "¿Abrir este archivo?",
+    openRiskHint: (path) => `Abrir «${path}» puede ejecutar un programa. Comprueba que su origen sea de confianza.`,
   },
 };
 
@@ -228,6 +236,8 @@ export const ja: DiskManagementText = {
     modifiedColumn: "更新日時",
     sizeColumn: "サイズ",
     reveal: "エクスプローラーで表示",
+    openRiskTitle: "このファイルを開きますか？",
+    openRiskHint: (path) => `「${path}」を開くとプログラムが実行される場合があります。信頼できる提供元か確認してください。`,
   },
 };
 
@@ -274,5 +284,7 @@ export const ko: DiskManagementText = {
     modifiedColumn: "수정한 날짜",
     sizeColumn: "크기",
     reveal: "탐색기에서 표시",
+    openRiskTitle: "이 파일을 여시겠습니까?",
+    openRiskHint: (path) => `“${path}”을 열면 프로그램이 실행될 수 있습니다. 신뢰할 수 있는 출처인지 확인하세요.`,
   },
 };
