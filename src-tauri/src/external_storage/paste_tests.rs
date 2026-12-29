@@ -220,3 +220,27 @@ fn relative_publication_move_and_restore_allow_directory_writes_but_exclude_file
     assert_eq!(fs::read(folder.join("note")).unwrap(), b"source");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn relative_rename_keeps_the_selected_id_and_cannot_replace_an_occupied_name() {
+    let root = scratch("rename");
+    let source = root.join("start");
+    let target = root.join("next");
+    let occupied = root.join("occupied");
+    fs::write(&source, b"selected").unwrap();
+    fs::write(&occupied, b"unrelated").unwrap();
+    {
+        let parent = Pinned::open(&root, file_stamp(&root).unwrap(), false).unwrap();
+        let expected = file_stamp(&source).unwrap();
+        let file = Pinned::open(&source, expected, true).unwrap();
+        file.rename(&parent, OsStr::new("next")).unwrap();
+        file.verify(&target).unwrap();
+        assert_eq!(file_stamp(&target).unwrap().id, expected.id);
+        assert!(!source.try_exists().unwrap());
+        assert!(file.rename(&parent, OsStr::new("occupied")).is_err());
+        file.verify(&target).unwrap();
+    }
+    assert_eq!(fs::read(target).unwrap(), b"selected");
+    assert_eq!(fs::read(occupied).unwrap(), b"unrelated");
+    fs::remove_dir_all(root).unwrap();
+}

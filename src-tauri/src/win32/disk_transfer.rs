@@ -14,17 +14,19 @@ use windows::{
     Wdk::{
         Foundation::OBJECT_ATTRIBUTES,
         Storage::FileSystem::{
-            NtCreateFile, FILE_CREATE, FILE_DIRECTORY_FILE, FILE_NON_DIRECTORY_FILE,
+            FileRenameInformation, NtCreateFile, NtSetInformationFile, FILE_CREATE,
+            FILE_DIRECTORY_FILE, FILE_NON_DIRECTORY_FILE, FILE_RENAME_INFORMATION,
             FILE_SYNCHRONOUS_IO_NONALERT,
         },
     },
     Win32::{
         Foundation::{HANDLE, OBJ_CASE_INSENSITIVE, UNICODE_STRING},
         Storage::FileSystem::{
-            FileDispositionInfo, FILE_DISPOSITION_INFO, FileRenameInfo, FileStreamInfo, GetFileInformationByHandleEx, SetFileInformationByHandle,
+            FileDispositionInfo, FILE_DISPOSITION_INFO, FileStreamInfo,
+            GetFileInformationByHandleEx, SetFileInformationByHandle,
             DELETE, FILE_ATTRIBUTE_ENCRYPTED, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_BACKUP_SEMANTICS,
             FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_READ, FILE_GENERIC_WRITE,
-            FILE_RENAME_INFO, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_STREAM_INFO,
+            FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_STREAM_INFO,
             FILE_TRAVERSE, FILE_READ_ATTRIBUTES, SYNCHRONIZE, FILE_ACCESS_RIGHTS, FILE_SHARE_MODE,
         },
         System::IO::IO_STATUS_BLOCK,
@@ -121,21 +123,25 @@ impl Pinned {
         Ok(Self(unsafe { File::from_raw_handle(file.0) }))
     }
 
-    /// FileRenameInfo's zeroed ReplaceIfExists flag forbids replacing another writer.
+    /// Win32 FileRenameInfo can reject a non-null RootDirectory with error 87.
+    /// Use the native relative rename directly, with ReplaceIfExists left zero.
     pub(crate) fn rename(&self, parent: &Self, name: &OsStr) -> io::Result<()> {
         let wide = leaf(name)?;
-        let bytes = size_of::<FILE_RENAME_INFO>() + wide.len() * 2;
+        let bytes = size_of::<FILE_RENAME_INFORMATION>() + wide.len() * 2;
         let mut storage = vec![0u64; bytes.div_ceil(8)];
-        let info = storage.as_mut_ptr().cast::<FILE_RENAME_INFO>();
-        // SAFETY: the allocation is aligned, zeroed, and has room for the
-        // header, flexible array and trailing NUL. Both handles are borrowed.
+        let info = storage.as_mut_ptr().cast::<FILE_RENAME_INFORMATION>();
+        let mut result = IO_STATUS_BLOCK::default();
+        // SAFETY: the aligned, zeroed buffer includes the header and UTF-16 leaf.
+        // Both handles and the status block outlive the synchronous request.
         unsafe {
             (*info).RootDirectory = handle(&parent.0);
             (*info).FileNameLength = (wide.len() * 2) as u32;
             std::ptr::copy_nonoverlapping(wide.as_ptr(),
                 std::ptr::addr_of_mut!((*info).FileName).cast::<u16>(), wide.len());
-            SetFileInformationByHandle(handle(&self.0), FileRenameInfo, info.cast(), bytes as u32)
-        }.map_err(io::Error::other)
+            NtSetInformationFile(
+                handle(&self.0), &mut result, info.cast(), bytes as u32, FileRenameInformation,
+            )
+        }.ok().map_err(io::Error::other)
     }
 
     /// Set disposition on the exact handle which was checked. No recursion,

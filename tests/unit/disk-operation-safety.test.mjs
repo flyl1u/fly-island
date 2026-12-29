@@ -25,7 +25,10 @@ test("paste and rollback never discard an unowned destination or hide the origin
   assert.doesNotMatch(paste, /remove_file|remove_dir|copy_then_remove|rename_new|copy_new/);
   const transfer = source("win32/disk_transfer");
   assert.match(transfer, /NtCreateFile\([\s\S]*FILE_CREATE,/);
-  assert.match(transfer, /SetFileInformationByHandle\(handle\(&self.0\), FileRenameInfo/);
+  const rename = transfer.slice(transfer.indexOf("pub(crate) fn rename("), transfer.indexOf("pub(crate) fn delete_file("));
+  assert.match(rename, /RootDirectory = handle\(&parent\.0\)/);
+  assert.match(rename, /NtSetInformationFile\([\s\S]*FileRenameInformation,/);
+  assert.doesNotMatch(rename, /SetFileInformationByHandle|ReplaceIfExists\s*=\s*true|fs::rename/);
   assert.match(paste, /Step::VerifyBackup => original_handle\(\)\?\.verify\(&backup\)/);
 });
 
