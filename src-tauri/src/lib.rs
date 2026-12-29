@@ -133,13 +133,9 @@ pub fn run() {
             if let Ok(window) = island::main_window(app.handle()) {
                 island::start_taskbar_tracking(window.clone());
                 island::start_gpu_adapter_watch(window.clone());
-                if let Err(error) = island::apply_stage_geometry(
-                    &window,
-                    island::IslandWindowState::default(),
-                    false,
-                ) {
-                    eprintln!("failed to size and position island window: {error}");
-                }
+                // apply_stage_geometry moves/resizes the still-hidden window, which
+                // sends WM_NCPAINT. Do that only after the caption is gone, otherwise
+                // those first non-client pixels stay in the layered surface (#252).
                 // SetWindowSubclass refuses any thread but the one owning the HWND,
                 // so queue the native frame fix on the main thread like composition.rs.
                 let stage = window.clone();
@@ -153,6 +149,13 @@ pub fn run() {
                 if !protected {
                     app_log::event(app_log::Category::Window, "stage_frame", &[("reason", "install_failed")]);
                     eprintln!("failed to protect the island window's native frame or Alt+Tab state");
+                }
+                if let Err(error) = island::apply_stage_geometry(
+                    &window,
+                    island::IslandWindowState::default(),
+                    false,
+                ) {
+                    eprintln!("failed to size and position island window: {error}");
                 }
                 island::start_monitor_follow_loop(window.clone());
                 island::start_cursor_passthrough_loop(window);

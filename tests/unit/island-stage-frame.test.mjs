@@ -4,27 +4,41 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-// #252: tao keeps WS_CAPTION even with decorations=false, and Windows can paint
-// the resulting white title bar behind the transparent stage after a repaint.
+// #252: tao keeps WS_CAPTION even with decorations=false. apply_stage_geometry moves
+// the window before install() strips the caption, so the first WM_NCPAINT paints a
+// system-coloured title bar into the layered surface; style changes alone never erase it.
 test("the island stage stays frameless on the owning thread", () => {
   const lib = read("../../src-tauri/src/lib.rs");
   assert.ok(lib.includes("run_on_main_thread"), "the native frame fix must be queued on the main thread");
   assert.ok(lib.includes("island_stage::install"), "the stage subclass must still be installed");
   assert.ok(lib.includes("stage_frame"), "a failed install must be logged");
+  const installAt = lib.indexOf("island_stage::install");
+  const geometryAt = lib.indexOf("island::apply_stage_geometry(");
+  assert.ok(installAt > 0 && geometryAt > installAt,
+    "the caption must be stripped before the first geometry change paints the frame");
 
   const stage = read("../../src-tauri/src/win32/island_stage.rs");
   assert.ok(stage.includes("pub(crate) fn enforce_frameless"), "frameless refresh helper is missing");
-  assert.ok(/pub\(crate\) fn install[\s\S]*?enforce_frameless\(window\)/.test(stage),
-    "install must strip the caption even when the subclass cannot be installed");
+  assert.ok(stage.includes("pub(crate) fn refresh_stage_surface"), "surface erase helper is missing");
+  for (const flag of ["RDW_ERASE", "RDW_ERASENOW", "RDW_FRAME", "RDW_ALLCHILDREN", "InvalidateRect", "UpdateWindow"]) {
+    assert.ok(stage.includes(flag), `the erase must use ${flag}`);
+  }
+  assert.ok(/pub\(crate\) fn install[\s\S]*?refresh_stage_surface\(window\)/.test(stage),
+    "install must erase the caption even when the subclass cannot be installed");
   assert.ok(/pub\(crate\) fn restore_transparency[\s\S]*?enforce_frameless\(window\)/.test(stage),
     "a DWM restart must not restore the caption");
+  assert.ok(/pub\(crate\) fn restore_transparency[\s\S]*?refresh_stage_surface\(window\)/.test(stage),
+    "a DWM restart must erase the restored surface");
 
   const island = read("../../src-tauri/src/island/mod.rs");
   const enforce = island.indexOf("enforce_frameless(hwnd)");
   const show = island.indexOf("window.show()");
+  const refresh = island.indexOf("refresh_stage_surface(hwnd)");
   assert.ok(enforce > 0 && show > enforce, "show must re-strip the caption before displaying the stage");
+  assert.ok(refresh > show, "the layered surface must be erased after the first show");
 
   const config = JSON.parse(read("../../src-tauri/tauri.conf.json"));
   const main = config.app.windows.find((window) => window.label === "main");
   assert.equal(main.decorations, false, "the main window must stay undecorated");
+  assert.equal(main.visible, false, "the main window must be shown only after the frame fix");
 });

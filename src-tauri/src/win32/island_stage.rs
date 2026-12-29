@@ -5,8 +5,8 @@ use windows::Win32::{
     Graphics::{
         Dwm::{DwmEnableBlurBehindWindow, DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND},
         Gdi::{
-            CreateRectRgn, DeleteObject, RedrawWindow, HRGN, RDW_ALLCHILDREN, RDW_FRAME,
-            RDW_INVALIDATE,
+            CreateRectRgn, DeleteObject, InvalidateRect, RedrawWindow, UpdateWindow, HRGN,
+            RDW_ALLCHILDREN, RDW_ERASE, RDW_ERASENOW, RDW_FRAME, RDW_INVALIDATE,
         },
     },
     UI::{
@@ -69,6 +69,32 @@ pub(crate) fn enforce_frameless(window: HWND) -> bool {
     true
 }
 
+/// Erase stale non-client pixels from the transparent stage surface.
+///
+/// tao creates the window with caption styles and `apply_stage_geometry` moves/resizes it
+/// before `install()` strips them. That first `WM_NCPAINT` paints a system-coloured title
+/// bar into the layered surface; clearing `GWL_STYLE` afterwards only changes the style
+/// bits, so those pixels survive until something repaints the whole surface. On a
+/// transparent stage the empty region never repaints by itself, leaving a light bar at
+/// the top of the island (#252). Idempotent and geometry-neutral.
+pub(crate) fn refresh_stage_surface(window: HWND) -> bool {
+    enforce_frameless(window);
+    // SAFETY: value-only redraw of the owning thread's HWND. RDW_ERASENOW forces the
+    // erase synchronously; UpdateWindow flushes any queued WM_PAINT. No move, resize,
+    // show or focus change, so the stage geometry and slide state stay untouched.
+    unsafe {
+        let invalidated = InvalidateRect(Some(window), None, true);
+        let redraw = RedrawWindow(
+            Some(window),
+            None,
+            None,
+            RDW_INVALIDATE | RDW_ERASE | RDW_ERASENOW | RDW_FRAME | RDW_ALLCHILDREN,
+        );
+        let flushed = UpdateWindow(window);
+        invalidated.as_bool() && redraw.as_bool() && flushed.as_bool()
+    }
+}
+
 unsafe extern "system" fn subclass_proc(
     window: HWND,
     message: u32,
@@ -97,7 +123,7 @@ unsafe extern "system" fn subclass_proc(
 pub(crate) fn install(window: HWND) -> bool {
     // Even when the subclass cannot be installed (e.g. comctl32 is unavailable),
     // the caption must not survive: it paints the white title bar (#252).
-    enforce_frameless(window);
+    refresh_stage_surface(window);
     // SAFETY: the callback uses no reference data and lives for the window's lifetime.
     let installed =
         unsafe { SetWindowSubclass(window, Some(subclass_proc), SUBCLASS_ID, 0) }.as_bool();
@@ -149,7 +175,8 @@ pub(crate) fn restore_transparency(window: HWND) -> bool {
             None,
             RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN,
         );
-        restored.is_ok() && frame.is_ok() && redraw.as_bool()
+        let surface = refresh_stage_surface(window);
+        restored.is_ok() && frame.is_ok() && redraw.as_bool() && surface
     }
 }
 
@@ -230,6 +257,34 @@ mod tests {
         assert_eq!(style & WS_SYSMENU.0, 0);
         assert_ne!(style & WS_POPUP.0, 0);
         assert!(!enforce_frameless(hwnd), "the frame refresh is idempotent");
+        message_window::destroy_window(hwnd).unwrap();
+        message_window::unregister_class(instance, class).unwrap();
+    }
+
+    #[test]
+    fn stage_252_refresh_surface_erases_a_restored_caption_without_showing_it() {
+        let instance = message_window::module_instance().unwrap();
+        let class = "FlyIslandStageRefreshTest";
+        message_window::register_class::<TestStage>(instance, class).unwrap();
+        let hwnd = message_window::create_tool_popup_window(instance, class, "").unwrap();
+        // SAFETY: the test owns this hidden HWND and writes only value-style flags.
+        unsafe {
+            SetWindowLongPtrW(
+                hwnd,
+                GWL_STYLE,
+                (WS_CAPTION.0 | WS_SYSMENU.0 | WS_CLIPSIBLINGS.0) as isize,
+            );
+        }
+        FRAME_UPDATES.set(0);
+        assert!(refresh_stage_surface(hwnd), "the surface must be erased");
+        let (style, _) = window::styles(hwnd);
+        assert_eq!(style & WS_CAPTION.0, 0);
+        assert_eq!(style & WS_SYSMENU.0, 0);
+        assert!(
+            FRAME_UPDATES.get() > 0,
+            "the non-client frame must be recalculated"
+        );
+        assert!(!window::is_visible(hwnd), "erasing must not show the stage");
         message_window::destroy_window(hwnd).unwrap();
         message_window::unregister_class(instance, class).unwrap();
     }

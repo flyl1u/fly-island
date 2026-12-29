@@ -23,7 +23,7 @@
 
 各项数据存在哪里见 [data-storage.md](data-storage.md)。
 
-主窗口的原生样式由 `win32/island_stage.rs` 在创建后和 tao 切换鼠标穿透时保持无边框：`install()` 在**主窗口所属线程**（`run_on_main_thread`）安装 `WM_STYLECHANGING` 子类，并先无条件调用 `enforce_frameless()` 去掉 tao 0.37 残留的 `WS_CAPTION` / `WS_SYSMENU`，再以 `SWP_FRAMECHANGED` + `RDW_FRAME` 让 DWM 重算非客户区；该兜底在每次显示岛（`island::show_island_window`）与 DWM 重启恢复透明合成时也幂等执行，避免高 DPI / 非客户区重绘后重新画出白色标题栏（#252），安装失败写入 `app_log` 的 `stage_frame`。Windows 8 起不能依赖合成切换消息，`island/composition.rs` 在已有的显示器检查线程上观察当前桌面的 DWM 窗口进程号。发现进程更替后，在主线程恢复透明合成并重绘主窗口和子窗口。托盘隐藏期间暂停检查，重新显示后再处理。该路径独立于液态玻璃的桌面采集。
+主窗口的原生样式由 `win32/island_stage.rs` 在创建后和 tao 切换鼠标穿透时保持无边框：`install()` 在**主窗口所属线程**（`run_on_main_thread`）安装 `WM_STYLECHANGING` 子类，并先无条件调用 `refresh_stage_surface()` 去掉 tao 0.37 残留的 `WS_CAPTION` / `WS_SYSMENU`、以 `SWP_FRAMECHANGED` 让 DWM 重算非客户区，再用 `RDW_ERASE` / `RDW_ERASENOW` / `InvalidateRect` / `UpdateWindow` 擦除整窗表面；安装失败写入 `app_log` 的 `stage_frame`。**顺序约束**：`install()` 必须先于 `apply_stage_geometry()` 完成，否则 tao 首次移动/调整窗口时的 `WM_NCPAINT` 会把系统色标题栏画进 layered 透明表面，之后仅改样式位不会擦除这些像素，岛顶部会留下一条浅色横条（#252）；`show_island_window()` 在 `window.show()` 之后再次调用 `refresh_stage_surface()` 作显示后兜底，DWM 重启恢复透明合成时同样幂等执行。Windows 8 起不能依赖合成切换消息，`island/composition.rs` 在已有的显示器检查线程上观察当前桌面的 DWM 窗口进程号。发现进程更替后，在主线程恢复透明合成并重绘主窗口和子窗口。托盘隐藏期间暂停检查，重新显示后再处理。该路径独立于液态玻璃的桌面采集。
 
 新用户默认偏好由 `features/onboarding/` 的静态快照与存储初始化负责；`windows/island/initializeDefaults.ts` 在配置恢复后、React 挂载及设置读取前用 Web Lock 协调各窗口，仅主窗口应用原生偏好。`features/appearance/index.ts` 公开 `FIRST_LAUNCH_SETTINGS`；老配置 normalize 继续使用独立的兼容默认值。任何现有应用键均阻止初始化，避免更新改动老用户配置。
 

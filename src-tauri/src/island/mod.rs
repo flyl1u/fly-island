@@ -320,6 +320,11 @@ fn show_island_window(app: &AppHandle, focus: bool) -> Result<(), String> {
         win32::island_stage::enforce_frameless(hwnd);
     }
     window.show().map_err(|error| error.to_string())?;
+    // The first show presents the layered surface built before install() removed tao's
+    // caption styles; erase those stale non-client pixels once the window is mapped.
+    if let Ok(hwnd) = window.hwnd() {
+        win32::island_stage::refresh_stage_surface(hwnd);
+    }
     if focus {
         crate::system::window_focus::focus_window(&window)?;
     }
