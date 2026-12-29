@@ -24,6 +24,7 @@ export function useIslandNavigation() {
   // How long a peeking island waits after the cursor leaves; null keeps the minimize default.
   const [peekRetractDelayMs, setPeekRetractDelayMs] = useState<number | null>(null);
   const [tuckSource, setTuckSource] = useState<TuckSource | null>(null);
+  const [openReason, setOpenReason] = useState<IslandModeReason | null>(null);
   const [page, setPage] = useState<IslandPage>(loadLastPage);
   const markMode = useModeDiagnostics(mode, isTucked, isPeekTuck && !isTucked);
   useEffect(() => saveLastPage(page), [page]);
@@ -35,6 +36,7 @@ export function useIslandNavigation() {
     setIsTucked(snapshot.isTucked);
     setIsPeekTuck(snapshot.retractsAfterPeek);
     setPeekRetractDelayMs(snapshot.peekRetractDelayMs);
+    setOpenReason(null);
   }, [markMode]);
 
   const setIslandMode = useCallback((nextMode: IslandMode, reason: IslandModeReason = "click") => {
@@ -43,6 +45,7 @@ export function useIslandNavigation() {
     setIsTucked(false);
     setIsPeekTuck(false);
     setTuckSource(null);
+    setOpenReason(nextMode === "expanded" ? reason : null);
   }, [markMode]);
 
   // Keeps a peek: a panel opened from a peeking island closes, and the island slides
@@ -54,6 +57,7 @@ export function useIslandNavigation() {
     markMode(reason);
     setMode("collapsed");
     setIsTucked(false);
+    setOpenReason(null);
   }, [markMode]);
 
   const tuckIsland = useCallback(() => {
@@ -122,6 +126,7 @@ export function useIslandNavigation() {
     markMode("peek_timeout");
     setMode("collapsed");
     setIsTucked(true);
+    setOpenReason(null);
   }, [markMode]);
 
   /** After opening a page from a peeking island: it still slides back once the cursor leaves. */
@@ -139,6 +144,7 @@ export function useIslandNavigation() {
     setIsTucked(false);
     setIsPeekTuck(false);
     setTuckSource(null);
+    setOpenReason(reason);
   }, [markMode]);
 
   const openClipboardHistory = useCallback(() => {
@@ -174,6 +180,7 @@ export function useIslandNavigation() {
     retractsAfterPeek: isPeekTuck,
     peekRetractDelayMs,
     tuckSource,
+    openReason,
     page,
     setPage,
     collapseIsland,

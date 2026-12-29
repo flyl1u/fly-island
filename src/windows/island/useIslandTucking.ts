@@ -9,6 +9,7 @@ import { useBrowserAutoTuck, useIdleTuck, useRevealOnMessage } from "./useIsland
 import { browserCollapsedLeaveTuck } from "./browserTuck";
 import { isEditingText } from "./useHoverExpand";
 import type { useIslandNavigation } from "./useIslandNavigation";
+import { useOutsideClick } from "./useOutsideClick";
 import { useTuckPeek } from "./useTuckPeek";
 import { isIslandPickerOpen, useIslandPickerOpen } from "../../lib/islandPicker";
 
@@ -52,7 +53,7 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, onHo
   const browserState = {
     enabled: browserEnabled, browserOnIslandMonitor: browserActive, mode,
     collapseOnLeave: settings.browserAutoTuckCollapseOnLeave, isTucked, tuckSource,
-    isHovering, gameHolds, hasMessagePreview, keepVisibleForUnseenMessages, isPreviewing: navigation.isPreviewing,
+    isHovering, summoned: navigation.openReason === "shortcut", gameHolds, hasMessagePreview, keepVisibleForUnseenMessages, isPreviewing: navigation.isPreviewing,
   };
   browserCollapsedLeaveTuckRef.current = () => {
     // A browser-tucked island can slide out under the cursor without ever becoming expanded.
@@ -63,8 +64,12 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, onHo
   useEffect(() => () => window.clearTimeout(browserLeaveTimerRef.current), []);
   const pickerOpen = useIslandPickerOpen();
   const revealForBrowser = useCallback(() => revealIsland("browser"), [revealIsland]);
+  const collapseOnOutsideClick = useCallback(() => {
+    if (!isIslandPickerOpen()) collapseIsland("focus_lost");
+  }, [collapseIsland]);
   useRevealOnMessage(hasMessagePreview, isTucked, revealForMessage);
-  useBrowserAutoTuck(browserState, tuckForBrowser, revealForBrowser);
+  const browserDecision = useBrowserAutoTuck(browserState, tuckForBrowser, revealForBrowser);
+  useOutsideClick(browserDecision === "waiting_summon", collapseOnOutsideClick);
   const tuckState = {
     isTucked, isPeeking, tuckSource, holdReason, browserActive, hasMessagePreview, isPreviewing: navigation.isPreviewing, gameHolds,
   };

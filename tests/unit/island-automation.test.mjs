@@ -362,3 +362,17 @@ test("browser waits out game mode, releases its own peek on disable, and honors 
   assert.equal(app.state.isTucked, true);
   assert.equal(app.state.tuckSource, "manual");
 });
+
+test("browser waits for interaction on a shortcut-summoned panel until pointer enters and leaves or panel collapses", () => {
+  const app = mountBrowser({ browserOnIslandMonitor: true });
+  assert.equal(app.state.isTucked, true);
+  app.change({ isTucked: false, tuckSource: null, mode: "expanded", summoned: true, isHovering: false });
+  assert.equal(app.state.isTucked, false);
+  assert.equal(app.decisions.at(-1), "waiting_summon");
+  app.change({ isHovering: true });
+  assert.equal(app.state.isTucked, false);
+  assert.equal(app.decisions.at(-1), "waiting_hover");
+  app.change({ isHovering: false });
+  assert.equal(app.state.isTucked, true);
+  assert.equal(app.state.tuckSource, "browser");
+});

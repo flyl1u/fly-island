@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { toggleTranslationWindow } from "../../features/translation/api";
 import { useTranslationEnabled } from "../../features/translation/useTranslationEnabled";
 import { useTranslationIslandShortcut } from "../../features/translation/useTranslationIslandShortcut";
+import type { IslandModeReason } from "./diagnosticMode";
 import type { IslandMode, IslandPage } from "./types";
 
 function reportOpenFailure(error: unknown) {
@@ -17,8 +18,8 @@ export function useIslandTranslation(
   inIsland: boolean,
   mode: IslandMode,
   page: IslandPage,
-  openIslandPage: (page: IslandPage) => void,
-  collapseIsland: () => void,
+  openIslandPage: (page: IslandPage, reason?: IslandModeReason) => void,
+  collapseIsland: (reason?: IslandModeReason) => void,
 ) {
   const shortcutAvailable = useTranslationEnabled(enabled, inIsland);
 
@@ -29,8 +30,8 @@ export function useIslandTranslation(
 
   // The shortcut toggles the page, as it toggles the window.
   useTranslationIslandShortcut(enabled && inIsland, () => {
-    if (mode === "expanded" && page === "translation") collapseIsland();
-    else openIslandPage("translation");
+    if (mode === "expanded" && page === "translation") collapseIsland("shortcut");
+    else openIslandPage("translation", "shortcut");
   });
 
   return { openTranslator, shortcutAvailable };

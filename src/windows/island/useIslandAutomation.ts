@@ -91,12 +91,27 @@ export function useBrowserAutoTuck(
   reveal: () => void,
 ) {
   const active = state.enabled && state.browserOnIslandMonitor;
+  const wasActive = useRef(active);
   const tuckedSinceBrowserCameFront = useRef(false);
-  const decision = browserTuckDecision(state, tuckedSinceBrowserCameFront.current);
+  // True once the cursor has entered the current expanded panel, or when a browser came to
+  // front over an already-expanded panel. A shortcut-summoned panel opened while the cursor is
+  // still elsewhere stays open until the cursor enters and leaves, focus is lost, or it cancels.
+  const pointerEnteredExpanded = useRef(false);
+  if (state.mode !== "expanded" || state.isTucked || !active) {
+    pointerEnteredExpanded.current = false;
+  } else if (state.isHovering || !wasActive.current) {
+    pointerEnteredExpanded.current = true;
+  }
+  const decision = browserTuckDecision(
+    state,
+    tuckedSinceBrowserCameFront.current,
+    pointerEnteredExpanded.current,
+  );
   const lastDecision = useRef<typeof decision>(null);
   const shouldTuck = decision === "took_over_idle_tuck" || (decision === "tucked" && !state.isTucked);
 
   useEffect(() => {
+    wasActive.current = active;
     if (!active) tuckedSinceBrowserCameFront.current = false;
   }, [active]);
 
@@ -115,4 +130,6 @@ export function useBrowserAutoTuck(
     }
     else if (decision === "revealed_browser_left" || decision === "revealed_disabled") reveal();
   }, [decision, reveal, shouldTuck, tuck]);
+
+  return decision;
 }

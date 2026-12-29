@@ -8,6 +8,8 @@ export type BrowserTuckState = {
   isTucked: boolean;
   tuckSource: TuckSource | null;
   isHovering: boolean;
+  /** True when the expanded panel was actively summoned (e.g. via shortcut). */
+  summoned?: boolean;
   gameHolds: boolean;
   hasMessagePreview: boolean;
   keepVisibleForUnseenMessages: boolean;
@@ -35,7 +37,11 @@ export function browserCollapsedLeaveTuck(state: BrowserLeaveState) {
     && !state.isHovering && !state.gameHolds && !state.hasMessagePreview && !state.keepVisibleForUnseenMessages && !state.isPreviewing;
 }
 
-export function browserTuckDecision(state: BrowserTuckState, tuckedSinceBrowserCameFront = false) {
+export function browserTuckDecision(
+  state: BrowserTuckState,
+  tuckedSinceBrowserCameFront = false,
+  pointerEnteredExpanded = true,
+) {
   const active = state.enabled && state.browserOnIslandMonitor;
   const ownsTuck = state.tuckSource === "browser";
   if (!active && !ownsTuck) return state.enabled ? null : "disabled";
@@ -52,5 +58,9 @@ export function browserTuckDecision(state: BrowserTuckState, tuckedSinceBrowserC
   if (!state.collapseOnLeave && (state.mode === "expanded" || tuckedSinceBrowserCameFront)) {
     return "stays_visible";
   }
-  return state.isHovering ? "waiting_hover" : "tucked";
+  if (state.isHovering) return "waiting_hover";
+  if (state.mode === "expanded" && state.summoned && !pointerEnteredExpanded) {
+    return "waiting_summon";
+  }
+  return "tucked";
 }
