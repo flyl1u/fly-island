@@ -22,6 +22,7 @@ src/
 │   ├── clipboard/           # 剪贴板历史、快捷键
 │   ├── config-transfer/     # 配置备份 / 迁移：格式校验、前缀过滤、批量存储恢复、原生对话框与启动恢复
 │   ├── file-shelf/          # 文件中转：拖到岛上的文件（只存路径）、拖出、复制、打开
+│   ├── disk-management/      # 磁盘页组合、搜索与操作结果，local-disk/ 和 external-storage/ 使用同一套文件命令和身份校验
 │   ├── battery/             # 笔记本电池：只读状态、续航、功率与容量
 │   ├── messages/            # 消息导航与预览；mail/、qq-notifications/、wechat/、telegram/ 等子目录
 │   ├── agent-status/        # AI 代理状态；sounds/ 为 Agent 音效：内置音效播放、设置 → 声音页、导入音效包

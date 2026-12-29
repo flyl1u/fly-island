@@ -157,3 +157,33 @@ fn preflight_rejects_changed_sources_targets_intent_clipboard_and_destination() 
     assert!(inputs(false, 1).verify_plan(&next, "device", &destination, "_copy").is_err());
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn mixed_types_and_changed_mount_never_enter_publication() {
+    let root = scratch("types");
+    let dest = root.join("dest");
+    fs::create_dir(&dest).unwrap();
+    let doc = root.join("doc");
+    let folder = root.join("folder");
+    fs::write(&doc, b"file").unwrap();
+    fs::create_dir(&folder).unwrap();
+    fs::create_dir(dest.join("doc")).unwrap();
+    fs::write(dest.join("doc/only"), b"only copy").unwrap();
+    fs::write(dest.join("folder"), b"other").unwrap();
+    let mut input = inspect_sources(&dest, vec![doc, folder], false, 1).unwrap();
+    {
+        let parent = Pinned::open(&dest, input.folder, false).unwrap();
+        for item in &mut input.items {
+            assert!(!item.can_replace());
+            let mut row = outcome_row();
+            assert!(transfer(item, &parent, &dest.join(&item.name), item.target, false, &mut row).is_err());
+            item.mount = "old-mount".into();
+            assert!(transfer(item, &parent, &dest.join("new"), None, false, &mut row).is_err());
+            assert!(row.staging.is_none() && row.backup.is_none());
+        }
+    }
+    assert_eq!(fs::read(dest.join("doc/only")).unwrap(), b"only copy");
+    assert_eq!(fs::read(dest.join("folder")).unwrap(), b"other");
+    assert!(!dest.join("new").exists());
+    fs::remove_dir_all(root).unwrap();
+}

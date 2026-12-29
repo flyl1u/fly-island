@@ -182,6 +182,8 @@ pub(crate) fn paste_into(
         }
     }
     let folder = Pinned::open(&destination, input.folder, false).map_err(|e| e.to_string())?;
+    let destination_mount = source_mount(&destination)?;
+    if destination_path(device_id, relative)? != destination { return Err(CHANGED.into()); }
     let mut outcome = PasteOutcome::default();
     let mut stopped = false;
     for item in input.items {
@@ -196,7 +198,7 @@ pub(crate) fn paste_into(
             outcome.skipped += 1;
         } else {
             let result = (|| {
-                if source_mount(&item.path)? != item.mount || destination_path(device_id, relative)? != destination
+                if source_mount(&item.path)? != item.mount || source_mount(&destination)? != destination_mount
                     || with_clipboard(|cb| Ok(cb.sequence()))? != input.sequence
                 {
                     return Err(CHANGED.to_string());
@@ -327,9 +329,17 @@ fn collect(destination: &Path) -> Result<PasteInput, String> {
     Ok(input)
 }
 
+#[cfg(not(test))]
 fn source_mount(path: &Path) -> Result<String, String> {
     let letter = path.to_str().and_then(|s| s.chars().next()).ok_or(CHANGED)?;
     crate::win32::volume::mount_key(letter).ok_or_else(|| CHANGED.to_string())
+}
+
+// File-level unit fixtures must never query the machine's actual mounts.
+#[cfg(test)]
+fn source_mount(path: &Path) -> Result<String, String> {
+    if !path.starts_with(std::env::temp_dir()) { return Err(CHANGED.into()); }
+    Ok("isolated-test-mount".into())
 }
 
 struct Selection {

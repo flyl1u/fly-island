@@ -26,4 +26,3 @@
 .local-disk-fold:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .local-disk-fold svg { transition: transform 120ms ease; }
 .local-disk-fold--open svg { transform: rotate(180deg); }
-

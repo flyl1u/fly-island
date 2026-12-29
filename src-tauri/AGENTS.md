@@ -11,6 +11,7 @@ src-tauri/src/
 ├── tray.rs                  # 托盘菜单与事件：文字跟随岛屿语言（命令 set_tray_language），显示 / 隐藏合成一项，按岛屿当前是否可见显示
 ├── island/                  # 主窗口：命令、窗口状态、几何计算、毛玻璃、鼠标穿透、贴边动画；gpu_adapter.rs 在启动后系统首选显卡变化时重启 WebView2 GPU 进程
 │                            #   composition.rs 复用显示器检查线程，在 DWM 重启后恢复舞台透明度
+├── external_storage/        # 挂载监听、文件选择、剪贴板预检和发布，local_disk/ 复用文件命令，everything/ 负责索引查询和操作确认
 ├── agent_approval/          # 在岛上审批（B6 第 2 期）：127.0.0.1 上的审批端点（标准库 TcpListener，挂起时能发现 Agent 断开）、按会话排队、等待上限、agent-approval.json
 ├── agent_status/            # AI 代理状态：快照、运行标记、Codex / Claude Code hook 安装；hooks/ 为编入二进制的 hook 脚本；sound_packs.rs 为导入的音效包（应用数据目录的 sound-packs/）
 │                            #   sqlite_read.rs 只读打开 Cursor / Hermes 的库；sqlite_snapshot.rs 把持续写入的 WAL 库（Antigravity）复制到临时目录后读副本，按文件时间增量
