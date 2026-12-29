@@ -30,7 +30,7 @@ test("search results show newest modified first with human-readable metadata", (
 });
 
 test("Everything IPC backend uses IPC2 with date-modified descending sort", () => {
-  const ipc = read("../../src-tauri/src/everything/ipc.rs");
+  const ipc = read("../../src-tauri/src/everything/ipc.rs") + read("../../src-tauri/src/win32/everything_ipc.rs");
   for (const token of [
     'COPYDATA_QUERY2_W: usize = 18', 'SORT_DATE_MODIFIED_DESCENDING: u32 = 14',
     'REQUEST_NAME', 'REQUEST_PATH', 'REQUEST_SIZE', 'REQUEST_DATE_MODIFIED',

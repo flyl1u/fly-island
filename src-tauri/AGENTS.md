@@ -46,7 +46,7 @@ src-tauri/src/
 ├── notification_diagnostics.rs
 └── win32/                   # Win32 / COM 的安全封装，crate 中唯一允许 unsafe 的地方：window（窗口查询、枚举、前台切换）、
                              # screenshot_region（长截图覆盖层挖洞与还原）、scroll_input（滚轮观察与洞内右键取消）、
-                             # message_window（隐藏消息窗口与安全的窗口过程）、hotkey、clipboard、shell_hook、input、
+                             # message_window（隐藏消息窗口与安全的窗口过程）、everything_ipc（Everything 查询与回复窗口）、hotkey、clipboard、shell_hook、input、
                              # com（COM / WinRT 初始化守卫）、audio、fonts（DirectWrite 字体列表）、ole（文件拖出）、process / process_times、process_job（插件进程树退出清理）、registry、
                              # notification_state（前台是否有全屏程序）、shell_open（不弹系统错误框地打开协议）、
                              # task_switcher（让主窗口不进 Alt+Tab）、island_stage（主窗口无边框样式与 DWM 透明合成）、known_folder（下载文件夹等已知文件夹）、

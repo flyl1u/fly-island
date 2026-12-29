@@ -11,38 +11,10 @@
 //! because it can sort by date-modified descending *inside Everything's index*
 //! and return the file size and FILETIME alongside the path in one round trip.
 
-use std::{
-    ffi::c_void,
-    iter::once,
-    sync::{Mutex, OnceLock},
-    time::{Duration, Instant},
-};
-
-use windows::{
-    core::PCWSTR,
-    Win32::{
-        Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM},
-        System::DataExchange::COPYDATASTRUCT,
-        UI::WindowsAndMessaging::{
-            FindWindowW, SendMessageTimeoutW, SMTO_ABORTIFHUNG, WM_COPYDATA,
-        },
-    },
-};
-
-use crate::win32::message_window::{
-    create_tool_popup_window, destroy_window, dispatch_pending_messages, module_instance,
-    register_class, WindowMessages,
-};
 use super::EverythingHit;
+use crate::win32::everything_ipc::{self, REPLY_MESSAGE};
+use windows::Win32::Foundation::HWND;
 
-/// Everything's IPC window class.
-const IPC_WINDOW_CLASS: &str = "EVERYTHING_TASKBAR_NOTIFICATION";
-/// Our own hidden reply window class (registered once per process).
-const REPLY_CLASS: &str = "Fly IslandEverythingReply";
-/// `EVERYTHING_IPC_COPYDATA_QUERY2W`: Unicode query with sort and metadata.
-const COPYDATA_QUERY2_W: usize = 18;
-/// Value Everything echoes in `COPYDATASTRUCT.dwData` when results arrive.
-const REPLY_MESSAGE: usize = 0;
 /// `EVERYTHING_IPC_FOLDER`: the item is a folder.
 const ITEM_FOLDER: u32 = 0x0000_0001;
 /// `EVERYTHING_IPC_SORT_DATE_MODIFIED_DESCENDING`.
@@ -62,54 +34,9 @@ const LIST2_HEADER: usize = 20; // 5 DWORDs
 const ITEM2_SIZE: usize = 8; // flags + data_offset
 /// 100 ns intervals between 1601-01-01 (FILETIME) and 1970-01-01.
 const FILETIME_UNIX_EPOCH_100NS: i64 = 116_444_736_000_000_000;
-const QUERY_TIMEOUT_MS: u32 = 2_000;
-const REPLY_TIMEOUT: Duration = Duration::from_millis(2_000);
 
 pub(crate) const MAX_QUERY_CHARS: usize = 255;
 pub(crate) const MAX_RESULTS: u32 = 100;
-// Even 100 full-length UTF-16 paths fit comfortably in this bound.
-const MAX_REPLY_BYTES: u32 = 8 * 1024 * 1024;
-
-/// Everything only processes one query per window; serialise our own callers.
-static QUERY_LOCK: Mutex<()> = Mutex::new(());
-/// Bytes copied out of the reply `WM_COPYDATA` by the window procedure.
-static REPLY: Mutex<Vec<u8>> = Mutex::new(Vec::new());
-static CLASS_INIT: OnceLock<Result<(), String>> = OnceLock::new();
-
-struct ReplyMessages;
-
-impl WindowMessages for ReplyMessages {
-    fn handle(_: HWND, message: u32, _: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
-        if message != WM_COPYDATA || lparam.0 == 0 {
-            return None;
-        }
-        // SAFETY: WM_COPYDATA always carries a valid COPYDATASTRUCT in lparam.
-        let cds = unsafe { &*(lparam.0 as *const COPYDATASTRUCT) };
-        if cds.dwData != REPLY_MESSAGE || cds.lpData.is_null() || !(1..=MAX_REPLY_BYTES).contains(&cds.cbData) {
-            return None;
-        }
-        // SAFETY: lpData points at cbData readable bytes owned by Everything for
-        // the duration of this synchronous sent message; we copy before returning.
-        let bytes = unsafe { std::slice::from_raw_parts(cds.lpData.cast::<u8>(), cds.cbData as usize) };
-        if let Ok(mut reply) = REPLY.lock() {
-            *reply = bytes.to_vec();
-        }
-        Some(LRESULT(1))
-    }
-}
-
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(once(0)).collect()
-}
-
-fn ensure_class(instance: HINSTANCE) -> Result<(), String> {
-    CLASS_INIT
-        .get_or_init(|| {
-            register_class::<ReplyMessages>(instance, REPLY_CLASS)
-                .map_err(|error| format!("Cannot register the Everything reply window: {error}"))
-        })
-        .clone()
-}
 
 /// `EVERYTHING_IPC_QUERY2` (pack 1): seven DWORDs then a NUL-terminated UTF-16
 /// string. `sort_type` makes Everything sort its whole index by newest first.
@@ -265,24 +192,6 @@ pub(crate) fn parse_list(bytes: &[u8], limit: usize) -> (u32, Vec<EverythingHit>
     (total, hits)
 }
 
-fn wait_for_reply() -> Vec<u8> {
-    let deadline = Instant::now() + REPLY_TIMEOUT;
-    loop {
-        if let Ok(reply) = REPLY.lock() {
-            if !reply.is_empty() {
-                return reply.clone();
-            }
-        }
-        // Sent messages (Everything's reply) are dispatched while retrieving
-        // messages; the reply is asynchronous, so pump until it arrives.
-        dispatch_pending_messages();
-        if Instant::now() >= deadline {
-            return Vec::new();
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-}
-
 /// Queries the running Everything instance. Returns the total hit count and up
 /// to `max_results` full paths, newest modified first.
 pub(crate) fn search(query: &str, max_results: u32) -> Result<(u32, Vec<EverythingHit>), String> {
@@ -298,57 +207,6 @@ pub(crate) fn search(query: &str, max_results: u32) -> Result<(u32, Vec<Everythi
     }
     let limit = max_results.clamp(1, MAX_RESULTS);
 
-    let guard = QUERY_LOCK
-        .lock()
-        .map_err(|_| "Everything query lock is unavailable".to_string())?;
-    REPLY
-        .lock()
-        .map_err(|_| "Everything reply buffer is unavailable".to_string())?
-        .clear();
-
-    let class = wide(IPC_WINDOW_CLASS);
-    // SAFETY: NUL-terminated class name, no window title needed.
-    let Ok(everything) = (unsafe { FindWindowW(PCWSTR(class.as_ptr()), PCWSTR::null()) }) else {
-        return Err("Everything is not running".to_string());
-    };
-    if everything.is_invalid() {
-        return Err("Everything is not running".to_string());
-    }
-    let instance = module_instance()
-        .map_err(|error| format!("Cannot find the application module: {error}"))?;
-    ensure_class(instance)?;
-    let window = create_tool_popup_window(instance, REPLY_CLASS, "")
-        .map_err(|error| format!("Cannot create the Everything reply window: {error}"))?;
-
-    let bytes = build_query(window, text, limit);
-    let cds = COPYDATASTRUCT {
-        dwData: COPYDATA_QUERY2_W,
-        cbData: bytes.len() as u32,
-        lpData: bytes.as_ptr() as *mut c_void,
-    };
-    let mut ack: usize = 0;
-    // SAFETY: cds and bytes outlive this synchronous call; wParam carries our
-    // reply window handle as everything_ipc.h requires.
-    let sent = unsafe {
-        SendMessageTimeoutW(
-            everything,
-            WM_COPYDATA,
-            WPARAM(window.0 as usize),
-            LPARAM(&cds as *const COPYDATASTRUCT as isize),
-            SMTO_ABORTIFHUNG,
-            QUERY_TIMEOUT_MS,
-            Some(&mut ack),
-        )
-    };
-    let reply = wait_for_reply();
-    let _ = destroy_window(window);
-    drop(guard);
-
-    if sent.0 == 0 {
-        return Err("Everything did not answer the query (IPC may be disabled)".to_string());
-    }
-    if reply.is_empty() {
-        return Err("Everything returned no result list".to_string());
-    }
+    let reply = everything_ipc::query(|window| build_query(window, text, limit))?;
     Ok(parse_list(&reply, limit as usize))
 }
