@@ -5,13 +5,13 @@ import test from "node:test";
 // Only inspect the command wiring. Never run the native plugin or its hardware probes here.
 const source = (path) => readFileSync(new URL(`../../src-tauri/src/${path}.rs`, import.meta.url), "utf8");
 
-test("both media eject and dismount stop on a failed volume lock", () => {
+test("card removal checks the allow request and PnP vetoes cannot force a dismount", () => {
   const eject = source("win32/volume_eject");
-  assert.equal(/let _ = control\(&handle, FSCTL_LOCK_VOLUME\)/.test(eject), false);
-  for (const code of ["IOCTL_STORAGE_EJECT_MEDIA", "FSCTL_DISMOUNT_VOLUME"]) {
-    assert.ok(eject.includes(`release_volume(letter, ${code})`), code);
-  }
-  assert.ok(eject.includes("lock_then_release("));
+  assert.doesNotMatch(eject, /FSCTL_DISMOUNT_VOLUME|remount\(|let _ = control|request_eject_from/);
+  assert.match(eject, /send\(FSCTL_LOCK_VOLUME\)[\s\S]*send\(IOCTL_STORAGE_MEDIA_REMOVAL\)[\s\S]*send\(IOCTL_STORAGE_EJECT_MEDIA\)/);
+  assert.ok(eject.includes("Presence::Unknown => return Err"));
+  assert.equal(eject.match(/Some\(&mut returned\)/g)?.length, 3);
+  assert.ok(eject.includes("identify(letter, &identity.mount)? != *identity"));
 });
 
 test("paste and rollback never discard an unowned destination or hide the original", () => {

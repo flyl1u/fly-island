@@ -60,7 +60,7 @@ pub(crate) fn is_local(facts: &VolumeFacts) -> bool {
 /// Use the same mount binding as external storage, in a separate namespace.
 pub(crate) fn device_id(facts: &VolumeFacts) -> String {
     let id = crate::external_storage::devices::device_id(facts.serial, &facts.label, facts.letter);
-    format!("local-{id}")
+    format!("local-{id}:{}", facts.mount)
 }
 
 pub(crate) fn bus_kind(bus: Option<i32>) -> &'static str {
@@ -112,6 +112,7 @@ fn as_external_device(facts: &VolumeFacts) -> ExternalDevice {
         root: format!("{}:\\", facts.letter),
         label: facts.label.clone(),
         kind: DeviceKind::Drive,
+        eject_identity: None,
         serial: facts.serial,
         total_bytes: facts.total_bytes,
         free_bytes: facts.free_bytes,

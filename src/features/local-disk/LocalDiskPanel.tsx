@@ -212,7 +212,7 @@ export function LocalDiskPanel() {
   ) : null;
 
   if (!browsing) {
-    return <>{<LocalDiskHome />}{toast}</>;
+    return <><LocalDiskHome />{state.error && <p role="alert" className="ext-storage-error">{state.error}</p>}{toast}</>;
   }
 
   const conflict = pendingConflicts(state.pasteConflict) > 0 ? state.pasteConflict : null;

@@ -89,7 +89,10 @@ struct DeviceWindow;
 
 impl WindowMessages for DeviceWindow {
     fn handle(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
-        if let Some(event) = device_notify::volume_event(message, wparam.0, lparam.0) {
+        if let Some((event, mask)) = device_notify::volume_event(message, wparam.0, lparam.0) {
+            // Invalidate before the coalescing delay, even when remove + insert
+            // of two identical volumes produce the same final drive list.
+            crate::win32::volume::invalidate(mask);
             signal(Signal::Changed(event));
             return Some(LRESULT(1));
         }

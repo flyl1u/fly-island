@@ -6,6 +6,7 @@
 
 use std::{
     iter::once,
+    sync::atomic::{AtomicU64, Ordering},
     mem::size_of,
     ptr::{self, addr_of, addr_of_mut},
 };
@@ -16,7 +17,7 @@ use windows::{
         Foundation::{CloseHandle, GENERIC_READ, HANDLE},
         Storage::FileSystem::{
             CreateFileW, GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives,
-            GetVolumeInformationW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE,
+            GetVolumeInformationW, GetVolumeNameForVolumeMountPointW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE,
             OPEN_EXISTING,
         },
         System::{
@@ -39,6 +40,7 @@ const MAX_LABEL_UNITS: usize = 256;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct VolumeFacts {
     pub letter: char,
+    pub mount: String,
     pub label: String,
     pub serial: u32,
     /// File system name reported by `GetVolumeInformationW`, e.g. `NTFS`.
@@ -170,6 +172,32 @@ pub(crate) fn volumes() -> Vec<VolumeFacts> {
 /// `DRIVE_NO_ROOT_DIR`.
 const DRIVE_NO_ROOT_DIR: u32 = 1;
 
+static GENERATIONS: [AtomicU64; 26] = [const { AtomicU64::new(0) }; 26];
+
+pub(crate) fn invalidate(mask: u32) {
+    for (index, generation) in GENERATIONS.iter().enumerate() {
+        if mask == 0 || mask & (1u32 << index) != 0 {
+            generation.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+}
+
+pub(crate) fn mount_key(letter: char) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let letter = letter.to_ascii_uppercase();
+    if !letter.is_ascii_uppercase() { return None; }
+    let generation = &GENERATIONS[(letter as u8 - b'A') as usize];
+    let before = generation.load(Ordering::SeqCst);
+    let root = wide(&format!("{letter}:\\"));
+    let mut guid = [0u16; 64];
+    // SAFETY: the drive root is terminated and the writable slice carries its own size.
+    unsafe { GetVolumeNameForVolumeMountPointW(PCWSTR(root.as_ptr()), &mut guid) }.ok()?;
+    let end = guid.iter().position(|ch| *ch == 0)?;
+    if end == 0 || before != generation.load(Ordering::SeqCst) { return None; }
+    let guid = String::from_utf16(&guid[..end]).ok()?;
+    Some(format!("{:x}-{before}", Sha256::digest(guid.as_bytes())))
+}
+
 fn read_volume(letter: char) -> Option<VolumeFacts> {
     let root = wide(&format!("{letter}:\\"));
     // SAFETY: NUL-terminated root path, borrowed for the call only.
@@ -178,6 +206,7 @@ fn read_volume(letter: char) -> Option<VolumeFacts> {
         return None;
     }
 
+    let mount = mount_key(letter)?;
     let probe = open_device(letter).and_then(|handle| descriptor(&handle));
 
     let mut name = [0u16; MAX_LABEL_UNITS];
@@ -200,8 +229,9 @@ fn read_volume(letter: char) -> Option<VolumeFacts> {
         let len = buffer.iter().position(|unit| *unit == 0).unwrap_or(buffer.len());
         String::from_utf16_lossy(&buffer[..len])
     };
-    let label = if named { wide_string(&name) } else { String::new() };
-    let file_system = if named { wide_string(&file_system) } else { String::new() };
+    if !named { return None; }
+    let label = wide_string(&name);
+    let file_system = wide_string(&file_system);
 
     let mut free = 0u64;
     let mut total = 0u64;
@@ -220,8 +250,10 @@ fn read_volume(letter: char) -> Option<VolumeFacts> {
         free = 0;
     }
 
+    if mount_key(letter)? != mount { return None; }
     Some(VolumeFacts {
         letter,
+        mount,
         label,
         serial,
         file_system,

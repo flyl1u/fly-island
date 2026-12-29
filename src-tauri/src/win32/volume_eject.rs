@@ -1,29 +1,5 @@
-//! Safe removal for one volume.
-//!
-//! Two different jobs hide behind "eject":
-//!
-//! * a card slot keeps its device — only the media leaves;
-//! * a stick or a USB disk has to disappear entirely, which is a PnP removal of a
-//!   device node.
-//!
-//! Three things about the second case are not obvious and cost a lot to learn:
-//!
-//! * The disk node is the wrong target on at least one common stick: its driver
-//!   answers `PNP_VetoIllegalDeviceRequest` (veto 8), while the USB device above it
-//!   accepts the very same request. Both are therefore asked, nearest first.
-//! * `IOCTL_STORAGE_EJECT_MEDIA`, the tray's fallback, reports success on that same
-//!   stick and does nothing at all. A request is only believed once the volume has
-//!   actually stopped answering, which is why every path ends in `settle`.
-//! * Nothing is dismounted up front. Releasing the volume first leaves its drive
-//!   letter behind pointing at nothing, and then the eject has to reopen a volume
-//!   that is not ready yet — which is why one click sometimes worked and sometimes
-//!   only the second one did. The volume is only released when the polite request
-//!   was refused because another program still holds a file.
-//!
-//! Finding the node is the last trap: a volume's parent in the device tree is
-//! `ROOT\VOLMGR`, not its disk, so climbing up from the volume never reaches
-//! `USBSTOR`. What a volume and its disk do share is the storage device number,
-//! which is how the shell pairs them and how they are paired below.
+//! One verified removal request. Driver refusal, unknown completion, identity
+//! changes and concurrent operations never authorize a stronger fallback.
 
 use std::{
     ffi::c_void,
@@ -38,33 +14,24 @@ use windows::{
         Devices::DeviceAndDriverInstallation::{
             CM_Get_Device_IDW, CM_Get_Device_Interface_ListW, CM_Get_Device_Interface_List_SizeW,
             CM_Get_Parent, CM_Locate_DevNodeW, CM_Request_Device_EjectW,
-            CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CM_LOCATE_DEVNODE_NORMAL, CR_SUCCESS, PNP_VETO_TYPE,
+            CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CM_LOCATE_DEVNODE_NORMAL, CR_NO_SUCH_DEVNODE,
+            CR_SUCCESS, PNP_VETO_TYPE,
         },
-        Foundation::{CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE},
+        Foundation::{CloseHandle, ERROR_NO_MEDIA_IN_DRIVE, GENERIC_READ, GENERIC_WRITE, HANDLE},
         Storage::FileSystem::{
-            CreateFileW, ReadFile, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE,
+            CreateFileW, GetDriveTypeW, GetLogicalDrives, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE,
             OPEN_EXISTING,
         },
         System::{
             IO::DeviceIoControl,
             Ioctl::{
-                FSCTL_DISMOUNT_VOLUME, FSCTL_LOCK_VOLUME, GUID_DEVINTERFACE_DISK,
+                IOCTL_STORAGE_CHECK_VERIFY2, FSCTL_LOCK_VOLUME, GUID_DEVINTERFACE_DISK,
                 IOCTL_STORAGE_EJECT_MEDIA, IOCTL_STORAGE_GET_DEVICE_NUMBER, IOCTL_STORAGE_MEDIA_REMOVAL,
                 PREVENT_MEDIA_REMOVAL, STORAGE_DEVICE_NUMBER,
             },
         },
     },
 };
-
-/// A refused eject usually means another process still holds a handle and lets
-/// go a moment later, so the request is worth repeating.
-const EJECT_ATTEMPTS: usize = 3;
-
-const RETRY_PAUSE: Duration = Duration::from_millis(200);
-
-/// One read is enough to make the mount manager re-mount the volume; 4096 bytes
-/// also covers 4Kn media, whose sector is eight times the classic 512.
-const REMOUNT_READ: usize = 4096;
 
 /// A removal completes asynchronously; a request that reported success is only
 /// believed once the device stops answering.
@@ -86,76 +53,139 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-/// Ejects the volume mounted at `letter` (for example `E`).
-///
-/// `keep_reader` is set for a card slot: the reader must stay connected so the
-/// next card is seen, which is why only the media is released.
-pub(crate) fn eject_volume(letter: char, keep_reader: bool) -> Result<(), String> {
-    if keep_reader {
-        release_volume(letter, IOCTL_STORAGE_EJECT_MEDIA)?;
-        return settle(letter).ok_or_else(|| "The card could not be released".to_string());
-    }
-    let candidates = removal_candidates(letter);
-    let mut refusals = Vec::new();
-    let mut nodes = Vec::new();
-    match &candidates {
-        Ok(found) => {
-            nodes.clone_from(found);
-            // Politeness first: if the device simply leaves, nothing is forced and
-            // the mount manager cleans the drive letter up itself.
-            if request_eject_from(&nodes, 1, &mut refusals) {
-                return settle(letter).ok_or_else(|| "The device did not leave".to_string());
-            }
-        }
-        Err(reason) => refusals.push(reason.clone()),
-    }
-    // Refused while there is a device to ask. The refusal names the program
-    // holding a file — the same reason the tray icon gives. Only a volume that
-    // can be locked may be dismounted: otherwise a live writer's handle would
-    // be invalidated, so stop here and tell the user instead.
-    if !nodes.is_empty() {
-        if let Err(reason) = release_volume(letter, FSCTL_DISMOUNT_VOLUME) {
-            refusals.push(reason);
-            return Err(refusals.join(" — "));
-        }
-        if request_eject_from(&nodes, EJECT_ATTEMPTS, &mut refusals) && settle(letter).is_some() {
-            return Ok(());
-        }
-    }
-    // No removable node matched: last resort for drives that only let go of
-    // their media. It silently does nothing on some sticks, which `settle` is
-    // there to catch instead of reporting a phantom success.
-    match release_volume(letter, IOCTL_STORAGE_EJECT_MEDIA) {
-        Ok(()) if settle(letter).is_some() => return Ok(()),
-        Ok(()) => refusals.push("The device is still connected".to_string()),
-        Err(reason) => refusals.push(reason),
-    }
-    if !nodes.is_empty() {
-        // Only the PnP retry above actually dismounted the volume.
-        let _ = remount(letter);
-    }
-    Err(refusals.join(" — "))
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct EjectIdentity {
+    letter: char,
+    mount: String,
+    disk: u32,
+    partition: u32,
+    device_type: u32,
+    instance: String,
+    node: u32,
 }
 
-/// Waits for the removal to actually happen and reports whether the volume is
-/// gone. A volume an earlier attempt only dismounted still answers the device
-/// query, so it does not count as gone.
-fn settle(letter: char) -> Option<()> {
+impl EjectIdentity {
+    pub(crate) fn key(&self) -> String {
+        use sha2::{Digest, Sha256};
+        let identity = format!("{}:{}:{}:{}:{}", self.instance, self.node,
+            self.device_type, self.disk, self.partition);
+        format!("{:x}", Sha256::digest(identity.as_bytes()))
+    }
+
+    fn matches(&self, number: &STORAGE_DEVICE_NUMBER) -> bool {
+        self.device_type == number.DeviceType && self.disk == number.DeviceNumber
+            && self.partition == number.PartitionNumber
+    }
+}
+
+const UNKNOWN: &str = "Windows could not verify removal. Do not unplug the device.";
+const CHANGED: &str = "The device or its mount changed. Do not unplug it.";
+
+pub(crate) fn identify(letter: char, mount: &str) -> Result<EjectIdentity, String> {
+    if super::volume::mount_key(letter).as_deref() != Some(mount) { return Err(CHANGED.into()); }
+    let number = device_number(&format!(r"\\.\{letter}:")).ok_or(UNKNOWN)?;
+    let node = storage_node(&number)?;
+    let instance = device_id(node);
+    if instance.is_empty() || super::volume::mount_key(letter).as_deref() != Some(mount) {
+        return Err(CHANGED.into());
+    }
+    Ok(EjectIdentity {
+        letter, mount: mount.into(), node, instance,
+        disk: number.DeviceNumber, partition: number.PartitionNumber, device_type: number.DeviceType,
+    })
+}
+
+/// PnP operates on the disk. Don't silently remove another mounted partition.
+fn check_siblings(identity: &EjectIdentity) -> Result<(), String> {
+    // SAFETY: no pointer parameters. A zero result means enumeration failed.
+    let mask = unsafe { GetLogicalDrives() };
+    if mask == 0 { return Err(UNKNOWN.into()); }
+    for i in 0..26 {
+        let letter = char::from(b'A' + i);
+        if mask & (1 << i) == 0 || letter == identity.letter { continue; }
+        let root = wide(&format!("{letter}:\\"));
+        // SAFETY: the terminated path remains alive throughout this call.
+        let kind = unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) };
+        if kind < 2 { return Err(UNKNOWN.into()); }
+        if !matches!(kind, 2 | 3) { continue; }
+        let other = device_number(&format!(r"\\.\{letter}:")).ok_or(UNKNOWN)?;
+        if identity.disk == other.DeviceNumber && identity.device_type == other.DeviceType {
+            return Err("This disk has other partitions. Use Windows Safely Remove Hardware.".into());
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn eject_volume(identity: &EjectIdentity, keep_reader: bool) -> Result<(), String> {
+    check_siblings(identity)?;
+    let letter = identity.letter;
+    if identify(letter, &identity.mount)? != *identity { return Err(CHANGED.into()); }
+    if keep_reader {
+        let handle = open_volume(letter, GENERIC_READ.0 | GENERIC_WRITE.0)?;
+        if !identity.matches(&number_of(&handle).ok_or(UNKNOWN)?) { return Err(CHANGED.into()); }
+        release_card(|code| {
+            if super::volume::mount_key(letter).as_ref() != Some(&identity.mount)
+                || !device_id(identity.node).eq_ignore_ascii_case(&identity.instance)
+                || !identity.matches(&number_of(&handle).ok_or(UNKNOWN)?)
+            {
+                return Err(CHANGED.to_string());
+            }
+            if code == IOCTL_STORAGE_MEDIA_REMOVAL {
+                control_media(&handle, &PREVENT_MEDIA_REMOVAL { PreventMediaRemoval: false })
+            } else {
+                control(&handle, code)
+            }.map_err(|error| error.to_string())
+        })?;
+        return settle(|| match control(&handle, IOCTL_STORAGE_CHECK_VERIFY2) {
+            Ok(()) => Presence::Present,
+            Err(e) if e.code() == ERROR_NO_MEDIA_IN_DRIVE.to_hresult() => Presence::Removed,
+            Err(_) => Presence::Unknown,
+        });
+    }
+    // No automatic retries, parent USB device requests, forced dismounts or
+    // raw sector reads. A veto ends this operation.
+    if locate(&identity.instance)? != identity.node { return Err(CHANGED.into()); }
+    request_eject_once(identity.node)?;
+    settle(|| {
+        // SAFETY: parameterless query; zero means an unknown result.
+        let drives = unsafe { GetLogicalDrives() };
+        let Ok(interfaces) = disk_interfaces() else { return Presence::Unknown };
+        let mut found = false;
+        for path in interfaces {
+            let Some(id) = instance_id(&path) else { return Presence::Unknown };
+            found |= id.eq_ignore_ascii_case(&identity.instance);
+        }
+        let id = wide(&identity.instance);
+        let mut current = 0;
+        // SAFETY: the terminated instance ID and writable node output are local to this call.
+        let status = unsafe { CM_Locate_DevNodeW(&mut current, PCWSTR(id.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) };
+        if status != CR_SUCCESS && status != CR_NO_SUCH_DEVNODE {
+            return Presence::Unknown;
+        }
+        removal_state(drives, 1 << (letter as u8 - b'A'), found || status == CR_SUCCESS)
+    })
+}
+
+#[derive(Debug, Eq, PartialEq)]
+enum Presence { Present, Removed, Unknown }
+
+fn removal_state(mask: u32, bit: u32, instance_present: bool) -> Presence {
+    if mask == 0 { Presence::Unknown }
+    else if mask & bit != 0 || instance_present { Presence::Present }
+    else { Presence::Removed }
+}
+
+fn settle(mut query: impl FnMut() -> Presence) -> Result<(), String> {
     let deadline = Instant::now() + REMOVAL_TIMEOUT;
     loop {
-        if !present(letter) {
-            return Some(());
+        match query() {
+            Presence::Removed => return Ok(()),
+            Presence::Unknown => return Err(UNKNOWN.into()),
+            Presence::Present if Instant::now() >= deadline =>
+                return Err("The device is still connected. Do not unplug it.".into()),
+            Presence::Present => std::thread::sleep(REMOVAL_POLL),
         }
-        if Instant::now() >= deadline {
-            return None;
-        }
-        std::thread::sleep(REMOVAL_POLL);
     }
-}
-
-/// Whether the device behind `letter` still answers.
-fn present(letter: char) -> bool {
-    device_number(&format!(r"\\.\{letter}:")).is_some()
 }
 
 /// Opens any device path for the control codes below.
@@ -185,13 +215,15 @@ fn open_volume(letter: char, access: u32) -> Result<DeviceHandle, String> {
 
 /// A control code that needs no buffers.
 fn control(handle: &DeviceHandle, code: u32) -> windows::core::Result<()> {
+    let mut returned = 0u32;
     // SAFETY: none of these codes takes an input or output buffer, and the handle
     // is owned by the guard and still open here.
-    unsafe { DeviceIoControl(handle.0, code, None, 0, None, 0, None, None) }
+    unsafe { DeviceIoControl(handle.0, code, None, 0, None, 0, Some(&mut returned), None) }
 }
 
 /// `IOCTL_STORAGE_MEDIA_REMOVAL`, the one code that reads a struct.
 fn control_media(handle: &DeviceHandle, allow_out: &PREVENT_MEDIA_REMOVAL) -> windows::core::Result<()> {
+    let mut returned = 0u32;
     // SAFETY: `allow_out` outlives the call and its size is what the code expects.
     unsafe {
         DeviceIoControl(
@@ -201,42 +233,16 @@ fn control_media(handle: &DeviceHandle, allow_out: &PREVENT_MEDIA_REMOVAL) -> wi
             size_of::<PREVENT_MEDIA_REMOVAL>() as u32,
             None,
             0,
-            None,
+            Some(&mut returned),
             None,
         )
     }
 }
 
-/// Both media eject (including the no-node fallback) and dismount require
-/// exclusive access. Keep the same handle alive until the request completes.
-fn release_volume(letter: char, action: u32) -> Result<(), String> {
-    let handle = open_volume(letter, GENERIC_READ.0 | GENERIC_WRITE.0)?;
-    lock_then_release(action, |code| {
-        if code != FSCTL_LOCK_VOLUME {
-            let allow_out = PREVENT_MEDIA_REMOVAL { PreventMediaRemoval: false };
-            let _ = control_media(&handle, &allow_out);
-        }
-        control(&handle, code).map_err(|error| error.to_string())
-    })
-}
-
-fn lock_then_release(action: u32, mut send: impl FnMut(u32) -> Result<(), String>) -> Result<(), String> {
-    send(FSCTL_LOCK_VOLUME)
-        .map_err(|error| format!("The volume is in use and could not be locked: {error}"))?;
-    send(action).map_err(|error| format!("The volume could not be released: {error}"))
-}
-
-/// Best effort recovery: a fresh mount request wakes a volume that an earlier
-/// failed attempt left dismounted, instead of it answering "not ready" until the
-/// next replug.
-fn remount(letter: char) -> Result<(), String> {
-    let handle = open_volume(letter, GENERIC_READ.0)?;
-    let mut sector = [0u8; REMOUNT_READ];
-    let mut read = 0u32;
-    // SAFETY: the buffer is sized for 4Kn media and the read is a plain volume
-    // read; `read` receives the byte count.
-    let result = unsafe { ReadFile(handle.0, Some(&mut sector), Some(&mut read), None) };
-    result.map_err(|error| format!("The volume could not be restored: {error}"))
+fn release_card(mut send: impl FnMut(u32) -> Result<(), String>) -> Result<(), String> {
+    send(FSCTL_LOCK_VOLUME).map_err(|e| format!("Cannot lock the volume: {e}"))?;
+    send(IOCTL_STORAGE_MEDIA_REMOVAL).map_err(|e| format!("Media release refused: {e}"))?;
+    send(IOCTL_STORAGE_EJECT_MEDIA).map_err(|e| format!("Card ejection failed: {e}"))
 }
 
 /// The storage device number a volume or a disk reports.
@@ -245,6 +251,10 @@ fn remount(letter: char) -> Result<(), String> {
 /// and asking for read rights on a raw disk needs administrator rights.
 fn device_number(path: &str) -> Option<STORAGE_DEVICE_NUMBER> {
     let handle = open_path(path, 0).ok()?;
+    number_of(&handle)
+}
+
+fn number_of(handle: &DeviceHandle) -> Option<STORAGE_DEVICE_NUMBER> {
     let mut number = STORAGE_DEVICE_NUMBER {
         DeviceType: 0,
         DeviceNumber: 0,
@@ -266,7 +276,7 @@ fn device_number(path: &str) -> Option<STORAGE_DEVICE_NUMBER> {
         )
     }
     .ok()?;
-    Some(number)
+    (returned as usize == size_of::<STORAGE_DEVICE_NUMBER>()).then_some(number)
 }
 
 /// Every disk interface, for example
@@ -344,24 +354,6 @@ fn is_usb_device(id: &str) -> bool {
     id.to_uppercase().starts_with("USB\\VID_") && !is_hub(id)
 }
 
-/// Devnodes to ask, nearest first: the disk, then the USB device carrying it.
-///
-/// A stick may refuse to eject the disk node — its driver answers
-/// `PNP_VetoIllegalDeviceRequest` — while accepting the same request for the USB
-/// device above it, which is what "safely remove" ends up removing.
-fn removal_candidates(letter: char) -> Result<Vec<u32>, String> {
-    let disk = storage_node(letter)?;
-    let mut nodes = vec![disk];
-    // The USB device is not always the direct parent: a UASP bridge puts a SCSI
-    // enumerator in between. Take the first USB device anywhere above the disk.
-    if let Some(parent) = parent_chain(disk).iter().find(|id| is_usb_device(id)) {
-        if let Ok(node) = locate(parent) {
-            nodes.push(node);
-        }
-    }
-    Ok(nodes)
-}
-
 /// Instance IDs of the devices above `node`, nearest first.
 fn parent_chain(node: u32) -> Vec<String> {
     let mut chain = Vec::new();
@@ -387,9 +379,7 @@ fn parent_chain(node: u32) -> Vec<String> {
 ///
 /// A disk can carry several partitions, and a partition's volume reports the same
 /// device number as the disk it lives on, so the first match is the disk itself.
-fn storage_node(letter: char) -> Result<u32, String> {
-    let target = device_number(&format!(r"\\.\{letter}:"))
-        .ok_or_else(|| "This volume does not report its disk".to_string())?;
+fn storage_node(target: &STORAGE_DEVICE_NUMBER) -> Result<u32, String> {
     for interface in disk_interfaces()? {
         let Some(id) = instance_id(&interface) else {
             continue;
@@ -401,7 +391,9 @@ fn storage_node(letter: char) -> Result<u32, String> {
             continue;
         }
         let disk = device_number(&interface);
-        if disk.is_none_or(|disk| disk.DeviceNumber != target.DeviceNumber) {
+        if disk.is_none_or(|disk| disk.DeviceType != target.DeviceType || disk.DeviceNumber != target.DeviceNumber)
+            || !device_id(node).eq_ignore_ascii_case(&id)
+        {
             continue;
         }
         return Ok(node);
@@ -432,36 +424,6 @@ fn device_id(node: u32) -> String {
     String::from_utf16_lossy(&buffer).trim_end_matches('\0').to_string()
 }
 
-/// Asks every candidate in turn until one of them accepts the request.
-fn request_eject_from(nodes: &[u32], attempts: usize, refusals: &mut Vec<String>) -> bool {
-    for node in nodes {
-        match request_eject(*node, attempts) {
-            Ok(()) => return true,
-            Err(reason) => {
-                if !refusals.contains(&reason) {
-                    refusals.push(reason);
-                }
-            }
-        }
-    }
-    false
-}
-
-/// Repeated PnP eject: the request the tray icon sends.
-fn request_eject(node: u32, attempts: usize) -> Result<(), String> {
-    let mut last = String::new();
-    for attempt in 0..attempts {
-        if attempt > 0 {
-            std::thread::sleep(RETRY_PAUSE);
-        }
-        match request_eject_once(node) {
-            Ok(()) => return Ok(()),
-            Err(reason) => last = reason,
-        }
-    }
-    Err(last)
-}
-
 /// Asks PnP to eject the device node, the same request the tray icon sends.
 fn request_eject_once(node: u32) -> Result<(), String> {
     let mut veto = PNP_VETO_TYPE(0);
@@ -487,23 +449,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn failed_lock_never_releases_media_or_dismounts() {
-        for action in [IOCTL_STORAGE_EJECT_MEDIA, FSCTL_DISMOUNT_VOLUME] {
+    fn card_release_stops_at_the_first_refusal() {
+        let sequence = [FSCTL_LOCK_VOLUME, IOCTL_STORAGE_MEDIA_REMOVAL, IOCTL_STORAGE_EJECT_MEDIA];
+        for failure in 0..sequence.len() {
             let mut sent = Vec::new();
-            let result = lock_then_release(action, |code| {
+            assert!(release_card(|code| {
                 sent.push(code);
-                Err("busy".into())
-            });
-            assert!(result.unwrap_err().contains("busy"));
-            assert_eq!(sent, [FSCTL_LOCK_VOLUME]);
-            sent.clear();
-            lock_then_release(action, |code| {
-                sent.push(code);
-                Ok(())
-            })
-            .unwrap();
-            assert_eq!(sent, [FSCTL_LOCK_VOLUME, action]);
+                if sent.len() > failure { Err("busy".into()) } else { Ok(()) }
+            }).is_err());
+            assert_eq!(sent, sequence[..=failure]);
         }
+    }
+
+    #[test]
+    fn unknown_removal_and_reused_letters_never_report_success() {
+        assert_eq!(removal_state(0, 2, false), Presence::Unknown);
+        assert_eq!(removal_state(3, 2, false), Presence::Present);
+        assert_eq!(removal_state(1, 2, true), Presence::Present);
+        assert_eq!(removal_state(1, 2, false), Presence::Removed);
+        assert!(settle(|| Presence::Unknown).is_err());
+        assert!(settle(|| Presence::Removed).is_ok());
     }
 
     /// What a stick on this machine actually reports: the interface path is the
@@ -562,20 +527,6 @@ mod tests {
     }
 
     /// The USB device above a stick may be removed; the hub hosting it may not.
-    /// Manual probe: eject a real stick once and report how it ended.
-    #[test]
-    #[ignore = "ejects a real volume"]
-    fn probe_eject_once() {
-        let letter = std::env::var("FLY_PROBE_LETTER")
-            .unwrap_or_else(|_| "F".into())
-            .chars()
-            .next()
-            .expect("a drive letter");
-        let started = std::time::Instant::now();
-        println!("eject={:?} after {:?}", eject_volume(letter, false), started.elapsed());
-        println!("still present={}", present(letter));
-    }
-
     #[test]
     fn usb_devices_are_told_apart_from_hubs() {
         assert!(is_usb_device(r"USB\VID_0781&PID_5588\11311678EC53"));

@@ -269,6 +269,7 @@ export function ExternalStorageIslandPanel() {
     return (
       <>
         <ExternalStorageHome />
+        {state.error && <p role="alert" className="ext-storage-error">{state.error}</p>}
         {toast}
       </>
     );

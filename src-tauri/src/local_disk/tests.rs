@@ -3,6 +3,7 @@ use super::*;
 fn facts(letter: char, drive_type: u32, bus: Option<i32>, serial: u32, label: &str) -> VolumeFacts {
     VolumeFacts {
         letter,
+        mount: "test".to_string(),
         label: label.into(),
         serial,
         file_system: "NTFS".into(),

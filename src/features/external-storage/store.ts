@@ -22,6 +22,7 @@ let loadToken = 0;
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 let noticeToken = 0;
 let pasteToken = 0;
+let ejecting = false;
 /** Suffix chosen by the last paste, reused when the clash dialog finally runs it. */
 let pasteSuffix = "_copy";
 
@@ -301,12 +302,16 @@ export function dismissRecovery(): void {
 }
 
 export async function ejectDevice(id: string): Promise<void> {
+  if (ejecting || state.pasting || !state.devices.some((device) => device.id === id)) return;
+  ejecting = true;
   try {
     await ejectExternalDevice(id);
     await refreshDevices();
     notify("eject");
   } catch (error) {
-    update({ ...state, error: fail(error) });
+    update({ ...state, error: fail(error), notice: null });
+  } finally {
+    ejecting = false;
   }
 }
 

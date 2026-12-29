@@ -7,7 +7,7 @@
 
 use serde::Serialize;
 
-use crate::win32::volume::{self, VolumeFacts};
+use crate::win32::{volume::{self, VolumeFacts}, volume_eject::{self, EjectIdentity}};
 
 // Win32 drive-type values (kept local so no extra `windows` feature is needed).
 const DRIVE_REMOVABLE: u32 = 2;
@@ -34,6 +34,8 @@ pub enum DeviceKind {
 pub struct ExternalDevice {
     /// Bound to the selected mount, including for cloned volumes.
     pub id: String,
+    #[serde(skip)]
+    pub eject_identity: Option<EjectIdentity>,
     pub letter: String,
     pub root: String,
     pub label: String,
@@ -87,13 +89,20 @@ fn as_device(facts: VolumeFacts, need_media: bool) -> Option<ExternalDevice> {
     // Zero bytes means no usable media: an empty card slot, a card nobody has
     // formatted, or a volume left behind by an eject that did not remove the
     // device. Offering it would only produce "the device is not ready" (os error
-    // 21) the moment the island opens the folder, so skip it instead. An eject
-    // still has to reach such a volume, which is what `need_media = false` does.
+    // 21) the moment the island opens the folder, so skip it instead.
     if need_media && facts.total_bytes == 0 {
         return None;
     }
+    let eject_identity = if facts.total_bytes > 0 {
+        volume_eject::identify(facts.letter, &facts.mount).ok()
+    } else {
+        None
+    };
+    let node = eject_identity.as_ref().map(EjectIdentity::key).unwrap_or_default();
+    let id = device_id(facts.serial, &facts.label, facts.letter);
     Some(ExternalDevice {
-        id: device_id(facts.serial, &facts.label, facts.letter),
+        id: format!("{id}:{}:{node}", facts.mount),
+        eject_identity,
         letter: format!("{}:", facts.letter),
         root: format!("{}:\\", facts.letter),
         label: facts.label,
@@ -138,14 +147,12 @@ pub(crate) fn device_by_id(device_id: &str) -> Result<ExternalDevice, String> {
 /// only releases the card; anything else leaves the way "Safely Remove Hardware"
 /// makes it leave.
 pub(crate) fn eject(device_id: &str) -> Result<(), String> {
-    let device = lookup(device_id, false)
-        .ok_or_else(|| "The external storage is no longer connected".to_string())?;
-    let letter = device
-        .letter
-        .chars()
-        .next()
-        .ok_or_else(|| "Invalid drive letter".to_string())?;
-    crate::win32::volume_eject::eject_volume(letter, device.kind == DeviceKind::Card)
+    static EJECTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = EJECTING.try_lock().map_err(|_| "Removal is already in progress")?;
+    let device = lookup(device_id, true)
+        .ok_or_else(|| "The selected device changed. Do not unplug it.".to_string())?;
+    let identity = device.eject_identity.ok_or("Windows could not verify this device. Do not unplug it.")?;
+    volume_eject::eject_volume(&identity, device.kind == DeviceKind::Card)
 }
 
 #[cfg(test)]
@@ -184,13 +191,13 @@ mod tests {
         assert_eq!(kind_of(3, None, false), DeviceKind::Drive);
     }
 
-    /// A volume with no media left is not offered at all, but an eject still has
-    /// to be able to reach it.
+    /// An empty slot has no verifiable eject identity.
     #[test]
     fn empty_slots_and_ghost_volumes_are_skipped() {
         let facts = VolumeFacts {
             letter: 'E',
             label: "CARD".into(),
+            mount: "test".into(),
             serial: 1,
             file_system: "FAT32".into(),
             total_bytes: 0,

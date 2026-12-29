@@ -24,7 +24,7 @@ pub(crate) enum VolumeEvent {
 ///
 /// `lparam` is the raw message parameter; a null or undersized payload yields
 /// `None` instead of being dereferenced.
-pub(crate) fn volume_event(message: u32, wparam: usize, lparam: isize) -> Option<VolumeEvent> {
+pub(crate) fn volume_event(message: u32, wparam: usize, lparam: isize) -> Option<(VolumeEvent, u32)> {
     if message != WM_DEVICECHANGE || lparam == 0 {
         return None;
     }
@@ -49,7 +49,9 @@ pub(crate) fn volume_event(message: u32, wparam: usize, lparam: isize) -> Option
     if (header.dbch_size as usize) < size_of::<DEV_BROADCAST_VOLUME>() {
         return None;
     }
-    Some(event)
+    // SAFETY: both type and declared payload size were checked above.
+    let volume = unsafe { read_unaligned::<DEV_BROADCAST_VOLUME>(header_bytes) };
+    Some((event, volume.dbcv_unitmask))
 }
 
 /// Copies `T` out of `source`, which is only guaranteed to be readable, not aligned.
@@ -107,11 +109,11 @@ mod tests {
         };
         assert_eq!(
             volume_event(WM_DEVICECHANGE, DBT_DEVICEARRIVAL as usize, address(&volume)),
-            Some(VolumeEvent::Arrived)
+            Some((VolumeEvent::Arrived, 1))
         );
         assert_eq!(
             volume_event(WM_DEVICECHANGE, DBT_DEVICEREMOVECOMPLETE as usize, address(&volume)),
-            Some(VolumeEvent::Removed)
+            Some((VolumeEvent::Removed, 1))
         );
     }
 
