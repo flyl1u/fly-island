@@ -3,7 +3,7 @@
 use image::{imageops::FilterType, DynamicImage, ImageFormat, RgbaImage};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{fs, io::Cursor, path::Path};
+use std::{fs, io::{Cursor, Write}, path::Path};
 
 use super::{ClipboardHistoryItem, ClipboardHistoryItemKind, ClipboardHistorySettings};
 
@@ -42,9 +42,11 @@ pub(super) fn load_history(history_path: &Path) -> PersistedClipboardHistory {
 /// Writes beside the target and renames: a crash mid-write would otherwise leave half a file,
 /// which `load_history` reads as an empty history that the next capture then saves over.
 pub(super) fn write_history_file(path: &Path, content: &str) -> std::io::Result<()> {
-    let temporary = path.with_extension("json.tmp");
-    fs::write(&temporary, content)?;
-    fs::rename(&temporary, path).inspect_err(|_| {
+    let temporary = path.with_extension(format!("json.{}.tmp", std::process::id()));
+    let mut file = fs::File::create_new(&temporary)?;
+    let result = file.write_all(content.as_bytes());
+    drop(file);
+    result.and_then(|()| fs::rename(&temporary, path)).inspect_err(|_| {
         let _ = fs::remove_file(&temporary);
     })
 }

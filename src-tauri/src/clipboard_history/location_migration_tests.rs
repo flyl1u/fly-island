@@ -19,7 +19,6 @@ impl Fixture {
         let location = StorageLocation::in_dir(&app);
         fs::create_dir_all(&location.image_dir).unwrap();
         fs::create_dir_all(target.join(IMAGE_DIRECTORY_NAME)).unwrap();
-        fs::write(&location.history_path, b"original").unwrap();
         let original = location.image_dir.join("a.png");
         let thumbnail = location.image_dir.join("a-thumb.png");
         fs::write(&original, b"image").unwrap();
@@ -37,7 +36,20 @@ impl Fixture {
         let state = ClipboardHistoryState {
             settings: Default::default(), items: vec![item], last_capture_hash: None,
         };
-        Self { root, app, target, location, state }
+        let fixture = Self { root, app, target, location, state };
+        fixture.save_source();
+        fixture
+    }
+
+    fn snapshot(&self) -> Vec<u8> {
+        serde_json::to_vec(&PersistedClipboardHistory {
+            settings: self.state.settings.clone(),
+            items: self.state.items.clone(),
+        }).unwrap()
+    }
+
+    fn save_source(&self) {
+        fs::write(&self.location.history_path, self.snapshot()).unwrap();
     }
 
     fn run(&mut self) -> Result<(), String> {
@@ -50,7 +62,7 @@ impl Fixture {
 
     fn check_originals(&self) {
         assert_eq!(self.location.directory(), self.app);
-        assert_eq!(fs::read(&self.location.history_path).unwrap(), b"original");
+        assert_eq!(fs::read(&self.location.history_path).unwrap(), self.snapshot());
         let image = self.state.items[0].image.as_ref().unwrap();
         assert_eq!(Path::new(&image.original_path), self.location.image_dir.join("a.png"));
         assert_eq!(fs::read(&image.original_path).unwrap(), b"image");
@@ -131,6 +143,7 @@ fn repeated_references_are_copied_once_and_both_rows_survive() {
     let mut second = f.state.items[0].clone();
     second.id = "second".into();
     f.state.items.push(second);
+    f.save_source();
     f.run().unwrap();
     assert_eq!(f.state.items.len(), 2);
     for item in &f.state.items {
@@ -267,7 +280,7 @@ fn a_shared_pointer_reader_and_a_source_hard_link_allow_migration() {
     let other = f.root.join("backup.png");
     fs::hard_link(f.location.image_dir.join("a.png"), &other).unwrap();
     let pointer = f.app.join(POINTER_FILE_NAME);
-    fs::write(&pointer, b"{}").unwrap();
+    fs::write(&pointer, serde_json::to_vec(&Pointer { directory: f.app.to_string_lossy().into_owned() }).unwrap()).unwrap();
     let _reader = File::open(pointer).unwrap();
     f.run().unwrap();
     assert_eq!(fs::read(other).unwrap(), b"image");
@@ -352,5 +365,192 @@ fn a_second_history_link_does_not_lose_its_source_images() {
     fs::hard_link(&f.location.history_path, &copy).unwrap();
     assert_eq!(f.run().unwrap_err(), "clipboard-storage-unsafe");
     f.check_originals();
-    assert_eq!(fs::read(copy).unwrap(), b"original");
+    assert_eq!(fs::read(copy).unwrap(), f.snapshot());
+}
+
+#[test]
+fn inconsistent_or_unreadable_source_never_switches_or_deletes_either_image() {
+    let mut f = Fixture::new();
+    let saved = f.snapshot();
+    let valid: serde_json::Value = serde_json::from_slice(&saved).unwrap();
+    let mut changes = Vec::new();
+    for (key, value) in [
+        ("note", serde_json::json!("disk only")),
+        ("favorite", serde_json::json!(false)),
+        ("files", serde_json::json!(["C:/original.png"])),
+    ] {
+        let mut changed = valid.clone();
+        changed["items"][0][key] = value;
+        changes.push(serde_json::to_vec(&changed).unwrap());
+    }
+    let mut extra = valid.clone();
+    extra["items"].as_array_mut().unwrap().push(valid["items"][0].clone());
+    changes.push(serde_json::to_vec(&extra).unwrap());
+    let mut settings = valid.clone();
+    settings["settings"]["captureImages"] = serde_json::json!(false);
+    changes.push(serde_json::to_vec(&settings).unwrap());
+    changes.extend([b"original".to_vec(), vec![0xff], vec![]]);
+    for bytes in changes {
+        fs::write(&f.location.history_path, &bytes).unwrap();
+        assert_eq!(f.run().unwrap_err(), UNSAFE_FILE);
+        assert_eq!(f.snapshot(), saved);
+        assert_eq!(fs::read(&f.location.history_path).unwrap(), bytes);
+        assert_eq!(f.location.directory(), f.app);
+        assert_eq!(fs::read(f.location.image_dir.join("a.png")).unwrap(), b"image");
+        assert_eq!(fs::read(f.location.image_dir.join("a-thumb.png")).unwrap(), b"thumbnail");
+        assert!(!f.app.join(POINTER_FILE_NAME).exists());
+        assert!(!f.target.join(HISTORY_FILE_NAME).exists());
+        assert!(fs::read_dir(f.images()).unwrap().next().is_none());
+    }
+    f.save_source();
+    f.state.items.clear();
+    assert_eq!(f.run().unwrap_err(), UNSAFE_FILE, "fallback state must not erase disk rows");
+    assert_eq!(fs::read(&f.location.history_path).unwrap(), saved);
+    assert!(f.location.image_dir.join("a.png").exists());
+}
+
+#[test]
+fn an_interrupted_pointer_write_rolls_back_only_the_new_store() {
+    struct FullDisk;
+    impl Read for FullDisk {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::from_raw_os_error(112))
+        }
+    }
+    let mut f = Fixture::new();
+    f.run().unwrap();
+    let old_location = f.location.directory();
+    let old_history = fs::read(&f.location.history_path).unwrap();
+    let old_items = f.snapshot();
+    let pointer = f.app.join(POINTER_FILE_NAME);
+    let old_pointer = fs::read(&pointer).unwrap();
+    f.target = f.root.join("second");
+    fs::create_dir_all(f.images()).unwrap();
+    let reused = f.images().join("a-thumb.png");
+    fs::write(&reused, b"thumbnail").unwrap();
+    let error = migrate_with_pointer(&f.app, &f.target, &mut f.location, &mut f.state, |app, _, _| {
+        let path = app.join(POINTER_FILE_NAME);
+        let old = open_source(&path).unwrap();
+        replace_pointer(&path, Some(old), (&b"partial"[..]).chain(FullDisk)).map_err(storage_error)
+    }).unwrap_err();
+    assert_eq!(error, "clipboard-storage-full");
+    assert_eq!(fs::read(&pointer).unwrap(), old_pointer);
+    assert_eq!(custom_directory(&f.app).unwrap(), old_location);
+    assert_eq!(f.location.directory(), old_location);
+    assert_eq!(f.snapshot(), old_items);
+    assert_eq!(fs::read(&f.location.history_path).unwrap(), old_history);
+    assert_eq!(fs::read(f.location.image_dir.join("a.png")).unwrap(), b"image");
+    assert_eq!(fs::read(f.location.image_dir.join("a-thumb.png")).unwrap(), b"thumbnail");
+    assert!(!f.target.join(HISTORY_FILE_NAME).exists());
+    assert!(!f.images().join("a.png").exists());
+    assert_eq!(fs::read(reused).unwrap(), b"thumbnail");
+    assert!(!pointer.with_extension(format!("json.{}.tmp", std::process::id())).exists());
+    f.run().unwrap();
+    assert_eq!(custom_directory(&f.app).unwrap(), f.target);
+}
+
+#[test]
+fn migration_keeps_external_files_and_unknown_fields_without_treating_them_as_owned() {
+    let mut f = Fixture::new();
+    let managed = f.location.image_dir.join("a.png");
+    let unrelated = f.root.join("user.png");
+    fs::write(&unrelated, b"private").unwrap();
+    let paths = vec![unrelated.to_string_lossy().into_owned(), managed.to_string_lossy().into_owned()];
+    f.state.items[0].files = Some(paths.clone());
+    let mut source: serde_json::Value = serde_json::from_slice(&f.snapshot()).unwrap();
+    source["items"][0]["custom"] = serde_json::json!({"note":"retained"});
+    source["settings"].as_object_mut().unwrap().remove("shortcutEnabled");
+    fs::write(&f.location.history_path, source.to_string()).unwrap();
+    f.run().unwrap();
+    let saved: serde_json::Value = serde_json::from_slice(&fs::read(&f.location.history_path).unwrap()).unwrap();
+    assert_eq!(saved["items"][0]["custom"], source["items"][0]["custom"]);
+    assert_eq!(f.state.items[0].files.as_ref(), Some(&paths));
+    assert_eq!(fs::read(unrelated).unwrap(), b"private");
+    assert_eq!(fs::read(managed).unwrap(), b"image");
+    assert_eq!(fs::read(f.images().join("a.png")).unwrap(), b"image");
+}
+
+#[test]
+fn source_image_junction_and_pointer_drift_cannot_authorize_deletion() {
+    let mut f = Fixture::new();
+    let outside = f.root.join("outside");
+    fs::rename(&f.location.image_dir, &outside).unwrap();
+    junction(&f.location.image_dir, &outside);
+    assert!(f.run().is_err());
+    f.check_originals();
+    fs::remove_dir(&f.location.image_dir).unwrap();
+    fs::rename(&outside, &f.location.image_dir).unwrap();
+    let pointer = f.app.join(POINTER_FILE_NAME);
+    for bytes in [serde_json::to_vec(&Pointer { directory: f.root.to_string_lossy().into_owned() }).unwrap(), b"{bad".to_vec()] {
+        fs::write(&pointer, &bytes).unwrap();
+        assert_eq!(f.run().unwrap_err(), UNSAFE_FILE);
+        assert_eq!(fs::read(&pointer).unwrap(), bytes);
+        f.check_originals();
+    }
+}
+
+#[test]
+fn missing_history_is_only_valid_for_an_empty_new_store() {
+    let mut f = Fixture::new();
+    fs::remove_file(&f.location.history_path).unwrap();
+    assert_eq!(f.run().unwrap_err(), UNSAFE_FILE);
+    assert_eq!(fs::read(f.location.image_dir.join("a.png")).unwrap(), b"image");
+    f.state.items.clear();
+    f.run().unwrap();
+    assert_eq!(custom_directory(&f.app).unwrap(), f.target);
+    assert_eq!(fs::read(f.app.join(IMAGE_DIRECTORY_NAME).join("a.png")).unwrap(), b"image");
+}
+
+#[test]
+fn an_empty_store_cannot_acquire_new_history_while_the_pointer_is_changing() {
+    let mut f = Fixture::new();
+    let late_history = f.snapshot();
+    fs::remove_file(&f.location.history_path).unwrap();
+    f.state.items.clear();
+    let error = migrate_with_pointer(&f.app, &f.target, &mut f.location, &mut f.state, |_, current, _| {
+        // Another process saving in the gap after the last absence check.
+        let write = fs::write(current.join(HISTORY_FILE_NAME), &late_history);
+        assert_eq!(write.unwrap_err().raw_os_error(), Some(32));
+        Err("simulated pointer failure".into())
+    }).unwrap_err();
+    assert_eq!(error, "simulated pointer failure");
+    assert_eq!(f.location.directory(), f.app);
+    assert!(!f.location.history_path.exists());
+    assert!(!f.target.join(HISTORY_FILE_NAME).exists());
+    assert!(!f.app.join(POINTER_FILE_NAME).exists());
+    f.run().unwrap();
+    assert!(!f.app.join(HISTORY_FILE_NAME).exists());
+    assert_eq!(custom_directory(&f.app).unwrap(), f.target);
+}
+
+#[test]
+fn changing_the_pointer_during_the_copy_keeps_the_other_store_and_all_sources() {
+    let mut f = Fixture::new();
+    f.run().unwrap();
+    let source = f.location.directory();
+    let original = fs::read(&f.location.history_path).unwrap();
+    let pointer = f.app.join(POINTER_FILE_NAME);
+    let saved_pointer = fs::read(&pointer).unwrap();
+    let changed = serde_json::to_vec(&Pointer { directory: f.root.to_string_lossy().into_owned() }).unwrap();
+    f.target = f.root.join("second");
+    let error = migrate_with_pointer(&f.app, &f.target, &mut f.location, &mut f.state, |app, current, target| {
+        assert!(target.unwrap().join(HISTORY_FILE_NAME).exists());
+        for path in [current.join(HISTORY_FILE_NAME), current.join(IMAGE_DIRECTORY_NAME).join("a.png")] {
+            assert_eq!(fs::write(&path, b"changed").unwrap_err().raw_os_error(), Some(32));
+            assert!(fs::remove_file(path).is_err());
+        }
+        fs::write(&pointer, &changed).unwrap();
+        write_pointer(app, current, target)
+    }).unwrap_err();
+    assert_eq!(error, UNSAFE_FILE);
+    assert_eq!(fs::read(&pointer).unwrap(), changed);
+    assert_eq!(f.location.directory(), source);
+    assert_eq!(fs::read(&f.location.history_path).unwrap(), original);
+    assert_eq!(fs::read(f.location.image_dir.join("a.png")).unwrap(), b"image");
+    assert_eq!(fs::read(f.location.image_dir.join("a-thumb.png")).unwrap(), b"thumbnail");
+    assert!(!f.target.join(HISTORY_FILE_NAME).exists());
+    assert!(fs::read_dir(f.images()).unwrap().next().is_none());
+    fs::write(pointer, saved_pointer).unwrap();
+    f.run().unwrap();
+    assert_eq!(custom_directory(&f.app).unwrap(), f.target);
 }

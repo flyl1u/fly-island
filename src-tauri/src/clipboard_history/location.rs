@@ -10,12 +10,13 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
     fs::{self, File, OpenOptions},
-    io::{self, Read, Write},
+    io::{self, BufReader, Read, Seek},
     os::windows::fs::{MetadataExt, OpenOptionsExt},
     path::{Component, Path, PathBuf},
 };
 use windows::Win32::Storage::FileSystem::{
-    DELETE, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+    DELETE, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_DELETE_ON_CLOSE,
+    FILE_FLAG_OPEN_REPARSE_POINT,
     FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
 
@@ -86,35 +87,54 @@ pub(super) fn custom_directory(app_dir: &Path) -> Option<PathBuf> {
     (directory.is_absolute() && fs::create_dir_all(directory.join(IMAGE_DIRECTORY_NAME)).is_ok()).then_some(directory)
 }
 
-fn write_pointer(app_dir: &Path, directory: Option<&Path>) -> Result<(), String> {
+fn write_pointer(app_dir: &Path, current: &Path, directory: Option<&Path>) -> Result<(), String> {
     let path = app_dir.join(POINTER_FILE_NAME);
+    let pointer = match OpenOptions::new()
+        .access_mode(FILE_GENERIC_READ.0 | DELETE.0)
+        .share_mode(FILE_SHARE_READ.0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(&path)
+    {
+        Ok(file) => {
+            verify_file(&file).map_err(storage_error)?;
+            // A pointer edited outside the app may now lead to a different history.
+            let saved: Pointer = serde_json::from_reader(&file).map_err(|_| UNSAFE_FILE.to_string())?;
+            let saved = Path::new(saved.directory.trim());
+            if !saved.is_absolute() || !same_directory(saved, current) {
+                return Err(UNSAFE_FILE.to_string());
+            }
+            Some(file)
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound && same_directory(app_dir, current) => None,
+        Err(error) => return Err(storage_error(error)),
+    };
     match directory {
-        // Unlike old images the pointer must be removed. Report contention at open
-        // time instead of retrying without DELETE and later reporting access denied.
-        None => match OpenOptions::new()
-            .access_mode(FILE_GENERIC_READ.0 | DELETE.0)
-            .share_mode(FILE_SHARE_READ.0)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
-            .open(&path)
-        {
-            Ok(file) => verify_file(&file).and_then(|()| delete_open_file(&file)).map_err(storage_error),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(storage_error(error)),
-        },
+        None => {
+            if let Some(file) = pointer {
+                delete_open_file(&file).map_err(storage_error)?;
+            }
+            Ok(())
+        }
         Some(directory) => {
-            let content = serde_json::to_string(&Pointer { directory: directory.to_string_lossy().to_string() })
+            let content = serde_json::to_vec(&Pointer { directory: directory.to_string_lossy().into_owned() })
                 .map_err(|error| error.to_string())?;
-            // Do not truncate a link before checking what we actually opened.
-            let update = || -> io::Result<()> {
-                let mut file = OpenOptions::new().write(true).create(true).truncate(false)
-                    .share_mode(FILE_SHARE_READ.0).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0).open(&path)?;
-                verify_file(&file)?;
-                file.write_all(content.as_bytes())?;
-                file.set_len(content.len() as u64)
-            };
-            update().map_err(storage_error)
+            replace_pointer(&path, pointer, content.as_slice()).map_err(storage_error)
         }
     }
+}
+
+// A short write must never corrupt the previous location. Keep it pinned while
+// staging, then replace it in one rename on the same volume.
+fn replace_pointer(path: &Path, previous: Option<File>, source: impl Read) -> io::Result<()> {
+    let stage = path.with_extension(format!("json.{}.tmp", std::process::id()));
+    let staged = write_new_file(if previous.is_some() { &stage } else { path }, source)?;
+    staged.sync_all().inspect_err(|_| { let _ = delete_open_file(&staged); })?;
+    if previous.is_none() {
+        return Ok(());
+    }
+    drop(staged);
+    drop(previous);
+    fs::rename(&stage, path).inspect_err(|_| { let _ = fs::remove_file(&stage); })
 }
 
 fn same_directory(left: &Path, right: &Path) -> bool {
@@ -173,6 +193,46 @@ fn open_source(path: &Path) -> io::Result<File> {
     Ok(file)
 }
 
+/// Loading at startup can default a corrupt file, filter rows or normalize old
+/// settings. Do not use that lossy load as permission to delete the original.
+fn source_history(path: &Path, state: &ClipboardHistoryState) -> Result<Option<File>, String> {
+    let file = match open_source(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return if state.items.is_empty() { Ok(None) } else { Err(UNSAFE_FILE.to_string()) };
+        }
+        Err(error) => return Err(storage_error(error)),
+    };
+    if !has_single_link(&file) {
+        return Err(UNSAFE_FILE.to_string());
+    }
+    let saved: PersistedClipboardHistory = serde_json::from_reader(BufReader::new(&file))
+        .map_err(|_| UNSAFE_FILE.to_string())?;
+    if saved.items != state.items || saved.settings.normalized() != state.settings {
+        return Err(UNSAFE_FILE.to_string());
+    }
+    Ok(Some(file))
+}
+
+// Preserve fields introduced by other versions as well as optional fields that
+// older stores omitted. Only the two managed image paths change during a move.
+fn moved_history(source: Option<&File>, history: &PersistedClipboardHistory) -> Result<Vec<u8>, String> {
+    let Some(mut file) = source else {
+        return serde_json::to_vec_pretty(history).map_err(|error| error.to_string());
+    };
+    file.rewind().map_err(storage_error)?;
+    let mut document: serde_json::Value = serde_json::from_reader(BufReader::new(file))
+        .map_err(|_| UNSAFE_FILE.to_string())?;
+    let rows = document["items"].as_array_mut().ok_or(UNSAFE_FILE)?;
+    for (row, item) in rows.iter_mut().zip(&history.items) {
+        if let Some(image) = &item.image {
+            row["image"]["originalPath"] = image.original_path.clone().into();
+            row["image"]["thumbnailPath"] = image.thumbnail_path.clone().into();
+        }
+    }
+    serde_json::to_vec_pretty(&document).map_err(|error| error.to_string())
+}
+
 // The selected folder may itself be redirected. Only open the resolved destination
 // and its managed subfolder, never the whole chain of user profile ancestors.
 fn open_folder(directory: &Path) -> io::Result<File> {
@@ -188,11 +248,7 @@ fn open_folder(directory: &Path) -> io::Result<File> {
     Ok(file)
 }
 
-fn identical_images(mut source: &File, mut target: &File) -> io::Result<bool> {
-    let mut remaining = source.metadata()?.len();
-    if remaining == 0 || remaining > MAX_IMAGE_PNG_BYTES as u64 {
-        return Err(io::ErrorKind::InvalidData.into());
-    }
+fn identical_images(mut source: impl Read, mut remaining: u64, mut target: &File) -> io::Result<bool> {
     if target.metadata()?.len() != remaining {
         return Ok(false);
     }
@@ -210,20 +266,35 @@ fn identical_images(mut source: &File, mut target: &File) -> io::Result<bool> {
 }
 
 #[derive(Default)]
-struct PendingCopies {
+pub(super) struct PendingCopies {
     created: Vec<File>,
     reused: Vec<File>,
 }
 
 impl PendingCopies {
     fn copy_image(&mut self, source: &File, destination: &Path) -> io::Result<()> {
-        match write_new_file(destination, source) {
+        self.stage_image(source, source.metadata()?.len(), destination)
+    }
+
+    pub(super) fn stage_capture(&mut self, bytes: &[u8], destination: &Path) -> io::Result<()> {
+        self.stage_image(bytes, bytes.len() as u64, destination)
+    }
+
+    pub(super) fn commit(mut self) {
+        self.created.clear();
+    }
+
+    fn stage_image(&mut self, mut source: impl Read, len: u64, destination: &Path) -> io::Result<()> {
+        if len == 0 || len > MAX_IMAGE_PNG_BYTES as u64 {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        match write_new_file(destination, &mut source) {
             Ok(file) => self.created.push(file),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                 let file = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ.0)
                     .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0).open(destination)?;
                 verify_file(&file)?;
-                if !identical_images(source, &file)? {
+                if !identical_images(source, len, &file)? {
                     return Err(error);
                 }
                 self.reused.push(file);
@@ -287,8 +358,25 @@ fn migrate_history(
     location: &mut StorageLocation,
     state: &mut ClipboardHistoryState,
 ) -> Result<(), String> {
+    migrate_with_pointer(app_dir, target, location, state, write_pointer)
+}
+
+fn migrate_with_pointer(
+    app_dir: &Path,
+    target: &Path,
+    location: &mut StorageLocation,
+    state: &mut ClipboardHistoryState,
+    commit: impl FnOnce(&Path, &Path, Option<&Path>) -> Result<(), String>,
+) -> Result<(), String> {
     let next = StorageLocation::in_dir(target);
     ensure_history_absent(&next.history_path)?;
+    let app_root = fs::canonicalize(app_dir).map_err(storage_error)?;
+    let source_root = fs::canonicalize(location.directory()).map_err(storage_error)?;
+    let _app = open_folder(&app_root).map_err(storage_error)?;
+    let _source = open_folder(&source_root).map_err(storage_error)?;
+    let current = StorageLocation::in_dir(&source_root);
+    let source_images = open_folder(&current.image_dir).map_err(storage_error)?;
+    let original_history = source_history(&current.history_path, state)?;
     let create = |path: &Path| fs::create_dir_all(path).map_err(|error| {
         if error.kind() == io::ErrorKind::AlreadyExists { INVALID_PATH.to_string() } else { storage_error(error) }
     });
@@ -298,30 +386,35 @@ fn migrate_history(
     let physical = StorageLocation::in_dir(&root);
     create(&physical.image_dir)?;
     let _images = open_folder(&physical.image_dir).map_err(storage_error)?;
-    if same_directory(&physical.image_dir, &location.image_dir) {
+    if root == source_root || root.starts_with(&current.image_dir)
+        || same_directory(&physical.image_dir, &current.image_dir) {
         return Err(UNSAFE_FILE.to_string());
     }
     let mut pending = PendingCopies::default();
     let mut sources = Vec::new();
     let mut seen = HashSet::new();
     let mut items = state.items.clone();
-    let original_history = match open_source(&location.history_path) {
-        // A second history file could still reference the source images.
-        Ok(file) if !has_single_link(&file) => return Err(UNSAFE_FILE.to_string()),
-        Ok(file) => Some(file),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => return Err(storage_error(error)),
-    };
+    // File-list entries are Explorer paths, not owned images. A matching name
+    // may be a second reference through a junction. Keep that source on disk
+    // without probing arbitrary user paths or disconnected network shares.
+    let referenced: HashSet<_> = items.iter().filter_map(|item| item.files.as_ref()).flatten()
+        .filter_map(|path| Path::new(path).file_name())
+        .map(|name| name.to_ascii_lowercase()).collect();
     for image in items.iter_mut().filter_map(|item| item.image.as_mut()) {
         for stored in [&mut image.original_path, &mut image.thumbnail_path] {
-            // An image already gone stays as it is; the history row shows it as unavailable.
-            let Ok(source) = managed_path(&location.image_dir, stored) else { continue };
-            let Some(name) = source.file_name() else { continue };
+            // Only a genuinely missing image may remain unavailable. A read
+            // error or a redirected file is not proof that the image is gone.
+            match fs::symlink_metadata(&*stored) {
+                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(storage_error(error)),
+                Ok(meta) if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 =>
+                    return Err(UNSAFE_FILE.to_string()),
+                Ok(_) => {}
+            }
+            let source = managed_path(&current.image_dir, stored).map_err(|_| UNSAFE_FILE.to_string())?;
+            let name = source.file_name().ok_or(UNSAFE_FILE)?;
             let destination = next.image_dir.join(name);
             if seen.insert(source.clone()) {
-                if fs::symlink_metadata(&*stored).map_err(storage_error)?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
-                    return Err(UNSAFE_FILE.to_string());
-                }
                 let file = open_source(&source).map_err(storage_error)?;
                 pending.copy_image(&file, &physical.image_dir.join(name)).map_err(|error| {
                     if error.kind() == io::ErrorKind::AlreadyExists {
@@ -330,39 +423,61 @@ fn migrate_history(
                         storage_error(error)
                     }
                 })?;
-                sources.push(file);
+                sources.push((file, !referenced.contains(&name.to_ascii_lowercase())));
             }
             *stored = destination.to_string_lossy().to_string();
         }
     }
     let history = PersistedClipboardHistory { settings: state.settings.clone(), items };
-    let content = serde_json::to_string_pretty(&history).map_err(|error| error.to_string())?;
-    pending.created.push(write_new_file(&physical.history_path, content.as_bytes()).map_err(|error| {
+    let content = moved_history(original_history.as_ref(), &history)?;
+    pending.created.push(write_new_file(&physical.history_path, content.as_slice()).map_err(|error| {
         if error.kind() == io::ErrorKind::AlreadyExists {
             HISTORY_EXISTS.to_string()
         } else {
             storage_error(error)
         }
     })?);
+    // Report late disk errors before committing the pointer. Ordinary captures
+    // do not incur the cost of flushing a whole migration.
+    for file in &pending.created {
+        file.sync_all().map_err(storage_error)?;
+    }
     // Keep the user's path in the pointer, but abort if a junction was retargeted.
-    if fs::canonicalize(target).map_err(storage_error)? != root {
+    if fs::canonicalize(target).map_err(storage_error)? != root
+        || fs::canonicalize(app_dir).map_err(storage_error)? != app_root
+        || fs::canonicalize(location.directory()).map_err(storage_error)? != source_root
+    {
         return Err(INVALID_PATH.to_string());
     }
-    let pointed = (!same_directory(target, app_dir)).then_some(target);
-    write_pointer(app_dir, pointed)?;
+    // No open handle protects a new, empty store. Reserve its name through
+    // the switch so a concurrent first save cannot become an orphaned history.
+    let _empty_source = if original_history.is_none() {
+        Some(OpenOptions::new().write(true).create_new(true).share_mode(0)
+            .custom_flags(FILE_FLAG_DELETE_ON_CLOSE.0)
+            .open(&current.history_path)
+            .map_err(|error| match error.kind() {
+                io::ErrorKind::AlreadyExists => UNSAFE_FILE.to_string(),
+                _ => storage_error(error),
+            })?)
+    } else {
+        None
+    };
+    let pointed = (root != app_root).then_some(target);
+    commit(&app_root, &source_root, pointed)?;
 
     // Both new and reused files are pinned until the pointer and in-memory state agree.
     state.items = history.items;
-    let previous = std::mem::replace(location, next);
-    pending.created.clear();
+    *location = next;
+    pending.commit();
     // If the old history cannot be removed, it still needs its images.
-    if original_history.is_some_and(|file| delete_open_file(&file).is_err()) {
+    if original_history.is_none_or(|file| !has_single_link(&file) || delete_open_file(&file).is_err()) {
         return Ok(());
     }
-    for file in sources {
-        let _ = delete_open_file(&file);
+    for (file, owned) in sources {
+        if owned { let _ = delete_open_file(&file); }
     }
-    let _ = fs::remove_dir(&previous.image_dir);
+    drop(source_images);
+    let _ = fs::remove_dir(&current.image_dir);
     Ok(())
 }
 

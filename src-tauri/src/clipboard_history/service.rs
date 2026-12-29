@@ -6,6 +6,7 @@ use std::{borrow::Cow, fs, path::Path, thread, time::Duration};
 use tauri::Emitter;
 
 use super::hotkey::{request_hotkey_refresh, HOTKEY_EVENT};
+use super::location::PendingCopies;
 use super::store::{
     create_item_id, encode_png, hash_bytes, make_thumbnail, preview_text, write_history_file,
     PersistedClipboardHistory, MAX_IMAGE_PNG_BYTES,
@@ -55,6 +56,42 @@ enum ClipboardCapture {
     },
 }
 
+fn promote_item(
+    state: &mut ClipboardHistoryState,
+    index: usize,
+    now: i64,
+    persist: impl FnOnce(&ClipboardHistoryState) -> Result<(), String>,
+) -> Result<(), String> {
+    let mut item = state.items.remove(index);
+    let previous = std::mem::replace(&mut item.copied_at, now);
+    state.items.insert(0, item);
+    persist(state).inspect_err(|_| {
+        let mut item = state.items.remove(0);
+        item.copied_at = previous;
+        state.items.insert(index, item);
+    })
+}
+
+// A failed save leaves the old history on disk. Keep its images and undo
+// only the removals, avoiding a copy of the entire history on every capture.
+fn persist_with_limit(
+    state: &mut ClipboardHistoryState,
+    persist: impl FnOnce(&ClipboardHistoryState) -> Result<(), String>,
+) -> Result<Vec<ClipboardHistoryItem>, String> {
+    let mut removed = Vec::new();
+    while state.items.len() > state.settings.max_items {
+        let index = state.items.iter().rposition(|item| !item.favorite).unwrap_or(state.items.len() - 1);
+        removed.push((index, state.items.remove(index)));
+    }
+    if let Err(error) = persist(state) {
+        for (index, item) in removed.into_iter().rev() {
+            state.items.insert(index, item);
+        }
+        return Err(error);
+    }
+    Ok(removed.into_iter().map(|(_, item)| item).collect())
+}
+
 impl ClipboardHistoryService {
     pub(super) fn snapshot(&self) -> Result<ClipboardHistorySnapshot, String> {
         let state = self.state.lock().map_err(|error| error.to_string())?;
@@ -66,9 +103,10 @@ impl ClipboardHistoryService {
         settings: ClipboardHistorySettings,
     ) -> Result<ClipboardHistorySnapshot, String> {
         let mut state = self.state.lock().map_err(|error| error.to_string())?;
-        state.settings = settings.normalized();
-        let evicted = self.enforce_limit_locked(&mut state);
-        self.persist_locked(&state)?;
+        let previous = std::mem::replace(&mut state.settings, settings.normalized());
+        let evicted = self.persist_limited(&mut state, None).inspect_err(|_| {
+            state.settings = previous;
+        })?;
         let snapshot = Self::snapshot_locked(&state);
         drop(state);
 
@@ -139,10 +177,7 @@ impl ClipboardHistoryService {
             .iter()
             .position(|history_item| history_item.hash == item.hash)
         {
-            let mut moved_item = state.items.remove(index);
-            moved_item.copied_at = current_unix_millis();
-            state.items.insert(0, moved_item);
-            self.persist_locked(&state)?;
+            promote_item(&mut state, index, current_unix_millis(), |next| self.persist_locked(next))?;
         }
         let snapshot = Self::snapshot_locked(&state);
         drop(state);
@@ -153,13 +188,14 @@ impl ClipboardHistoryService {
 
     pub(super) fn toggle_favorite(&self, id: &str) -> Result<ClipboardHistorySnapshot, String> {
         let mut state = self.state.lock().map_err(|error| error.to_string())?;
-        let item = state
+        let index = state
             .items
-            .iter_mut()
-            .find(|item| item.id == id)
+            .iter()
+            .position(|item| item.id == id)
             .ok_or_else(|| "Clipboard history item was not found.".to_string())?;
-        item.favorite = !item.favorite;
-        self.persist_locked(&state)?;
+        let previous = state.items[index].favorite;
+        state.items[index].favorite = !previous;
+        self.persist_locked(&state).inspect_err(|_| state.items[index].favorite = previous)?;
         let snapshot = Self::snapshot_locked(&state);
         drop(state);
 
@@ -173,13 +209,14 @@ impl ClipboardHistoryService {
         note: &str,
     ) -> Result<ClipboardHistorySnapshot, String> {
         let mut state = self.state.lock().map_err(|error| error.to_string())?;
-        let item = state
+        let index = state
             .items
-            .iter_mut()
-            .find(|item| item.id == id)
+            .iter()
+            .position(|item| item.id == id)
             .ok_or_else(|| "Clipboard history item was not found.".to_string())?;
-        item.note = note.trim().chars().take(MAX_NOTE_CHARACTERS).collect();
-        self.persist_locked(&state)?;
+        let note = note.trim().chars().take(MAX_NOTE_CHARACTERS).collect();
+        let previous = std::mem::replace(&mut state.items[index].note, note);
+        self.persist_locked(&state).inspect_err(|_| state.items[index].note = previous)?;
         let snapshot = Self::snapshot_locked(&state);
         drop(state);
 
@@ -323,25 +360,23 @@ impl ClipboardHistoryService {
         if state.last_capture_hash.as_deref() == Some(hash.as_str()) {
             return Ok(());
         }
-        state.last_capture_hash = Some(hash.clone());
-
         if let Some(first) = state.items.first() {
             if first.hash == hash
                 && now.saturating_sub(first.copied_at) <= SHORT_DUPLICATE_WINDOW_MS
             {
+                state.last_capture_hash = Some(hash);
                 return Ok(());
             }
         }
 
         if let Some(index) = state.items.iter().position(|item| item.hash == hash) {
-            let mut item = state.items.remove(index);
-            item.copied_at = now;
-            state.items.insert(0, item);
-            self.persist_locked(&state)?;
+            promote_item(&mut state, index, now, |next| self.persist_locked(next))?;
+            state.last_capture_hash = Some(hash);
             drop(state);
             self.emit_changed();
             return Ok(());
         }
+        let mut pending = PendingCopies::default();
         let item = match capture {
             ClipboardCapture::Text {
                 hash,
@@ -383,7 +418,7 @@ impl ClipboardHistoryService {
             } => {
                 let pixels = RgbaImage::from_raw(width as u32, height as u32, rgba)
                     .ok_or_else(|| "Clipboard image data is invalid.".to_string())?;
-                let image = self.persist_image(&hash, &pixels)?;
+                let image = self.persist_image(&hash, &pixels, &mut pending)?;
                 ClipboardHistoryItem {
                     id: create_item_id(now, &hash),
                     kind: ClipboardHistoryItemKind::Image,
@@ -400,8 +435,10 @@ impl ClipboardHistoryService {
             }
         };
         state.items.insert(0, item);
-        let evicted = self.enforce_limit_locked(&mut state);
-        self.persist_locked(&state)?;
+        let evicted = self.persist_limited(&mut state, Some(pending)).inspect_err(|_| {
+            state.items.remove(0);
+        })?;
+        state.last_capture_hash = Some(hash);
         drop(state);
 
         self.cleanup_staged_files(&evicted);
@@ -412,6 +449,7 @@ impl ClipboardHistoryService {
         &self,
         hash: &str,
         pixels: &RgbaImage,
+        pending: &mut PendingCopies,
     ) -> Result<ClipboardHistoryImage, String> {
         let original_bytes = encode_png(pixels)?;
 
@@ -426,9 +464,9 @@ impl ClipboardHistoryService {
         let original_path = image_dir.join(format!("{safe_hash}.png"));
         let thumbnail_path = image_dir.join(format!("{safe_hash}-thumb.png"));
 
-        fs::write(&original_path, &original_bytes)
+        pending.stage_capture(&original_bytes, &original_path)
             .map_err(|error| format!("Failed to write clipboard image: {error}"))?;
-        fs::write(&thumbnail_path, &thumbnail_bytes)
+        pending.stage_capture(&thumbnail_bytes, &thumbnail_path)
             .map_err(|error| format!("Failed to write clipboard image thumbnail: {error}"))?;
 
         Ok(ClipboardHistoryImage {
@@ -441,25 +479,26 @@ impl ClipboardHistoryService {
         })
     }
 
-    fn enforce_limit_locked(&self, state: &mut ClipboardHistoryState) -> Vec<String> {
+    fn persist_limited(&self, state: &mut ClipboardHistoryState, pending: Option<PendingCopies>) -> Result<Vec<String>, String> {
+        let inserted = pending.as_ref().and_then(|_| state.items.first()).map(|item| item.id.clone());
+        let removed = persist_with_limit(state, |next| self.persist_locked(next))?;
+        // When all older rows are favorites the new row itself may be evicted.
+        // Roll back only the files created for it, never an identical reused file.
+        if let Some(pending) = pending {
+            if state.items.first().map(|item| &item.id) == inserted.as_ref() {
+                pending.commit();
+            }
+        }
         let mut evicted_paths = Vec::new();
-        while state.items.len() > state.settings.max_items {
-            let removal_index = state
-                .items
-                .iter()
-                .rposition(|item| !item.favorite)
-                .or_else(|| state.items.len().checked_sub(1));
-            let Some(removal_index) = removal_index else {
-                break;
-            };
-
-            let item = state.items.remove(removal_index);
-            self.remove_item_files(&item);
+        for item in removed {
+            if inserted.as_ref() != Some(&item.id) && !state.items.iter().any(|kept| kept.hash == item.hash) {
+                self.remove_item_files(&item);
+            }
             if let Some(files) = item.files {
                 evicted_paths.extend(files);
             }
         }
-        evicted_paths
+        Ok(evicted_paths)
     }
 
     /// Called after releasing `self.state`: deletes staged screen recordings only if neither the

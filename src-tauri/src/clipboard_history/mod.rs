@@ -56,7 +56,7 @@ pub struct ClipboardHistorySnapshot {
     items: Vec<ClipboardHistoryItem>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClipboardHistorySettings {
     enabled: bool,
@@ -119,7 +119,7 @@ pub enum ClipboardHistoryItemKind {
     Image,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClipboardHistoryItem {
     id: String,
@@ -140,7 +140,7 @@ pub struct ClipboardHistoryItem {
     files: Option<Vec<String>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClipboardHistoryImage {
     width: usize,
