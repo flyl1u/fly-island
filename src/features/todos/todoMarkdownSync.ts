@@ -6,23 +6,30 @@ import { parseDailyMarkdown } from "./parseDailyMarkdown.ts";
 export type TodoSyncLocal = { document: DailyTodoDocument; editedAt: number };
 type SyncPorts = {
   baseline: DailyTodoDocument;
+  clearedFile?: string | null;
   read: () => Promise<TodoMarkdownSnapshot>;
   write: (content: string, version: string | null, recovery: string | null) => Promise<ConditionalTodoSaveResult>;
   getLocal: () => TodoSyncLocal;
   isEditing: () => boolean;
   apply: (document: DailyTodoDocument) => void;
-  onSaved: (document: DailyTodoDocument, filePath: string) => void;
+  onSaved: (document: DailyTodoDocument, filePath: string, clearedFile: string | null) => void;
   createId: () => string;
   now: () => number;
 };
 
 const format = (document: DailyTodoDocument) => formatSyncedTodoDocument(document.todos, document.dailyNote);
 const normalizeForComparison = (text: string) => text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trimEnd();
-/** Older versions wrote no marker; a file identical to our own legacy output is not an external edit. */
-function unchangedLegacyDocument(content: string, documents: DailyTodoDocument[]) {
+// A zero-byte file is ambiguous. Record only the exact version of a confirmed clear.
+function emptyFileToken(snapshot: TodoMarkdownSnapshot) {
+  return snapshot.content === "" && snapshot.version && snapshot.modifiedAt !== null
+    ? JSON.stringify([snapshot.filePath, snapshot.version]) : null;
+}
+
+/** Recognize a pre-marker export without treating it as an external edit. */
+function unchangedDocument(content: string, local: DailyTodoDocument, base: DailyTodoDocument) {
   const text = normalizeForComparison(content);
   if (!text || /[\u0000\uFFFD]/u.test(text)) return null;
-  return documents.find(({ todos, dailyNote }) => noteNeedsMarker(dailyNote)
+  return [local, base].find(({ todos, dailyNote }) => noteNeedsMarker(dailyNote)
     && normalizeForComparison(formatTodoDocumentAsMarkdown(todos, dailyNote)) === text) ?? null;
 }
 export type TodoSyncResult = { filePath: string; deferred?: boolean; blocked?: boolean };
@@ -66,9 +73,18 @@ export function createTodoMarkdownSync(ports: SyncPorts) {
       }
       if (ports.now() - candidate.since < 350) return deferred;
       // Advance the shared baseline on a match, otherwise the next poll rewrites the old file.
-      incoming = unchangedLegacyDocument(snapshot.content, [local.document, base]);
+      const cleared = emptyFileToken(snapshot);
+      if (cleared && knownVersion === undefined && cleared === ports.clearedFile && !format(base)) {
+        incoming = base;
+      } else if (cleared && knownVersion && recovery === null && local.editedAt > 0 && format(base) && !format(local.document)) {
+        // Both sides independently cleared a previously synced day. Acknowledge
+        // that version without rewriting the editor's file or importing a deletion.
+        incoming = local.document;
+      } else {
+        incoming = unchangedDocument(snapshot.content, local.document, base);
+      }
       if (!incoming) {
-        const parsed = parseDailyMarkdown(snapshot.content);
+        const parsed = parseDailyMarkdown(snapshot.content, noteNeedsMarker(base.dailyNote));
         // Never overwrite an empty/invalid file with a pending island autosave.
         if (!parsed) return { ...deferred, blocked: true };
         const mergeOptions = { createId: ports.createId, now: ports.now(), preferLocal: local.editedAt > (snapshot.modifiedAt ?? 0) };
@@ -88,13 +104,21 @@ export function createTodoMarkdownSync(ports: SyncPorts) {
       || (snapshot.version === null && Boolean(format(local.document)));
     if (shouldWrite) {
       if (disposed || ports.isEditing()) return deferred;
-      const written = await ports.write(format(local.document), snapshot.version, recovery);
+      const content = format(local.document);
+      const written = await ports.write(content, snapshot.version, recovery);
       if (disposed) return deferred;
       // Compare failed: leave local and baseline untouched and sample the newer file next time.
       if (!written.saved) { candidate = null; return deferred; }
-      knownVersion = written.snapshot.version;
       // Last-write timestamps may advance when the Windows handle closes after its response.
-      lastWrittenContent = format(local.document);
+      let saved = written.snapshot;
+      if (!content) {
+        const closed = await ports.read().catch(() => null);
+        if (disposed) return deferred;
+        if (closed?.content === "" && closed.filePath === saved.filePath) saved = closed;
+      }
+      knownVersion = saved.version;
+      lastWrittenContent = content || null;
+      const clearedFile = content ? null : emptyFileToken(saved);
       base = local.document;
       candidate = null;
       pendingRecovery = null;
@@ -103,22 +127,23 @@ export function createTodoMarkdownSync(ports: SyncPorts) {
       if (ports.isEditing()) {
         // A draft can open while native I/O is running; do not unmount its row.
         pendingImport = { before: originalLocal.document, written: local.document };
-        ports.onSaved(local.document, snapshot.filePath);
+        ports.onSaved(local.document, snapshot.filePath, clearedFile);
         return deferred;
       }
       const rebased = mergeTodoDocuments(originalLocal.document, latest.document, local.document, true);
       if (rebased.conflicted) pendingRecovery = format(latest.document);
       if (format(rebased.document) !== format(latest.document)) ports.apply(rebased.document);
-      ports.onSaved(local.document, snapshot.filePath);
+      ports.onSaved(local.document, snapshot.filePath, clearedFile);
       return { filePath: snapshot.filePath, ...(incoming || format(latest.document) !== format(originalLocal.document) ? { deferred: true } : {}) };
     }
 
     knownVersion = snapshot.version;
     if (incoming) {
       base = incoming;
+      lastWrittenContent = null;
       candidate = null;
       if (format(local.document) !== format(ports.getLocal().document)) ports.apply(local.document);
-      if (!dirty) ports.onSaved(local.document, snapshot.filePath);
+      if (!dirty) ports.onSaved(local.document, snapshot.filePath, emptyFileToken(snapshot));
     }
     return dirty || incoming ? deferred : { filePath: snapshot.filePath };
   }

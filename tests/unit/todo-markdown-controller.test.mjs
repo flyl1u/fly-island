@@ -1,22 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { baselineFromSignature, createTodoMarkdownSync } from "../../src/features/todos/todoMarkdownSync.ts";
-import { getTodoSignature } from "../../src/features/todos/markdown.ts";
+import { formatSyncedTodoDocument, formatTodoDocumentAsMarkdown, getTodoSignature } from "../../src/features/todos/markdown.ts";
 
 const task = (title, id = title) => ({ id, title, completed: false, createdAt: 1 });
 const document = (titles, dailyNote = "") => ({ todos: titles.map(title => task(title)), dailyNote });
 
-function harness(baseline = document(["a", "b"]), text = "- [ ] a\n- [ ] b") {
+function harness(baseline = document(["a", "b"]), text = "- [ ] a\n- [ ] b", restart) {
   let now = 10_000;
   let serial = 0;
   let local = { document: structuredClone(baseline), editedAt: 0 };
-  let disk = { filePath: "D:/notes/2026-11-19.md", content: text, version: text === null ? null : "v0", modifiedAt: 1000 };
+  let disk = restart?.disk ?? { filePath: "D:/notes/2026-11-19.md", content: text, version: text === null ? null : "v0", modifiedAt: 1000 };
   let editing = false;
   let beforeWrite = () => {};
   let beforeRead = () => {};
   const writes = [], applied = [], saved = [];
   const sync = createTodoMarkdownSync({
     baseline,
+    clearedFile: restart?.clearedFile,
     getLocal: () => local,
     isEditing: () => editing,
     now: () => now,
@@ -30,7 +31,7 @@ function harness(baseline = document(["a", "b"]), text = "- [ ] a\n- [ ] b") {
       return { saved: true, snapshot: { ...disk } };
     },
     apply: document => { local = { ...local, document }; applied.push(document); },
-    onSaved: (document, path) => saved.push({ document, path }),
+    onSaved: (document, path, clearedFile) => saved.push({ document, path, clearedFile }),
   });
   return {
     sync, writes, applied, saved,
@@ -256,12 +257,129 @@ test("legacy detection cannot authorize overwriting a truncated or corrupt file"
 
 test("a truncated marker cannot erase the note or tasks", async () => {
   const before = document(["keep", "also keep"], "- important");
-  for (const text of ["<!-- fly-island:note -->", "- [ ] keep\n\n<!-- fly-island:note -->\n "]) {
+  const marker = "<!-- fly-island:note -->";
+  const fragments = Array.from(marker, (_, i) => `- [ ] keep\n\n${marker.slice(0, i + 1)}`);
+  for (const text of [marker, `- [ ] keep\n\n${marker}\n `, ...fragments]) {
     const h = harness(before, text);
     assert.equal((await h.stable()).blocked, true);
     assert.deepEqual(h.local(), before);
     assert.equal(h.writes.length, 0);
   }
+});
+
+for (const both of [false, true]) test(`clearing ${both ? "both sides" : "on the island"} keeps zero bytes and allows a verified restart`, async () => {
+  const before = document(["keep"], "- [ ] a note");
+  const h = harness(before, formatSyncedTodoDocument(before.todos, before.dailyNote));
+  await h.stable();
+  h.edit(document([], " \n\t"));
+  if (both) h.external("");
+  await h.sync.save();
+  await h.stable();
+  assert.equal(h.writes.length, both ? 0 : 1);
+  assert.equal(h.disk().content, "");
+  assert.equal(h.saved.at(-1).clearedFile, JSON.stringify([h.disk().filePath, h.disk().version]));
+  const saved = h.saved.at(-1).document;
+  const date = "2026-11-19";
+  const signature = getTodoSignature(date, saved.todos, saved.dailyNote);
+  h.sync.dispose();
+  const next = document(["new"], "- [x] still a note");
+  const restart = { disk: h.disk(), clearedFile: h.saved.at(-1).clearedFile };
+  const restarted = harness(baselineFromSignature(date, signature, next), "", restart);
+  restarted.edit(next);
+  await restarted.stable();
+  await restarted.stable();
+  assert.equal(restarted.writes.length, 1);
+  assert.equal(restarted.disk().content, formatSyncedTodoDocument(next.todos, next.dailyNote));
+  assert.deepEqual(restarted.local(), next);
+  assert.equal(restarted.saved.at(-1).clearedFile, null);
+  assert.equal(formatTodoDocumentAsMarkdown([], ""), "");
+  assert.equal(formatTodoDocumentAsMarkdown([], next.dailyNote), next.dailyNote);
+  for (const change of [{ version: "other" }, { filePath: "D:/elsewhere/2026-11-19.md" }, { content: " " }, { modifiedAt: null }]) {
+    const other = harness(saved, "", { ...restart, disk: { ...restart.disk, ...change } });
+    other.edit(next);
+    assert.equal((await other.stable()).blocked, true);
+    assert.equal(other.writes.length, 0);
+  }
+});
+
+test("an external short note is accepted without losing tasks", async () => {
+  const h = harness(document(["keep"], "previous"), "<");
+  await h.stable();
+  assert.deepEqual(h.local(), document(["keep"], "<"));
+  assert.equal(h.writes.length, 0);
+});
+
+test("a clear records the closed handle version and an editor can then append without a sync loop", async () => {
+  const h = harness();
+  await h.stable();
+  h.edit(document([]));
+  h.beforeRead(() => {
+    if (h.writes.length) {
+      h.external(""); // Closing the native write handle updates mtime.
+      h.beforeRead(() => {});
+    }
+  });
+  await h.sync.save();
+  assert.equal(h.saved.at(-1).clearedFile, JSON.stringify([h.disk().filePath, h.disk().version]));
+  const restart = { disk: h.disk(), clearedFile: h.saved.at(-1).clearedFile };
+  h.sync.dispose();
+  const fresh = harness(document([]), "", restart);
+  await fresh.stable();
+  assert.equal(fresh.saved.at(-1).clearedFile, restart.clearedFile);
+  fresh.external("- [x] new\r\n\r\n<!-- fly-island:note -->\r\n- note");
+  await fresh.stable();
+  await fresh.stable();
+  assert.equal(fresh.local().dailyNote, "- note");
+  assert.equal(fresh.local().todos[0].completed, true);
+  assert.equal(fresh.applied.length, 1);
+  assert.equal(fresh.writes.length, 0);
+  assert.equal(fresh.saved.at(-1).clearedFile, null);
+});
+
+test("a new external zero-byte version immediately after a clear blocks the next save", async () => {
+  const h = harness();
+  await h.stable();
+  h.edit(document([]));
+  await h.sync.save();
+  h.external("");
+  h.edit(document(["pending"]));
+  assert.equal((await h.stable()).blocked, true);
+  assert.equal(h.writes.length, 1);
+  assert.deepEqual(h.local(), document(["pending"]));
+});
+
+test("an externally emptied file never authorizes a pending save even with an empty baseline", async () => {
+  for (const text of ["", " \n", "\uFEFF\r\n"]) {
+    const h = harness(document([]), text);
+    h.edit(document([], "- keep"));
+    assert.equal((await h.stable()).blocked, true);
+    assert.equal(h.writes.length, 0);
+  }
+});
+
+test("the former empty-day marker is ordinary user content, including when edited outside", async () => {
+  const marker = "<!-- fly-island:empty -->";
+  for (const note of [marker, `${marker}\n- [x] literal`]) {
+    const h = harness(document(["keep"], "previous note"), note);
+    await h.stable();
+    await h.stable();
+    assert.deepEqual(h.local(), document(["keep"], note));
+    assert.equal(h.writes.length, 0);
+    assert.equal(formatSyncedTodoDocument([], note), note);
+  }
+});
+
+test("a second external truncation cannot reuse an earlier intentional clear", async () => {
+  const h = harness();
+  await h.stable();
+  h.edit(document([]));
+  await h.sync.save();
+  h.external("- [ ] editor");
+  await h.stable();
+  h.external("");
+  h.edit(document(["editor", "pending"]));
+  assert.equal((await h.stable()).blocked, true);
+  assert.equal(h.writes.length, 1);
 });
 
 test("unmarked file that does not match local legacy output keeps the existing parse behavior", async () => {

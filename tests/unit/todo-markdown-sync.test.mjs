@@ -35,6 +35,16 @@ test("note-only text cannot authorize clearing existing tasks", () => {
   assert.deepEqual(merge(base, base, "new note").document, doc(base.todos, "new note"));
 });
 
+test("ordinary short text and multiline comments are not reserved marker fragments", () => {
+  for (const text of ["<", "<!", "<!-", "<!--", "<!-- fly-", "<!--\ncomment\n-->", "<\nnext", "<3", "x < y"]) {
+    assert.deepEqual(parseDailyMarkdown(text), { todos: null, dailyNote: text }, text);
+    assert.equal(formatSyncedTodoDocument([], text), text);
+    const parsed = parseDailyMarkdown(`- [ ] task\n\n${text}`);
+    assert.deepEqual(parsed, { todos: [{ title: "task", completed: false }], dailyNote: text });
+  }
+  assert.equal(parseDailyMarkdown("<!-- fly-island:note --"), null);
+});
+
 test("file adds, deletes, completes and reorders while metadata survives", () => {
   const base = doc([task("a", "a", { date: "2026-11-19", timer: { endsAt: 9 } }), task("b"), task("c")]);
   const result = merge(base, base, "- [x] c\n- [ ] a\n- [ ] new\n- [ ] another").document;
@@ -131,7 +141,7 @@ test("list-only notes round trip as notes and cannot clear existing tasks", () =
 
 test("a blank line before a leading list and a note that begins with the marker round trip", () => {
   const todos = [task("a")];
-  for (const note of ["\n- a\n- b", "<!-- fly-island:note -->\n- nested", "<!-- fly-island:note -->"]) {
+  for (const note of ["\n- a\n- b", "<!-- fly-island:note -->\n- nested", "<!-- fly-island:note -->", "<!-- fly-island:empty -->", "<!-- fly-island:note --"]) {
     assert.deepEqual(roundTrip(todos, note), {
       todos: [{ title: "a", completed: false }], dailyNote: note,
     }, JSON.stringify(note));

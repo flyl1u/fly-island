@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { readTodoMarkdown, saveTodoMarkdownIfUnchanged } from "./api";
 import { getTodoSignature } from "./markdown";
-import { createTodoId, loadLastSavedSignature, saveLastSavedSignature } from "./storage";
+import { createTodoId, loadClearedTodoFile, loadLastSavedSignature, saveClearedTodoFile, saveLastSavedSignature } from "./storage";
 import { baselineFromSignature, createTodoMarkdownSync, type TodoSyncLocal } from "./todoMarkdownSync";
 import type { DailyTodoDocument } from "./mergeDailyMarkdown";
 import { useTodoFileSyncSetting } from "./useTodoFileSyncSetting";
@@ -51,6 +51,7 @@ export function useTodoFileSync(options: FileSyncOptions) {
     if (!enabled || !directory.trim()) return;
     const sync = createTodoMarkdownSync({
       baseline: baselineFromSignature(date, loadLastSavedSignature(), local.current.document),
+      clearedFile: loadClearedTodoFile(),
       read: () => readTodoMarkdown(directory, date),
       write: (content, version, recovery) => saveTodoMarkdownIfUnchanged(directory, date, content, version, recovery),
       getLocal: () => local.current,
@@ -60,7 +61,8 @@ export function useTodoFileSync(options: FileSyncOptions) {
         signature.current = getTodoSignature(date, document.todos, document.dailyNote);
         latest.current.onImport(document);
       },
-      onSaved: (document, path) => {
+      onSaved: (document, path, clearedFile) => {
+        saveClearedTodoFile(clearedFile);
         saveLastSavedSignature(getTodoSignature(date, document.todos, document.dailyNote));
         latest.current.onSaved(document, path);
       },

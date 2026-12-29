@@ -1,4 +1,4 @@
-import { NOTE_MARKER } from "./markdown.ts";
+import { isSyncMarkerOrFragment, NOTE_MARKER } from "./markdown.ts";
 
 export type MarkdownTodo = { title: string; completed: boolean };
 
@@ -9,7 +9,7 @@ export type ParsedDailyMarkdown = {
 };
 
 /** The exported format has a leading list, then the daily note without a heading. */
-export function parseDailyMarkdown(content: string): ParsedDailyMarkdown | null {
+export function parseDailyMarkdown(content: string, expectNoteMarker = false): ParsedDailyMarkdown | null {
   const text = content.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   if (!text.trim() || /[\u0000\uFFFD]/u.test(text)) return null;
   const lines = text.split("\n");
@@ -25,6 +25,10 @@ export function parseDailyMarkdown(content: string): ParsedDailyMarkdown | null 
       if (!lines.slice(noteStart).some((part) => part.trim())) return null;
       break;
     }
+    // A bare "<" or HTML comment can be ordinary text. Only suspect a short
+    // trailing fragment when the last shared note actually needed a marker.
+    if (isSyncMarkerOrFragment(line.trim()) ||
+      (expectNoteMarker && NOTE_MARKER.startsWith(line.trim()) && !lines.slice(index + 1).some((part) => part.trim()))) return null;
     const item = /^\s*[-*+]\s+(.+?)\s*$/.exec(line);
     if (!item) {
       if (/^\s*[-*+]\s*$/.test(line)) return null;

@@ -79,6 +79,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `fly-island-daily-note` | `features/todos/storage.ts` |
 | `fly-island-save-directory` | `features/todos/storage.ts` |
 | `fly-island-last-saved-signature` | `features/todos/storage.ts` |
+| `fly-island-todo-cleared-file`（最近一次双向同步清空文件的 `[filePath, version]`，JSON 字符串） | `features/todos/storage.ts` |
 | `fly-island-position` | `windows/island/storage.ts` |
 | `fly-island-music-sources`（`{ id, label, archived? }[]`，按顺序；`archived: true` 表示已归档，不出现在顺序里、再次出现时不追加；旧数据无该字段即未归档。2026-11-14 起） | `features/media/storage.ts` |
 | `fly-island-music-shortcuts`（`{ playPause, previous, next }`，均为空字符串或组合键） | `features/media/storage.ts` |
@@ -195,6 +196,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 
 - 每日 Markdown 反向同步（2026-11-19，issue #88）：新增 localStorage key `fly-island-todo-file-sync`，字符串 `"true"` 才开启，缺失、损坏或其他值均关闭。现有待办、笔记、归档、最后保存签名和保存目录 key/格式不变。设置修改同页通过 DOM 事件 `fly-island-todo-file-sync-changed` / `fly-island-todo-save-directory-changed` 同步，跨原生窗口继续使用 `storage` 事件；不是 Tauri 事件。
 - 仅开启反向同步时，若笔记首个非空行是列表或标记本身，写入时会在笔记前独占一行添加 `<!-- fly-island:note -->`。读取时标记之后的列表属于笔记。与本地或上次保存内容对应的旧格式文件保持原样，待下次编辑再写入标记。单向导出沿用旧格式。
+- 在岛内清空当天内容仍写入零字节文件，Markdown 不增加空日标记。双向同步仅在本机记录清空的文件路径和版本。已同步的非空内容在岛内和编辑器中分别清空时，两次稳定采样确认零字节后只记录版本，不重写文件。重启时，只有空基线和路径、版本都匹配，才允许继续向该空文件写入。记录缺失、版本变化或文件仅含空白时暂停同步。下次成功同步非空文件时移除记录。
 - 新增原生命令 `read_todo_markdown({ directory, date })`，返回 `{ filePath, version, modifiedAt, content }`：缺失文件后三项为 null；时间为 Unix 毫秒，version 为内容 SHA-256 与文件修改时间组成的不透明字符串。只允许绝对目录与真实 `YYYY-MM-DD`，只读取 UTF-8 且不超过 4 MiB 的每日文件。
 - 新增 `save_todo_markdown_if_unchanged({ directory, date, content, expectedVersion, recoveryContent })`，返回 `{ saved, snapshot }`，snapshot 与读取命令同型。版本不符（包括文件不存在/被新建）时 `saved: false` 并返回新快照，不写入；在 Windows 写入/删除排他锁内比较和写入。`recoveryContent` 为 null 时普通写入，否则先在同一目录创建两侧冲突副本。恢复副本是 `YYYY-MM-DD.conflict-<Unix 纳秒>-island.md` / `-file.md`，不被当作每日文件读取。既有 `save_todo_markdown` 契约和关闭开关时的行为不变；本应用命令不需要额外插件权限。
 

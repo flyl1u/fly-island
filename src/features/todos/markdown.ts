@@ -15,6 +15,10 @@ export function getTodoSignature(date: string, todos: TodoItem[], dailyNote: str
 /** Marks where the daily note starts when its first line would otherwise parse as a task. */
 export const NOTE_MARKER = "<!-- fly-island:note -->";
 
+export function isSyncMarkerOrFragment(line: string) {
+  return line.startsWith("<!-- fly-island:") && NOTE_MARKER.startsWith(line);
+}
+
 export function formatTodosAsMarkdown(todos: TodoItem[]) {
   return withoutUpdateTodo(todos)
     .map((todo) => `- [${todo.completed ? "x" : " "}] ${todo.title}`)
@@ -35,7 +39,7 @@ export function formatTodoDocumentAsMarkdown(todos: TodoItem[], dailyNote: strin
 
 export function noteNeedsMarker(dailyMarkdown: string) {
   const firstLine = dailyMarkdown.trimStart().split(/[\r\n]/, 1)[0];
-  return /^[-*+](?:\s|$)/.test(firstLine) || firstLine.trimEnd() === NOTE_MARKER;
+  return /^[-*+](?:\s|$)/.test(firstLine) || isSyncMarkerOrFragment(firstLine.trimEnd());
 }
 
 export function formatSyncedTodoDocument(todos: TodoItem[], dailyNote: string) {

@@ -36,6 +36,7 @@ export const TODO_FILE_SYNC_STORAGE_KEY = "fly-island-todo-file-sync";
 export const TODO_FILE_SYNC_CHANGED_EVENT = "fly-island-todo-file-sync-changed";
 export const TODO_LAST_SAVED_SIGNATURE_STORAGE_KEY =
   "fly-island-last-saved-signature";
+const TODO_CLEARED_FILE_STORAGE_KEY = "fly-island-todo-cleared-file";
 
 export function loadScheduledTodos(): ScheduledTodo[] {
   return parseScheduledTodos(readString(SCHEDULED_TODOS_STORAGE_KEY));
@@ -183,4 +184,13 @@ export function saveLastSavedSignature(signature: string) {
 
 export function clearLastSavedSignature() {
   removeItem(TODO_LAST_SAVED_SIGNATURE_STORAGE_KEY);
+}
+
+export function loadClearedTodoFile() {
+  return readString(TODO_CLEARED_FILE_STORAGE_KEY);
+}
+
+export function saveClearedTodoFile(token: string | null) {
+  if (token === null) removeItem(TODO_CLEARED_FILE_STORAGE_KEY);
+  else writeString(TODO_CLEARED_FILE_STORAGE_KEY, token);
 }
