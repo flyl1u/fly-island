@@ -108,11 +108,11 @@ fn malformed_replies_stay_bounds_checked() {
 
 #[test]
 fn query_layout_matches_everything_ipc_query2() {
-    let bytes = ipc::build_query(HWND(788_910_usize as *mut c_void), "审计 *.pdf", 30);
+    let bytes = ipc::build_query(HWND(788_910_usize as *mut c_void), 731, "审计 *.pdf", 30);
     assert_eq!(bytes.len(), 28 + ("审计 *.pdf".encode_utf16().count() + 1) * 2);
     let field = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
     assert_eq!(field(0), 788_910); // reply_hwnd (low 32 bits)
-    assert_eq!(field(4), 0); // reply_copydata_message
+    assert_eq!(field(4), 731); // reply_copydata_message
     assert_eq!(field(8), 0); // search_flags
     assert_eq!(field(12), 0); // offset
     assert_eq!(field(16), 30); // max_results
@@ -141,4 +141,18 @@ fn only_absolute_drive_paths_reach_the_shell() {
     assert!(absolute_path("relative.txt").is_err());
     assert!(absolute_path("D:\\a\nb.txt").is_err());
     assert!(absolute_path("").is_err());
+}
+
+#[test]
+fn stale_search_confirmation_never_invokes_the_opener() {
+    let mut opens = 0;
+    for token in ["", "new-file", "new-mount"] {
+        assert!(super::with_identity("original", token, || {
+            opens += 1;
+            Ok(())
+        }).is_err());
+    }
+    assert_eq!(opens, 0);
+    super::with_identity("original", "original", || { opens += 1; Ok(()) }).unwrap();
+    assert_eq!(opens, 1);
 }

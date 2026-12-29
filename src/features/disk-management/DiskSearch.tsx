@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { File as FileIcon, Folder, FolderOpen, Search, X } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { isRiskyFile } from "../external-storage";
-import { openEverythingPath, revealEverythingPath, searchEverything, type EverythingHit } from "./api.ts";
+import { inspectEverythingPath, type CheckedHit, openEverythingPath, revealEverythingPath, searchEverything, type EverythingHit } from "./api.ts";
 import { formatModified, formatSize, sortByModifiedDesc } from "./searchFormat.ts";
 import "./DiskSearch.css";
 
@@ -15,11 +15,13 @@ const MAX_RESULTS = 50;
  * of the local/external tab. Results are newest-modified first and float across
  * the full panel width, giving long file names room to display completely.
  */
-export function DiskSearch({ onConfirmOpen }: { onConfirmOpen: (hit: EverythingHit) => void }) {
+export function DiskSearch({ onConfirmOpen }: { onConfirmOpen: (hit: CheckedHit) => void }) {
   const { diskManagement, localeTag } = useTranslation();
   const t = diskManagement.search;
   const rootRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef(0);
+  const actionRef = useRef(false);
+  const [actionError, setActionError] = useState("");
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,7 +59,7 @@ export function DiskSearch({ onConfirmOpen }: { onConfirmOpen: (hit: EverythingH
         setBusy(false);
       });
     }, DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); requestRef.current += 1; };
   }, [text, open]);
 
   // Close the result list when the click lands outside the search box.
@@ -70,22 +72,38 @@ export function DiskSearch({ onConfirmOpen }: { onConfirmOpen: (hit: EverythingH
     return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
 
-  const clear = () => { setText(""); setOpen(false); setError(""); setHits([]); setTotal(0); };
-  const openHit = (hit: EverythingHit) => {
-    if (!open || busy) return;
-    if (isRiskyFile(hit.path)) {
-      setOpen(false);
-      onConfirmOpen(hit);
-      return;
-    }
-    void openEverythingPath(hit.path).catch(() => {});
+  const clear = () => {
+    requestRef.current += 1;
+    setText(""); setOpen(false); setError(""); setActionError(""); setHits([]); setTotal(0);
   };
-  const reveal = (hit: EverythingHit) => { void revealEverythingPath(hit.path).catch(() => {}); };
+  const act = async (hit: EverythingHit, locate: boolean) => {
+    if (!open || busy || actionRef.current) return;
+    actionRef.current = true;
+    const token = requestRef.current;
+    setActionError("");
+    try {
+      const identity = await inspectEverythingPath(hit);
+      if (!identity || token !== requestRef.current) return;
+      const checked = { hit, identity };
+      if (locate) await revealEverythingPath(checked);
+      else if (isRiskyFile(hit.path)) {
+        setOpen(false);
+        onConfirmOpen(checked);
+      } else await openEverythingPath(checked);
+    } catch (reason) {
+      if (token === requestRef.current) setActionError(String(reason));
+    } finally {
+      actionRef.current = false;
+    }
+  };
+  const openHit = (hit: EverythingHit) => { void act(hit, false); };
+  const reveal = (hit: EverythingHit) => { void act(hit, true); };
+  const stopReveal = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // The file browser also handles Ctrl+V, Ctrl+X and Delete on window.
     event.stopPropagation();
-    if (event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing || event.repeat) return;
     if (event.key === "Escape") {
       // Keep the island's own Escape handler from collapsing the window.
       event.preventDefault();
@@ -115,6 +133,7 @@ export function DiskSearch({ onConfirmOpen }: { onConfirmOpen: (hit: EverythingH
           onChange={(event) => {
             requestRef.current += 1;
             setHits([]);
+            setActionError("");
             setPicked(null);
             setText(event.target.value);
             setOpen(true);
@@ -134,6 +153,7 @@ export function DiskSearch({ onConfirmOpen }: { onConfirmOpen: (hit: EverythingH
             <button type="button" className="disk-mgmt-search__close" title={t.close} aria-label={t.close}
               onClick={clear}><X size={11} {...ICON} /></button>
           </div>
+          {actionError && <p className="ext-storage-conflict__note" role="alert">{t.actionFailed} · {actionError}</p>}
           <div className="disk-mgmt-search__columns" aria-hidden="true">
             <span className="disk-mgmt-search__columns-icon" />
             <span className="disk-mgmt-search__columns-name">{t.nameColumn}</span>
@@ -161,7 +181,8 @@ export function DiskSearch({ onConfirmOpen }: { onConfirmOpen: (hit: EverythingH
               </span>
               <button type="button" className="disk-mgmt-search__reveal"
                 title={t.reveal} aria-label={t.reveal}
-                onClick={(event) => { event.stopPropagation(); reveal(hit); }}>
+                onDoubleClick={stopReveal}
+                onClick={(event) => { stopReveal(event); if (event.detail < 2) reveal(hit); }}>
                 <FolderOpen size={12} {...ICON} />
               </button>
             </div>

@@ -12,7 +12,7 @@
 //! and return the file size and FILETIME alongside the path in one round trip.
 
 use super::EverythingHit;
-use crate::win32::everything_ipc::{self, REPLY_MESSAGE};
+use crate::win32::everything_ipc;
 use windows::Win32::Foundation::HWND;
 
 /// `EVERYTHING_IPC_FOLDER`: the item is a folder.
@@ -40,10 +40,10 @@ pub(crate) const MAX_RESULTS: u32 = 100;
 
 /// `EVERYTHING_IPC_QUERY2` (pack 1): seven DWORDs then a NUL-terminated UTF-16
 /// string. `sort_type` makes Everything sort its whole index by newest first.
-pub(crate) fn build_query(reply: HWND, text: &str, max_results: u32) -> Vec<u8> {
+pub(crate) fn build_query(reply: HWND, nonce: u32, text: &str, max_results: u32) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(QUERY2_HEADER + (text.len() + 1) * 2);
     bytes.extend_from_slice(&(reply.0 as usize as u32).to_le_bytes());
-    bytes.extend_from_slice(&(REPLY_MESSAGE as u32).to_le_bytes());
+    bytes.extend_from_slice(&nonce.to_le_bytes());
     bytes.extend_from_slice(&0u32.to_le_bytes()); // search_flags: filename matching
     bytes.extend_from_slice(&0u32.to_le_bytes()); // offset
     bytes.extend_from_slice(&max_results.to_le_bytes());
@@ -207,6 +207,6 @@ pub(crate) fn search(query: &str, max_results: u32) -> Result<(u32, Vec<Everythi
     }
     let limit = max_results.clamp(1, MAX_RESULTS);
 
-    let reply = everything_ipc::query(|window| build_query(window, text, limit))?;
+    let reply = everything_ipc::query(|window, nonce| build_query(window, nonce, text, limit))?;
     Ok(parse_list(&reply, limit as usize))
 }

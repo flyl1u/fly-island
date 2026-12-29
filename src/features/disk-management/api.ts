@@ -21,10 +21,17 @@ export function searchEverything(query: string, maxResults = 50) {
   return invoke<EverythingSnapshot>("everything_search", { query, maxResults });
 }
 
-export function openEverythingPath(path: string) {
-  return invoke<void>("everything_open_path", { path });
+/** Filesystem identity from everything::everything_inspect_path. */
+export type CheckedHit = { hit: EverythingHit; identity: string };
+
+export function inspectEverythingPath(hit: EverythingHit) {
+  return invoke<string>("everything_inspect_path", { hit });
 }
 
-export function revealEverythingPath(path: string) {
-  return invoke<void>("everything_reveal_path", { path });
+export function openEverythingPath(checked: CheckedHit) {
+  return invoke<void>("everything_open_path", { ...checked });
+}
+
+export function revealEverythingPath(checked: CheckedHit) {
+  return invoke<void>("everything_reveal_path", { ...checked });
 }

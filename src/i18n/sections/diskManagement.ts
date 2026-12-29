@@ -37,6 +37,7 @@ export type DiskManagementText = {
     noResults: string;
     notRunning: string;
     failed: string;
+    actionFailed: string;
     results: (shown: number, total: number) => string;
     sortHint: string;
     nameColumn: string;
@@ -88,6 +89,7 @@ export const zhCN: DiskManagementText = {
     noResults: "没有匹配的文件",
     notRunning: "未检测到运行中的 Everything，请先启动它",
     failed: "搜索失败",
+    actionFailed: "操作未完成，请重新搜索并核对文件",
     results: (shown, total) => `全库 ${total} 项 · 显示最新 ${shown} 项`,
     sortHint: "按修改时间从新到旧",
     nameColumn: "文件名称",
@@ -134,6 +136,7 @@ export const en: DiskManagementText = {
     noResults: "No matching files",
     notRunning: "Everything is not running — start it first",
     failed: "Search failed",
+    actionFailed: "Action failed. Search again and check the file",
     results: (shown, total) => `${shown} newest of ${total} hits`,
     sortHint: "Newest modified first",
     nameColumn: "Name",
@@ -182,6 +185,7 @@ export const es: DiskManagementText = {
     noResults: "No hay archivos coincidentes",
     notRunning: "Everything no está en ejecución; inícielo primero",
     failed: "Error en la búsqueda",
+    actionFailed: "Error de operación. Vuelva a buscar y compruebe el archivo",
     results: (shown, total) => `Los ${shown} más recientes de ${total} resultados`,
     sortHint: "Más recientes primero",
     nameColumn: "Nombre",
@@ -230,6 +234,7 @@ export const ja: DiskManagementText = {
     noResults: "一致するファイルがありません",
     notRunning: "Everything が起動していません。先に起動してください",
     failed: "検索に失敗しました",
+    actionFailed: "操作できませんでした。再検索してファイルを確認してください",
     results: (shown, total) => `全体 ${total} 件中、最新 ${shown} 件`,
     sortHint: "更新日時の新しい順",
     nameColumn: "ファイル名",
@@ -278,6 +283,7 @@ export const ko: DiskManagementText = {
     noResults: "일치하는 파일이 없습니다",
     notRunning: "Everything이 실행 중이 아닙니다. 먼저 실행하세요",
     failed: "검색 실패",
+    actionFailed: "작업에 실패했습니다. 다시 검색하여 파일을 확인하세요",
     results: (shown, total) => `전체 ${total}건 중 최신 ${shown}건`,
     sortHint: "수정일 최신순",
     nameColumn: "이름",
