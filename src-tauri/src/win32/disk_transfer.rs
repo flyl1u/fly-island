@@ -24,7 +24,8 @@ use windows::{
             FileDispositionInfo, FILE_DISPOSITION_INFO, FileRenameInfo, FileStreamInfo, GetFileInformationByHandleEx, SetFileInformationByHandle,
             DELETE, FILE_ATTRIBUTE_ENCRYPTED, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_BACKUP_SEMANTICS,
             FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_READ, FILE_GENERIC_WRITE,
-            FILE_RENAME_INFO, FILE_SHARE_READ, FILE_STREAM_INFO,
+            FILE_RENAME_INFO, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_STREAM_INFO,
+            FILE_TRAVERSE, FILE_READ_ATTRIBUTES, SYNCHRONIZE, FILE_ACCESS_RIGHTS, FILE_SHARE_MODE,
         },
         System::IO::IO_STATUS_BLOCK,
     },
@@ -47,13 +48,24 @@ fn handle(file: &File) -> HANDLE {
 
 pub(crate) struct Pinned(File);
 
+// Windows opens the target directory for write during a relative rename.
+// Denying write sharing here conflicts with our own operation. Keep the
+// directory itself pinned against deletion and never share writes to files.
+fn directory_access() -> (FILE_ACCESS_RIGHTS, FILE_SHARE_MODE) {
+    (FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE)
+}
+
 impl Pinned {
-    /// Refuse to operate alongside a writer or a handle allowing path replacement.
     pub(crate) fn open(path: &Path, expected: FileStamp, rename: bool) -> io::Result<Self> {
-        let access = if rename { FILE_GENERIC_READ | DELETE } else { FILE_GENERIC_READ };
+        let (mut access, share) = if expected.is_dir {
+            directory_access()
+        } else {
+            (FILE_GENERIC_READ, FILE_SHARE_READ)
+        };
+        if rename { access |= DELETE; }
         let file = OpenOptions::new()
             .access_mode(access.0)
-            .share_mode(FILE_SHARE_READ.0)
+            .share_mode(share.0)
             .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
             .open(path)?;
         if stamp_handle(&file)? != expected {
@@ -89,14 +101,19 @@ impl Pinned {
             ..Default::default()
         };
         let kind = if directory { FILE_DIRECTORY_FILE } else { FILE_NON_DIRECTORY_FILE };
+        let (access, share) = if directory {
+            directory_access()
+        } else {
+            (FILE_GENERIC_READ | FILE_GENERIC_WRITE | DELETE, FILE_SHARE_READ)
+        };
         let mut file = HANDLE::default();
         let mut result = IO_STATUS_BLOCK::default();
         // SAFETY: the parent, UTF-16 name and all out-parameters stay alive;
         // the synchronous create returns a new owned handle only on success.
         unsafe {
             NtCreateFile(
-                &mut file, FILE_GENERIC_READ | FILE_GENERIC_WRITE | DELETE, &attrs, &mut result,
-                None, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_CREATE,
+                &mut file, access, &attrs, &mut result,
+                None, FILE_ATTRIBUTE_NORMAL, share, FILE_CREATE,
                 FILE_SYNCHRONOUS_IO_NONALERT | kind, None, 0,
             )
         }.ok().map_err(io::Error::other)?;

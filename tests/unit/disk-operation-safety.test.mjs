@@ -46,3 +46,12 @@ test("file operations reject missing identities and cannot fall back to recursiv
   assert.match(native, /FileDispositionInfo,/);
   assert.match(paste, /verify_selection\(&sources, sequence, cut\)\?/);
 });
+
+test("parent handles admit the relative target open without sharing file writes or any deletes", () => {
+  const transfer = source("win32/disk_transfer");
+  assert.ok(transfer.includes("FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE"));
+  assert.ok(transfer.includes("FILE_SHARE_READ | FILE_SHARE_WRITE"));
+  assert.doesNotMatch(transfer, /FILE_SHARE_DELETE/);
+  assert.match(transfer, /FILE_GENERIC_READ \| FILE_GENERIC_WRITE \| DELETE, FILE_SHARE_READ/);
+  assert.match(transfer, /FILE_GENERIC_READ, FILE_SHARE_READ/);
+});

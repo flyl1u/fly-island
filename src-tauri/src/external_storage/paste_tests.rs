@@ -187,3 +187,36 @@ fn mixed_types_and_changed_mount_never_enter_publication() {
     assert!(!dest.join("new").exists());
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn relative_publication_move_and_restore_allow_directory_writes_but_exclude_file_writers() {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows::Win32::Storage::FileSystem::{FILE_ADD_FILE, FILE_FLAG_BACKUP_SEMANTICS};
+    let root = scratch("sharing");
+    let from = root.join("source");
+    let folder = root.join("folder");
+    fs::create_dir(&folder).unwrap();
+    fs::write(&from, b"source").unwrap();
+    {
+        let parent = Pinned::open(&folder, file_stamp(&folder).unwrap(), false).unwrap();
+        let concurrent = |path: &Path| fs::OpenOptions::new()
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0).access_mode(FILE_ADD_FILE.0).open(path);
+        concurrent(&folder).unwrap();
+        let child = parent.create(OsStr::new("subfolder"), true).unwrap();
+        concurrent(&folder.join("subfolder")).unwrap();
+        child.verify(&folder.join("subfolder")).unwrap();
+        let source = Pinned::open(&from, file_stamp(&from).unwrap(), true).unwrap();
+        assert!(fs::OpenOptions::new().write(true).open(&from).is_err());
+        source.rename(&parent, OsStr::new("note")).unwrap();
+        source.verify(&folder.join("note")).unwrap();
+        source.rename(&parent, OsStr::new("saved")).unwrap();
+        let staged = parent.create(OsStr::new("staged"), false).unwrap();
+        assert!(fs::OpenOptions::new().write(true).open(folder.join("staged")).is_err());
+        assert!(staged.rename(&parent, OsStr::new("saved")).is_err());
+        source.rename(&parent, OsStr::new("note")).unwrap();
+        source.verify(&folder.join("note")).unwrap();
+        staged.verify(&folder.join("staged")).unwrap();
+    }
+    assert_eq!(fs::read(folder.join("note")).unwrap(), b"source");
+    fs::remove_dir_all(root).unwrap();
+}
