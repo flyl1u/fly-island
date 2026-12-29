@@ -101,6 +101,7 @@ export function DiskManagementPanel() {
             {results.map((row, index) => (
               <div className={row.error ? "ext-storage-conflict__note" : "ext-storage-conflict__hint"} key={index}>
                 <strong>{review[row.status]}</strong> {row.source && <>{row.source} → </>}{row.target}
+                {row.status === "check" && <div>{review.unverified}</div>}
                 {row.backup && <div>{review.backup} · {row.backup}</div>}
                 {row.staging && <div>{review.staging} · {row.staging}</div>}
                 {row.error && <div>{row.error}</div>}

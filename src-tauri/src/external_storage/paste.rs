@@ -9,7 +9,7 @@
 //! the user, and [`paste_into`] applies the answers. A paste with no clashes goes
 //! straight to the second step.
 
-use super::{entries::{resolve, valid_name}, publication::{publish, Step}};
+use super::{entries::{resolve, valid_name}, publication::{publish, verify_copies, Locations, Step}};
 use crate::win32::{disk_transfer::Pinned, drop_files, file_op, ole::shell_path};
 use file_op::{file_stamp, FileStamp};
 use serde::Serialize;
@@ -589,7 +589,9 @@ fn transfer(
     }
     if item.source.is_dir {
         if original.is_some() { return Err(io::Error::other(CHANGED)); }
-        return copy_directory(&item.path, &source, &item.children, folder, target);
+        let mut completed = Vec::new();
+        copy_directory(&item.path, &source, &item.children, folder, target, &mut completed)?;
+        return verify_copies(&completed, file_stamp);
     }
     source.check_stream()?;
     let staging = sibling(target, "copy")?;
@@ -601,7 +603,8 @@ fn transfer(
     let backup = sibling(target, "old")?;
     let original_handle = || old.as_ref().ok_or_else(|| io::Error::other(CHANGED));
     let parent = target.parent().ok_or_else(|| io::Error::other(CHANGED))?;
-    publish(old.is_some(), |step| {
+    let mut locations = Locations::default();
+    let result = publish(old.is_some(), &mut locations, |step| {
         folder.verify(parent)?;
         match step {
             Step::VerifyStaging => {
@@ -615,7 +618,6 @@ fn transfer(
             Step::KeepOriginal => {
                 let old = original_handle()?;
                 old.verify(target)?;
-                row.backup = Some(backup.display().to_string());
                 old.rename(folder, leaf(&backup)?)
             }
             Step::VerifyBackup => original_handle()?.verify(&backup),
@@ -623,22 +625,20 @@ fn transfer(
             Step::VerifyTarget => {
                 staged.verify(target)?;
                 if let Some(old) = &old { old.verify(&backup)?; }
-                row.staging = None;
                 Ok(())
             }
-            Step::Restore => {
-                let old = original_handle()?;
-                old.rename(folder, leaf(target)?)?;
-                old.verify(target)?;
-                row.backup = None;
-                Ok(())
-            }
+            Step::Restore => original_handle()?.rename(folder, leaf(target)?),
+            Step::VerifyRestored => original_handle()?.verify(target),
         }
-    })
+    });
+    row.backup = locations.backup.then(|| backup.display().to_string());
+    if !locations.staging { row.staging = None; }
+    result
 }
 
 fn copy_directory(
     path: &Path, source: &Pinned, children: &[Child], parent: &Pinned, target: &Path,
+    completed: &mut Vec<(PathBuf, FileStamp)>,
 ) -> io::Result<()> {
     let out = parent.create(leaf(target)?, true)?;
     for child in children {
@@ -648,17 +648,28 @@ fn copy_directory(
         let to = target.join(&child.name);
         let input = Pinned::open(&from, child.stamp, false)?;
         if child.stamp.is_dir {
-            copy_directory(&from, &input, &child.children, &out, &to)?;
+            copy_directory(&from, &input, &child.children, &out, &to, completed)?;
         } else {
             input.check_stream()?;
             let output = out.create(leaf(&to)?, false)?;
             input.copy_into(&output, child.stamp)?;
             output.verify(&to)?;
+            let written = output.stamp()?;
+            // The last writer's close can finalize NTFS timestamps. Compare
+            // identity and length across close, then retain the complete stamp.
+            drop(output);
+            let closed = file_stamp(&to)?;
+            if closed.id != written.id || closed.size != written.size {
+                return Err(io::Error::other(CHANGED));
+            }
+            completed.push((to, closed));
         }
     }
     // Keep incomplete folders in place on failure. No recovery path traverses
     // them to remove newly arrived items, even if cleanup was interrupted.
-    out.verify(target)
+    out.verify(target)?;
+    completed.push((target.to_owned(), out.stamp()?));
+    Ok(())
 }
 
 fn sibling(target: &Path, tag: &str) -> io::Result<PathBuf> {

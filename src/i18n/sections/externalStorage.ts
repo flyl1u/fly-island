@@ -39,7 +39,7 @@ export type ExternalStorageText = {
   /** Appended to the paste toast when a cut left some sources behind. */
   pastePartial: string;
   recovery: {
-    title: string; hint: string; backup: string; staging: string; close: string;
+    title: string; hint: string; backup: string; staging: string; unverified: string; close: string;
     copied: string; moved: string; skipped: string; pending: string; check: string;
   };
   renamed: string;
@@ -172,6 +172,7 @@ export const zhCN: ExternalStorageText = {
     hint: "请先核对下列路径，确认保留的副本后再操作。请勿整批重试。",
     backup: "原件备份",
     staging: "暂存副本",
+    unverified: "路径及文件归属待核实，请勿清理或重试。",
     close: "已核对",
     copied: "复制完成",
     moved: "移动完成",
@@ -294,6 +295,7 @@ export const en: ExternalStorageText = {
     hint: "Check these paths and keep the copies you need before continuing. Do not retry the batch.",
     backup: "Original backup",
     staging: "Staging copy",
+    unverified: "Paths and ownership are unverified. Do not delete or retry.",
     close: "Reviewed",
     copied: "Copied",
     moved: "Moved",
@@ -417,6 +419,7 @@ export const es: ExternalStorageText = {
     hint: "Revise las rutas y conserve las copias necesarias. No repita todo el lote.",
     backup: "Copia del original",
     staging: "Copia temporal",
+    unverified: "Las rutas y la propiedad no están verificadas. No borre ni reintente.",
     close: "Revisado",
     copied: "Copiado",
     moved: "Movido",
@@ -541,6 +544,7 @@ export const ja: ExternalStorageText = {
     hint: "パスと必要なコピーを確認してください。一括で再実行しないでください。",
     backup: "元ファイルのバックアップ",
     staging: "一時コピー",
+    unverified: "パスとファイルの所有権は未確認です。削除や再試行はしないでください。",
     close: "確認済み",
     copied: "コピー済み",
     moved: "移動済み",
@@ -665,6 +669,7 @@ export const ko: ExternalStorageText = {
     hint: "경로와 필요한 사본을 확인하세요. 전체 작업을 다시 시도하지 마세요.",
     backup: "원본 백업",
     staging: "임시 사본",
+    unverified: "경로와 파일 소유권이 확인되지 않았습니다. 삭제하거나 다시 시도하지 마세요.",
     close: "확인 완료",
     copied: "복사됨",
     moved: "이동됨",

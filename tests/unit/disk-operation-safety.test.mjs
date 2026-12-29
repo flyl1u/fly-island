@@ -55,3 +55,15 @@ test("parent handles admit the relative target open without sharing file writes 
   assert.match(transfer, /FILE_GENERIC_READ \| FILE_GENERIC_WRITE \| DELETE, FILE_SHARE_READ/);
   assert.match(transfer, /FILE_GENERIC_READ, FILE_SHARE_READ/);
 });
+
+test("recovery paths follow successful renames and uncertain rows warn against cleanup", () => {
+  const logic = source("external_storage/publication").replaceAll("\r\n", "\n");
+  const paste = source("external_storage/paste");
+  const panel = readFileSync(new URL("../../src/features/disk-management/DiskManagementPanel.tsx", import.meta.url), "utf8");
+  assert.ok(logic.includes("step(KeepOriginal)?;\n        locations.backup = true;"));
+  assert.ok(logic.includes("locations.staging = false;"));
+  assert.ok(logic.includes("step(Restore)?;\n                locations.backup = false;"));
+  assert.ok(paste.includes("row.backup = locations.backup.then("));
+  assert.ok(paste.includes("verify_copies(&completed,"));
+  assert.ok(panel.includes('row.status === "check"') && panel.includes("review.unverified"));
+});
