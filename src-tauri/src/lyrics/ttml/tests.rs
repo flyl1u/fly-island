@@ -116,3 +116,15 @@ fn non_ascii_attribute_names_are_skipped_not_panicking() {
     let ttml = r#"<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="2" bàr="1s">晚</p></div></body></tt>"#;
     assert_eq!(parse_ttml(ttml).unwrap().0, [(1_000, "晚".to_string())]);
 }
+
+#[test]
+fn excessive_nesting_is_rejected_but_many_siblings_are_fine() {
+    let opening = "<span>".repeat(80);
+    let closing = "</span>".repeat(80);
+    let nested = format!(r#"<tt><p begin="2">{opening}x{closing}</p></tt>"#);
+    assert!(parse_ttml(&nested).is_none());
+    assert!(parse_ttml(&format!("<tt>{opening}")).is_none());
+
+    let lines = r#"<p begin="2">x</p>"#.repeat(100);
+    assert_eq!(parse_ttml(&format!("<tt>{lines}</tt>")).unwrap().0.len(), 100);
+}

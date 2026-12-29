@@ -46,7 +46,7 @@ type Words = Vec<(u64, u64, String)>;
 )]
 pub(super) fn parse_ttml(ttml: &str) -> Option<(Vec<(u64, String)>, Vec<String>)> {
     let mut cursor = 0;
-    let document = parse_content(ttml, &mut cursor, None)?;
+    let document = parse_content(ttml, &mut cursor, None, 0)?;
     let root = document.iter().find_map(|item| match item {
         Content::Child(element) if element.name == "tt" => Some(element),
         _ => None,
@@ -267,7 +267,11 @@ fn find_all<'text, 'node>(element: &'node Element<'text>, name: &str, out: &mut 
 }
 
 /// The elements and text of `text`, up to the close tag of the parent.
-fn parse_content<'a>(text: &'a str, cursor: &mut usize, closing: Option<&str>) -> Option<Vec<Content<'a>>> {
+fn parse_content<'a>(text: &'a str, cursor: &mut usize, closing: Option<&str>, depth: usize) -> Option<Vec<Content<'a>>> {
+    // Bound the stack for both malformed input and subsequent recursive walks of the tree.
+    if depth > 64 {
+        return None;
+    }
     let mut items: Vec<Content<'a>> = Vec::new();
     loop {
         let Some(at) = text[*cursor..].find('<') else {
@@ -306,7 +310,7 @@ fn parse_content<'a>(text: &'a str, cursor: &mut usize, closing: Option<&str>) -
         }
         let tag = parse_start_tag(text, at)?;
         *cursor = tag.after;
-        let content = if tag.self_closing { Vec::new() } else { parse_content(text, cursor, Some(tag.name))? };
+        let content = if tag.self_closing { Vec::new() } else { parse_content(text, cursor, Some(tag.name), depth + 1)? };
         items.push(Content::Child(Element { name: tag.name, attrs: tag.attrs, content }));
     }
 }

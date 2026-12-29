@@ -332,6 +332,7 @@ mod tests {
 
     #[test]
     fn an_overflowing_time_tag_is_skipped() {
+        assert_eq!(lrc_lines("[307445734561825:51.615]x"), [(u64::MAX, "x".to_string())]);
         for time in ["18446744073709551615:00", "307445734561825:51.616", "00:1e19", "00:NaN", "00:inf", "00:-0.0001"] {
             let input = format!("[{time}]skip\n[00:01.00]a");
             assert_eq!(lrc_lines(&input), [(1_000, "a".to_string())], "{time}");
