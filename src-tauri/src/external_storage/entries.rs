@@ -3,14 +3,11 @@
 //! Every command resolves its paths again at call time: a drive letter can be
 //! reused after a replug, so a cached root is never trusted.
 //!
-//! Two rules keep destructive commands inside the volume:
-//!
-//! * the volume root itself can never be renamed or deleted;
-//! * the last path segment is joined, not canonicalised, so a symlink or junction
-//!   is renamed or removed as a link instead of its target being touched.
+//! Selection tokens bind a relative name to a mount and file identity.
+//! Reparse points, unverified targets and volume roots cannot be modified.
 
 use super::devices::{self, ExternalDevice};
-use crate::win32::{file_op, ole::shell_path};
+use crate::win32::{disk_transfer::Pinned, drop_files, file_op::{file_stamp, FileStamp}, ole::shell_path};
 use serde::Serialize;
 use std::{
     ffi::OsString,
@@ -24,6 +21,7 @@ use std::{
 pub struct ExternalEntry {
     /// Path relative to the volume root, always with `/` separators.
     pub path: String,
+    pub identity: Option<String>,
     pub name: String,
     pub is_dir: bool,
     pub size: u64,
@@ -54,7 +52,8 @@ fn normalize_relative(relative: &str) -> Result<PathBuf, String> {
             value if value.contains(':') => {
                 return Err("Absolute paths are not allowed".into());
             }
-            value => path.push(value),
+            value if valid_name(value) => path.push(value),
+            _ => return Err("Invalid file name".into()),
         }
     }
     Ok(path)
@@ -150,28 +149,39 @@ pub(crate) fn resolve(device_id: &str, relative: &str) -> Result<(ExternalDevice
     Ok((device, canonical))
 }
 
-/// Absolute paths for a batch of relative ones, all verified to be on the volume.
-pub(crate) fn resolve_many(
-    device_id: &str,
-    relatives: &[String],
-) -> Result<(ExternalDevice, Vec<PathBuf>), String> {
-    if relatives.is_empty() {
-        return Err("Nothing is selected".into());
+const STALE: &str = "The selected file or device changed. Refresh and select it again.";
+
+pub(crate) fn selected(
+    device_id: &str, relative: &str, identity: &str, change: bool,
+) -> Result<(PathBuf, FileStamp, Pinned), String> {
+    let path = locate(device_id, relative)?.target();
+    let stamp = file_stamp(&path).map_err(|e| e.to_string())?;
+    if stamp.token(device_id, relative)? != identity {
+        return Err(STALE.into());
     }
-    let device = device_by_id(device_id)?;
-    let root = canonical_root(&device)?;
-    let mut paths = Vec::with_capacity(relatives.len());
-    for relative in relatives {
-        let target = root.join(normalize_relative(relative)?);
-        let canonical = target
-            .canonicalize()
-            .map_err(|error| format!("The path is not available: {error}"))?;
-        if !canonical.starts_with(&root) {
-            return Err("Paths outside the external storage are not allowed".into());
-        }
-        paths.push(canonical);
+    let file = Pinned::open(&path, stamp, change).map_err(|e| e.to_string())?;
+    device_by_id(device_id)?;
+    file.verify(&path).map_err(|e| e.to_string())?;
+    Ok((path, stamp, file))
+}
+
+pub(crate) fn selected_many(
+    device_id: &str, relatives: &[String], identities: &[String],
+) -> Result<Vec<(PathBuf, FileStamp, Pinned)>, String> {
+    if relatives.is_empty() || relatives.len() != identities.len() || relatives.len() > 2000 {
+        return Err(STALE.into());
     }
-    Ok((device, paths))
+    let root = canonical_root(&device_by_id(device_id)?)?;
+    let items = relatives.iter().zip(identities).map(|(relative, identity)| {
+        let path = locate_within(&root, relative)?.target();
+        let stamp = file_stamp(&path).map_err(|e| e.to_string())?;
+        if stamp.token(device_id, relative)? != *identity { return Err(STALE.to_owned()); }
+        let file = Pinned::open(&path, stamp, false).map_err(|e| e.to_string())?;
+        Ok((path, stamp, file))
+    }).collect::<Result<Vec<_>, String>>()?;
+    device_by_id(device_id)?;
+    for (path, _, file) in &items { file.verify(path).map_err(|e| e.to_string())?; }
+    Ok(items)
 }
 
 fn relative_string(root: &Path, path: &Path) -> String {
@@ -241,12 +251,17 @@ pub(crate) fn list_entries(device_id: &str, relative: &str) -> Result<ExternalLi
             .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
             .map(|duration| duration.as_millis() as i64)
             .unwrap_or(0);
+        let path = relative_string(&root, &item.path());
+        let stamp = file_stamp(&item.path()).ok();
+        let identity = stamp.and_then(|value| value.token(device_id, &path).ok());
         entries.push(ExternalEntry {
-            path: relative_string(&root, &item.path()),
+            path,
+            identity,
             name,
-            is_dir: metadata.is_dir(),
-            size: if metadata.is_dir() { 0 } else { metadata.len() },
-            modified,
+            is_dir: stamp.map_or_else(|| metadata.is_dir(), |value| value.is_dir),
+            size: stamp.map_or_else(|| if metadata.is_dir() { 0 } else { metadata.len() },
+                |value| if value.is_dir { 0 } else { value.size }),
+            modified: stamp.map_or(modified, |value| value.modified_ms()),
         });
     }
     entries.sort_by(|left, right| {
@@ -257,24 +272,23 @@ pub(crate) fn list_entries(device_id: &str, relative: &str) -> Result<ExternalLi
                 .then_with(|| left.name.cmp(&right.name))
         })
     });
+    device_by_id(device_id)?;
     Ok(ExternalListing { entries, truncated })
 }
 
-pub(crate) fn rename_entry(device_id: &str, relative: &str, new_name: &str) -> Result<(), String> {
-    if !valid_name(new_name) {
-        return Err("Invalid name".into());
-    }
-    let located = locate(device_id, relative)?;
-    let from = located.target();
-    // `symlink_metadata`: a link is renamed, its target is left alone.
-    if fs::symlink_metadata(&from).is_err() {
-        return Err("The item is no longer there".into());
-    }
-    let to = located.parent.join(new_name);
-    if fs::symlink_metadata(&to).is_ok() {
-        return Err("A file with that name already exists".into());
-    }
-    file_op::rename_new(&from, &to).map_err(|error| format!("Cannot rename: {error}"))
+pub(crate) fn rename_entry(
+    device_id: &str, relative: &str, identity: &str, new_name: &str,
+) -> Result<(), String> {
+    if !valid_name(new_name) { return Err("Invalid name".into()); }
+    let (path, _, item) = selected(device_id, relative, identity, true)?;
+    let parent = path.parent().ok_or(STALE)?;
+    let directory = file_stamp(parent).and_then(|stamp| Pinned::open(parent, stamp, false))
+        .map_err(|e| e.to_string())?;
+    item.verify(&path).map_err(|e| e.to_string())?;
+    item.rename(&directory, new_name.as_ref())
+        .map_err(|e| format!("Cannot rename: {e}"))?;
+    item.verify(&parent.join(new_name))
+        .map_err(|e| format!("Check both {} and {}: {e}", path.display(), parent.join(new_name).display()))
 }
 
 /// Puts paths on the clipboard. A cut also sets Explorer's Preferred DropEffect.
@@ -283,10 +297,7 @@ pub(crate) fn rename_entry(device_id: &str, relative: &str, new_name: &str) -> R
 /// shell clipboard formats do not resolve those, so paths are converted back to
 /// drive-letter form first — otherwise Explorer lists the item but refuses to
 /// paste it, and refuses to move it at all for a cut.
-pub(crate) fn set_clipboard(paths: &[PathBuf], cut: bool) -> Result<(), String> {
-    if paths.is_empty() {
-        return Ok(());
-    }
+fn set_clipboard(paths: &[PathBuf], cut: bool) -> Result<u32, String> {
     let _clipboard = clipboard_win::Clipboard::new_attempts(10)
         .map_err(|error| format!("Failed to open the clipboard: {error}"))?;
     let strings: Vec<String> = paths
@@ -302,79 +313,39 @@ pub(crate) fn set_clipboard(paths: &[PathBuf], cut: bool) -> Result<(), String> 
         clipboard_win::raw::set_without_clear(format.get(), &DROPEFFECT_MOVE.to_le_bytes())
             .map_err(|error| format!("Failed to mark the files for moving: {error}"))?;
     }
+    Ok(drop_files::sequence_number())
+}
+
+pub(crate) fn copy_entries(
+    device_id: &str, relatives: &[String], identities: &[String], cut: bool,
+) -> Result<(), String> {
+    let items = selected_many(device_id, relatives, identities)?;
+    if cut && items.iter().any(|(_, stamp, _)| stamp.is_dir) {
+        return Err("Use Copy for folders. The source was kept.".into());
+    }
+    let paths = items.iter().map(|(path, _, _)| path.clone()).collect::<Vec<_>>();
+    let stamps = items.iter().map(|(_, stamp, _)| *stamp).collect::<Vec<_>>();
+    super::paste::record_selection(device_id, &paths, stamps, cut, || set_clipboard(&paths, cut))
+}
+
+fn permitted_delete(count: usize, permanent: bool) -> Result<(), String> {
+    if !permanent {
+        return Err("Recycling cannot be guaranteed here. Use Explorer to review the operation.".into());
+    }
+    if count != 1 { return Err("Select one regular file for permanent deletion.".into()); }
     Ok(())
 }
 
-pub(crate) fn copy_entries(device_id: &str, relatives: &[String], cut: bool) -> Result<(), String> {
-    let (_, paths) = resolve_many(device_id, relatives)?;
-    set_clipboard(&paths, cut)
-}
-
-/// Deletes entries. `permanent` skips the Recycle Bin, which is what Shift+Delete
-/// means.
-///
-/// A plain delete goes through the shell so the item lands in the Recycle Bin. A
-/// failure is reported as a failure: falling back to a permanent delete would
-/// destroy data the user was told was recoverable.
 pub(crate) fn delete_entries(
-    device_id: &str,
-    relatives: &[String],
-    hwnd: Option<windows::Win32::Foundation::HWND>,
-    permanent: bool,
+    device_id: &str, relatives: &[String], identities: &[String], permanent: bool,
 ) -> Result<(), String> {
-    // Resolving the volume once matters here: a batch of 2000 files would
-    // otherwise enumerate every attached volume 2000 times.
-    let device = device_by_id(device_id)?;
-    let root = canonical_root(&device)?;
-    let mut targets = Vec::with_capacity(relatives.len());
-    for relative in relatives {
-        let located = locate_within(&root, relative)?;
-        let target = located.target();
-        match fs::symlink_metadata(&target) {
-            Ok(_) => targets.push(target),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(format!("Cannot inspect {}: {error}", target.display())),
-        }
-    }
-    if targets.is_empty() {
-        return Ok(());
-    }
-    delete_paths(&targets, hwnd, permanent)
-}
-
-fn delete_paths(
-    paths: &[PathBuf],
-    hwnd: Option<windows::Win32::Foundation::HWND>,
-    permanent: bool,
-) -> Result<(), String> {
-    if permanent {
-        return paths.iter().try_for_each(|path| {
-            remove_direct(path).map_err(|error| format!("Cannot delete {}: {error}", path.display()))
-        });
-    }
-    file_op::delete_to_recycle_bin(paths, hwnd).map_err(|error| error.message().to_string())
-}
-
-/// Deletes one file or folder without the shell, clearing the read-only bit first
-/// so a write-protected file on a card still goes away.
-///
-/// A link is removed as a link: `remove_dir_all` on a junction would otherwise walk
-/// into the folder it points at.
-#[allow(clippy::permissions_set_readonly_false)] // Windows-only; the lint is about Unix modes.
-fn remove_direct(path: &Path) -> std::io::Result<()> {
-    let metadata = fs::symlink_metadata(path)?;
-    if metadata.permissions().readonly() {
-        let mut permissions = metadata.permissions();
-        permissions.set_readonly(false);
-        fs::set_permissions(path, permissions)?;
-    }
-    if metadata.is_symlink() {
-        return fs::remove_file(path).or_else(|_| fs::remove_dir(path));
-    }
-    if metadata.is_dir() {
-        fs::remove_dir_all(path)
-    } else {
-        fs::remove_file(path)
+    permitted_delete(relatives.len(), permanent)?;
+    if identities.len() != 1 { return Err(STALE.into()); }
+    let (path, stamp, file) = selected(device_id, &relatives[0], &identities[0], true)?;
+    file.delete_file(stamp).map_err(|error| format!("Cannot delete {}: {error}", path.display()))?;
+    match fs::symlink_metadata(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        _ => Err(format!("Deletion not confirmed. Check {} before continuing.", path.display())),
     }
 }
 
@@ -446,25 +417,11 @@ mod tests {
         );
     }
 
-    /// A permanent delete has to remove a read-only file on a card, and must not
-    /// follow a link out of the folder it sits in.
     #[test]
-    fn permanent_delete_clears_read_only_files_and_spares_link_targets() {
-        let base = std::env::temp_dir().join(format!("fly-island-delete-{}", std::process::id()));
-        let outside = std::env::temp_dir().join(format!("fly-island-keep-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&base);
-        let _ = fs::remove_dir_all(&outside);
-        fs::create_dir_all(base.join("nested")).unwrap();
-        fs::create_dir_all(&outside).unwrap();
-        fs::write(base.join("nested/read-only.txt"), b"x").unwrap();
-        fs::write(outside.join("keep.txt"), b"keep").unwrap();
-        let mut permissions = fs::metadata(base.join("nested/read-only.txt")).unwrap().permissions();
-        permissions.set_readonly(true);
-        fs::set_permissions(base.join("nested/read-only.txt"), permissions).unwrap();
-
-        delete_paths(std::slice::from_ref(&base), None, true).unwrap();
-        assert!(!base.exists(), "a permanent delete left the folder behind");
-        assert!(outside.join("keep.txt").exists());
-        let _ = fs::remove_dir_all(&outside);
+    fn unverified_recycling_and_batch_purge_cannot_fall_back_to_path_deletion() {
+        assert!(permitted_delete(1, false).is_err());
+        assert!(permitted_delete(2, true).is_err());
+        assert!(permitted_delete(0, true).is_err());
+        assert!(permitted_delete(1, true).is_ok());
     }
 }

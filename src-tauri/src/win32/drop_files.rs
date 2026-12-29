@@ -68,10 +68,14 @@ pub(crate) fn with_clipboard<T>(
     Err(format!("Failed to open the clipboard: {last}"))
 }
 
+pub(crate) fn sequence_number() -> u32 {
+    // SAFETY: the sequence number query takes no arguments.
+    unsafe { GetClipboardSequenceNumber() }
+}
+
 impl Clipboard {
     pub(crate) fn sequence(&self) -> u32 {
-        // SAFETY: this is a parameterless query while the clipboard is open.
-        unsafe { GetClipboardSequenceNumber() }
+        sequence_number()
     }
 
     /// Every path the clipboard's `CF_HDROP` lists.

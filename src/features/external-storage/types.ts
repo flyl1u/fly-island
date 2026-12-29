@@ -18,6 +18,7 @@ export type ExternalSnapshot = { devices: ExternalDevice[] };
 export type ExternalEntry = {
   /** Relative to the volume root, with `/` separators. */
   path: string;
+  identity: string | null;
   name: string;
   isDir: boolean;
   size: number;

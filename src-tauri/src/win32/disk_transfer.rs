@@ -21,7 +21,7 @@ use windows::{
     Win32::{
         Foundation::{HANDLE, OBJ_CASE_INSENSITIVE, UNICODE_STRING},
         Storage::FileSystem::{
-            FileRenameInfo, FileStreamInfo, GetFileInformationByHandleEx, SetFileInformationByHandle,
+            FileDispositionInfo, FILE_DISPOSITION_INFO, FileRenameInfo, FileStreamInfo, GetFileInformationByHandleEx, SetFileInformationByHandle,
             DELETE, FILE_ATTRIBUTE_ENCRYPTED, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_BACKUP_SEMANTICS,
             FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_READ, FILE_GENERIC_WRITE,
             FILE_RENAME_INFO, FILE_SHARE_READ, FILE_STREAM_INFO,
@@ -118,6 +118,21 @@ impl Pinned {
             std::ptr::copy_nonoverlapping(wide.as_ptr(),
                 std::ptr::addr_of_mut!((*info).FileName).cast::<u16>(), wide.len());
             SetFileInformationByHandle(handle(&self.0), FileRenameInfo, info.cast(), bytes as u32)
+        }.map_err(io::Error::other)
+    }
+
+    /// Set disposition on the exact handle which was checked. No recursion,
+    /// attribute clearing, shell fallback or second attempt by path.
+    pub(crate) fn delete_file(self, expected: FileStamp) -> io::Result<()> {
+        if expected.is_dir || self.stamp()? != expected {
+            return Err(io::Error::other("Only the selected regular file can be deleted"));
+        }
+        let info = FILE_DISPOSITION_INFO { DeleteFile: true };
+        // SAFETY: the opened handle outlives this call and the fixed-size input
+        // matches FileDispositionInfo. The owned handle closes on return.
+        unsafe {
+            SetFileInformationByHandle(handle(&self.0), FileDispositionInfo,
+                std::ptr::addr_of!(info).cast(), size_of::<FILE_DISPOSITION_INFO>() as u32)
         }.map_err(io::Error::other)
     }
 

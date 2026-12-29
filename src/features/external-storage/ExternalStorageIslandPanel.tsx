@@ -1,5 +1,5 @@
 import {
-  useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent,
+  useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
   Check, Copy, Folder, FolderOpen, Pencil, Scissors, Trash2,
@@ -10,7 +10,7 @@ import {
   openSelection, pasteIntoCurrent, renameSelection, revealSelection,
   setSnoozeOpen,
 } from "./store";
-import { deviceById, hasPending, pendingConflicts, sortEntries } from "./state";
+import { sameEntries, deviceById, hasPending, pendingConflicts, sortEntries } from "./state";
 import { DeleteConfirmDialog, type DeleteMode } from "./DeleteConfirmDialog";
 import { ExternalConfirmDialog } from "./ExternalConfirm";
 import { DeviceKindIcon } from "./DeviceIcons";
@@ -46,11 +46,13 @@ export function ExternalStorageIslandPanel() {
   const renameInputRef = useRef<HTMLInputElement>(null);
   /** How much of the name the rename field starts out selected. */
   const renameSelectRef = useRef(0);
+  const renameEntries = useRef<ExternalEntry[]>([]);
+  const previousEntries = useRef(state.entries);
   const pressRef = useRef<{ x: number; y: number; path: string } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [gutter, setGutter] = useState(0);
   const [deviceMenu, setDeviceMenu] = useState(false);
-  const [deleting, setDeleting] = useState<{ mode: DeleteMode; paths: string[] } | null>(null);
+  const [deleting, setDeleting] = useState<{ mode: DeleteMode; paths: string[]; snapshot: ExternalEntry[] } | null>(null);
   /** A program from the card, waiting for the "open anyway" answer. */
   const [opening, setOpening] = useState<ExternalEntry | null>(null);
   const [snoozeMinutes, setSnoozeMinutes] = useState(state.preferences.snoozeMinutes);
@@ -94,12 +96,14 @@ export function ExternalStorageIslandPanel() {
   }, [state.browsingId, state.path]);
   // A cut elsewhere (or a paste that replaced the folder) can remove entries
   // behind our back; drop the stale paths so the action bar stays accurate.
-  useEffect(() => {
-    setSelected((current) => {
-      if (current.length === 0) return current;
-      const alive = current.filter((path) => state.entries.some((entry) => entry.path === path));
-      return alive.length === current.length ? current : alive;
-    });
+  useLayoutEffect(() => {
+    const before = previousEntries.current;
+    previousEntries.current = state.entries;
+    if (before === state.entries) return;
+    setSelected((current) => !current.length || sameEntries(before, state.entries, current) ? current : []);
+    setDeleting((current) => current && sameEntries(current.snapshot, state.entries, current.paths) ? current : null);
+    setOpening((current) => current && sameEntries(before, state.entries, [current.path]) ? current : null);
+    setRenaming((path) => path && sameEntries(before, state.entries, [path]) ? path : null);
   }, [state.entries]);
   useEffect(() => { setSnoozeMinutes(state.preferences.snoozeMinutes); }, [state.preferences.snoozeMinutes]);
 
@@ -115,6 +119,7 @@ export function ExternalStorageIslandPanel() {
 
   const startRename = (path: string, entry?: ExternalEntry) => {
     const name = entry?.name ?? "";
+    renameEntries.current = state.entries;
     setRenaming(path);
     setRenameValue(name);
     renameSelectRef.current = entry?.isDir ? name.length : stemLength(name);
@@ -142,7 +147,7 @@ export function ExternalStorageIslandPanel() {
 
   const requestDelete = (mode: DeleteMode = "trash") => {
     if (selected.length === 0) return;
-    setDeleting({ mode, paths: [...selected] });
+    setDeleting({ mode, paths: [...selected], snapshot: state.entries });
   };
 
   // Explorer-style keys, active only while browsing the file list and not typing a name.
@@ -180,12 +185,12 @@ export function ExternalStorageIslandPanel() {
       }
       if (event.key === "Delete" && selected.length > 0 && !deleting) {
         event.preventDefault();
-        setDeleting({ mode: event.shiftKey ? "forever" : "trash", paths: [...selected] });
+        setDeleting({ mode: event.shiftKey ? "forever" : "trash", paths: [...selected], snapshot: state.entries });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [browsing, renaming, selected, entries, deleting, opening, state.pasteConflict, state.busy, t.copySuffix]);
+  }, [browsing, renaming, selected, entries, deleting, opening, state.entries, state.pasteConflict, state.busy, t.copySuffix]);
 
   const press = (event: ReactPointerEvent, entry: ExternalEntry) => {
     pressRef.current = event.button === 0 ? { x: event.clientX, y: event.clientY, path: entry.path } : null;
@@ -204,18 +209,19 @@ export function ExternalStorageIslandPanel() {
     if (!path) return;
     const name = renameValue.trim();
     setRenaming(null);
-    if (name) await renameSelection(path, name);
+    if (name) await renameSelection(path, name, renameEntries.current);
   };
 
   const confirmDelete = async () => {
     const request = deleting;
     if (!request) return;
     setSelected([]);
-    const done = await deleteSelection(request.paths, request.mode === "forever");
-    // Keep asking when nothing was deleted: the reason (usually "this drive has
-    // no Recycle Bin") is shown inside the dialog, and the other mode is one click
-    // away instead of a silent permanent delete.
-    if (done) setDeleting((current) => current === request ? null : current);
+    setDeleting(null);
+    if (request.mode === "trash") {
+      if (sameEntries(request.snapshot, state.entries, request.paths)) revealSelection(request.paths[0]);
+      return;
+    }
+    await deleteSelection(request.paths, true, request.snapshot);
   };
 
   /** Folders open in place; programs on the card ask first; anything else opens. */
@@ -225,7 +231,7 @@ export function ExternalStorageIslandPanel() {
       return;
     }
     if (isRiskyFile(entry.name)) setOpening(entry);
-    else openSelection(entry.path);
+    else openSelection(entry.path, entry.identity);
   };
 
   // One-line confirmation after a file action; the store clears it again.
@@ -345,6 +351,8 @@ export function ExternalStorageIslandPanel() {
         <DeleteConfirmDialog
           names={deleting.paths.map((path) => entries.find((entry) => entry.path === path)?.name ?? path)}
           mode={deleting.mode}
+          canPurge={deleting.paths.length === 1 && deleting.snapshot.some((item) =>
+            item.path === deleting.paths[0] && !!item.identity && !item.isDir)}
           note={state.error}
           onMode={(mode) => setDeleting({ ...deleting, mode })}
           onConfirm={() => void confirmDelete()}
@@ -362,7 +370,7 @@ export function ExternalStorageIslandPanel() {
           onConfirm={() => {
             const path = opening.path;
             setOpening(null);
-            openSelection(path);
+            openSelection(path, opening.identity);
           }}
         />
       )}

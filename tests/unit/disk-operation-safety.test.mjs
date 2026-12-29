@@ -35,3 +35,14 @@ test("execution checks the plan and cut cleanup checks the open clipboard genera
   assert.ok(verify >= 0 && verify < run.indexOf("for item in"));
   assert.match(run, /if clipboard\.sequence\(\) == [^\n]+\{\s*clipboard\.clear\(\);/);
 });
+
+test("file operations reject missing identities and cannot fall back to recursive or shell deletion", () => {
+  const entries = source("external_storage/entries");
+  const paste = source("external_storage/paste");
+  const native = source("win32/disk_transfer");
+  assert.doesNotMatch(entries, /remove_dir_all|remove_file|set_permissions|delete_to_recycle_bin/);
+  assert.match(entries, /permitted_delete\(relatives\.len\(\), permanent\)\?/);
+  assert.match(entries, /stamp\.token\(device_id, relative\)\? != identity/);
+  assert.match(native, /FileDispositionInfo,/);
+  assert.match(paste, /verify_selection\(&sources, sequence, cut\)\?/);
+});

@@ -196,7 +196,7 @@ pub(crate) fn paste_into(
             outcome.skipped += 1;
         } else {
             let result = (|| {
-                if destination_path(device_id, relative)? != destination
+                if source_mount(&item.path)? != item.mount || destination_path(device_id, relative)? != destination
                     || with_clipboard(|cb| Ok(cb.sequence()))? != input.sequence
                 {
                     return Err(CHANGED.to_string());
@@ -224,6 +224,13 @@ pub(crate) fn paste_into(
             }
         }
         outcome.results.push(row);
+    }
+    // Invalidate the selection even after an interrupted move. Never authorize
+    // a second attempt against whatever now occupies the same clipboard paths.
+    if input.cut {
+        if let Ok(mut slot) = SELECTION.lock() {
+            if slot.as_ref().is_some_and(|s| s.sequence == input.sequence) { *slot = None; }
+        }
     }
     if input.cut && outcome.moved == input.count && outcome.partial == 0 {
         let _ = with_clipboard(|clipboard| {
@@ -255,6 +262,7 @@ const CHANGED: &str = "The clipboard, source or destination changed. Check both 
 #[derive(Serialize)]
 struct ClipboardItem {
     path: PathBuf,
+    mount: String,
     #[serde(skip)]
     name: OsString,
     source: FileStamp,
@@ -305,7 +313,61 @@ fn collect(destination: &Path) -> Result<PasteInput, String> {
     if sequence == 0 {
         return Err("Cannot verify the clipboard contents".into());
     }
-    inspect_sources(destination, sources, cut, sequence)
+    verify_selection(&sources, sequence, cut)?;
+    let input = inspect_sources(destination, sources, cut, sequence)?;
+    // Match the snapshot that will actually be submitted, not just an earlier stat.
+    let slot = SELECTION.lock().map_err(|_| CHANGED)?;
+    if let Some(selection) = slot.as_ref().filter(|s| s.sequence == sequence) {
+        if !input.items.iter().all(|item| selection.items.iter()
+            .any(|(path, stamp)| *path == item.path && *stamp == item.source))
+        {
+            return Err(CHANGED.into());
+        }
+    } else if cut { return Err(CHANGED.into()); }
+    Ok(input)
+}
+
+fn source_mount(path: &Path) -> Result<String, String> {
+    let letter = path.to_str().and_then(|s| s.chars().next()).ok_or(CHANGED)?;
+    crate::win32::volume::mount_key(letter).ok_or_else(|| CHANGED.to_string())
+}
+
+struct Selection {
+    device: String,
+    sequence: u32,
+    cut: bool,
+    items: Vec<(PathBuf, FileStamp)>,
+}
+
+static SELECTION: Mutex<Option<Selection>> = Mutex::new(None);
+
+pub(super) fn record_selection(
+    device: &str, paths: &[PathBuf], stamps: Vec<FileStamp>, cut: bool,
+    write: impl FnOnce() -> Result<u32, String>,
+) -> Result<(), String> {
+    let mut slot = SELECTION.lock().map_err(|_| CHANGED)?;
+    let sequence = write()?;
+    if sequence == 0 { return Err(CHANGED.into()); }
+    let items = paths.iter().map(|path| PathBuf::from(shell_path(path))).zip(stamps).collect();
+    *slot = Some(Selection { device: device.into(), sequence, cut, items });
+    Ok(())
+}
+
+fn verify_selection(sources: &[PathBuf], sequence: u32, cut: bool) -> Result<(), String> {
+    let slot = SELECTION.lock().map_err(|_| CHANGED)?;
+    let Some(selection) = slot.as_ref().filter(|s| s.sequence == sequence) else {
+        return if cut {
+            Err("Cannot verify the original cut selection. Use Copy or cut from this panel.".into())
+        } else { Ok(()) };
+    };
+    if selection.cut != cut || selection.items.len() != sources.len() { return Err(CHANGED.into()); }
+    super::devices::device_by_id(&selection.device)?;
+    for ((expected, stamp), source) in selection.items.iter().zip(sources) {
+        if source != expected || file_stamp(source).ok() != Some(*stamp) {
+            return Err(CHANGED.into());
+        }
+    }
+    Ok(())
 }
 
 fn inspect_sources(destination: &Path, sources: Vec<PathBuf>, cut: bool, sequence: u32) -> Result<PasteInput, String> {
@@ -356,7 +418,8 @@ fn inspect_sources(destination: &Path, sources: Vec<PathBuf>, cut: bool, sequenc
             Err(error) => return Err(error.to_string()),
         };
         let children = snapshot_tree(&path, source, 0, &mut budget).map_err(|e| e.to_string())?;
-        items.push(ClipboardItem { path, name, source, target, children });
+        let mount = source_mount(&path)?;
+        items.push(ClipboardItem { path, mount, name, source, target, children });
     }
     let folder = file_stamp(destination).map_err(|error| error.to_string())?;
     Ok(PasteInput { items, count, cut, sequence, folder })
@@ -500,11 +563,14 @@ fn transfer(
     if original.is_some() && (!item.can_replace() || original != item.target) {
         return Err(io::Error::other(CHANGED));
     }
+    if source_mount(&item.path).map_err(io::Error::other)? != item.mount {
+        return Err(io::Error::other(CHANGED));
+    }
     let source = Pinned::open(&item.path, item.source, cut)?;
     if cut {
         // A move is one non-replacing rename by handle. Never retry a denied
         // or cross-volume move by copying and deleting the source by name.
-        if original.is_some() || item.source.id.0 != folder.stamp()?.id.0 {
+        if original.is_some() || item.source.is_dir || item.source.id.0 != folder.stamp()?.id.0 {
             return Err(io::Error::other("Use Copy for cross-volume transfers. The source was kept."));
         }
         source.verify(&item.path)?;

@@ -6,7 +6,7 @@ import { runInNewContext } from "node:vm";
 import * as transitions from "../../src/features/external-storage/state.ts";
 
 // Only the stores' state machines run. No browser, file plugin, clipboard or device APIs.
-function browser(feature, execute) {
+function browser(feature, execute, overrides = {}) {
   const local = feature === "local-disk";
   const code = stripTypeScriptTypes(readFileSync(
     new URL(`../../src/features/${feature}/store.ts`, import.meta.url), "utf8",
@@ -16,7 +16,7 @@ function browser(feature, execute) {
   const name = local ? "Local" : "External";
   const store = runInNewContext(code + `
     ({ browse: ${local ? "browseDrive" : "browseDevice"}, loadDirectory,
-       pasteIntoCurrent, answerPasteConflict, dismissRecovery: () => dismissRecovery(), current: () => state })
+       pasteIntoCurrent, answerPasteConflict, deleteSelection, copySelection, renameSelection, openSelection, dismissRecovery: () => dismissRecovery(), current: () => state })
   `, {
     ...transitions, Error,
     loadIgnored: () => [],
@@ -30,6 +30,7 @@ function browser(feature, execute) {
       if (execute) return execute(...args);
       return { copied: 1, moved: 0, skipped: 0, partial: 0 };
     },
+    ...overrides,
   });
   const finish = (conflicts = []) => plan.resolve({ items: 1, cut: false, planId: "checked", conflicts });
   return { store, calls, finish };
@@ -171,5 +172,52 @@ for (const feature of ["local-disk", "external-storage"]) {
     assert.equal(store.current().recovery[0].error, "connection lost");
     assert.equal(store.current().recovery[0].status, "check");
     assert.match(store.current().recovery[0].target, /notes/);
+  });
+}
+
+for (const feature of ["local-disk", "external-storage"]) {
+  const name = feature === "local-disk" ? "Local" : "External";
+  test(feature + ": replacing a same-named selection cancels confirm, rename and open", async () => {
+    let identity = "before";
+    const calls = [];
+    const { store } = browser(feature, undefined, {
+      ["list" + name + "Entries"]: async () => ({ entries: [{ path: "note", identity }], truncated: false }),
+      ["delete" + name + "Entries"]: async (...args) => calls.push(args),
+      ["rename" + name + "Entry"]: async (...args) => calls.push(args),
+      ["open" + name + "Entry"]: async (...args) => calls.push(args),
+      ["copy" + name + "Entries"]: async (...args) => calls.push(args),
+    });
+    store.browse("mount");
+    await store.loadDirectory("");
+    const snapshot = store.current().entries;
+    identity = "after";
+    await store.loadDirectory("");
+    await store.deleteSelection(["note"], true, snapshot);
+    await store.renameSelection("note", "other", snapshot);
+    store.openSelection("note", "before");
+    assert.equal(calls.length, 0);
+    await store.copySelection(["note"], true);
+    assert.deepEqual(JSON.parse(JSON.stringify(calls)), [["mount", ["note"], true, ["after"]]]);
+  });
+
+  test(feature + ": duplicate delete cannot reach native twice or remove the next folder's row", async () => {
+    const calls = [];
+    const job = Promise.withResolvers();
+    const { store } = browser(feature, undefined, {
+      ["list" + name + "Entries"]: async (device) => ({ entries: [{ path: "note", identity: device }], truncated: false }),
+      ["delete" + name + "Entries"]: async (...args) => { calls.push(args); return job.promise; },
+    });
+    store.browse("first");
+    await store.loadDirectory("");
+    const snapshot = store.current().entries;
+    const first = store.deleteSelection(["note"], true, snapshot);
+    const duplicate = store.deleteSelection(["note"], true, snapshot);
+    store.browse("next");
+    await store.loadDirectory("");
+    job.resolve();
+    await Promise.all([first, duplicate]);
+    assert.deepEqual(JSON.parse(JSON.stringify(calls)), [["first", ["note"], true, ["first"]]]);
+    assert.equal(store.current().entries[0].identity, "next");
+    assert.equal(store.current().notice, null);
   });
 }

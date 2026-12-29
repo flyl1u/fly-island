@@ -14,7 +14,6 @@ mod notify;
 mod paste;
 mod publication;
 
-use crate::win32;
 use entries::ExternalListing;
 use std::{collections::HashMap, sync::mpsc};
 use tauri::{AppHandle, WebviewWindow};
@@ -70,8 +69,9 @@ pub(crate) async fn external_storage_rename_entry(
     device_id: String,
     path: String,
     new_name: String,
+    identity: String,
 ) -> Result<(), String> {
-    blocking(move || entries::rename_entry(&device_id, &path, &new_name)).await
+    blocking(move || entries::rename_entry(&device_id, &path, &identity, &new_name)).await
 }
 
 #[tauri::command]
@@ -79,33 +79,19 @@ pub(crate) async fn external_storage_copy_entries(
     device_id: String,
     paths: Vec<String>,
     cut: bool,
+    identities: Vec<String>,
 ) -> Result<(), String> {
-    blocking(move || entries::copy_entries(&device_id, &paths, cut)).await
+    blocking(move || entries::copy_entries(&device_id, &paths, &identities, cut)).await
 }
 
 #[tauri::command]
 pub(crate) async fn external_storage_delete_entries(
-    window: WebviewWindow,
     device_id: String,
     paths: Vec<String>,
+    identities: Vec<String>,
     permanent: bool,
 ) -> Result<(), String> {
-    let hwnd = window
-        .hwnd()
-        .map_err(|error| format!("Cannot reach the island window: {error}"))?;
-    // `HWND` is not `Send`; the raw value is, and the handle is only handed to the
-    // shell as an owner window for its own dialog.
-    let raw = hwnd.0 as isize;
-    blocking(move || {
-        // The shell expects a single-threaded apartment for its file operations.
-        // RPC_E_CHANGED_MODE here means the thread is already in an MTA, where a
-        // recycle delete would fail confusingly later; report it instead.
-        let _apartment = win32::com::SingleThreadedApartment::new()
-            .map_err(|error| format!("COM cannot use a single-threaded apartment: {error}"))?;
-        let hwnd = windows::Win32::Foundation::HWND(raw as *mut core::ffi::c_void);
-        entries::delete_entries(&device_id, &paths, Some(hwnd), permanent)
-    })
-    .await
+    blocking(move || entries::delete_entries(&device_id, &paths, &identities, permanent)).await
 }
 
 /// Shell icons per extension, as PNG data URLs. Cheap after the first call.
@@ -148,28 +134,34 @@ pub(crate) async fn external_storage_clipboard_state() -> paste::ClipboardState 
 
 #[tauri::command]
 pub(crate) async fn external_storage_open_entry(
-    device_id: String,
-    path: String,
+    device_id: String, path: String, identity: Option<String>,
 ) -> Result<(), String> {
     blocking(move || {
-        let (_, target) = entries::resolve(&device_id, &path)?;
+        let (target, _pin) = if let Some(token) = identity {
+            let (target, _, pin) = entries::selected(&device_id, &path, &token, false)?;
+            (target, pin)
+        } else {
+            let (_, target) = entries::resolve(&device_id, &path)?;
+            let stamp = crate::win32::file_op::file_stamp(&target).map_err(|e| e.to_string())?;
+            if !stamp.is_dir { return Err("Select the file again".into()); }
+            let pin = crate::win32::disk_transfer::Pinned::open(&target, stamp, false)
+                .map_err(|e| e.to_string())?;
+            (target, pin)
+        };
         tauri_plugin_opener::open_path(&target, None::<&str>)
             .map_err(|error| format!("Cannot open the file: {error}"))
-    })
-    .await
+    }).await
 }
 
 #[tauri::command]
 pub(crate) async fn external_storage_reveal_entry(
-    device_id: String,
-    path: String,
+    device_id: String, path: String, identity: String,
 ) -> Result<(), String> {
     blocking(move || {
-        let (_, target) = entries::resolve(&device_id, &path)?;
+        let (target, _, _pin) = entries::selected(&device_id, &path, &identity, false)?;
         tauri_plugin_opener::reveal_item_in_dir(&target)
             .map_err(|error| format!("Cannot show the file in its folder: {error}"))
-    })
-    .await
+    }).await
 }
 
 /// Starts a native OLE drag so files land in Explorer or a chat window.
@@ -178,8 +170,10 @@ pub(crate) async fn external_storage_start_drag(
     window: WebviewWindow,
     device_id: String,
     paths: Vec<String>,
+    identities: Vec<String>,
 ) -> Result<(), String> {
-    let targets = entries::resolve_many(&device_id, &paths)?.1;
+    let pinned = blocking(move || entries::selected_many(&device_id, &paths, &identities)).await?;
+    let targets = pinned.iter().map(|(path, _, _)| path.clone()).collect::<Vec<_>>();
     let (sender, receiver) = mpsc::channel();
     let target = window.clone();
     // The OLE drag loop has to run on the window's UI thread.
@@ -188,7 +182,8 @@ pub(crate) async fn external_storage_start_drag(
             let result = target
                 .hwnd()
                 .map_err(|error| error.to_string())
-                .and_then(|hwnd| win32::ole::drag_files(hwnd, &targets));
+                .and_then(|hwnd| crate::win32::ole::drag_files(hwnd, &targets));
+            drop(pinned);
             let _ = sender.send(result);
         })
         .map_err(|error| format!("Failed to start the drag: {error}"))?;

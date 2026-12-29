@@ -1,12 +1,12 @@
 import {
-  useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent,
+  useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Check, Copy, Folder, FolderOpen, HardDrive, Pencil, Scissors, Trash2 } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { DeleteConfirmDialog, type DeleteMode } from "../external-storage/DeleteConfirmDialog.tsx";
 import { ExternalConfirmDialog } from "../external-storage/ExternalConfirm.tsx";
 import { ExternalStorageFileList } from "../external-storage/ExternalStorageFileList.tsx";
-import { pendingConflicts, sortEntries } from "../external-storage/state.ts";
+import { sameEntries, pendingConflicts, sortEntries } from "../external-storage/state.ts";
 import { isRiskyFile, type ExternalEntry } from "../external-storage/types.ts";
 import { panelBackgroundHandlers } from "../external-storage/panelBackground.ts";
 import { useFileIcons } from "../external-storage/useFileIcons.ts";
@@ -42,10 +42,12 @@ export function LocalDiskPanel() {
   const [renameValue, setRenameValue] = useState("");
   const renameInputRef = useRef<HTMLInputElement>(null);
   const renameSelectRef = useRef(0);
+  const renameEntries = useRef<ExternalEntry[]>([]);
+  const previousEntries = useRef(state.entries);
   const pressRef = useRef<{ x: number; y: number; path: string } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [driveMenu, setDriveMenu] = useState(false);
-  const [deleting, setDeleting] = useState<{ mode: DeleteMode; paths: string[] } | null>(null);
+  const [deleting, setDeleting] = useState<{ mode: DeleteMode; paths: string[]; snapshot: ExternalEntry[] } | null>(null);
   const [opening, setOpening] = useState<ExternalEntry | null>(null);
 
   const browsing = state.drives.find((drive) => drive.id === state.browsingId) ?? null;
@@ -63,12 +65,14 @@ export function LocalDiskPanel() {
     setOpening(null);
     anchorRef.current = null;
   }, [state.browsingId, state.path]);
-  useEffect(() => {
-    setSelected((current) => {
-      if (current.length === 0) return current;
-      const alive = current.filter((path) => state.entries.some((entry) => entry.path === path));
-      return alive.length === current.length ? current : alive;
-    });
+  useLayoutEffect(() => {
+    const before = previousEntries.current;
+    previousEntries.current = state.entries;
+    if (before === state.entries) return;
+    setSelected((current) => !current.length || sameEntries(before, state.entries, current) ? current : []);
+    setDeleting((current) => current && sameEntries(current.snapshot, state.entries, current.paths) ? current : null);
+    setOpening((current) => current && sameEntries(before, state.entries, [current.path]) ? current : null);
+    setRenaming((path) => path && sameEntries(before, state.entries, [path]) ? path : null);
   }, [state.entries]);
   useEffect(() => {
     if (!renaming) return;
@@ -85,6 +89,7 @@ export function LocalDiskPanel() {
 
   const startRename = (path: string, entry?: ExternalEntry) => {
     const name = entry?.name ?? "";
+    renameEntries.current = state.entries;
     setRenaming(path);
     setRenameValue(name);
     renameSelectRef.current = entry?.isDir ? name.length : stemLength(name);
@@ -144,12 +149,12 @@ export function LocalDiskPanel() {
       }
       if (event.key === "Delete" && selected.length > 0 && !deleting) {
         event.preventDefault();
-        setDeleting({ mode: event.shiftKey ? "forever" : "trash", paths: [...selected] });
+        setDeleting({ mode: event.shiftKey ? "forever" : "trash", paths: [...selected], snapshot: state.entries });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [browsing, renaming, selected, entries, deleting, opening, state.pasteConflict, state.busy, t.copySuffix]);
+  }, [browsing, renaming, selected, entries, deleting, opening, state.entries, state.pasteConflict, state.busy, t.copySuffix]);
 
   const press = (event: ReactPointerEvent, entry: ExternalEntry) => {
     pressRef.current = event.button === 0 ? { x: event.clientX, y: event.clientY, path: entry.path } : null;
@@ -168,26 +173,30 @@ export function LocalDiskPanel() {
     if (!path) return;
     const name = renameValue.trim();
     setRenaming(null);
-    if (name) await renameSelection(path, name);
+    if (name) await renameSelection(path, name, renameEntries.current);
   };
 
   const confirmDelete = async () => {
     const request = deleting;
     if (!request) return;
     setSelected([]);
-    const done = await deleteSelection(request.paths, request.mode === "forever");
-    if (done) setDeleting((current) => current === request ? null : current);
+    setDeleting(null);
+    if (request.mode === "trash") {
+      if (sameEntries(request.snapshot, state.entries, request.paths)) revealSelection(request.paths[0]);
+      return;
+    }
+    await deleteSelection(request.paths, true, request.snapshot);
   };
 
   const activate = (entry: ExternalEntry) => {
     if (entry.isDir) { enterFolder(entry); return; }
     if (isRiskyFile(entry.name)) setOpening(entry);
-    else openSelection(entry.path);
+    else openSelection(entry.path, entry.identity);
   };
 
   const requestDelete = (mode: DeleteMode = "trash") => {
     if (selected.length === 0) return;
-    setDeleting({ mode, paths: [...selected] });
+    setDeleting({ mode, paths: [...selected], snapshot: state.entries });
   };
 
   const notice = state.notice;
@@ -284,6 +293,8 @@ export function LocalDiskPanel() {
         <DeleteConfirmDialog
           names={deleting.paths.map((path) => entries.find((entry) => entry.path === path)?.name ?? path)}
           mode={deleting.mode}
+          canPurge={deleting.paths.length === 1 && deleting.snapshot.some((item) =>
+            item.path === deleting.paths[0] && !!item.identity && !item.isDir)}
           note={state.error}
           onMode={(mode) => setDeleting({ ...deleting, mode })}
           onConfirm={() => void confirmDelete()}
@@ -301,7 +312,7 @@ export function LocalDiskPanel() {
           onConfirm={() => {
             const path = opening.path;
             setOpening(null);
-            openSelection(path);
+            openSelection(path, opening.identity);
           }}
         />
       )}

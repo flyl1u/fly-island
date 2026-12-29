@@ -5,7 +5,7 @@ import {
   revealLocalEntry, startLocalDrag,
 } from "./api.ts";
 import { LOCAL_STORAGE_KEYS, loadPreferences, savePreferences } from "./storage.ts";
-import { answerConflicts, sortEntries, type PasteConflictQueue } from "../external-storage/state.ts";
+import { entryIds, sameEntries, answerConflicts, sortEntries, type PasteConflictQueue } from "../external-storage/state.ts";
 import type { ConflictAction, PasteResult } from "../external-storage/types.ts";
 import type {
   ExternalClipboard, ExternalEntry, ExternalNotice, ExternalSortKey,
@@ -50,6 +50,7 @@ let loadToken = 0;
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 let noticeToken = 0;
 let pasteToken = 0;
+let changing = false;
 let pasteSuffix = "_copy";
 
 function update(next: LocalDiskState): void {
@@ -173,7 +174,7 @@ export async function copySelection(paths: string[], cut: boolean): Promise<void
   const id = state.browsingId;
   if (!id || paths.length === 0) return;
   try {
-    await copyLocalEntries(id, paths, cut);
+    await copyLocalEntries(id, paths, cut, entryIds(state.entries, paths));
     notify(cut ? "cut" : "copy", paths.length);
     void refreshClipboard();
   } catch (error) {
@@ -183,7 +184,7 @@ export async function copySelection(paths: string[], cut: boolean): Promise<void
 
 export async function pasteIntoCurrent(copySuffix: string): Promise<void> {
   const id = state.browsingId;
-  if (!id || !state.path || state.busy || state.pasting || state.recovery || state.pasteConflict) return;
+  if (!id || !state.path || state.busy || changing || state.pasting || state.recovery || state.pasteConflict) return;
   const token = loadToken;
   const path = state.path;
   pasteSuffix = copySuffix;
@@ -253,46 +254,48 @@ export function dismissRecovery(): void {
   update({ ...state, recovery: null });
 }
 
-export async function deleteSelection(paths: string[], permanent = false): Promise<boolean> {
+export async function deleteSelection(paths: string[], permanent: boolean, snapshot: ExternalEntry[]) {
+  return changeEntry(paths, snapshot, permanent ? "purge" : "delete",
+    (id, ids) => deleteLocalEntries(id, paths, permanent, ids));
+}
+
+export async function renameSelection(path: string, newName: string, snapshot: ExternalEntry[]) {
+  return changeEntry([path], snapshot, "rename", (id, ids) => renameLocalEntry(id, path, newName, ids[0]));
+}
+
+async function changeEntry(
+  paths: string[], snapshot: ExternalEntry[], kind: "delete" | "purge" | "rename",
+  run: (id: string, identities: string[]) => Promise<void>,
+): Promise<boolean> {
   const id = state.browsingId;
-  if (!id || paths.length === 0) return false;
+  if (!id || changing || state.busy || state.pasting || !sameEntries(snapshot, state.entries, paths)) return false;
+  changing = true;
+  const token = loadToken;
   try {
-    await deleteLocalEntries(id, paths, permanent);
-    const gone = new Set(paths);
-    update({ ...state, entries: state.entries.filter((entry) => !gone.has(entry.path)) });
-    await loadDirectory(state.path);
-    notify(permanent ? "purge" : "delete", paths.length);
+    await run(id, entryIds(snapshot, paths));
+    if (token === loadToken && id === state.browsingId) {
+      notify(kind, paths.length);
+      await loadDirectory(state.path);
+    }
     return true;
   } catch (error) {
-    update({ ...state, error: fail(error), busy: false });
+    update({ ...state, error: fail(error), notice: null });
     return false;
+  } finally {
+    changing = false;
   }
 }
 
-export async function renameSelection(path: string, newName: string): Promise<boolean> {
+export function openSelection(path: string, identity: string | null): void {
   const id = state.browsingId;
-  if (!id) return false;
-  try {
-    await renameLocalEntry(id, path, newName);
-    await loadDirectory(state.path);
-    notify("rename");
-    return true;
-  } catch (error) {
-    update({ ...state, error: fail(error) });
-    return false;
-  }
-}
-
-export function openSelection(path: string): void {
-  const id = state.browsingId;
-  if (!id) return;
-  void openLocalEntry(id, path).catch((error: unknown) => update({ ...state, error: fail(error) }));
+  if (!id || entryIds(state.entries, [path])[0] !== (identity ?? "")) return;
+  void openLocalEntry(id, path, identity ?? "").catch((error: unknown) => update({ ...state, error: fail(error) }));
 }
 
 export function revealSelection(path: string): void {
   const id = state.browsingId;
   if (!id) return;
-  void revealLocalEntry(id, path).catch((error: unknown) => update({ ...state, error: fail(error) }));
+  void revealLocalEntry(id, path, entryIds(state.entries, [path])[0]).catch((error: unknown) => update({ ...state, error: fail(error) }));
 }
 
 /** Opens the directory currently on screen in Explorer. */
@@ -305,7 +308,7 @@ export function openCurrentFolderInExplorer(): void {
 export function dragSelection(paths: string[]): void {
   const id = state.browsingId;
   if (!id || paths.length === 0) return;
-  void startLocalDrag(id, paths).catch((error: unknown) => update({ ...state, error: fail(error) }));
+  void startLocalDrag(id, paths, entryIds(state.entries, paths)).catch((error: unknown) => update({ ...state, error: fail(error) }));
 }
 
 export function showDriveInExplorer(drive: LocalDrive): void {

@@ -12,6 +12,7 @@ export type DeleteMode = "trash" | "forever";
 type Props = {
   names: string[];
   mode: DeleteMode;
+  canPurge: boolean;
   /** Why the previous attempt did not go through; the dialog stays open to show it. */
   note?: string | null;
   onMode: (mode: DeleteMode) => void;
@@ -23,7 +24,7 @@ type Props = {
  * Asks before deleting. Delete opens it on the Recycle Bin, Shift+Delete on the
  * permanent variant; the other option stays one click away either way.
  */
-export function DeleteConfirmDialog({ names, mode, note = null, onMode, onConfirm, onCancel }: Props) {
+export function DeleteConfirmDialog({ names, mode, canPurge, note = null, onMode, onConfirm, onCancel }: Props) {
   const t = useTranslation().externalStorage;
   const forever = mode === "forever";
 
@@ -76,7 +77,7 @@ export function DeleteConfirmDialog({ names, mode, note = null, onMode, onConfir
           <button type="button"
             className={`ext-storage-conflict__option${
               forever ? " ext-storage-conflict__option--danger" : " ext-storage-conflict__option--primary"}`}
-            onClick={onConfirm}>
+            disabled={forever && !canPurge} onClick={onConfirm}>
             <span className="ext-storage-conflict__option-icon"><Trash2 size={12} {...ICON} /></span>
             <span className="ext-storage-conflict__label">
               <strong>{forever ? t.deleteForever : t.deleteToTrash}</strong>
@@ -84,7 +85,7 @@ export function DeleteConfirmDialog({ names, mode, note = null, onMode, onConfir
             </span>
           </button>
           <button type="button" className="ext-storage-conflict__option"
-            onClick={() => onMode(forever ? "trash" : "forever")}>
+            disabled={!forever && !canPurge} onClick={() => onMode(forever ? "trash" : "forever")}>
             <span className="ext-storage-conflict__option-icon">
               {forever ? <Trash2 size={12} {...ICON} /> : <TriangleAlert size={12} {...ICON} />}
             </span>

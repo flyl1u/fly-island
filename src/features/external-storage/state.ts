@@ -273,3 +273,14 @@ export function sortEntries(
   return [...entries].sort((left, right) =>
     (left.isDir === right.isDir ? compare(left, right) : left.isDir ? -1 : 1));
 }
+
+/** Capture the same rows the user selected, even across a folder refresh. */
+export function entryIds(entries: readonly ExternalEntry[], paths: readonly string[]): string[] {
+  const ids = new Map(entries.map((entry) => [entry.path, entry.identity]));
+  return paths.map((path) => ids.get(path) ?? "");
+}
+
+export function sameEntries(before: readonly ExternalEntry[], after: readonly ExternalEntry[], paths: readonly string[]) {
+  const ids = entryIds(after, paths);
+  return paths.length > 0 && entryIds(before, paths).every((id, index) => id && id === ids[index]);
+}

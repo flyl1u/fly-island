@@ -27,18 +27,18 @@ export function listExternalEntries(deviceId: string, path: string) {
   return invoke<ExternalListing>("external_storage_list_entries", { deviceId, path });
 }
 
-export function renameExternalEntry(deviceId: string, path: string, newName: string) {
-  return invoke<void>("external_storage_rename_entry", { deviceId, path, newName });
+export function renameExternalEntry(deviceId: string, path: string, newName: string, identity: string) {
+  return invoke<void>("external_storage_rename_entry", { deviceId, path, newName, identity });
 }
 
 /** `cut` sets Explorer's Preferred DropEffect so a paste moves the files. */
-export function copyExternalEntries(deviceId: string, paths: string[], cut: boolean) {
-  return invoke<void>("external_storage_copy_entries", { deviceId, paths, cut });
+export function copyExternalEntries(deviceId: string, paths: string[], cut: boolean, identities: string[]) {
+  return invoke<void>("external_storage_copy_entries", { deviceId, paths, cut, identities });
 }
 
 /** `permanent` skips the Recycle Bin, which is what Shift+Delete asks for. */
-export function deleteExternalEntries(deviceId: string, paths: string[], permanent: boolean) {
-  return invoke<void>("external_storage_delete_entries", { deviceId, paths, permanent });
+export function deleteExternalEntries(deviceId: string, paths: string[], permanent: boolean, identities: string[]) {
+  return invoke<void>("external_storage_delete_entries", { deviceId, paths, permanent, identities });
 }
 
 /**
@@ -68,17 +68,17 @@ export function readExternalClipboard() {
   return invoke<ExternalClipboard>("external_storage_clipboard_state");
 }
 
-export function openExternalEntry(deviceId: string, path: string) {
-  return invoke<void>("external_storage_open_entry", { deviceId, path });
+export function openExternalEntry(deviceId: string, path: string, identity: string | null = null) {
+  return invoke<void>("external_storage_open_entry", { deviceId, path, identity });
 }
 
-export function revealExternalEntry(deviceId: string, path: string) {
-  return invoke<void>("external_storage_reveal_entry", { deviceId, path });
+export function revealExternalEntry(deviceId: string, path: string, identity: string) {
+  return invoke<void>("external_storage_reveal_entry", { deviceId, path, identity });
 }
 
 /** Native OLE drag out of the island; resolves when the drop or cancellation ends. */
-export function startExternalStorageDrag(deviceId: string, paths: string[]) {
-  return invoke<void>("external_storage_start_drag", { deviceId, paths });
+export function startExternalStorageDrag(deviceId: string, paths: string[], identities: string[]) {
+  return invoke<void>("external_storage_start_drag", { deviceId, paths, identities });
 }
 
 export function listenExternalStorageChanged(handler: (snapshot: ExternalSnapshot) => void): Promise<UnlistenFn> {
