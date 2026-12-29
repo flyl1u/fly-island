@@ -9,8 +9,8 @@
 //! the user, and [`paste_into`] applies the answers. A paste with no clashes goes
 //! straight to the second step.
 
-use super::entries::{resolve, valid_name};
-use crate::win32::{drop_files, file_op, ole::shell_path};
+use super::{entries::{resolve, valid_name}, publication::{publish, Step}};
+use crate::win32::{disk_transfer::Pinned, drop_files, file_op, ole::shell_path};
 use file_op::{file_stamp, FileStamp};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -19,11 +19,9 @@ use std::{
     ffi::{OsStr, OsString},
     fs, io,
     path::{Path, PathBuf},
+    sync::Mutex,
+    time::{Duration, Instant},
 };
-
-/// Windows reports a cross-volume rename with this error; other rename failures
-/// (a held file, an access denial) must not be retried as copy-then-delete.
-const ERROR_NOT_SAME_DEVICE: i32 = windows::Win32::Foundation::ERROR_NOT_SAME_DEVICE.0 as i32;
 
 /// A paste of more than this many top-level items is refused rather than freezing the host.
 const MAX_ITEMS: usize = 2000;
@@ -43,22 +41,25 @@ const ACTION_SKIP: &str = "skip";
 /// Fallback for the "keep both" suffix when the UI sends an empty one.
 const FALLBACK_SUFFIX: &str = "_copy";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PasteOutcome {
     pub copied: usize,
     pub moved: usize,
     pub skipped: usize,
-    /// Copies that landed but whose source could not be deleted after a cut.
     pub partial: usize,
+    pub results: Vec<ItemResult>,
 }
 
-/// How a move ended. A copy that landed is never undone because deleting the
-/// source failed — that would destroy the only surviving copy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum MoveState {
-    Complete,
-    SourceLeft,
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ItemResult {
+    source: String,
+    target: String,
+    status: &'static str,
+    backup: Option<String>,
+    staging: Option<String>,
+    error: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -112,7 +113,9 @@ pub(crate) fn plan_paste(
     let destination = destination_path(device_id, relative)?;
     let suffix = checked_suffix(copy_suffix);
     let input = collect(&destination)?;
-    let plan_id = input.plan_id(device_id, &destination, &suffix)?;
+    let fingerprint = input.plan_id(device_id, &destination, &suffix)?;
+    let nonce = || getrandom::u64().map_err(|e| e.to_string());
+    let plan_id = format!("{:016x}{:016x}", nonce()?, nonce()?);
     let mut conflicts = Vec::new();
     for item in &input.items {
         let Some(target) = item.target else { continue };
@@ -122,7 +125,7 @@ pub(crate) fn plan_paste(
             is_dir: item.source.is_dir,
             size: item.source.size,
             target_size: target.size,
-            can_replace: item.can_replace(),
+            can_replace: !input.cut && item.can_replace(),
             copy_name: unique_target(&destination, &item.name, &suffix)
                 .map(|path| {
                     path.file_name()
@@ -132,13 +135,32 @@ pub(crate) fn plan_paste(
                 .unwrap_or_default(),
         });
     }
+    *PENDING.lock().map_err(|_| CHANGED)? = Some(Ticket {
+        id: plan_id.clone(), fingerprint, issued: Instant::now(),
+    });
     Ok(PastePlan { plan_id, items: input.items.len(), cut: input.cut, conflicts })
 }
 
-/// Copies or moves every file on the clipboard into `relative` on the device.
-///
-/// `choices` maps a source path to `replace`, `skip` or `copy`; anything else
-/// keeps both files under a suffixed name.
+struct Ticket {
+    id: String,
+    fingerprint: String,
+    issued: Instant,
+}
+
+static PENDING: Mutex<Option<Ticket>> = Mutex::new(None);
+static RUNNING: Mutex<()> = Mutex::new(());
+
+fn consume(slot: &mut Option<Ticket>, id: &str, now: Instant) -> Result<String, String> {
+    if slot.as_ref().is_none_or(|ticket| ticket.id != id) {
+        return Err(CHANGED.into());
+    }
+    let ticket = slot.take().ok_or(CHANGED)?;
+    if now.duration_since(ticket.issued) > Duration::from_secs(120) {
+        return Err(CHANGED.into());
+    }
+    Ok(ticket.fingerprint)
+}
+
 pub(crate) fn paste_into(
     device_id: &str,
     relative: &str,
@@ -146,57 +168,64 @@ pub(crate) fn paste_into(
     copy_suffix: &str,
     plan_id: &str,
 ) -> Result<PasteOutcome, String> {
+    let _running = RUNNING.try_lock().map_err(|_| "A paste is already running")?;
+    let fingerprint = consume(&mut *PENDING.lock().map_err(|_| CHANGED)?, plan_id, Instant::now())?;
     let destination = destination_path(device_id, relative)?;
     let suffix = checked_suffix(copy_suffix);
     let input = collect(&destination)?;
-    input.verify_plan(plan_id, device_id, &destination, &suffix)?;
-    // Validate the whole set before moving even one file. Older clients may
-    // send "replace all" for a directory containing the only surviving copies.
+    input.verify_plan(&fingerprint, device_id, &destination, &suffix)?;
     for item in &input.items {
         if choices.get(item.path.to_string_lossy().as_ref()).is_some_and(|a| a == ACTION_REPLACE)
-            && !item.can_replace()
+            && (input.cut || !item.can_replace())
         {
             return Err("Only separate regular files can be replaced. Skip or keep both.".into());
         }
     }
-    let cut = input.cut;
+    let folder = Pinned::open(&destination, input.folder, false).map_err(|e| e.to_string())?;
     let mut outcome = PasteOutcome::default();
+    let mut stopped = false;
     for item in input.items {
-        let action = choices
-            .get(&item.path.to_string_lossy().into_owned())
-            .map(String::as_str)
-            .unwrap_or(ACTION_COPY);
-        if action == ACTION_SKIP {
-            outcome.skipped += 1;
-            continue;
-        }
-        let plain = destination.join(&item.name);
-        let replace = action == ACTION_REPLACE && item.target.is_some();
-        // An earlier item may have changed this source or claimed the same target.
-        if file_stamp(&item.path).ok() != Some(item.source)
-            || file_stamp(&destination).map(|stamp| stamp.id).ok() != Some(input.folder.id)
-        {
-            return Err(CHANGED.into());
-        }
-        let result = if let Some(original) = item.target.filter(|_| replace) {
-            replace_with(&item.path, &plain, cut, original)
-        } else {
-            let target = unique_target(&destination, &item.name, &suffix)?;
-            transfer(&item.path, &target, cut)
+        let source = item.path.display().to_string();
+        let action = choices.get(&source).map(String::as_str).unwrap_or(ACTION_COPY);
+        let mut row = ItemResult {
+            source, target: destination.join(&item.name).display().to_string(),
+            status: "skipped", staging: None, backup: None, error: None,
         };
-        let state = result.map_err(|error| format!("Cannot paste {}: {error}", item.path.display()))?;
-        if cut {
-            outcome.moved += 1;
-            if state == MoveState::SourceLeft {
-                outcome.partial += 1;
-            }
+        if stopped || action == ACTION_SKIP {
+            if stopped { row.status = "pending"; }
+            outcome.skipped += 1;
         } else {
-            outcome.copied += 1;
+            let result = (|| {
+                if destination_path(device_id, relative)? != destination
+                    || with_clipboard(|cb| Ok(cb.sequence()))? != input.sequence
+                {
+                    return Err(CHANGED.to_string());
+                }
+                let target = if action == ACTION_REPLACE {
+                    destination.join(&item.name)
+                } else {
+                    unique_target(&destination, &item.name, &suffix)?
+                };
+                row.target = target.display().to_string();
+                folder.verify(&destination).map_err(|e| e.to_string())?;
+                let original = item.target.filter(|_| action == ACTION_REPLACE);
+                transfer(&item, &folder, &target, original, input.cut, &mut row)
+                    .map_err(|e| e.to_string())
+            })();
+            match result {
+                Ok(()) if input.cut => { outcome.moved += 1; row.status = "moved"; }
+                Ok(()) => { outcome.copied += 1; row.status = "copied"; }
+                Err(error) => {
+                    row.error = Some(error);
+                    row.status = "check";
+                    outcome.partial += 1;
+                    stopped = true;
+                }
+            }
         }
+        outcome.results.push(row);
     }
-
-    // A partially moved source must stay on the clipboard so it can be moved again.
-    if cut && outcome.moved == input.count && outcome.partial == 0 {
+    if input.cut && outcome.moved == input.count && outcome.partial == 0 {
         let _ = with_clipboard(|clipboard| {
             if clipboard.sequence() == input.sequence {
                 clipboard.clear();
@@ -221,7 +250,7 @@ fn destination_path(device_id: &str, relative: &str) -> Result<PathBuf, String> 
     Ok(destination)
 }
 
-const CHANGED: &str = "The clipboard, source or destination changed. Please paste again.";
+const CHANGED: &str = "The clipboard, source or destination changed. Check both locations before continuing.";
 
 #[derive(Serialize)]
 struct ClipboardItem {
@@ -230,6 +259,7 @@ struct ClipboardItem {
     name: OsString,
     source: FileStamp,
     target: Option<FileStamp>,
+    children: Vec<Child>,
 }
 
 impl ClipboardItem {
@@ -295,13 +325,14 @@ fn inspect_sources(destination: &Path, sources: Vec<PathBuf>, cut: bool, sequenc
     };
     let count = sources.len();
     let mut items = Vec::with_capacity(count);
+    let mut budget = MAX_COPIED;
     for source in sources {
         let path = PathBuf::from(shell_path(&source));
-        if !path.is_absolute() {
+        if !local_path(&path) || path.file_name().is_none() {
             return Err("Invalid clipboard path".into());
         }
         let source = file_stamp(&path).map_err(|error| error.to_string())?;
-        let Some(source_key) = comparable(&path) else { continue };
+        let source_key = comparable(&path).ok_or(CHANGED)?;
         // A folder cannot be pasted inside itself.
         if contains(&source_key, &destination_key) {
             continue;
@@ -324,7 +355,8 @@ fn inspect_sources(destination: &Path, sources: Vec<PathBuf>, cut: bool, sequenc
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(error.to_string()),
         };
-        items.push(ClipboardItem { path, name, source, target });
+        let children = snapshot_tree(&path, source, 0, &mut budget).map_err(|e| e.to_string())?;
+        items.push(ClipboardItem { path, name, source, target, children });
     }
     let folder = file_stamp(destination).map_err(|error| error.to_string())?;
     Ok(PasteInput { items, count, cut, sequence, folder })
@@ -354,14 +386,6 @@ fn contains(parent: &str, child: &str) -> bool {
         .strip_prefix(parent)
         .map(|rest| rest.starts_with('\\'))
         .unwrap_or(false)
-}
-
-/// A replacement cannot move a source's ancestor out from under it.
-fn same_item(left: &Path, right: &Path) -> bool {
-    match (comparable(left), comparable(right)) {
-        (Some(left), Some(right)) => contains(&left, &right) || contains(&right, &left),
-        _ => false,
-    }
 }
 
 /// A suffix that is safe to append to a file name.
@@ -426,145 +450,145 @@ fn vacant(path: &Path) -> Result<bool, String> {
     }
 }
 
-fn transfer(source: &Path, target: &Path, cut: bool) -> io::Result<MoveState> {
-    if cut {
-        move_path(source, target)
-    } else {
-        copy_tree(source, target).map(|_| MoveState::Complete)
-    }
+#[derive(Serialize)]
+struct Child {
+    name: String,
+    stamp: FileStamp,
+    children: Vec<Child>,
 }
 
-/// Keep the original attributes intact, including the user's hidden bit. The
-/// backup stays discoverable by name if a concurrent writer prevents rollback.
-fn replace_with(source: &Path, target: &Path, cut: bool, original: FileStamp) -> io::Result<MoveState> {
-    let backup = sibling(target, "old")?;
-    if original.is_dir || file_stamp(source)?.is_dir || same_item(source, target) || file_stamp(target)? != original {
+fn snapshot_tree(path: &Path, stamp: FileStamp, depth: usize, budget: &mut usize) -> io::Result<Vec<Child>> {
+    if *budget == 0 || depth > MAX_DEPTH {
+        return Err(io::Error::other("Folder exceeds paste limits"));
+    }
+    *budget -= 1;
+    let mut children = Vec::new();
+    if stamp.is_dir {
+        let pinned = Pinned::open(path, stamp, false)?;
+        for entry in fs::read_dir(path)? {
+            let entry = entry?;
+            let name = entry.file_name().into_string().map_err(|_| io::Error::other(CHANGED))?;
+            if !valid_name(&name) { return Err(io::Error::other(CHANGED)); }
+            let child = file_stamp(&entry.path())?;
+            children.push(Child {
+                name, stamp: child, children: snapshot_tree(&entry.path(), child, depth + 1, budget)?,
+            });
+        }
+        pinned.verify(path)?;
+        if pinned.stamp()? != stamp { return Err(io::Error::other(CHANGED)); }
+        children.sort_by(|a, b| a.name.cmp(&b.name));
+    }
+    Ok(children)
+}
+
+fn local_path(path: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let mut parts = path.components();
+    matches!(parts.next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_)))
+        && matches!(parts.next(), Some(Component::RootDir))
+        && parts.all(|p| matches!(p, Component::Normal(s) if s.to_str().is_some_and(valid_name)))
+}
+
+fn leaf(path: &Path) -> io::Result<&OsStr> {
+    path.file_name().ok_or_else(|| io::Error::other(CHANGED))
+}
+
+fn transfer(
+    item: &ClipboardItem, folder: &Pinned, target: &Path, original: Option<FileStamp>,
+    cut: bool, row: &mut ItemResult,
+) -> io::Result<()> {
+    if original.is_some() && (!item.can_replace() || original != item.target) {
         return Err(io::Error::other(CHANGED));
     }
-    file_op::rename_new(target, &backup)?;
-    let result = if file_stamp(&backup).ok() == Some(original) {
-        transfer(source, target, cut)
-    } else {
-        Err(io::Error::other(CHANGED))
-    };
-    finish_replace(result, &backup, target, original)
-}
-
-fn finish_replace(
-    result: io::Result<MoveState>,
-    backup: &Path,
-    target: &Path,
-    original: FileStamp,
-) -> io::Result<MoveState> {
-    match result {
-        Ok(state) => {
-            // Never undo a committed cut. The new target may be the only good copy.
-            let cleanup = if file_stamp(backup).ok() != Some(original) {
-                Err(io::Error::other(CHANGED))
-
-            } else {
-                fs::remove_file(backup)
-            };
-            cleanup.map_err(|error| io::Error::other(format!(
-                "Paste completed but could not clean up {}: {error}", backup.display()
-            )))?;
-            Ok(state)
+    let source = Pinned::open(&item.path, item.source, cut)?;
+    if cut {
+        // A move is one non-replacing rename by handle. Never retry a denied
+        // or cross-volume move by copying and deleting the source by name.
+        if original.is_some() || item.source.id.0 != folder.stamp()?.id.0 {
+            return Err(io::Error::other("Use Copy for cross-volume transfers. The source was kept."));
         }
-        Err(error) => {
-            // All transfers publish without overwrite. A target here belongs to
-            // someone else; never delete it or replace it to make room.
-            match file_op::rename_new(backup, target) {
-                Ok(()) => Err(error),
-                Err(restore) => Err(io::Error::other(format!(
-                    "{error}; could not restore the original from {} ({restore})", backup.display()
-                ))),
+        source.verify(&item.path)?;
+        source.rename(folder, leaf(target)?)?;
+        return source.verify(target);
+    }
+    if item.source.is_dir {
+        if original.is_some() { return Err(io::Error::other(CHANGED)); }
+        return copy_directory(&item.path, &source, &item.children, folder, target);
+    }
+    source.check_stream()?;
+    let staging = sibling(target, "copy")?;
+    let staged = folder.create(leaf(&staging)?, false)?;
+    row.staging = Some(staging.display().to_string());
+    source.copy_into(&staged, item.source)?;
+    let staged_stamp = staged.stamp()?;
+    let old = original.map(|stamp| Pinned::open(target, stamp, true)).transpose()?;
+    let backup = sibling(target, "old")?;
+    let original_handle = || old.as_ref().ok_or_else(|| io::Error::other(CHANGED));
+    let parent = target.parent().ok_or_else(|| io::Error::other(CHANGED))?;
+    publish(old.is_some(), |step| {
+        folder.verify(parent)?;
+        match step {
+            Step::VerifyStaging => {
+                staged.verify(&staging)?;
+                source.verify(&item.path)?;
+                if staged.stamp()? != staged_stamp || source.stamp()? != item.source {
+                    return Err(io::Error::other(CHANGED));
+                }
+                Ok(())
+            }
+            Step::KeepOriginal => {
+                let old = original_handle()?;
+                old.verify(target)?;
+                row.backup = Some(backup.display().to_string());
+                old.rename(folder, leaf(&backup)?)
+            }
+            Step::VerifyBackup => original_handle()?.verify(&backup),
+            Step::Publish => staged.rename(folder, leaf(target)?),
+            Step::VerifyTarget => {
+                staged.verify(target)?;
+                if let Some(old) = &old { old.verify(&backup)?; }
+                row.staging = None;
+                Ok(())
+            }
+            Step::Restore => {
+                let old = original_handle()?;
+                old.rename(folder, leaf(target)?)?;
+                old.verify(target)?;
+                row.backup = None;
+                Ok(())
             }
         }
+    })
+}
+
+fn copy_directory(
+    path: &Path, source: &Pinned, children: &[Child], parent: &Pinned, target: &Path,
+) -> io::Result<()> {
+    let out = parent.create(leaf(target)?, true)?;
+    for child in children {
+        source.verify(path)?;
+        out.verify(target)?;
+        let from = path.join(&child.name);
+        let to = target.join(&child.name);
+        let input = Pinned::open(&from, child.stamp, false)?;
+        if child.stamp.is_dir {
+            copy_directory(&from, &input, &child.children, &out, &to)?;
+        } else {
+            input.check_stream()?;
+            let output = out.create(leaf(&to)?, false)?;
+            input.copy_into(&output, child.stamp)?;
+            output.verify(&to)?;
+        }
     }
+    // Keep incomplete folders in place on failure. No recovery path traverses
+    // them to remove newly arrived items, even if cleanup was interrupted.
+    out.verify(target)
 }
 
 fn sibling(target: &Path, tag: &str) -> io::Result<PathBuf> {
     let parent = target.parent().ok_or_else(|| io::Error::other("invalid target"))?;
     let nonce = getrandom::u64().map_err(|error| io::Error::other(error.to_string()))?;
     Ok(parent.join(format!(".__fly-{tag}-{nonce:016x}")))
-}
-
-type Copied = Vec<(PathBuf, FileStamp)>;
-
-/// Copy into a private sibling, then publish the completed result without
-/// overwrite. On failure report any partial copy instead of deleting by path.
-fn copy_tree(from: &Path, to: &Path) -> io::Result<Copied> {
-    let staging = sibling(to, "copy")?;
-    let mut copied = Vec::new();
-    let result = copy_entry(from, &staging, 0, &mut copied)
-        .and_then(|()| file_op::rename_new(&staging, to));
-    if let Err(error) = result {
-        if fs::symlink_metadata(&staging).is_ok() {
-            return Err(io::Error::other(format!(
-                "{error}; check the unfinished copy at {}", staging.display()
-            )));
-        }
-        return Err(error);
-    }
-    Ok(copied)
-}
-
-fn copy_entry(from: &Path, to: &Path, depth: usize, copied: &mut Copied) -> io::Result<()> {
-    if copied.len() + depth >= MAX_COPIED {
-        return Err(io::Error::other("too many files to copy"));
-    }
-    let stamp = file_stamp(from)?;
-    if stamp.is_dir {
-        if depth >= MAX_DEPTH {
-            return Err(io::Error::other("the folder is nested too deeply"));
-        }
-        fs::create_dir(to)?;
-        for entry in fs::read_dir(from)? {
-            let entry = entry?;
-            copy_entry(&entry.path(), &to.join(entry.file_name()), depth + 1, copied)?;
-        }
-    } else {
-        file_op::copy_new(from, to)?;
-    }
-    if file_stamp(from)? != stamp {
-        return Err(io::Error::other(CHANGED));
-    }
-    // Postorder lets cut cleanup remove empty directories without ever walking
-    // the source tree a second time or deleting files that arrived meanwhile.
-    copied.push((from.to_owned(), stamp));
-    Ok(())
-}
-
-fn move_path(from: &Path, to: &Path) -> io::Result<MoveState> {
-    match file_op::rename_new(from, to) {
-        Ok(()) => Ok(MoveState::Complete),
-        Err(error) if error.raw_os_error() == Some(ERROR_NOT_SAME_DEVICE) => {
-            copy_then_remove(from, to)
-        }
-        Err(error) => Err(error),
-    }
-}
-
-fn copy_then_remove(from: &Path, to: &Path) -> io::Result<MoveState> {
-    let copied = copy_tree(from, to)?;
-    Ok(remove_copied(copied))
-}
-
-fn remove_copied(copied: Copied) -> MoveState {
-    for (path, stamp) in copied {
-        let Ok(current) = file_stamp(&path) else { return MoveState::SourceLeft };
-        let result = if stamp.is_dir && current.is_dir && stamp.id == current.id {
-            fs::remove_dir(&path)
-        } else if !stamp.is_dir && stamp == current {
-            fs::remove_file(&path)
-        } else {
-            return MoveState::SourceLeft;
-        };
-        if result.is_err() {
-            return MoveState::SourceLeft;
-        }
-    }
-    MoveState::Complete
 }
 
 #[cfg(test)]

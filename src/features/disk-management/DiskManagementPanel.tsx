@@ -4,10 +4,10 @@ import { useTranslation } from "../../i18n";
 import { ExternalConfirmDialog } from "../external-storage";
 import { HardDiskIcon } from "../external-storage/DeviceIcons.tsx";
 import { ExternalStorageIslandPanel } from "../external-storage/ExternalStorageIslandPanel.tsx";
-import { refreshDevices } from "../external-storage/store.ts";
+import { dismissRecovery as closeExternal, refreshDevices } from "../external-storage/store.ts";
 import { useExternalStorage } from "../external-storage/useExternalStorage.ts";
 import { LocalDiskPanel, useLocalDisk, useLocalDiskWatcher } from "../local-disk/index.ts";
-import { refreshDrives } from "../local-disk/store.ts";
+import { dismissRecovery as closeLocal, refreshDrives } from "../local-disk/store.ts";
 import { getDiskTab, setDiskTab, subscribeDiskTab, type DiskTab } from "../local-disk/storage.ts";
 import { DiskSearch } from "./DiskSearch.tsx";
 import { openEverythingPath, type EverythingHit } from "./api.ts";
@@ -30,6 +30,8 @@ export function DiskManagementPanel() {
   const external = useExternalStorage();
   const local = useLocalDisk();
   const pending = external.pendingIds.length;
+  const results = external.recovery ?? local.recovery;
+  const review = ext.recovery;
   const [opening, setOpening] = useState<EverythingHit | null>(null);
 
   useLocalDiskWatcher(true);
@@ -40,7 +42,7 @@ export function DiskManagementPanel() {
 
   return (
     <div className="disk-mgmt">
-      <div className="disk-mgmt-tabs" role="tablist" aria-label={t.localTab}>
+      <div className="disk-mgmt-tabs" inert={!!results} role="tablist" aria-label={t.localTab}>
         <button type="button" role="tab" aria-selected={tab === "local"}
           className={`disk-mgmt-tab${tab === "local" ? " disk-mgmt-tab--active" : ""}`}
           onClick={() => choose("local")}>
@@ -71,10 +73,30 @@ export function DiskManagementPanel() {
           <RefreshCw size={13} {...ICON} />
         </button>
       </div>
-      <div className="disk-mgmt-body" role="tabpanel">
+      <div className="disk-mgmt-body" inert={!!results || !!opening} role="tabpanel">
         {tab === "local" ? <LocalDiskPanel /> : <ExternalStorageIslandPanel />}
       </div>
-      {opening && (
+      {results && (
+        <div className="ext-storage-conflict" role="dialog" aria-modal="true" aria-label={review.title}
+          onKeyDown={(event) => event.stopPropagation()}>
+          <div className="ext-storage-conflict__card" style={{ overflowWrap: "anywhere", userSelect: "text" }}>
+            <strong>{review.title}</strong>
+            <p className="ext-storage-conflict__hint">{review.hint}</p>
+            {results.map((row, index) => (
+              <div className={row.error ? "ext-storage-conflict__note" : "ext-storage-conflict__hint"} key={index}>
+                <strong>{review[row.status]}</strong> {row.source && <>{row.source} → </>}{row.target}
+                {row.backup && <div>{review.backup} · {row.backup}</div>}
+                {row.staging && <div>{review.staging} · {row.staging}</div>}
+                {row.error && <div>{row.error}</div>}
+              </div>
+            ))}
+            <button type="button" className="ext-storage-button" onClick={external.recovery ? closeExternal : closeLocal}>
+              {review.close}
+            </button>
+          </div>
+        </div>
+      )}
+      {opening && !results && (
         <ExternalConfirmDialog
           title={t.search.openRiskTitle} hint={t.search.openRiskHint(opening.path)}
           action={ext.openRiskAction} cancel={ext.cancel} danger

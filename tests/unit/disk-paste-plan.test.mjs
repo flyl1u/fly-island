@@ -16,9 +16,9 @@ function browser(feature, execute) {
   const name = local ? "Local" : "External";
   const store = runInNewContext(code + `
     ({ browse: ${local ? "browseDrive" : "browseDevice"}, loadDirectory,
-       pasteIntoCurrent, answerPasteConflict, current: () => state })
+       pasteIntoCurrent, answerPasteConflict, dismissRecovery: () => dismissRecovery(), current: () => state })
   `, {
-    ...transitions,
+    ...transitions, Error,
     loadIgnored: () => [],
     loadPreferences: () => ({}),
     setTimeout: () => 1, clearTimeout: () => {},
@@ -126,5 +126,50 @@ for (const feature of ["local-disk", "external-storage"]) {
     assert.equal(store.current().pasteConflict.index, 1);
     await store.answerPasteConflict("copy", false);
     assert.deepEqual({ ...calls[0][2] }, { file: "replace", other: "copy" });
+  });
+}
+
+for (const feature of ["local-disk", "external-storage"]) {
+  test(feature + ": preserve each outcome and block replay across navigation until acknowledged", async () => {
+    const job = Promise.withResolvers();
+    const { store, calls, finish } = browser(feature, () => job.promise);
+    store.browse("first");
+    await store.loadDirectory("notes");
+    finish();
+    const running = store.pasteIntoCurrent("_copy");
+    await new Promise((resolve) => setImmediate(resolve));
+    await store.loadDirectory("other");
+    const duplicate = store.pasteIntoCurrent("_copy");
+    const results = [
+      { source: "A", target: "notes/A", status: "copied", backup: "notes/.old" },
+      { source: "B", target: "notes/B", status: "check", staging: "notes/.copy", error: "locked" },
+      { source: "C", target: "notes/C", status: "pending" },
+    ];
+    job.resolve({ copied: 1, moved: 0, skipped: 1, partial: 1, results });
+    await Promise.all([running, duplicate]);
+    assert.equal(calls.length, 1);
+    assert.equal(store.current().path, "other");
+    await store.loadDirectory("yet-another");
+    assert.deepEqual(store.current().recovery, results);
+    await store.pasteIntoCurrent("_copy");
+    assert.equal(calls.length, 1);
+    store.dismissRecovery();
+    assert.equal(store.current().recovery, null);
+  });
+
+  test(feature + ": transport failure after navigation cannot hide uncertain completion", async () => {
+    const job = Promise.withResolvers();
+    const { store, finish } = browser(feature, () => job.promise);
+    store.browse("first");
+    await store.loadDirectory("notes");
+    finish();
+    const running = store.pasteIntoCurrent("_copy");
+    await new Promise((resolve) => setImmediate(resolve));
+    store.browse("second");
+    job.reject(new Error("connection lost"));
+    await running;
+    assert.equal(store.current().recovery[0].error, "connection lost");
+    assert.equal(store.current().recovery[0].status, "check");
+    assert.match(store.current().recovery[0].target, /notes/);
   });
 }

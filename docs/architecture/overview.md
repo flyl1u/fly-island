@@ -119,3 +119,5 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 无线设备电量 0.2.5 把发现与展示确认分开：plugins/wireless-battery/src/alerts.rs 管理待展示批次、事件令牌和持久化已确认集合，离线/恢复读数撤销待提醒事件；alerts/tests.rs 覆盖状态机与写入失败。宿主 features/messages/pluginNoticeReceipt.ts 识别通知动作约定，useDeferredBatteryNotice.ts 在既有消息仲裁后等待空位；usePluginNoticeReceipt.ts 检查窗口可见性和真实 DOM 可见帧后回传既有 action。收起消息、自动展开阅读器和可视消息卡片分别在 CollapsedMessageContent、MessageNoticeReader、PluginNotificationCard 确认；MessagesPanel 的 isOpen 防止收起时保留的 DOM 消耗提醒。不新增 Rust 宿主依赖、Tauri 命令或 API v1 字段。
 
 无线设备电量的回执能力由 plugin_host/storage.rs 的 runtime_settings 注入，旧宿主未注入时插件使用兼容通知路径。usePluginAudioOutputs 将操作错误与后台读回分离，进行中的动作不被发布触发的枚举取消；useIslandNotices 通过同一个 useHeldPreview 机制分别保留普通消息和低电量消息，并优先显示普通消息。设备退出、通知撤销或不可展示状态会释放低电量保留项。
+
+磁盘复制和剪切由 `external_storage/paste.rs` 预检并逐项汇报，`publication.rs` 控制发布和回滚顺序，`win32/disk_transfer.rs` 负责父目录句柄相对创建及无覆盖改名。未完成的副本和旧文件备份保留给用户核对。

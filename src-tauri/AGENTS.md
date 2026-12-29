@@ -121,3 +121,5 @@ src-tauri/src/
 市场设备读取入口位于 device_battery，由插件宿主提供受管理的安装目录。护眼休息窗口位于 eye_care，Win32 层级控制位于 win32/eye_care.rs。
 
 插件 API v1：`plugin_host/` 为 manifest / protocol / packages / storage / process / service 分层，插件源码在仓库 `plugins/<id>/` 独立 crate；这些 crate 不加入主程序 workspace。新增插件不能把网络、数据库或客户端依赖引入主程序。
+
+磁盘管理的句柄相对创建与改名在 `win32/disk_transfer.rs`，发布及回滚判定在 `external_storage/publication.rs`。文件标识无法核实时禁止回退到按路径覆盖或删源。

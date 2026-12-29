@@ -20,14 +20,18 @@ test("paste and rollback never discard an unowned destination or hide the origin
     "fs::rename(", "fs::copy(", "fs::create_dir_all(to)", "remove_any(from)"]) {
     assert.equal(paste.includes(unsafe), false, unsafe);
   }
-  assert.ok(paste.includes("file_op::rename_new(backup, target)"));
-  assert.ok(paste.includes("file_op::copy_new("));
+  assert.doesNotMatch(paste, /remove_file|remove_dir|copy_then_remove|rename_new|copy_new/);
+  const transfer = source("win32/disk_transfer");
+  assert.match(transfer, /NtCreateFile\([\s\S]*FILE_CREATE,/);
+  assert.match(transfer, /SetFileInformationByHandle\(handle\(&self.0\), FileRenameInfo/);
+  assert.match(paste, /Step::VerifyBackup => original_handle\(\)\?\.verify\(&backup\)/);
 });
 
 test("execution checks the plan and cut cleanup checks the open clipboard generation", () => {
   const paste = source("external_storage/paste");
   const run = paste.slice(paste.indexOf("pub(crate) fn paste_into("), paste.indexOf("fn destination_path("));
   const verify = run.indexOf("verify_plan(");
+  assert.ok(run.indexOf("consume(") >= 0 && run.indexOf("consume(") < verify);
   assert.ok(verify >= 0 && verify < run.indexOf("for item in"));
   assert.match(run, /if clipboard\.sequence\(\) == [^\n]+\{\s*clipboard\.clear\(\);/);
 });

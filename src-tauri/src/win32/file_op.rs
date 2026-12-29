@@ -19,7 +19,8 @@ use windows::{
     Win32::{
         Foundation::{HANDLE, HWND},
         Storage::FileSystem::{
-            CopyFileW, GetFileAttributesW, GetFileInformationByHandle, MoveFileExW,
+            GetFileAttributesW, GetFileInformationByHandle, MoveFileExW,
+            GetFileInformationByHandleEx, FileIdInfo, FILE_ID_INFO, FileBasicInfo, FILE_BASIC_INFO,
             BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
             FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, INVALID_FILE_ATTRIBUTES,
             MOVEFILE_WRITE_THROUGH,
@@ -116,16 +117,11 @@ pub(crate) fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
     unsafe { MoveFileExW(&from, &to, MOVEFILE_WRITE_THROUGH) }.map_err(file_error)
 }
 
-pub(crate) fn copy_new(from: &Path, to: &Path) -> io::Result<()> {
-    let from = HSTRING::from(from.as_os_str());
-    let to = HSTRING::from(to.as_os_str());
-    // SAFETY: both strings outlive this synchronous call. Fail if another writer got there first.
-    unsafe { CopyFileW(&from, &to, true) }.map_err(file_error)
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub(crate) struct FileStamp {
-    pub id: [u32; 3],
+    pub id: (u64, [u8; 16]),
+    pub attributes: u32,
+    pub changed: i64,
     pub is_dir: bool,
     pub size: u64,
     created: [u32; 2],
@@ -138,7 +134,26 @@ pub(crate) fn file_stamp(path: &Path) -> io::Result<FileStamp> {
         .access_mode(0)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
         .open(path)?;
+    stamp_handle(&file)
+}
+
+pub(crate) fn stamp_handle(file: &std::fs::File) -> io::Result<FileStamp> {
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    let handle = HANDLE(file.as_raw_handle());
+    let mut identity = FILE_ID_INFO::default();
+    let mut basic = FILE_BASIC_INFO::default();
+    // SAFETY: the classes match the writable buffers, which stay live for both queries.
+    unsafe {
+        GetFileInformationByHandleEx(handle, FileIdInfo,
+            std::ptr::addr_of_mut!(identity).cast(), size_of::<FILE_ID_INFO>() as u32)
+            .map_err(file_error)?;
+        GetFileInformationByHandleEx(handle, FileBasicInfo,
+            std::ptr::addr_of_mut!(basic).cast(), size_of::<FILE_BASIC_INFO>() as u32)
+            .map_err(file_error)?;
+    }
+    if identity.FileId.Identifier == [0; 16] {
+        return Err(io::Error::other("No reliable file identity is available"));
+    }
     // SAFETY: the file owns the handle until after the synchronous call, and info
     // is writable for exactly the structure the API fills.
     unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }
@@ -147,7 +162,9 @@ pub(crate) fn file_stamp(path: &Path) -> io::Result<FileStamp> {
         return Err(io::Error::other("symbolic links and other reparse points are not copied"));
     }
     Ok(FileStamp {
-        id: [info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow],
+        id: (identity.VolumeSerialNumber, identity.FileId.Identifier),
+        attributes: info.dwFileAttributes,
+        changed: basic.ChangeTime,
         is_dir: info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0,
         size: (u64::from(info.nFileSizeHigh) << 32) | u64::from(info.nFileSizeLow),
         created: [info.ftCreationTime.dwHighDateTime, info.ftCreationTime.dwLowDateTime],

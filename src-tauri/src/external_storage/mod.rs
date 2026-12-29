@@ -12,6 +12,7 @@ pub(crate) mod entries;
 mod icons;
 mod notify;
 mod paste;
+mod publication;
 
 use crate::win32;
 use entries::ExternalListing;

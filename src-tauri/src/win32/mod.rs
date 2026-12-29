@@ -11,6 +11,7 @@ pub(crate) mod com;
 pub(crate) mod desktop_apps;
 pub(crate) mod desktop_duplication;
 pub(crate) mod device_notify;
+pub(crate) mod disk_transfer;
 pub(crate) mod drop_files;
 pub(crate) mod everything_ipc;
 pub(crate) mod file_op;

@@ -235,7 +235,7 @@ export async function copySelection(paths: string[], cut: boolean): Promise<void
  */
 export async function pasteIntoCurrent(copySuffix: string): Promise<void> {
   const id = state.browsingId;
-  if (!id || !state.path || state.busy || state.pasteConflict) return;
+  if (!id || !state.path || state.busy || state.pasting || state.recovery || state.pasteConflict) return;
   const token = loadToken;
   const path = state.path;
   pasteSuffix = copySuffix;
@@ -277,17 +277,27 @@ async function runPaste(
   copySuffix: string,
   planId: string,
 ): Promise<void> {
-  update({ ...state, pasteConflict: null, busy: true, error: null });
+  if (state.pasting || state.recovery) return;
+  const token = loadToken;
+  update({ ...state, pasting: true, pasteConflict: null, busy: true, error: null });
   try {
     const outcome = await pasteExternalEntries(id, path, choices, copySuffix, planId);
-    if (id !== state.browsingId || path !== state.path) return;
-    await loadDirectory(path);
+    const review = outcome.partial > 0 || outcome.results?.some((row) => row.backup || row.staging || row.error);
+    if (review || token !== loadToken) update({ ...state, recovery: outcome.results });
+    if (id === state.browsingId && path === state.path) await loadDirectory(path);
     await refreshClipboard();
-    notify("paste", outcome.copied + outcome.moved, outcome.skipped, outcome.partial);
+    if (!review && !state.recovery) notify("paste", outcome.copied + outcome.moved, outcome.skipped);
   } catch (error) {
-    if (id !== state.browsingId || path !== state.path) return;
-    update({ ...state, busy: false, error: fail(error) });
+    update({ ...state, busy: token !== loadToken && state.busy, recovery: [
+      { source: "", target: path, status: "check", backup: null, staging: null, error: fail(error) },
+    ] });
+  } finally {
+    update({ ...state, pasting: false });
   }
+}
+
+export function dismissRecovery(): void {
+  update({ ...state, recovery: null });
 }
 
 export async function ejectDevice(id: string): Promise<void> {

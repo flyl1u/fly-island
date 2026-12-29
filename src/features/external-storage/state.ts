@@ -1,7 +1,7 @@
 /** Pure state transitions for the External Storage island page. No browser or IPC calls. */
 import type {
   ConflictAction, ExternalClipboard, ExternalDevice, ExternalEntry, ExternalNotice,
-  ExternalPreferences, ExternalSortKey, PasteChoices, PasteConflict, PastePlan,
+  ExternalPreferences, ExternalSortKey, PasteChoices, PasteConflict, PastePlan, PasteResult,
 } from "./types.ts";
 
 /** The queue of name clashes the island is asking about, one at a time. */
@@ -40,6 +40,8 @@ export type ExternalState = {
   /** Clipboard file list, mirrored so the Paste button knows when it can act. */
   clipboard: ExternalClipboard;
   /** Set while a paste is waiting for a name-clash answer. */
+  recovery: PasteResult[] | null;
+  pasting: boolean;
   pasteConflict: PasteConflictQueue | null;
   busy: boolean;
   connected: boolean;
@@ -60,6 +62,7 @@ export function initialState(preferences: ExternalPreferences, ignoredIds: reado
     error: null,
     notice: null,
     clipboard: { count: 0, cut: false },
+    pasting: false, recovery: null,
     pasteConflict: null,
     busy: false,
     connected: false,

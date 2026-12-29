@@ -60,7 +60,7 @@ export type ExternalNotice = {
   count: number;
   /** Entries left alone, e.g. same-named items the user chose to skip. */
   skipped: number;
-  /** Copies that landed but whose cut source could not be deleted. */
+  /** Entries whose completion requires manual verification. */
   partial: number;
 };
 
@@ -71,12 +71,23 @@ export type ExternalClipboard = {
   cut: boolean;
 };
 
+/** Mirrors paste::ItemResult. Recovery paths may be candidates after an I/O failure. */
+export type PasteResult = {
+  source: string;
+  target: string;
+  status: "copied" | "moved" | "skipped" | "pending" | "check";
+  backup: string | null;
+  staging: string | null;
+  error: string | null;
+};
+
 /** Mirrors paste::PasteOutcome. */
 export type PasteOutcome = {
+  results: PasteResult[];
   copied: number;
   moved: number;
   skipped: number;
-  /** Copies that landed but whose cut source could not be deleted. */
+  /** Entries whose completion requires manual verification. */
   partial: number;
 };
 
