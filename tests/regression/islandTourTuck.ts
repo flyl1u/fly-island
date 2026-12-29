@@ -36,25 +36,38 @@ export async function checkTuckMorph({ tuckStyle, island, check, settle, interac
   check(interaction().isTucked === true, "贴边收起请求保留位置动画");
   if (!morphs) {
     const style = getComputedStyle(island());
+    const material = island().querySelector<HTMLElement>(".island__material")!;
+    const materialStyle = getComputedStyle(material);
+    const liquid = island().classList.contains("island--material-liquidGlass") && !document.documentElement.dataset.glassBackdrop;
     check(interaction().tuckStyle === "edge" && island().classList.contains("island--tuck-edge")
       && style.clipPath.startsWith("inset("), "露边只绘制屏幕内的可见条，避免盖在上方显示器");
     check(style.borderBottomLeftRadius === style.borderBottomRightRadius
       && style.borderBottomLeftRadius !== "0px" && style.filter === "blur(0.4px)",
     `露边保留底部圆角并平滑高缩放边缘（${style.borderBottomLeftRadius} / ${style.filter}）`);
+    if (materialStyle.display !== "contents") {
+      check(materialStyle.borderBottomLeftRadius === style.borderBottomLeftRadius
+        && materialStyle.borderBottomRightRadius === style.borderBottomRightRadius
+        && Math.abs(material.getBoundingClientRect().width - island().getBoundingClientRect().width) < 0.5,
+      `有肩膀时露边材质同步保留底部圆角且不外溢（${materialStyle.borderBottomLeftRadius}）`);
+    }
+    if (liquid) {
+      const initialTint = glassFill(island());
+      const initialAlpha = Number(initialTint.match(/[\d.]+/g)?.[3] ?? 1);
+      check(initialAlpha > 0 && initialAlpha < 0.5, `初次贴边首帧液态玻璃露边即保持通透（${initialTint}）`);
+    }
     await settle(450);
-    check(getComputedStyle(island().querySelector(".island__material")!).clipPath === "none", "默认贴边样式也隐藏肩膀");
-    const liquid = island().classList.contains("island--material-liquidGlass") && !document.documentElement.dataset.glassBackdrop;
+    check(getComputedStyle(material).clipPath === "none", "默认贴边样式也隐藏肩膀");
     if (liquid) {
       const tint = glassFill(island());
       const alpha = Number(tint.match(/[\d.]+/g)?.[3] ?? 1);
       check(alpha > 0 && alpha < 0.5, `贴边暂停捕获时，液态玻璃露边仍可透出桌面（${tint}）`);
     }
-    await click(".island__open-button");
+    await clickLive(".island__open-button");
     if (liquid) {
-      await settle(450);
-      const tint = glassFill(island());
-      check(Number(tint.match(/[\d.]+/g)?.[3] ?? 1) >= 0.95, "重新展开等待首帧时恢复可读的玻璃底色");
+      const immediateTint = glassFill(island());
+      check(Number(immediateTint.match(/[\d.]+/g)?.[3] ?? 1) >= 0.95, `重新展开首帧等待背景时即恢复可读玻璃底色（${immediateTint}）`);
     }
+    await settle(700);
     return;
   }
   const scale = Number.parseFloat(getComputedStyle(island()).getPropertyValue("--island-collapsed-scale")) || 1;

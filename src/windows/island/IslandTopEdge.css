@@ -170,9 +170,6 @@
       background: var(--island-material-fill);
       clip-path: var(--island-shouldered-shape);
       pointer-events: none;
-      transition:
-        background-color var(--island-tuck-in-duration) ease,
-        box-shadow var(--island-tuck-in-duration) ease;
     }
 
     &.island--collapsed:not(.island--tucked) {
@@ -183,6 +180,16 @@
     &.island--tuck-line .island__material,
     &.island--untuck-line .island__material {
       border-radius: inherit;
+      transition:
+        background-color var(--island-tuck-in-duration) ease,
+        box-shadow var(--island-tuck-in-duration) ease;
+    }
+
+    /* Once the tucked edge drops the shoulder clip, clip the material to the island's own rounded rim. */
+    &.island--tuck-edge .island__material {
+      inset: 0;
+      border-radius: inherit;
+      overflow: clip;
     }
 
     /* Tucking to a thin line morphs .island__material itself instead of swapping fill owners. */
@@ -290,7 +297,7 @@
       transition-duration: var(--island-shoulder-duration) !important;
     }
 
-    .island--shoulders .island__material {
+    .island--shoulders:is(.island--tuck-line, .island--untuck-line) .island__material {
       transition-duration: var(--island-tuck-in-duration) !important;
     }
 
