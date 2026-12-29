@@ -84,3 +84,37 @@ test("a confirmed launch forwards its original identity once and surfaces a chan
   assert.deepEqual(calls, ["old"]);
   assert.match(errors.at(-1), /file changed/);
 });
+
+for (const path of ["local-disk/LocalDiskPanel", "external-storage/ExternalStorageIslandPanel"]) {
+  test(path + " isolates every search control but keeps file shortcuts active", () => {
+    const panel = read("src/features/" + path + ".tsx");
+    const start = panel.indexOf("    const onKeyDown = (event: KeyboardEvent)");
+    const code = panel.slice(start, panel.indexOf('    window.addEventListener("keydown"', start));
+    const calls = [];
+    class Element {
+      constructor(control) { this.control = control; }
+      closest(selector) {
+        return selector.split(", ").some((part) =>
+          (part === ".disk-mgmt-search" && this.control !== "file") ||
+          (part === "input" && this.control === "input") ||
+          (part === "[role=listbox]" && ["close", "reveal", "result"].includes(this.control)));
+      }
+    }
+    const entries = [{ path: "sample" }];
+    const listener = runInNewContext(stripTypeScriptTypes(code) + "\nonKeyDown", {
+      Element, document: { querySelector: () => null }, t: {}, selected: ["sample"], entries,
+      state: { entries }, deleting: null, anchorRef: {},
+      pasteIntoCurrent: () => calls.push("v"), copySelection: (_, cut) => calls.push(cut ? "x" : "c"),
+      setSelected: () => calls.push("a"), startRename: () => calls.push("F2"),
+      setDeleting: () => calls.push("Delete"),
+    });
+    const keys = ["v", "x", "c", "a", "F2", "Delete"];
+    for (const control of ["input", "clear", "close", "reveal", "result", "file"]) {
+      for (const key of [...keys, "ArrowDown", "ArrowUp", "Enter", "Escape", "Tab"]) {
+        listener({ key, ctrlKey: key.length === 1, target: new Element(control), preventDefault() {} });
+      }
+      assert.deepEqual(calls, control === "file" ? keys : [], control);
+    }
+    assert.match(search, /className="disk-mgmt-search"/);
+  });
+}

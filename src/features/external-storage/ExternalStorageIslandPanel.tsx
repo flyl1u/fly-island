@@ -155,7 +155,7 @@ export function ExternalStorageIslandPanel() {
     if (!browsing || renaming || opening || deleting || state.pasteConflict || state.busy) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (document.querySelector(".disk-mgmt [aria-modal=true]")) return;
-      if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable], [role=dialog], [role=listbox]")) return;
+      if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable], [role=dialog], [role=listbox], .disk-mgmt-search")) return;
       if (event.ctrlKey || event.metaKey) {
         const key = event.key.toLowerCase();
         if (key === "c" || key === "x") {
