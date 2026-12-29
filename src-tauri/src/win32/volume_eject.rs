@@ -92,15 +92,8 @@ fn wide(text: &str) -> Vec<u16> {
 /// next card is seen, which is why only the media is released.
 pub(crate) fn eject_volume(letter: char, keep_reader: bool) -> Result<(), String> {
     if keep_reader {
-        // A card that refuses to leave is still a usable volume; undo the
-        // half-release rather than leaving it unreadable.
-        return match media_eject(letter) {
-            Ok(()) => settle(letter).ok_or_else(|| "The card could not be released".to_string()),
-            Err(reason) => {
-                let _ = remount(letter);
-                Err(reason)
-            }
-        };
+        release_volume(letter, IOCTL_STORAGE_EJECT_MEDIA)?;
+        return settle(letter).ok_or_else(|| "The card could not be released".to_string());
     }
     let candidates = removal_candidates(letter);
     let mut refusals = Vec::new();
@@ -121,7 +114,7 @@ pub(crate) fn eject_volume(letter: char, keep_reader: bool) -> Result<(), String
     // can be locked may be dismounted: otherwise a live writer's handle would
     // be invalidated, so stop here and tell the user instead.
     if !nodes.is_empty() {
-        if let Err(reason) = release_volume(letter) {
+        if let Err(reason) = release_volume(letter, FSCTL_DISMOUNT_VOLUME) {
             refusals.push(reason);
             return Err(refusals.join(" — "));
         }
@@ -132,14 +125,15 @@ pub(crate) fn eject_volume(letter: char, keep_reader: bool) -> Result<(), String
     // No removable node matched: last resort for drives that only let go of
     // their media. It silently does nothing on some sticks, which `settle` is
     // there to catch instead of reporting a phantom success.
-    if let Err(reason) = media_eject(letter) {
-        refusals.push(reason);
+    match release_volume(letter, IOCTL_STORAGE_EJECT_MEDIA) {
+        Ok(()) if settle(letter).is_some() => return Ok(()),
+        Ok(()) => refusals.push("The device is still connected".to_string()),
+        Err(reason) => refusals.push(reason),
     }
-    if settle(letter).is_some() {
-        return Ok(());
+    if !nodes.is_empty() {
+        // Only the PnP retry above actually dismounted the volume.
+        let _ = remount(letter);
     }
-    let _ = remount(letter);
-    refusals.push("The device is still connected".to_string());
     Err(refusals.join(" — "))
 }
 
@@ -213,31 +207,23 @@ fn control_media(handle: &DeviceHandle, allow_out: &PREVENT_MEDIA_REMOVAL) -> wi
     }
 }
 
-/// Releases a volume so PnP can remove its device. The lock is mandatory: if
-/// another program still has a file open, dismounting anyway would invalidate
-/// its handle. The tray icon stops at the same point and names that program.
-fn release_volume(letter: char) -> Result<(), String> {
+/// Both media eject (including the no-node fallback) and dismount require
+/// exclusive access. Keep the same handle alive until the request completes.
+fn release_volume(letter: char, action: u32) -> Result<(), String> {
     let handle = open_volume(letter, GENERIC_READ.0 | GENERIC_WRITE.0)?;
-    let allow_out = PREVENT_MEDIA_REMOVAL {
-        PreventMediaRemoval: false,
-    };
-    let _ = control_media(&handle, &allow_out);
-    control(&handle, FSCTL_LOCK_VOLUME)
-        .map_err(|error| format!("The volume is in use and could not be locked: {error}"))?;
-    control(&handle, FSCTL_DISMOUNT_VOLUME)
-        .map_err(|error| format!("The volume could not be released: {error}"))
+    lock_then_release(action, |code| {
+        if code != FSCTL_LOCK_VOLUME {
+            let allow_out = PREVENT_MEDIA_REMOVAL { PreventMediaRemoval: false };
+            let _ = control_media(&handle, &allow_out);
+        }
+        control(&handle, code).map_err(|error| error.to_string())
+    })
 }
 
-/// Asks the drive to release its media, which is the whole job for a card slot.
-fn media_eject(letter: char) -> Result<(), String> {
-    let handle = open_volume(letter, GENERIC_READ.0 | GENERIC_WRITE.0)?;
-    let allow_out = PREVENT_MEDIA_REMOVAL {
-        PreventMediaRemoval: false,
-    };
-    let _ = control_media(&handle, &allow_out);
-    let _ = control(&handle, FSCTL_LOCK_VOLUME);
-    control(&handle, IOCTL_STORAGE_EJECT_MEDIA)
-        .map_err(|error| format!("The device could not be ejected: {error}"))
+fn lock_then_release(action: u32, mut send: impl FnMut(u32) -> Result<(), String>) -> Result<(), String> {
+    send(FSCTL_LOCK_VOLUME)
+        .map_err(|error| format!("The volume is in use and could not be locked: {error}"))?;
+    send(action).map_err(|error| format!("The volume could not be released: {error}"))
 }
 
 /// Best effort recovery: a fresh mount request wakes a volume that an earlier
@@ -499,6 +485,26 @@ fn request_eject_once(node: u32) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_lock_never_releases_media_or_dismounts() {
+        for action in [IOCTL_STORAGE_EJECT_MEDIA, FSCTL_DISMOUNT_VOLUME] {
+            let mut sent = Vec::new();
+            let result = lock_then_release(action, |code| {
+                sent.push(code);
+                Err("busy".into())
+            });
+            assert!(result.unwrap_err().contains("busy"));
+            assert_eq!(sent, [FSCTL_LOCK_VOLUME]);
+            sent.clear();
+            lock_then_release(action, |code| {
+                sent.push(code);
+                Ok(())
+            })
+            .unwrap();
+            assert_eq!(sent, [FSCTL_LOCK_VOLUME, action]);
+        }
+    }
 
     /// What a stick on this machine actually reports: the interface path is the
     /// instance path with `#` separators plus the interface class GUID.

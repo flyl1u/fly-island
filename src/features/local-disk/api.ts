@@ -15,8 +15,8 @@ export function listLocalDrives() {
   return invoke<LocalSnapshot>("local_disk_list_drives");
 }
 
-export function openLocalDrive(letter: string) {
-  return invoke<void>("local_disk_open_drive", { letter });
+export function openLocalDrive(letter: string, deviceId: string) {
+  return invoke<void>("local_disk_open_drive", { letter, deviceId });
 }
 
 export const listLocalEntries = listExternalEntries;

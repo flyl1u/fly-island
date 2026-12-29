@@ -77,7 +77,14 @@ export function transitionOnSnapshot(
 ): ExternalState {
   const present = new Set(snapshot.devices.map((device) => device.id));
   const previous = new Set(current.devices.map((device) => device.id));
-  const ignoredIds = current.ignoredIds.filter((id) => present.has(id));
+  // Earlier versions used an unqualified serial + label or just the drive letter.
+  // A cloned pair cannot safely share an answer to an insertion prompt.
+  const ignoredIds = current.ignoredIds.flatMap((id) => {
+    if (present.has(id)) return [id];
+    const matches = snapshot.devices.filter(({ serial, label, letter }) =>
+      id === (serial && label ? `${serial.toString(16).padStart(8, "0")}-${label}` : `letter-${letter[0]}`));
+    return matches.length === 1 ? [matches[0].id] : [];
+  });
   const snoozedUntil: Record<string, number> = {};
   for (const [id, until] of Object.entries(current.snoozedUntil)) {
     if (present.has(id) && !ignoredIds.includes(id)) snoozedUntil[id] = until;
@@ -97,6 +104,7 @@ export function transitionOnSnapshot(
     snoozedUntil: withExpiredPromoted(snoozedUntil, pendingIds, present, now),
     ignoredIds,
     browsingId,
+    busy: stillBrowsing && current.busy,
     path: stillBrowsing ? current.path : "",
     entries: stillBrowsing ? current.entries : [],
     pasteConflict: stillBrowsing ? current.pasteConflict : null,

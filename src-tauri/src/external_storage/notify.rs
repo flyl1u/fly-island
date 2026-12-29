@@ -206,13 +206,15 @@ fn pump(receiver: &mpsc::Receiver<Signal>) {
             Ok(Signal::Stop) | Err(RecvTimeoutError::Disconnected) => return,
             Ok(Signal::Changed(event)) => {
                 // Drain the burst; only then touch the drives.
+                let mut arrived = event == VolumeEvent::Arrived;
                 while let Ok(next) = receiver.recv_timeout(COALESCE) {
-                    if matches!(next, Signal::Stop) {
-                        return;
+                    match next {
+                        Signal::Stop => return,
+                        Signal::Changed(change) => arrived |= change == VolumeEvent::Arrived,
                     }
                 }
                 emit_snapshot();
-                if event == VolumeEvent::Arrived {
+                if arrived {
                     recheck = Some(Instant::now() + ARRIVAL_RECHECK);
                 }
             }

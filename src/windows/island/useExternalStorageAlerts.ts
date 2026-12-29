@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useExternalStorage } from "../../features/external-storage";
+import { setDiskTab } from "../../features/local-disk";
 import { pluginPageId, type IslandFeatures } from "./features";
 import { isIslandVisible } from "./api";
 import type { IslandModeReason } from "./diagnosticMode";
@@ -41,9 +42,16 @@ export function useExternalStorageAlerts(
       announced.current = id;
       return;
     }
-    announced.current = id;
+    let cancelled = false;
     void isIslandVisible()
-      .then((visible) => { if (visible) openIslandPage(target, "plugin_alert"); })
+      .then((visible) => {
+        if (cancelled || !visible) return;
+        announced.current = id;
+        // The lazy panel may first mount after the arrival has already been recorded.
+        setDiskTab("external");
+        openIslandPage(target, "plugin_alert");
+      })
       .catch(() => {});
+    return () => { cancelled = true; };
   }, [enabled, quiet, mode, currentPage, target, state.pendingIds, state.preferences.autoOpen, openIslandPage]);
 }

@@ -88,7 +88,7 @@ export function LocalDiskHome() {
         <button type="button" className="ext-storage-button ext-storage-button--primary"
           disabled={!chosen} onClick={() => chosen && browseDrive(chosen.id)}>{t.browseAction}</button>
         <button type="button" className="ext-storage-button" disabled={!chosen}
-          onClick={() => chosen && showDriveInExplorer(chosen.letter)}>{t.openDrive}</button>
+          onClick={() => chosen && showDriveInExplorer(chosen)}>{t.openDrive}</button>
       </div>
       <p className="ext-storage-hint local-disk-hint">{t.hint}</p>
     </section>

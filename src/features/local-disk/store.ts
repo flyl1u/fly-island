@@ -99,10 +99,12 @@ export async function refreshDrives(): Promise<void> {
     const snapshot: LocalSnapshot = await listLocalDrives();
     const present = new Set(snapshot.drives.map((drive) => drive.id));
     const browsingId = state.browsingId && present.has(state.browsingId) ? state.browsingId : null;
+    if (browsingId !== state.browsingId) loadToken += 1;
     update({
       ...state,
       drives: snapshot.drives,
       browsingId,
+      busy: browsingId === state.browsingId && state.busy,
       path: browsingId === state.browsingId ? state.path : "",
       entries: browsingId === state.browsingId ? state.entries : [],
       pasteConflict: browsingId === state.browsingId ? state.pasteConflict : null,
@@ -291,8 +293,8 @@ export function dragSelection(paths: string[]): void {
   void startLocalDrag(id, paths).catch((error: unknown) => update({ ...state, error: fail(error) }));
 }
 
-export function showDriveInExplorer(letter: string): void {
-  void openLocalDrive(letter).catch((error: unknown) => update({ ...state, error: fail(error) }));
+export function showDriveInExplorer(drive: LocalDrive): void {
+  void openLocalDrive(drive.letter, drive.id).catch((error: unknown) => update({ ...state, error: fail(error) }));
 }
 
 export function setPreferences(patch: Partial<LocalPreferences>): void {

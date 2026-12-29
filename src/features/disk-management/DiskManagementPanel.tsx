@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { HardDrive, RefreshCw } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { HardDiskIcon } from "../external-storage/DeviceIcons.tsx";
@@ -28,17 +28,8 @@ export function DiskManagementPanel() {
   const external = useExternalStorage();
   const local = useLocalDisk();
   const pending = external.pendingIds.length;
-  const lastAnnounced = useRef<string | null>(external.pendingIds[0] ?? null);
 
   useLocalDiskWatcher(true);
-
-  // A newly inserted volume brings the external storage sub-feature forward,
-  // matching the plugin's previous insert behavior without changing its logic.
-  useEffect(() => {
-    const id = external.pendingIds[0] ?? null;
-    if (id && id !== lastAnnounced.current) setDiskTab("external");
-    lastAnnounced.current = id;
-  }, [external.pendingIds]);
 
   const choose = (next: DiskTab) => { setDiskTab(next); };
   const refreshLabel = tab === "local" ? t.local.refresh : ext.refresh;

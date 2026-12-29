@@ -57,13 +57,10 @@ pub(crate) fn is_local(facts: &VolumeFacts) -> bool {
         && !crate::external_storage::devices::is_external(facts.drive_type, facts.bus)
 }
 
-/// Stable id for a local disk; the prefix keeps it disjoint from external ids.
+/// Use the same mount binding as external storage, in a separate namespace.
 pub(crate) fn device_id(facts: &VolumeFacts) -> String {
-    if facts.serial == 0 || facts.label.is_empty() {
-        format!("local-letter-{}", facts.letter)
-    } else {
-        format!("local-{:08x}-{}", facts.serial, facts.label)
-    }
+    let id = crate::external_storage::devices::device_id(facts.serial, &facts.label, facts.letter);
+    format!("local-{id}")
 }
 
 pub(crate) fn bus_kind(bus: Option<i32>) -> &'static str {
@@ -134,14 +131,12 @@ pub(crate) fn external_device_by_id(id: &str) -> Result<ExternalDevice, String> 
 }
 
 /// Opens the drive root in Explorer.
-pub(crate) fn open_drive(letter: String) -> Result<(), String> {
-    let letter = letter.trim().trim_end_matches([':', '\\']);
-    let mut chars = letter.chars();
-    let drive = match (chars.next(), chars.next()) {
-        (Some(first), None) if first.is_ascii_alphabetic() => first.to_ascii_uppercase(),
-        _ => return Err("Invalid drive letter".to_string()),
-    };
-    let root = format!("{drive}:\\");
+pub(crate) fn open_drive(letter: String, device_id: String) -> Result<(), String> {
+    let device = external_device_by_id(&device_id)?;
+    if device.letter != letter {
+        return Err("The local disk has changed".into());
+    }
+    let root = device.root;
     tauri_plugin_opener::open_path(&root, None::<&str>)
         .map_err(|error| format!("Cannot open {}: {error}", root.trim_end_matches('\\')))
 }
@@ -152,8 +147,8 @@ pub(crate) async fn local_disk_list_drives() -> Result<LocalSnapshot, String> {
 }
 
 #[tauri::command]
-pub(crate) async fn local_disk_open_drive(letter: String) -> Result<(), String> {
-    crate::external_storage::blocking(move || open_drive(letter)).await
+pub(crate) async fn local_disk_open_drive(letter: String, device_id: String) -> Result<(), String> {
+    crate::external_storage::blocking(move || open_drive(letter, device_id)).await
 }
 
 macro_rules! tauri_commands {

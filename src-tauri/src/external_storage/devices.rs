@@ -32,7 +32,7 @@ pub enum DeviceKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExternalDevice {
-    /// Stable across drive-letter changes: volume serial + label.
+    /// Bound to the selected mount, including for cloned volumes.
     pub id: String,
     pub letter: String,
     pub root: String,
@@ -74,13 +74,10 @@ pub(crate) fn kind_of(drive_type: u32, bus: Option<i32>, removable_media: bool) 
     DeviceKind::Drive
 }
 
-/// Device identity used by the webview's "don't ask until replug" list.
+/// Cloned volumes can share both serial and label. Bind commands to the
+/// selected mount, retaining the serial even for unlabelled media.
 pub(crate) fn device_id(serial: u32, label: &str, letter: char) -> String {
-    if serial == 0 || label.is_empty() {
-        format!("letter-{letter}")
-    } else {
-        format!("{:08x}-{}", serial, label)
-    }
+    format!("{letter}:{serial:08x}-{label}")
 }
 
 fn as_device(facts: VolumeFacts, need_media: bool) -> Option<ExternalDevice> {
@@ -117,32 +114,31 @@ pub(crate) fn snapshot() -> ExternalSnapshot {
     ExternalSnapshot { devices }
 }
 
-/// The volume a listed id belongs to, even when it currently reports no media.
-fn lookup(device_id: &str) -> Option<ExternalDevice> {
+fn lookup(device_id: &str, need_media: bool) -> Option<ExternalDevice> {
     volume::volumes()
         .into_iter()
-        .filter_map(|facts| as_device(facts, false))
+        .filter_map(|facts| as_device(facts, need_media))
         .find(|item| item.id == device_id)
 }
 
-/// Resolves an external id first, then a local disk id (`local-*`).
+/// Resolve only in the requested namespace, requiring usable media for file operations.
 ///
 /// Local disks are never listed in `snapshot()` and never ejected, but the
 /// file commands shared with the Disk Management plugin use this lookup so a
 /// local drive can be browsed with the exact same path confinement and
 /// clipboard/recycle-bin behavior.
 pub(crate) fn device_by_id(device_id: &str) -> Result<ExternalDevice, String> {
-    if let Some(device) = lookup(device_id) {
-        return Ok(device);
+    if device_id.starts_with("local-") {
+        return crate::local_disk::external_device_by_id(device_id);
     }
-    crate::local_disk::external_device_by_id(device_id)
+    lookup(device_id, true).ok_or_else(|| "The external storage is no longer connected".to_string())
 }
 
 /// Safe removal for a still-connected volume. A card slot keeps its reader and
 /// only releases the card; anything else leaves the way "Safely Remove Hardware"
 /// makes it leave.
 pub(crate) fn eject(device_id: &str) -> Result<(), String> {
-    let device = lookup(device_id)
+    let device = lookup(device_id, false)
         .ok_or_else(|| "The external storage is no longer connected".to_string())?;
     let letter = device
         .letter
@@ -173,10 +169,10 @@ mod tests {
     }
 
     #[test]
-    fn identity_prefers_volume_serial_and_label() {
-        assert_eq!(device_id(0x1234abcd, "USB", 'E'), "1234abcd-USB");
-        assert_eq!(device_id(0, "USB", 'F'), "letter-F");
-        assert_eq!(device_id(0x1234abcd, "", 'G'), "letter-G");
+    fn mount_ids_distinguish_clones_and_unlabelled_media() {
+        assert_ne!(device_id(42, "clone", 'α'), device_id(42, "clone", 'β'));
+        assert_ne!(device_id(1, "", 'α'), device_id(2, "", 'α'));
+        assert_ne!(device_id(0, "old", 'α'), device_id(0, "new", 'α'));
     }
 
     #[test]

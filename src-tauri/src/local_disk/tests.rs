@@ -34,10 +34,12 @@ fn removable_external_and_empty_volumes_are_not_local() {
 
 #[test]
 fn local_ids_are_prefixed_and_stable() {
-    assert_eq!(device_id(&facts('C', DRIVE_FIXED, None, 0x1234abcd, "System")), "local-1234abcd-System");
-    assert_eq!(device_id(&facts('D', DRIVE_FIXED, None, 0, "")), "local-letter-D");
-    assert_eq!(device_id(&facts('E', DRIVE_FIXED, None, 0x1, "")), "local-letter-E");
-    assert!(!device_id(&facts('C', DRIVE_FIXED, None, 0x1234abcd, "System")).starts_with("letter-"));
+    let first = facts('α', DRIVE_FIXED, None, 42, "clone");
+    let second = facts('β', DRIVE_FIXED, None, 42, "clone");
+    assert!(device_id(&first).starts_with("local-"));
+    assert_ne!(device_id(&first), device_id(&second));
+    assert_ne!(device_id(&facts('α', DRIVE_FIXED, None, 0, "")),
+        device_id(&facts('α', DRIVE_FIXED, None, 1, "")));
 }
 
 #[test]
@@ -51,6 +53,7 @@ fn bus_kinds_are_stable_codes() {
 }
 
 #[test]
+#[ignore = "enumerates real local volumes"]
 fn snapshot_lists_real_local_fixed_drives() {
     let drives = snapshot().drives;
     assert!(!drives.is_empty(), "Windows should expose at least one local fixed disk");
@@ -62,6 +65,7 @@ fn snapshot_lists_real_local_fixed_drives() {
 }
 
 #[test]
+#[ignore = "resolves a real local volume"]
 fn shared_file_commands_resolve_local_drive_and_confine_paths() {
     let drive = snapshot().drives.into_iter().next().unwrap();
     let (device, root) = crate::external_storage::entries::resolve(&drive.id, "").unwrap();
