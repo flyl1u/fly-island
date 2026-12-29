@@ -1,26 +1,38 @@
 //! Native frame and transparency of the main island HWND only.
 
-use windows::Win32::{
-    Foundation::{HWND, LPARAM, LRESULT, WPARAM},
-    Graphics::{
-        Dwm::{DwmEnableBlurBehindWindow, DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND},
-        Gdi::{
-            CreateRectRgn, DeleteObject, GetDC, GetPixel, InvalidateRect, RedrawWindow, ReleaseDC,
-            UpdateWindow, HRGN, RDW_ALLCHILDREN, RDW_ERASE, RDW_ERASENOW, RDW_FRAME, RDW_INVALIDATE,
+use std::sync::atomic::{AtomicBool, Ordering};
+use windows::{
+    core::PCWSTR,
+    Win32::{
+        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+        Graphics::{
+            Dwm::{DwmEnableBlurBehindWindow, DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND},
+            Gdi::{
+                CreateRectRgn, DeleteObject, GetDC, GetPixel, InvalidateRect, RedrawWindow,
+                ReleaseDC, UpdateWindow, HRGN, RDW_ALLCHILDREN, RDW_ERASE, RDW_ERASENOW,
+                RDW_FRAME, RDW_INVALIDATE,
+            },
         },
-    },
-    UI::{
-        Shell::{DefSubclassProc, SetWindowSubclass},
-        WindowsAndMessaging::{
-            FindWindowW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, GWL_STYLE, STYLESTRUCT,
-            SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-            WM_DWMCOMPOSITIONCHANGED, WM_NCPAINT, WM_STYLECHANGED, WM_STYLECHANGING, WS_CAPTION,
-            WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+        System::Threading::GetCurrentThreadId,
+        UI::{
+            Shell::{DefSubclassProc, SetWindowSubclass},
+            WindowsAndMessaging::{
+                CallNextHookEx, CBT_CREATEWNDW, CREATESTRUCTW, FindWindowW, HCBT_CREATEWND,
+                HHOOK, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, GWL_EXSTYLE, GWL_STYLE,
+                STYLESTRUCT, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+                SWP_NOZORDER, WH_CBT, WM_DWMCOMPOSITIONCHANGED, WM_NCPAINT, WM_STYLECHANGED,
+                WM_STYLECHANGING, WS_CAPTION, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
+                WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+            },
         },
     },
 };
 
 const SUBCLASS_ID: usize = 0x4649_5354;
+const STAGE_WINDOW_CLASS: &str = "Tauri Window";
+const STAGE_WINDOW_TITLE: &str = "fly-island";
+static CREATION_GUARD_INSTALLED: AtomicBool = AtomicBool::new(false);
+static STAGE_CAPTION_STRIPPED: AtomicBool = AtomicBool::new(false);
 thread_local! { static NCPAINT_COUNT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
 
 /// The compositor's hidden top-level window on this desktop. Its class name is a
@@ -37,6 +49,89 @@ pub(crate) fn compositor_pid() -> Option<u32> {
 fn frameless(style: u32) -> u32 {
     let frame = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
     (style & !frame.0) | WS_POPUP.0
+}
+
+fn pcwstr_eq(value: PCWSTR, expected: &str) -> bool {
+    if value.is_null() {
+        return false;
+    }
+    // SAFETY: HCBT_CREATEWND supplies NUL-terminated class/title strings for this call.
+    unsafe { value.to_string() }
+        .map(|actual| actual == expected)
+        .unwrap_or(false)
+}
+
+/// Strip the title bar from the main stage's CREATESTRUCTW before CreateWindowExW runs.
+///
+/// tao 0.37 builds *every* window with WS_CAPTION and only hides the frame later in
+/// WM_NCCALCSIZE. DWM caches that first captioned frame (with the "fly-island" title)
+/// and resurrects it on later style/geometry/cursor-passthrough transitions (#252), so
+/// post-creation erasure can only race it. Removing the style here gives DWM a caption-free
+/// surface from the very first frame. Only the first matching window is touched, so the
+/// decorated settings window keeps its title bar.
+fn strip_caption_from_create_struct(create: &mut CREATESTRUCTW) -> bool {
+    if !pcwstr_eq(create.lpszClass, STAGE_WINDOW_CLASS)
+        || !pcwstr_eq(create.lpszName, STAGE_WINDOW_TITLE)
+        || create.style as u32 & WS_CAPTION.0 == 0
+    {
+        return false;
+    }
+    create.style = frameless(create.style as u32) as i32;
+    create.dwExStyle &= !WS_EX_WINDOWEDGE;
+    true
+}
+
+unsafe extern "system" fn creation_guard_proc(
+    code: i32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if code >= 0
+        && wparam.0 as u32 == HCBT_CREATEWND
+        && lparam.0 != 0
+        && !STAGE_CAPTION_STRIPPED.load(Ordering::Relaxed)
+    {
+        // SAFETY: HCBT_CREATEWND supplies a writable CBT_CREATEWNDW and CREATESTRUCTW
+        // for the window being created on this thread.
+        unsafe {
+            let cbt = &mut *(lparam.0 as *mut CBT_CREATEWNDW);
+            if !cbt.lpcs.is_null() && strip_caption_from_create_struct(&mut *cbt.lpcs) {
+                STAGE_CAPTION_STRIPPED.store(true, Ordering::Relaxed);
+                let style = format!("{:08x}", (*cbt.lpcs).style as u32);
+                crate::app_log::event(
+                    crate::app_log::Category::Window,
+                    "stage_frame",
+                    &[("event", "cbt_strip_caption"), ("style", &style)],
+                );
+            }
+        }
+    }
+    // SAFETY: forward every CBT notification to the next hook in the chain.
+    unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+/// Install the thread-local CBT guard before Tauri creates its first window.
+/// Returns false when already installed or when the hook could not be registered.
+pub(crate) fn install_creation_guard() -> bool {
+    if CREATION_GUARD_INSTALLED.swap(true, Ordering::Relaxed) {
+        return false;
+    }
+    // SAFETY: the callback is 'static, thread-local, and only adjusts this thread's
+    // CREATESTRUCTW during HCBT_CREATEWND. It stays active for the process lifetime.
+    let hook: windows::core::Result<HHOOK> = unsafe {
+        SetWindowsHookExW(
+            WH_CBT,
+            Some(creation_guard_proc),
+            None,
+            GetCurrentThreadId(),
+        )
+    };
+    if hook.is_ok() {
+        true
+    } else {
+        CREATION_GUARD_INSTALLED.store(false, Ordering::Relaxed);
+        false
+    }
 }
 
 /// Force DWM to recompute the non-client frame and rebuild the layered surface.
@@ -278,6 +373,28 @@ mod tests {
         WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     };
 
+    #[test]
+    fn stage_252_cbt_guard_strips_caption_before_creation_only_for_the_stage() {
+        let mut create = CREATESTRUCTW {
+            style: (WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS | WS_POPUP).0 as i32,
+            lpszName: windows::core::w!("fly-island"),
+            lpszClass: windows::core::w!("Tauri Window"),
+            dwExStyle: WS_EX_WINDOWEDGE | WS_EX_TOOLWINDOW,
+            ..Default::default()
+        };
+        assert!(strip_caption_from_create_struct(&mut create));
+        assert_eq!(create.style as u32 & (WS_CAPTION | WS_SYSMENU).0, 0);
+        assert_ne!(create.style as u32 & WS_POPUP.0, 0);
+        let mut other = CREATESTRUCTW {
+            style: WS_CAPTION.0 as i32,
+            lpszName: windows::core::w!("fly-island 翻译"),
+            lpszClass: windows::core::w!("Tauri Window"),
+            ..Default::default()
+        };
+        assert!(!strip_caption_from_create_struct(&mut other));
+        assert_ne!(other.style as u32 & WS_CAPTION.0, 0);
+    }
+
     thread_local! { static FRAME_UPDATES: Cell<u32> = const { Cell::new(0) }; }
     struct TestStage;
 
@@ -295,6 +412,19 @@ mod tests {
         message_window::register_class::<TestStage>(instance, class).unwrap();
         let hwnd = message_window::create_tool_popup_window(instance, class, "").unwrap();
         assert!(install(hwnd));
+        test(hwnd);
+        message_window::destroy_window(hwnd).unwrap();
+        message_window::unregister_class(instance, class).unwrap();
+    }
+
+    fn with_caption_stage(class: &str, test: impl FnOnce(HWND)) {
+        let instance = message_window::module_instance().unwrap();
+        message_window::register_class::<TestStage>(instance, class).unwrap();
+        let hwnd = message_window::create_tool_popup_window(instance, class, "").unwrap();
+        // SAFETY: the test owns this hidden HWND and writes only value-style flags.
+        unsafe {
+            SetWindowLongPtrW(hwnd, GWL_STYLE, (WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS).0 as isize);
+        }
         test(hwnd);
         message_window::destroy_window(hwnd).unwrap();
         message_window::unregister_class(instance, class).unwrap();
@@ -327,74 +457,40 @@ mod tests {
 
     #[test]
     fn stage_252_enforce_frameless_strips_a_restored_caption() {
-        let instance = message_window::module_instance().unwrap();
-        let class = "FlyIslandStageEnforceTest";
-        message_window::register_class::<TestStage>(instance, class).unwrap();
-        let hwnd = message_window::create_tool_popup_window(instance, class, "").unwrap();
-        // SAFETY: the test owns this hidden HWND and writes only value-style flags.
-        unsafe {
-            SetWindowLongPtrW(
-                hwnd,
-                GWL_STYLE,
-                (WS_CAPTION.0 | WS_SYSMENU.0 | WS_CLIPSIBLINGS.0) as isize,
-            );
-        }
-        assert!(enforce_frameless(hwnd), "a restored caption must be stripped");
-        let (style, _) = window::styles(hwnd);
-        assert_eq!(style & WS_CAPTION.0, 0);
-        assert_eq!(style & WS_SYSMENU.0, 0);
-        assert_ne!(style & WS_POPUP.0, 0);
-        assert!(!enforce_frameless(hwnd), "the frame refresh is idempotent");
-        message_window::destroy_window(hwnd).unwrap();
-        message_window::unregister_class(instance, class).unwrap();
+        with_caption_stage("FlyIslandStageEnforceTest", |hwnd| {
+            assert!(enforce_frameless(hwnd), "a restored caption must be stripped");
+            let (style, _) = window::styles(hwnd);
+            assert_eq!(style & WS_CAPTION.0, 0);
+            assert_eq!(style & WS_SYSMENU.0, 0);
+            assert_ne!(style & WS_POPUP.0, 0);
+            assert!(!enforce_frameless(hwnd), "the frame refresh is idempotent");
+        });
     }
 
     #[test]
     fn stage_252_refresh_surface_erases_a_restored_caption_without_showing_it() {
-        let instance = message_window::module_instance().unwrap();
-        let class = "FlyIslandStageRefreshTest";
-        message_window::register_class::<TestStage>(instance, class).unwrap();
-        let hwnd = message_window::create_tool_popup_window(instance, class, "").unwrap();
-        // SAFETY: the test owns this hidden HWND and writes only value-style flags.
-        unsafe {
-            SetWindowLongPtrW(
-                hwnd,
-                GWL_STYLE,
-                (WS_CAPTION.0 | WS_SYSMENU.0 | WS_CLIPSIBLINGS.0) as isize,
-            );
-        }
-        FRAME_UPDATES.set(0);
-        assert!(refresh_stage_surface(hwnd), "the surface must be erased");
-        let (style, _) = window::styles(hwnd);
-        assert_eq!(style & WS_CAPTION.0, 0);
-        assert_eq!(style & WS_SYSMENU.0, 0);
-        assert!(
-            FRAME_UPDATES.get() > 0,
-            "the non-client frame must be recalculated"
-        );
-        assert!(!window::is_visible(hwnd), "erasing must not show the stage");
-        message_window::destroy_window(hwnd).unwrap();
-        message_window::unregister_class(instance, class).unwrap();
+        with_caption_stage("FlyIslandStageRefreshTest", |hwnd| {
+            FRAME_UPDATES.set(0);
+            assert!(refresh_stage_surface(hwnd), "the surface must be erased");
+            let (style, _) = window::styles(hwnd);
+            assert_eq!(style & WS_CAPTION.0, 0);
+            assert_eq!(style & WS_SYSMENU.0, 0);
+            assert!(FRAME_UPDATES.get() > 0, "the non-client frame must be recalculated");
+            assert!(!window::is_visible(hwnd), "erasing must not show the stage");
+        });
     }
 
     #[test]
     fn stage_252_refresh_surface_rebuilds_frame_when_style_is_already_frameless() {
-        let instance = message_window::module_instance().unwrap();
-        let class = "FlyIslandStageFrameRebuildTest";
-        message_window::register_class::<TestStage>(instance, class).unwrap();
-        let hwnd = message_window::create_tool_popup_window(instance, class, "").unwrap();
-        let (style, _) = window::styles(hwnd);
-        assert_eq!(style & WS_CAPTION.0, 0, "install must have stripped the caption");
-        assert!(!enforce_frameless(hwnd), "frameless style is already clean");
-        FRAME_UPDATES.set(0);
-        assert!(refresh_stage_surface(hwnd), "the surface must be rebuilt");
-        assert!(
-            FRAME_UPDATES.get() > 0,
-            "an already-frameless stage still needs SWP_FRAMECHANGED to drop stale caption pixels"
-        );
-        assert!(!window::is_visible(hwnd), "rebuilding must not show the stage");
-        message_window::destroy_window(hwnd).unwrap();
-        message_window::unregister_class(instance, class).unwrap();
+        with_stage("FlyIslandStageFrameRebuildTest", |hwnd| {
+            let (style, _) = window::styles(hwnd);
+            assert_eq!(style & WS_CAPTION.0, 0, "install must have stripped the caption");
+            assert!(!enforce_frameless(hwnd), "frameless style is already clean");
+            FRAME_UPDATES.set(0);
+            assert!(refresh_stage_surface(hwnd), "the surface must be rebuilt");
+            assert!(FRAME_UPDATES.get() > 0, "an already-frameless stage still needs SWP_FRAMECHANGED");
+            assert!(!window::is_visible(hwnd), "rebuilding must not show the stage");
+        });
     }
 
     #[test]

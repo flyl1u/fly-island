@@ -11,11 +11,13 @@ test("the island stage stays frameless on the owning thread", () => {
   const lib = read("../../src-tauri/src/lib.rs");
   assert.ok(lib.includes("run_on_main_thread"), "the native frame fix must be queued on the main thread");
   assert.ok(lib.includes("island_stage::install"), "the stage subclass must still be installed");
+  assert.ok(lib.includes("island_stage::install_creation_guard"),
+    "the CBT creation guard must be installed before Tauri creates its first window");
   assert.ok(lib.includes("stage_frame"), "a failed install must be logged");
-  const installAt = lib.indexOf("island_stage::install");
-  const geometryAt = lib.indexOf("island::apply_stage_geometry(");
-  assert.ok(installAt > 0 && geometryAt > installAt,
-    "the caption must be stripped before the first geometry change paints the frame");
+  const cbtAt = lib.indexOf("island_stage::install_creation_guard");
+  const builderAt = lib.indexOf("tauri::Builder::default()");
+  assert.ok(cbtAt > 0 && builderAt > cbtAt,
+    "the title bar must be stripped from CREATESTRUCTW before the first window is created");
 
   const stage = read("../../src-tauri/src/win32/island_stage.rs");
   assert.ok(stage.includes("pub(crate) fn enforce_frameless"), "frameless refresh helper is missing");
@@ -29,6 +31,11 @@ test("the island stage stays frameless on the owning thread", () => {
   for (const flag of ["RDW_ERASE", "RDW_ERASENOW", "RDW_FRAME", "RDW_ALLCHILDREN", "InvalidateRect", "UpdateWindow"]) {
     assert.ok(stage.includes(flag), `the erase must use ${flag}`);
   }
+  assert.ok(stage.includes("pub(crate) fn install_creation_guard"),
+    "a thread-local CBT creation guard must be installed");
+  assert.ok(/fn strip_caption_from_create_struct[\s\S]*?WS_CAPTION/.test(stage)
+    && /fn creation_guard_proc[\s\S]*?HCBT_CREATEWND/.test(stage),
+    "the CBT guard must strip WS_CAPTION from CREATESTRUCTW before CreateWindowExW");
   assert.ok(/pub\(crate\) fn install[\s\S]*?refresh_stage_surface\(window\)/.test(stage),
     "install must erase the caption even when the subclass cannot be installed");
   assert.ok(/pub\(crate\) fn restore_transparency[\s\S]*?enforce_frameless\(window\)/.test(stage),

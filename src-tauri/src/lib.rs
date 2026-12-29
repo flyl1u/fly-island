@@ -61,6 +61,9 @@ pub fn run() {
     }
     media_plugins::handle_startup();
     agent_status::uninstall::handle_startup();
+    // tao 0.37 creates every window with WS_CAPTION first; strip the main stage's
+    // caption in HCBT_CREATEWND so DWM never caches a titled frame (#252).
+    win32::island_stage::install_creation_guard();
     let mut context = tauri::generate_context!();
     if let Some(identifier) = verification_identifier {
         context.config_mut().identifier = identifier;
