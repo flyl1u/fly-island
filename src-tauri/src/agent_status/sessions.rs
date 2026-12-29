@@ -41,7 +41,7 @@ pub struct AgentSessionSummary {
     /// Whether the last reply ends by asking the user something (reply_text.rs); how a finished
     /// turn without a marker tells "your turn" from "done".
     pub(super) reply_asks: bool,
-    /// Last change of the session file, Unix milliseconds.
+    /// Last activity, Unix milliseconds. A Codex event can be newer than the file's mtime.
     pub(super) updated_at: i64,
     /// Latest completion recorded by the agent, independent of later metadata writes.
     #[serde(skip_serializing_if = "Option::is_none")]

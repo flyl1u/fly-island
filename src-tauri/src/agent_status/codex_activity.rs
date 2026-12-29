@@ -26,7 +26,8 @@ mod tests;
 impl CodexActivity {
     /// Only commit newline-terminated records: the writer may be midway through the last one.
     /// A replaced/truncated file starts a fresh lifecycle rather than inheriting an old turn.
-    pub(super) fn refresh(&mut self, path: &Path) -> io::Result<()> {
+    /// Returns whether the cached lifecycle was discarded.
+    pub(super) fn refresh(&mut self, path: &Path) -> io::Result<bool> {
         let mut file = File::open(path)?;
         let len = file.metadata()?.len();
         let mut checkpoint = vec![0; self.checkpoint.len()];
@@ -34,10 +35,11 @@ impl CodexActivity {
             file.seek(SeekFrom::Start(self.offset - checkpoint.len() as u64))?;
             file.read_exact(&mut checkpoint)?;
         }
-        if len < self.offset || checkpoint != self.checkpoint {
+        let replaced = len < self.offset || checkpoint != self.checkpoint;
+        if replaced {
             *self = Self::default();
         } else if len == self.offset {
-            return Ok(());
+            return Ok(false);
         }
         file.seek(SeekFrom::Start(self.offset))?;
         let mut reader = BufReader::new(file);
@@ -65,7 +67,7 @@ impl CodexActivity {
         self.checkpoint.resize(self.offset.min(256) as usize, 0);
         file.seek(SeekFrom::Start(self.offset - self.checkpoint.len() as u64))?;
         file.read_exact(&mut self.checkpoint)?;
-        Ok(())
+        Ok(replaced)
     }
 
     fn record(&mut self, line: &str) {

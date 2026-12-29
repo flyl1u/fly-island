@@ -192,7 +192,9 @@ impl SessionCache {
         let metadata = fs::metadata(path).ok()?;
         let stamp = (metadata.len(), metadata.modified().ok());
         let sessions = self.sessions.get_or_insert_with(HashMap::new);
-        if let Some(cached) = sessions.get(path).filter(|cached| cached.stamp == stamp) {
+        if let Some(cached) = sessions.get(path).filter(|cached| {
+            cached.stamp == stamp && cached.summary.updated_at == modified
+        }) {
             let mut summary = cached.summary.clone();
             // The Codex index gains a thread name later than the session file changes.
             if provider == "codex" {
@@ -205,25 +207,19 @@ impl SessionCache {
             return Some((summary, cached.state));
         }
 
-        // A long turn can push its prompt out of the tail read; keep the start and prompt found before.
-        let known_turn_start = sessions.get(path).and_then(|cached| cached.summary.turn_started_at);
-        let known_owner_prompt = sessions.get(path).and_then(|cached| cached.summary.owner_prompt_at);
-        let known_prompt = sessions.get(path).and_then(|cached| cached.summary.last_prompt.clone());
-        // Claude Code notes the mode only on typed prompts, which a long turn pushes out too.
-        let known_mode = sessions.get(path).and_then(|cached| cached.summary.permission_mode);
-        let known_head = sessions
-            .get(path)
-            .map(|cached| cached.head.clone())
-            .filter(|head| head.first_prompt.is_some());
         let tail = read_tail(path)?;
         let mut host = None;
         let mut codex_activity = None;
+        let mut previous = sessions.get(path);
         let (mut parsed, session_id, cwd) = if provider == "codex" {
             let first_line = read_first_line(path)?;
             let (id, cwd) = parse_codex_meta(&first_line)?;
             host = codex_originator(&first_line).map(|origin| codex_host(&origin));
-            let mut activity = sessions.get(path).and_then(|cached| cached.codex_activity.clone()).unwrap_or_default();
-            activity.refresh(path).ok()?;
+            previous = previous.filter(|cached| cached.summary.session_id == id);
+            let mut activity = previous.and_then(|cached| cached.codex_activity.clone()).unwrap_or_default();
+            if activity.refresh(path).ok()? {
+                previous = None;
+            }
             let mut parsed = parse_codex_tail_with_state(&tail, activity.state);
             activity.apply(&mut parsed);
             codex_activity = Some(activity);
@@ -236,6 +232,9 @@ impl SessionCache {
             })?;
             (parsed, id, None)
         };
+        // A long turn can push the prompt and mode out of the display tail. A replacement
+        // rollout, however, must not inherit the old turn or its title.
+        let known_head = previous.map(|cached| cached.head.clone()).filter(|head| head.first_prompt.is_some());
         let head = known_head.unwrap_or_else(|| match &codex_activity {
             Some(activity) => SessionHead { first_prompt: activity.first_prompt.clone(), first_cwd: cwd.clone() },
             None => scan_head(path, provider),
@@ -252,13 +251,14 @@ impl SessionCache {
         .or_else(|| cwd.as_deref().and_then(folder_title));
 
         let state = parsed.state;
-        let turn_started_at = parsed.turn_started_at.or(known_turn_start);
-        let owner_prompt_at = parsed.owner_prompt_at.or(known_owner_prompt);
+        let prior = previous.map(|cached| &cached.summary);
+        let turn_started_at = parsed.turn_started_at.or_else(|| prior?.turn_started_at);
+        let owner_prompt_at = parsed.owner_prompt_at.or_else(|| prior?.owner_prompt_at);
         let mut summary = summary_from(provider, session_id, cwd, title, parsed, modified);
         summary.turn_started_at = turn_started_at;
         summary.owner_prompt_at = owner_prompt_at;
-        summary.last_prompt = summary.last_prompt.take().or(known_prompt);
-        summary.permission_mode = summary.permission_mode.or(known_mode);
+        summary.last_prompt = summary.last_prompt.take().or_else(|| prior?.last_prompt.clone());
+        summary.permission_mode = summary.permission_mode.or_else(|| prior?.permission_mode);
         summary.host = host;
         sessions.insert(
             path.to_path_buf(),

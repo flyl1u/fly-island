@@ -34,6 +34,112 @@ fn listed(home: &Home) -> super::super::sessions::AgentSessionSummary {
     sessions[0].clone()
 }
 
+fn event(kind: &str, at: i64) -> String {
+    let time = chrono::DateTime::from_timestamp_millis(at).unwrap().to_rfc3339();
+    format!("{}\n", json!({"timestamp":time, "type":"event_msg", "payload":{"type":kind, "message":"synthetic"}}))
+}
+
+fn freeze_write_time(path: &std::path::Path, at: i64) {
+    let time = SystemTime::UNIX_EPOCH + Duration::from_millis(at as u64);
+    fs::File::options().write(true).open(path).unwrap().set_modified(time).unwrap();
+    assert_eq!(fs::metadata(path).unwrap().modified().unwrap(), time);
+}
+
+const META: &str = "{\"type\":\"session_meta\",\"payload\":{\"id\":\"synthetic\",\"source\":\"app\"}}\n";
+
+#[test]
+fn frozen_mtime_cold_start_uses_recent_activity_for_visibility_and_phase() {
+    let home = Home::new();
+    let path = home.rollout();
+    let now = super::super::snapshot::current_unix_millis();
+    let old = now - 7 * 60 * 60 * 1000;
+    let recent = now - 5_000;
+    let start = format!("{META}{}", event("user_message", old));
+    fs::write(&path, format!("{start}{}\n{}", "x".repeat(300_000), event("token_count", recent))).unwrap();
+    freeze_write_time(&path, old);
+    let row = listed(&home);
+    assert_eq!((row.phase, row.updated_at, row.owner_prompt_at), ("running", recent, Some(old)));
+    assert_eq!(listed(&home), row);
+    assert!(super::super::session_files::recent_session_files(&home.0, recent + ACTIVE_WINDOW_MS + 1, ACTIVE_WINDOW_MS).is_empty());
+}
+
+#[test]
+fn frozen_mtime_growth_commits_complete_records_once_and_honors_archiving() {
+    let home = Home::new();
+    let path = home.rollout();
+    let now = super::super::snapshot::current_unix_millis();
+    let old = now - ACTIVE_WINDOW_MS - 60_000;
+    let absent = || list_sessions(&home.0, None, &WaitingNotifications::new(), ACTIVE_WINDOW_MS).is_empty();
+    fs::write(&path, format!("{META}{}", event("task_complete", old))).unwrap();
+    freeze_write_time(&path, old);
+    assert!(absent());
+    let grow = |text: &str| {
+        append(&path, text);
+        freeze_write_time(&path, old);
+    };
+    grow(&format!("{}{{bad json}}\n{}", event("task_complete", now + 60_000), event("user_message", now - 2_000).trim_end()));
+    assert!(absent(), "no clocks from malformed, future or uncommitted events");
+    grow("\n");
+    let running = listed(&home);
+    assert_eq!((running.phase, running.updated_at), ("running", now - 2_000));
+    let done = event("task_complete", now - 1_000);
+    grow(done.trim_end());
+    assert_eq!(listed(&home).phase, "running");
+    grow("\n");
+    let finished = listed(&home);
+    assert_eq!((finished.phase, finished.last_completed_at), ("completed", Some(now - 1_000)));
+    assert_eq!(finished.updated_at, now - 1_000);
+    grow("{\"type\":\"turn_context\",\"payload\":{}}\n");
+    assert_eq!(listed(&home).last_completed_at, finished.last_completed_at);
+    let archive = home.0.join(".codex/archived_sessions");
+    fs::create_dir_all(&archive).unwrap();
+    fs::rename(&path, archive.join("rollout-archived.jsonl")).unwrap();
+    assert!(absent());
+}
+
+#[test]
+fn frozen_mtime_does_not_revive_old_metadata_subagents_or_claude_logs() {
+    let home = Home::new();
+    let path = home.rollout();
+    let now = super::super::snapshot::current_unix_millis();
+    let old = now - ACTIVE_WINDOW_MS - 60_000;
+    let time = chrono::DateTime::from_timestamp_millis(now - 1_000).unwrap().to_rfc3339();
+    let context = json!({"timestamp": time, "type": "turn_context", "payload":{"model":"synthetic"}});
+    fs::write(&path, format!("{META}{}{context}\n", event("task_complete", old))).unwrap();
+    freeze_write_time(&path, old);
+    let subagent = path.with_file_name("rollout-child.jsonl");
+    let child = META.replace("\"app\"", "\"subagent\"");
+    fs::write(&subagent, format!("{child}{}", event("task_started", now - 1_000))).unwrap();
+    freeze_write_time(&subagent, old);
+    let project = home.0.join(".claude/projects/example");
+    fs::create_dir_all(&project).unwrap();
+    let claude = project.join("session.jsonl");
+    fs::write(&claude, event("task_started", now - 1_000)).unwrap();
+    freeze_write_time(&claude, old);
+    assert!(list_sessions(&home.0, None, &WaitingNotifications::new(), ACTIVE_WINDOW_MS).is_empty());
+}
+
+#[test]
+fn frozen_mtime_truncation_and_replacement_drop_the_old_turn() {
+    let home = Home::new();
+    let path = home.rollout();
+    let now = super::super::snapshot::current_unix_millis();
+    let old = now - ACTIVE_WINDOW_MS - 60_000;
+    fs::write(&path, format!("{META}{}{}", event("user_message", now - 3_000), event("task_complete", now - 2_000))).unwrap();
+    freeze_write_time(&path, old);
+    assert_eq!(listed(&home).phase, "completed");
+    let idle = now - 31 * 60 * 1000;
+    fs::write(&path, format!("{META}{}", event("task_started", idle))).unwrap();
+    freeze_write_time(&path, old);
+    let replacement = listed(&home);
+    assert_eq!((replacement.phase, replacement.updated_at), ("stale", idle));
+    assert_eq!((replacement.owner_prompt_at, replacement.last_completed_at, replacement.last_prompt), (None, None, None));
+    assert_eq!(replacement.title, None);
+    fs::write(&path, format!("{META}{}", event("task_started", old))).unwrap();
+    freeze_write_time(&path, old);
+    assert!(list_sessions(&home.0, None, &WaitingNotifications::new(), ACTIVE_WINDOW_MS).is_empty());
+}
+
 #[test]
 fn real_desktop_thinking_turn_needs_no_tools_or_user_message_event() {
     let lines: Vec<_> = THINKING.lines().collect();
