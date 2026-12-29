@@ -58,6 +58,12 @@ test("city search matches Chinese, English, pinyin, abbreviations, UTC offsets a
   // UTC offset search matches summer EDT (UTC-4) for New York.
   const utcMinus4 = searchTimeZones("UTC-4", "en", { now: summer });
   assert.ok(utcMinus4.some((item) => item.timeZone === "America/New_York"));
+  // Offsets with a leading zero or ":00" find the same zones as the short form.
+  for (const [padded, short] of [["UTC+08:00", "UTC+8"], ["+08", "UTC+8"], ["GMT-04:00", "UTC-4"], ["UTC+05:30", "UTC+5:30"]]) {
+    const expected = searchTimeZones(short, "en", { now: summer });
+    assert.ok(expected.length > 0, short);
+    assert.deepEqual(searchTimeZones(padded, "en", { now: summer }), expected, padded);
+  }
   // Default suggestions exclude already-added time zones and deduplicate zones.
   const defaults = defaultTimeZoneSuggestions("zh-CN", ["America/New_York"], 6);
   assert.equal(defaults.length, 6);
