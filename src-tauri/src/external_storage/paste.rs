@@ -79,6 +79,7 @@ pub(crate) struct PasteConflict {
     /// 0 for folders, which are not walked just to fill in a dialog.
     pub size: u64,
     pub target_size: u64,
+    pub can_replace: bool,
     /// The name "save as a copy" would create, so the dialog can name it up front.
     pub copy_name: String,
 }
@@ -121,6 +122,7 @@ pub(crate) fn plan_paste(
             is_dir: item.source.is_dir,
             size: item.source.size,
             target_size: target.size,
+            can_replace: item.can_replace(),
             copy_name: unique_target(&destination, &item.name, &suffix)
                 .map(|path| {
                     path.file_name()
@@ -148,6 +150,15 @@ pub(crate) fn paste_into(
     let suffix = checked_suffix(copy_suffix);
     let input = collect(&destination)?;
     input.verify_plan(plan_id, device_id, &destination, &suffix)?;
+    // Validate the whole set before moving even one file. Older clients may
+    // send "replace all" for a directory containing the only surviving copies.
+    for item in &input.items {
+        if choices.get(item.path.to_string_lossy().as_ref()).is_some_and(|a| a == ACTION_REPLACE)
+            && !item.can_replace()
+        {
+            return Err("Only separate regular files can be replaced. Skip or keep both.".into());
+        }
+    }
     let cut = input.cut;
     let mut outcome = PasteOutcome::default();
     for item in input.items {
@@ -161,12 +172,6 @@ pub(crate) fn paste_into(
         }
         let plain = destination.join(&item.name);
         let replace = action == ACTION_REPLACE && item.target.is_some();
-        if replace && (same_item(&item.path, &plain)
-            || item.target.is_some_and(|target| target.id == item.source.id)) {
-            // Self-replacement (including another hard link) could destroy the source.
-            outcome.skipped += 1;
-            continue;
-        }
         // An earlier item may have changed this source or claimed the same target.
         if file_stamp(&item.path).ok() != Some(item.source)
             || file_stamp(&destination).map(|stamp| stamp.id).ok() != Some(input.folder.id)
@@ -225,6 +230,12 @@ struct ClipboardItem {
     name: OsString,
     source: FileStamp,
     target: Option<FileStamp>,
+}
+
+impl ClipboardItem {
+    fn can_replace(&self) -> bool {
+        !self.source.is_dir && self.target.is_some_and(|t| !t.is_dir && t.id != self.source.id)
+    }
 }
 
 #[derive(Serialize)]
@@ -427,7 +438,7 @@ fn transfer(source: &Path, target: &Path, cut: bool) -> io::Result<MoveState> {
 /// backup stays discoverable by name if a concurrent writer prevents rollback.
 fn replace_with(source: &Path, target: &Path, cut: bool, original: FileStamp) -> io::Result<MoveState> {
     let backup = sibling(target, "old")?;
-    if file_stamp(target)? != original {
+    if original.is_dir || file_stamp(source)?.is_dir || same_item(source, target) || file_stamp(target)? != original {
         return Err(io::Error::other(CHANGED));
     }
     file_op::rename_new(target, &backup)?;
@@ -450,8 +461,7 @@ fn finish_replace(
             // Never undo a committed cut. The new target may be the only good copy.
             let cleanup = if file_stamp(backup).ok() != Some(original) {
                 Err(io::Error::other(CHANGED))
-            } else if original.is_dir {
-                fs::remove_dir_all(backup)
+
             } else {
                 fs::remove_file(backup)
             };

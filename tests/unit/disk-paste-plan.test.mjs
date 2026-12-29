@@ -6,7 +6,7 @@ import { runInNewContext } from "node:vm";
 import * as transitions from "../../src/features/external-storage/state.ts";
 
 // Only the stores' state machines run. No browser, file plugin, clipboard or device APIs.
-function browser(feature) {
+function browser(feature, execute) {
   const local = feature === "local-disk";
   const code = stripTypeScriptTypes(readFileSync(
     new URL(`../../src/features/${feature}/store.ts`, import.meta.url), "utf8",
@@ -27,6 +27,7 @@ function browser(feature) {
     [`read${name}Clipboard`]: async () => ({ count: 0, cut: false }),
     [`paste${name}Entries`]: async (...args) => {
       calls.push(args);
+      if (execute) return execute(...args);
       return { copied: 1, moved: 0, skipped: 0, partial: 0 };
     },
   });
@@ -62,7 +63,7 @@ for (const feature of ["local-disk", "external-storage"]) {
     const { store, calls, finish } = browser(feature);
     store.browse("first");
     await store.loadDirectory("notes");
-    finish([{ source: "sample" }]);
+    finish([{ source: "sample", canReplace: true }]);
     await store.pasteIntoCurrent("_copy");
     assert.ok(store.current().pasteConflict);
     await store.loadDirectory("other");
@@ -76,7 +77,7 @@ for (const feature of ["local-disk", "external-storage"]) {
       const { store, calls, finish } = browser(feature);
       store.browse("first");
       await store.loadDirectory("notes");
-      finish(clash ? [{ source: "sample" }] : []);
+      finish(clash ? [{ source: "sample", canReplace: true }] : []);
       await store.pasteIntoCurrent("_copy");
       if (clash) await store.answerPasteConflict("replace", false);
       assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
@@ -84,4 +85,46 @@ for (const feature of ["local-disk", "external-storage"]) {
       ]);
     });
   }
+}
+
+for (const feature of ["local-disk", "external-storage"]) {
+  test(`${feature}: a second paste cannot discard A when B was locked halfway through a cut`, async () => {
+    const source = new Map([["A", "only A"], ["B", "held B"]]);
+    const target = new Map(source);
+    // Old cross-volume cleanup reached A, then failed to delete the open B.
+    for (const name of source.keys()) {
+      if (name === "B") break;
+      source.delete(name);
+    }
+    assert.deepEqual([...source.keys()], ["B"]);
+    const { store, calls, finish } = browser(feature, async (_id, _path, choices) => {
+      if (choices.folder === "replace") {
+        target.clear();
+        for (const [name, value] of source) target.set(name, value);
+      }
+      return { moved: 0, skipped: 1, copied: 0, partial: 0 };
+    });
+    store.browse("mount");
+    await store.loadDirectory("notes");
+    finish([{ source: "folder", isDir: true, canReplace: false }]);
+    await store.pasteIntoCurrent("_copy");
+    await store.answerPasteConflict("replace", true);
+    assert.equal(target.get("A"), "only A");
+    assert.equal(calls.length, 0);
+    await store.answerPasteConflict("skip", false);
+    assert.equal(calls[0][2].folder, "skip");
+  });
+
+  test(`${feature}: apply-all stops at a directory or a file/folder clash`, async () => {
+    const { store, calls, finish } = browser(feature);
+    store.browse("mount");
+    await store.loadDirectory("notes");
+    finish([{ source: "file", canReplace: true }, { source: "other", canReplace: false }]);
+    await store.pasteIntoCurrent("_copy");
+    await store.answerPasteConflict("replace", true);
+    assert.equal(calls.length, 0);
+    assert.equal(store.current().pasteConflict.index, 1);
+    await store.answerPasteConflict("copy", false);
+    assert.deepEqual({ ...calls[0][2] }, { file: "replace", other: "copy" });
+  });
 }

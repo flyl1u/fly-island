@@ -206,14 +206,23 @@ export function resolvePasteConflict(
   applyAll: boolean,
 ): ExternalState {
   const queue = current.pasteConflict;
-  if (!queue || queue.index >= queue.entries.length) return current;
+  if (!queue) return current;
+  const next = answerConflicts(queue, action, applyAll);
+  return next === queue ? current : { ...current, pasteConflict: next };
+}
+
+/** "Replace all" stops before the first item which needs a safer decision. */
+export function answerConflicts(queue: PasteConflictQueue, action: ConflictAction, applyAll: boolean) {
   const choices: PasteChoices = { ...queue.choices };
-  const answered = applyAll ? queue.entries.slice(queue.index) : [queue.entries[queue.index]];
-  for (const entry of answered) choices[entry.source] = action;
-  return {
-    ...current,
-    pasteConflict: { ...queue, choices, index: queue.index + answered.length },
-  };
+  let index = queue.index;
+  while (index < queue.entries.length) {
+    const entry = queue.entries[index];
+    if (action === "replace" && !entry.canReplace) break;
+    choices[entry.source] = action;
+    index += 1;
+    if (!applyAll) break;
+  }
+  return index === queue.index ? queue : { ...queue, choices, index };
 }
 
 export function cancelPasteConflict(current: ExternalState): ExternalState {

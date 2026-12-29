@@ -142,7 +142,7 @@ test("the external storage landing page uses the same two-column card rows as lo
 });
 
 const conflict = (name) => ({
-  source: `D:\\drop\\${name}`, name, isDir: false, size: 10, targetSize: 20, copyName: `${name}_副本`,
+  source: `D:\\drop\\${name}`, name, isDir: false, size: 10, canReplace: true, targetSize: 20, copyName: `${name}_副本`,
 });
 
 test("the clash dialog walks every duplicate and can answer them all at once", () => {

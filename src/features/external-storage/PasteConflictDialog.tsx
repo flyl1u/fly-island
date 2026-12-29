@@ -69,7 +69,7 @@ export function PasteConflictDialog({ queue }: { queue: PasteConflictQueue }) {
 
         <div className="ext-storage-conflict__options">
           <button type="button" className="ext-storage-conflict__option ext-storage-conflict__option--danger"
-            onClick={() => answer("replace")}>
+            disabled={!entry.canReplace} onClick={() => answer("replace")}>
             <span className="ext-storage-conflict__option-icon"><RefreshCw size={12} {...ICON} /></span>
             <span className="ext-storage-conflict__label">
               <strong>{t.conflictReplace}</strong>

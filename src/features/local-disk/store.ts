@@ -5,7 +5,7 @@ import {
   revealLocalEntry, startLocalDrag,
 } from "./api.ts";
 import { LOCAL_STORAGE_KEYS, loadPreferences, savePreferences } from "./storage.ts";
-import { sortEntries, type PasteConflictQueue } from "../external-storage/state.ts";
+import { answerConflicts, sortEntries, type PasteConflictQueue } from "../external-storage/state.ts";
 import type { ConflictAction } from "../external-storage/types.ts";
 import type {
   ExternalClipboard, ExternalEntry, ExternalNotice, ExternalSortKey,
@@ -210,13 +210,9 @@ export async function pasteIntoCurrent(copySuffix: string): Promise<void> {
 export async function answerPasteConflict(action: ConflictAction, applyAll: boolean): Promise<void> {
   const queue = state.pasteConflict;
   if (!queue || queue.index >= queue.entries.length) return;
-  const choices: PasteChoices = { ...queue.choices };
-  const answered = applyAll ? queue.entries.slice(queue.index) : [queue.entries[queue.index]];
-  for (const entry of answered) choices[entry.source] = action;
-  const next: LocalDiskState = {
-    ...state,
-    pasteConflict: { ...queue, choices, index: queue.index + answered.length },
-  };
+  const answered = answerConflicts(queue, action, applyAll);
+  if (answered === queue) return;
+  const next = { ...state, pasteConflict: answered };
   update(next);
   const done = next.pasteConflict;
   const id = next.browsingId;

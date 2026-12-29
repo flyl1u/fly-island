@@ -89,6 +89,7 @@ export type PasteConflict = {
   /** 0 for folders. */
   size: number;
   targetSize: number;
+  canReplace: boolean;
   /** The name "save as a copy" would create. */
   copyName: string;
 };
