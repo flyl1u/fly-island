@@ -14,7 +14,7 @@ use windows::{
         System::{
             DataExchange::{
                 CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable,
-                OpenClipboard, RegisterClipboardFormatW,
+                GetClipboardSequenceNumber, OpenClipboard, RegisterClipboardFormatW,
             },
             Memory::{GlobalLock, GlobalSize, GlobalUnlock},
             Ole::CF_HDROP,
@@ -69,6 +69,11 @@ pub(crate) fn with_clipboard<T>(
 }
 
 impl Clipboard {
+    pub(crate) fn sequence(&self) -> u32 {
+        // SAFETY: this is a parameterless query while the clipboard is open.
+        unsafe { GetClipboardSequenceNumber() }
+    }
+
     /// Every path the clipboard's `CF_HDROP` lists.
     ///
     /// The whole list is returned, however long: truncating it here would make a
@@ -96,7 +101,9 @@ impl Clipboard {
             // which is what DragQueryFileW writes.
             let written = unsafe { DragQueryFileW(drop, index as u32, Some(&mut buffer)) } as usize;
             buffer.truncate(written);
-            paths.push(PathBuf::from(String::from_utf16_lossy(&buffer)));
+            let path = String::from_utf16(&buffer)
+                .map_err(|_| "The clipboard contains an invalid file name".to_string())?;
+            paths.push(PathBuf::from(path));
         }
         Ok(paths)
     }

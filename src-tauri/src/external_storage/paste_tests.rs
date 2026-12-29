@@ -1,9 +1,8 @@
 use super::*;
 
 fn scratch(tag: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("fly-island-paste-{tag}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    let root = std::env::temp_dir().join(format!("fly-island-paste-{tag}-{}", getrandom::u64().unwrap()));
+    fs::create_dir(&root).unwrap();
     root
 }
 
@@ -74,9 +73,10 @@ fn paths_compare_case_insensitively() {
     let root = scratch("case");
     fs::write(root.join("Report.TXT"), b"x").unwrap();
     assert!(same_item(&root.join("Report.TXT"), &root.join("report.txt")));
-    assert!(contains(r"e:\a", r"e:\a"));
-    assert!(contains(r"e:\a", r"e:\a\b"));
-    assert!(!contains(r"e:\a", r"e:\ab"));
+    assert!(contains("a", "a"));
+    assert!(contains("a", r"a\b"));
+    assert!(!contains("a", "ab"));
+    let _ = fs::remove_dir_all(&root);
 }
 
 /// The old file survives a failed replacement.
@@ -86,8 +86,11 @@ fn a_failed_replace_restores_the_original() {
     let target = root.join("target.txt");
     fs::write(&target, b"old").unwrap();
     let missing = root.join("missing.txt");
-    assert!(replace_with(&missing, &target, false).is_err());
+    use std::os::windows::fs::MetadataExt;
+    let before = fs::metadata(&target).unwrap().file_attributes();
+    assert!(replace_with(&missing, &target, false, file_stamp(&target).unwrap()).is_err());
     assert_eq!(fs::read(&target).unwrap(), b"old");
+    assert_eq!(fs::metadata(&target).unwrap().file_attributes(), before);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -133,19 +136,88 @@ fn a_partial_move_does_not_roll_back_the_replacement() {
     fs::write(&target, b"new").unwrap();
     fs::write(&backup, b"old").unwrap();
 
+    let original = file_stamp(&backup).unwrap();
     assert_eq!(
-        finish_replace(Ok(MoveState::SourceLeft), &backup, &target).unwrap(),
+        finish_replace(Ok(MoveState::SourceLeft), &backup, &target, original).unwrap(),
         MoveState::SourceLeft
     );
     assert_eq!(fs::read(&target).unwrap(), b"new", "a good copy was rolled back");
 
     let missing = root.join(".__fly-old1-missing.txt");
-    let error = finish_replace(Err(io::Error::other("copy failed")), &missing, &target)
+    let error = finish_replace(Err(io::Error::other("copy failed")), &missing, &target, original)
         .unwrap_err()
         .to_string();
     assert!(error.contains("copy failed"));
     assert!(error.contains(".__fly-old1-missing.txt"), "the surviving backup was not named");
+    assert_eq!(fs::read(&target).unwrap(), b"new");
     let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn competing_writer_survives_copy_move_and_failed_rollback() {
+    let root = scratch("race");
+    let source = root.join("source");
+    let target = root.join("target");
+    let backup = root.join("backup");
+    fs::write(&source, b"new").unwrap();
+    fs::write(&target, b"other writer").unwrap();
+    fs::write(&backup, b"original").unwrap();
+    let stamp = file_stamp(&backup).unwrap();
+    assert!(copy_tree(&source, &target).is_err());
+    assert!(move_path(&source, &target).is_err());
+    let error = finish_replace(Err(io::Error::other("write failed")), &backup, &target, stamp)
+        .unwrap_err().to_string();
+    assert!(error.contains(&backup.display().to_string()));
+    assert_eq!(fs::read(&target).unwrap(), b"other writer");
+    assert_eq!(fs::read(&source).unwrap(), b"new");
+    assert_eq!(fs::read(&backup).unwrap(), b"original");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn preflight_rejects_changed_sources_targets_intent_clipboard_and_destination() {
+    let root = scratch("plan");
+    let destination = root.join("destination");
+    fs::create_dir(&destination).unwrap();
+    let source = root.join("note");
+    let target = destination.join("note");
+    fs::write(&source, b"source").unwrap();
+    fs::write(&target, b"target").unwrap();
+    let inputs = |cut, sequence| inspect_sources(&destination, vec![source.clone()], cut, sequence).unwrap();
+    let input = inputs(false, 1);
+    let token = input.plan_id("device", &destination, "_copy").unwrap();
+    let verify = |value: PasteInput| value.verify_plan(&token, "device", &destination, "_copy");
+    assert!(verify(inputs(false, 1)).is_ok());
+    assert!(verify(inputs(true, 1)).is_err());
+    assert!(verify(inputs(false, 2)).is_err());
+    assert!(input.verify_plan(&token, "other", &destination, "_copy").is_err());
+    assert!(input.verify_plan(&token, "device", &root, "_copy").is_err());
+    assert!(input.verify_plan(&token, "device", &destination, "_other").is_err());
+    fs::write(&target, b"changed target").unwrap();
+    assert!(verify(inputs(false, 1)).is_err());
+    let next = inputs(false, 1).plan_id("device", &destination, "_copy").unwrap();
+    fs::write(&source, b"changed source").unwrap();
+    assert!(inputs(false, 1).verify_plan(&next, "device", &destination, "_copy").is_err());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn cut_cleanup_leaves_new_and_changed_source_files_alone() {
+    let root = scratch("late");
+    let source = root.join("source");
+    let target = root.join("target");
+    fs::create_dir(&source).unwrap();
+    fs::write(source.join("note"), b"original").unwrap();
+    let copied = copy_tree(&source, &target).unwrap();
+    fs::write(source.join("late"), b"late").unwrap();
+    assert_eq!(remove_copied(copied), MoveState::SourceLeft);
+    assert_eq!(fs::read(source.join("late")).unwrap(), b"late");
+    let copied = copy_tree(&source.join("late"), &target.join("late")).unwrap();
+    fs::write(source.join("late"), b"edited").unwrap();
+    assert_eq!(remove_copied(copied), MoveState::SourceLeft);
+    assert_eq!(fs::read(source.join("late")).unwrap(), b"edited");
+    assert_eq!(fs::read(target.join("late")).unwrap(), b"late");
+    fs::remove_dir_all(root).unwrap();
 }
 
 /// Same-volume rename failures must not fall back to a copy that could be

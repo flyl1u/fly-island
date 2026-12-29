@@ -128,7 +128,7 @@ export async function loadDirectory(path: string): Promise<void> {
   const id = state.browsingId;
   if (!id) return;
   const token = ++loadToken;
-  update({ ...state, busy: true, error: null, path });
+  update({ ...state, busy: true, error: null, path, pasteConflict: path === state.path ? state.pasteConflict : null });
   try {
     const listing = await listLocalEntries(id, path);
     if (token !== loadToken) return;
@@ -180,25 +180,29 @@ export async function copySelection(paths: string[], cut: boolean): Promise<void
 
 export async function pasteIntoCurrent(copySuffix: string): Promise<void> {
   const id = state.browsingId;
-  if (!id || state.busy || state.pasteConflict) return;
+  if (!id || !state.path || state.busy || state.pasteConflict) return;
+  const token = loadToken;
+  const path = state.path;
   pasteSuffix = copySuffix;
   update({ ...state, busy: true, error: null });
   try {
-    const plan: PastePlan = await planLocalPaste(id, state.path, copySuffix);
+    const plan: PastePlan = await planLocalPaste(id, path, copySuffix);
+    if (token !== loadToken || id !== state.browsingId) return;
     if (plan.conflicts.length > 0) {
       pasteToken += 1;
       update({
         ...state,
         busy: false,
         pasteConflict: {
-          token: pasteToken, cut: plan.cut, items: plan.items,
+          token: pasteToken, planId: plan.planId, cut: plan.cut, items: plan.items,
           entries: plan.conflicts, index: 0, choices: {},
         },
       });
       return;
     }
-    await runPaste(id, state.path, {}, copySuffix);
+    await runPaste(id, path, {}, copySuffix, plan.planId);
   } catch (error) {
+    if (token !== loadToken || id !== state.browsingId) return;
     update({ ...state, busy: false, error: fail(error) });
   }
 }
@@ -217,7 +221,7 @@ export async function answerPasteConflict(action: ConflictAction, applyAll: bool
   const done = next.pasteConflict;
   const id = next.browsingId;
   if (!id || !done || done.index < done.entries.length) return;
-  await runPaste(id, next.path, done.choices, pasteSuffix);
+  await runPaste(id, next.path, done.choices, pasteSuffix, done.planId);
 }
 
 export function cancelPaste(): void {
@@ -225,15 +229,17 @@ export function cancelPaste(): void {
 }
 
 async function runPaste(
-  id: string, path: string, choices: PasteChoices, copySuffix: string,
+  id: string, path: string, choices: PasteChoices, copySuffix: string, planId: string,
 ): Promise<void> {
   update({ ...state, pasteConflict: null, busy: true, error: null });
   try {
-    const outcome = await pasteLocalEntries(id, path, choices, copySuffix);
+    const outcome = await pasteLocalEntries(id, path, choices, copySuffix, planId);
+    if (id !== state.browsingId || path !== state.path) return;
     await loadDirectory(path);
     await refreshClipboard();
     notify("paste", outcome.copied + outcome.moved, outcome.skipped, outcome.partial);
   } catch (error) {
+    if (id !== state.browsingId || path !== state.path) return;
     update({ ...state, busy: false, error: fail(error) });
   }
 }

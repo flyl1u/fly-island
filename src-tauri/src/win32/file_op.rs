@@ -8,17 +8,21 @@
 
 use std::{
     ffi::OsString,
-    os::windows::ffi::OsStrExt,
+    fs::OpenOptions,
+    io,
+    os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, io::AsRawHandle},
     path::{Path, PathBuf},
 };
 
 use windows::{
-    core::PCWSTR,
+    core::{HSTRING, PCWSTR},
     Win32::{
-        Foundation::HWND,
+        Foundation::{HANDLE, HWND},
         Storage::FileSystem::{
-            GetFileAttributesW, SetFileAttributesW, FILE_ATTRIBUTE_HIDDEN,
-            FILE_FLAGS_AND_ATTRIBUTES, INVALID_FILE_ATTRIBUTES,
+            CopyFileW, GetFileAttributesW, GetFileInformationByHandle, MoveFileExW,
+            BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+            FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, INVALID_FILE_ATTRIBUTES,
+            MOVEFILE_WRITE_THROUGH,
         },
         UI::Shell::{
             SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI,
@@ -99,23 +103,56 @@ fn has_recycle_bin(path: &Path) -> bool {
     (unsafe { GetFileAttributesW(PCWSTR(wide.as_ptr())) }) != INVALID_FILE_ATTRIBUTES
 }
 
-/// Hides a temporary backup so it never shows up in the island's file listing.
-/// A failed hide is harmless: the name is still reported on a failed rollback.
-pub(crate) fn hide(path: &Path) {
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
-    // SAFETY: `wide` is NUL-terminated and borrowed only for these calls.
-    let attributes = unsafe { GetFileAttributesW(PCWSTR(wide.as_ptr())) };
-    if attributes == INVALID_FILE_ATTRIBUTES {
-        return;
+// Preserve the Win32 code for callers distinguishing cross-volume moves from access errors.
+fn file_error(error: windows::core::Error) -> io::Error {
+    io::Error::from_raw_os_error(error.code().0 & 0xffff)
+}
+
+pub(crate) fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
+    let from = HSTRING::from(from.as_os_str());
+    let to = HSTRING::from(to.as_os_str());
+    // SAFETY: both strings are NUL-terminated and live through the call. Neither
+    // replacing an existing target nor copying across volumes is enabled.
+    unsafe { MoveFileExW(&from, &to, MOVEFILE_WRITE_THROUGH) }.map_err(file_error)
+}
+
+pub(crate) fn copy_new(from: &Path, to: &Path) -> io::Result<()> {
+    let from = HSTRING::from(from.as_os_str());
+    let to = HSTRING::from(to.as_os_str());
+    // SAFETY: both strings outlive this synchronous call. Fail if another writer got there first.
+    unsafe { CopyFileW(&from, &to, true) }.map_err(file_error)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub(crate) struct FileStamp {
+    pub id: [u32; 3],
+    pub is_dir: bool,
+    pub size: u64,
+    created: [u32; 2],
+    written: [u32; 2],
+}
+
+/// A path alone is insufficient when a conflict dialog can stay open indefinitely.
+pub(crate) fn file_stamp(path: &Path) -> io::Result<FileStamp> {
+    let file = OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(path)?;
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the file owns the handle until after the synchronous call, and info
+    // is writable for exactly the structure the API fills.
+    unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }
+        .map_err(file_error)?;
+    if info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
+        return Err(io::Error::other("symbolic links and other reparse points are not copied"));
     }
-    // SAFETY: the same NUL-terminated path is still valid; the original flags
-    // are preserved so a read-only backup stays read-only.
-    let _ = unsafe {
-        SetFileAttributesW(
-            PCWSTR(wide.as_ptr()),
-            FILE_FLAGS_AND_ATTRIBUTES(attributes | FILE_ATTRIBUTE_HIDDEN.0),
-        )
-    };
+    Ok(FileStamp {
+        id: [info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow],
+        is_dir: info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0,
+        size: (u64::from(info.nFileSizeHigh) << 32) | u64::from(info.nFileSizeLow),
+        created: [info.ftCreationTime.dwHighDateTime, info.ftCreationTime.dwLowDateTime],
+        written: [info.ftLastWriteTime.dwHighDateTime, info.ftLastWriteTime.dwLowDateTime],
+    })
 }
 
 /// Moves `paths` to the Recycle Bin.

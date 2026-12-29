@@ -13,3 +13,21 @@ test("both media eject and dismount stop on a failed volume lock", () => {
   }
   assert.ok(eject.includes("lock_then_release("));
 });
+
+test("paste and rollback never discard an unowned destination or hide the original", () => {
+  const paste = source("external_storage/paste");
+  for (const unsafe of ["file_op::hide(", "remove_any(&target)", "remove_any(target)",
+    "fs::rename(", "fs::copy(", "fs::create_dir_all(to)", "remove_any(from)"]) {
+    assert.equal(paste.includes(unsafe), false, unsafe);
+  }
+  assert.ok(paste.includes("file_op::rename_new(backup, target)"));
+  assert.ok(paste.includes("file_op::copy_new("));
+});
+
+test("execution checks the plan and cut cleanup checks the open clipboard generation", () => {
+  const paste = source("external_storage/paste");
+  const run = paste.slice(paste.indexOf("pub(crate) fn paste_into("), paste.indexOf("fn destination_path("));
+  const verify = run.indexOf("verify_plan(");
+  assert.ok(verify >= 0 && verify < run.indexOf("for item in"));
+  assert.match(run, /if clipboard\.sequence\(\) == [^\n]+\{\s*clipboard\.clear\(\);/);
+});

@@ -148,7 +148,7 @@ export async function loadDirectory(path: string): Promise<void> {
   const id = state.browsingId;
   if (!id) return;
   const token = ++loadToken;
-  update({ ...state, busy: true, error: null, path });
+  update({ ...state, busy: true, error: null, path, pasteConflict: path === state.path ? state.pasteConflict : null });
   try {
     const listing = await listExternalEntries(id, path);
     if (token !== loadToken) return;
@@ -235,18 +235,22 @@ export async function copySelection(paths: string[], cut: boolean): Promise<void
  */
 export async function pasteIntoCurrent(copySuffix: string): Promise<void> {
   const id = state.browsingId;
-  if (!id || state.busy || state.pasteConflict) return;
+  if (!id || !state.path || state.busy || state.pasteConflict) return;
+  const token = loadToken;
+  const path = state.path;
   pasteSuffix = copySuffix;
   update({ ...state, busy: true, error: null });
   try {
-    const plan = await planExternalPaste(id, state.path, copySuffix);
+    const plan = await planExternalPaste(id, path, copySuffix);
+    if (token !== loadToken || id !== state.browsingId) return;
     if (plan.conflicts.length > 0) {
       pasteToken += 1;
       update(beginPasteConflict(state, plan, pasteToken));
       return;
     }
-    await runPaste(id, state.path, {}, copySuffix);
+    await runPaste(id, path, {}, copySuffix, plan.planId);
   } catch (error) {
+    if (token !== loadToken || id !== state.browsingId) return;
     update({ ...state, busy: false, error: fail(error) });
   }
 }
@@ -259,7 +263,7 @@ export async function answerPasteConflict(action: ConflictAction, applyAll: bool
   const queue = next.pasteConflict;
   const id = next.browsingId;
   if (!id || !queue || queue.index < queue.entries.length) return;
-  await runPaste(id, next.path, queue.choices, pasteSuffix);
+  await runPaste(id, next.path, queue.choices, pasteSuffix, queue.planId);
 }
 
 export function cancelPaste(): void {
@@ -271,14 +275,17 @@ async function runPaste(
   path: string,
   choices: PasteChoices,
   copySuffix: string,
+  planId: string,
 ): Promise<void> {
   update({ ...state, pasteConflict: null, busy: true, error: null });
   try {
-    const outcome = await pasteExternalEntries(id, path, choices, copySuffix);
+    const outcome = await pasteExternalEntries(id, path, choices, copySuffix, planId);
+    if (id !== state.browsingId || path !== state.path) return;
     await loadDirectory(path);
     await refreshClipboard();
     notify("paste", outcome.copied + outcome.moved, outcome.skipped, outcome.partial);
   } catch (error) {
+    if (id !== state.browsingId || path !== state.path) return;
     update({ ...state, busy: false, error: fail(error) });
   }
 }

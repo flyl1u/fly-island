@@ -59,9 +59,9 @@ export function planExternalPaste(deviceId: string, path: string, copySuffix: st
  * `choices` carries the answers from the clash dialog, keyed by source path.
  */
 export function pasteExternalEntries(
-  deviceId: string, path: string, choices: PasteChoices, copySuffix: string,
+  deviceId: string, path: string, choices: PasteChoices, copySuffix: string, planId: string,
 ) {
-  return invoke<PasteOutcome>("external_storage_paste_entries", { deviceId, path, choices, copySuffix });
+  return invoke<PasteOutcome>("external_storage_paste_entries", { deviceId, path, choices, copySuffix, planId });
 }
 
 export function readExternalClipboard() {

@@ -133,8 +133,9 @@ pub(crate) async fn external_storage_paste_entries(
     path: String,
     choices: HashMap<String, String>,
     copy_suffix: String,
+    plan_id: String,
 ) -> Result<paste::PasteOutcome, String> {
-    blocking(move || paste::paste_into(&device_id, &path, &choices, &copy_suffix)).await
+    blocking(move || paste::paste_into(&device_id, &path, &choices, &copy_suffix, &plan_id)).await
 }
 
 #[tauri::command]

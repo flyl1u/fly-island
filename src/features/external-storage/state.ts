@@ -6,6 +6,7 @@ import type {
 
 /** The queue of name clashes the island is asking about, one at a time. */
 export type PasteConflictQueue = {
+  planId: string;
   /** Bumped per paste so the dialog can restart its own transient state. */
   token: number;
   cut: boolean;
@@ -190,7 +191,7 @@ export function beginPasteConflict(current: ExternalState, plan: PastePlan, toke
     ...current,
     busy: false,
     pasteConflict: {
-      token, cut: plan.cut, items: plan.items, entries: plan.conflicts, index: 0, choices: {},
+      token, planId: plan.planId, cut: plan.cut, items: plan.items, entries: plan.conflicts, index: 0, choices: {},
     },
   };
 }

@@ -68,7 +68,7 @@ pub(crate) fn valid_name(name: &str) -> bool {
     if name.is_empty() || name == "." || name == ".." {
         return false;
     }
-    if name.len() > 255 {
+    if name.encode_utf16().count() > 255 {
         return false;
     }
     if name
@@ -217,7 +217,9 @@ pub(crate) fn list_entries(device_id: &str, relative: &str) -> Result<ExternalLi
             Ok(item) => item,
             Err(_) => continue,
         };
-        let name = item.file_name().to_string_lossy().into_owned();
+        // Lossy conversion could turn a non-Unicode name into another row's
+        // path when the webview sends back a rename or delete request.
+        let Ok(name) = item.file_name().into_string() else { continue };
         let metadata = match item.metadata() {
             Ok(metadata) => metadata,
             Err(_) => continue,
@@ -272,7 +274,7 @@ pub(crate) fn rename_entry(device_id: &str, relative: &str, new_name: &str) -> R
     if fs::symlink_metadata(&to).is_ok() {
         return Err("A file with that name already exists".into());
     }
-    fs::rename(&from, &to).map_err(|error| format!("Cannot rename: {error}"))
+    file_op::rename_new(&from, &to).map_err(|error| format!("Cannot rename: {error}"))
 }
 
 /// Puts paths on the clipboard. A cut also sets Explorer's Preferred DropEffect.
@@ -328,11 +330,11 @@ pub(crate) fn delete_entries(
     for relative in relatives {
         let located = locate_within(&root, relative)?;
         let target = located.target();
-        if fs::symlink_metadata(&target).is_err() {
-            // Already gone (another window removed it): treat as done.
-            continue;
+        match fs::symlink_metadata(&target) {
+            Ok(_) => targets.push(target),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(format!("Cannot inspect {}: {error}", target.display())),
         }
-        targets.push(target);
     }
     if targets.is_empty() {
         return Ok(());

@@ -95,6 +95,7 @@ export type PasteConflict = {
 
 /** Mirrors paste::PastePlan: what a paste would do before anything is written. */
 export type PastePlan = {
+  planId: string;
   items: number;
   cut: boolean;
   conflicts: PasteConflict[];
