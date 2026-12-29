@@ -35,6 +35,10 @@ test("the island stage stays frameless on the owning thread", () => {
     "a DWM restart must not restore the caption");
   assert.ok(/pub\(crate\) fn restore_transparency[\s\S]*?refresh_stage_surface\(window\)/.test(stage),
     "a DWM restart must erase the restored surface");
+  assert.ok(/message == WM_NCPAINT[\s\S]*?return LRESULT\(0\)/.test(stage),
+    "WM_NCPAINT must be swallowed at its source so tao's startup caption cannot paint into the layered surface");
+  assert.ok(stage.includes("pub(crate) fn stage_top_pixel"),
+    "startup diagnostics must sample the composited top band");
 
   const island = read("../../src-tauri/src/island/mod.rs");
   const enforce = island.indexOf("enforce_frameless(hwnd)");
@@ -42,6 +46,8 @@ test("the island stage stays frameless on the owning thread", () => {
   const refresh = island.indexOf("refresh_stage_surface(hwnd)");
   assert.ok(enforce > 0 && show > enforce, "show must re-strip the caption before displaying the stage");
   assert.ok(refresh > show, "the layered surface must be erased after the first show");
+  assert.ok(island.includes("deferred_refresh"),
+    "a geometry-neutral deferred frame rebuild must cover WebView2's first composition");
 
   const config = JSON.parse(read("../../src-tauri/tauri.conf.json"));
   const main = config.app.windows.find((window) => window.label === "main");

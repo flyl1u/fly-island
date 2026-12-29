@@ -5,8 +5,8 @@ use windows::Win32::{
     Graphics::{
         Dwm::{DwmEnableBlurBehindWindow, DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND},
         Gdi::{
-            CreateRectRgn, DeleteObject, InvalidateRect, RedrawWindow, UpdateWindow, HRGN,
-            RDW_ALLCHILDREN, RDW_ERASE, RDW_ERASENOW, RDW_FRAME, RDW_INVALIDATE,
+            CreateRectRgn, DeleteObject, GetDC, GetPixel, InvalidateRect, RedrawWindow, ReleaseDC,
+            UpdateWindow, HRGN, RDW_ALLCHILDREN, RDW_ERASE, RDW_ERASENOW, RDW_FRAME, RDW_INVALIDATE,
         },
     },
     UI::{
@@ -14,13 +14,14 @@ use windows::Win32::{
         WindowsAndMessaging::{
             FindWindowW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, GWL_STYLE, STYLESTRUCT,
             SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-            WM_DWMCOMPOSITIONCHANGED, WM_STYLECHANGING, WS_CAPTION, WS_EX_WINDOWEDGE,
+            WM_DWMCOMPOSITIONCHANGED, WM_NCPAINT, WM_STYLECHANGING, WS_CAPTION, WS_EX_WINDOWEDGE,
             WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
         },
     },
 };
 
 const SUBCLASS_ID: usize = 0x4649_5354;
+thread_local! { static NCPAINT_COUNT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
 
 /// The compositor's hidden top-level window on this desktop. Its class name is a
 /// Windows implementation detail. A missing window is not evidence of a restart.
@@ -107,6 +108,23 @@ pub(crate) fn refresh_stage_surface(window: HWND) -> bool {
     }
 }
 
+/// Sample a point inside the stage's top band for startup diagnostics (#252).
+/// Reads the screen DC so it observes what DWM actually composited, including
+/// any stale caption pixels that `GetWindowLongPtrW` can no longer reveal.
+pub(crate) fn stage_top_pixel(window: HWND) -> Option<u32> {
+    let rect = super::window::window_rect(window)?;
+    // SAFETY: value-only screen DC read; the handle is released before returning.
+    unsafe {
+        let dc = GetDC(None);
+        if dc.is_invalid() {
+            return None;
+        }
+        let pixel = GetPixel(dc, rect.left + 260, rect.top + 20).0;
+        let _ = ReleaseDC(None, dc);
+        Some(pixel)
+    }
+}
+
 unsafe extern "system" fn subclass_proc(
     window: HWND,
     message: u32,
@@ -115,6 +133,31 @@ unsafe extern "system" fn subclass_proc(
     _id: usize,
     _data: usize,
 ) -> LRESULT {
+    if message == WM_NCPAINT {
+        // The stage is a borderless transparent WS_POPUP: DefWindowProc has no
+        // non-client area to paint, yet during startup tao's caption styles can
+        // make it composite a system title bar ("fly-island") into the layered
+        // surface. tao 0.37 handles WM_NCCALCSIZE but not WM_NCPAINT, so swallowing
+        // this message here removes the paint at its source instead of racing it
+        // with post-show SWP_FRAMECHANGED calls (#252).
+        let count = NCPAINT_COUNT.with(|c| {
+            let next = c.get().saturating_add(1);
+            c.set(next);
+            next
+        });
+        if count <= 8 {
+            let pixel = stage_top_pixel(window)
+                .map(|p| format!("{:02x}{:02x}{:02x}", p & 0xFF, (p >> 8) & 0xFF, (p >> 16) & 0xFF))
+                .unwrap_or_else(|| "none".to_string());
+            let count = count.to_string();
+            crate::app_log::event(
+                crate::app_log::Category::Window,
+                "stage_frame",
+                &[("event", "wm_ncpaint"), ("count", &count), ("pixel", &pixel)],
+            );
+        }
+        return LRESULT(0);
+    }
     if message == WM_STYLECHANGING && lparam.0 != 0 {
         // SAFETY: WM_STYLECHANGING supplies a writable STYLESTRUCT for this call.
         let styles = unsafe { &mut *(lparam.0 as *mut STYLESTRUCT) };

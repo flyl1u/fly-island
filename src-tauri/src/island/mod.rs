@@ -324,6 +324,24 @@ fn show_island_window(app: &AppHandle, focus: bool) -> Result<(), String> {
     // caption styles; erase those stale non-client pixels once the window is mapped.
     if let Ok(hwnd) = window.hwnd() {
         win32::island_stage::refresh_stage_surface(hwnd);
+        log_stage_pixel("show_refresh", hwnd);
+    }
+    // WebView2's first composition can queue another WM_NCPAINT after show();
+    // rebuild the frame once on the next tick as a geometry-neutral fallback.
+    static DEFERRED_REFRESH_DONE: std::sync::atomic::AtomicBool =
+        std::sync::atomic::AtomicBool::new(false);
+    if !DEFERRED_REFRESH_DONE.swap(true, Ordering::SeqCst) {
+        let app = app.clone();
+        let window = window.clone();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(450));
+            let _ = app.run_on_main_thread(move || {
+                if let Ok(hwnd) = window.hwnd() {
+                    let ok = win32::island_stage::refresh_stage_surface(hwnd);
+                    log_stage_pixel(if ok { "deferred_refresh_ok" } else { "deferred_refresh_failed" }, hwnd);
+                }
+            });
+        });
     }
     if focus {
         crate::system::window_focus::focus_window(&window)?;
@@ -332,6 +350,17 @@ fn show_island_window(app: &AppHandle, focus: bool) -> Result<(), String> {
         win32::taskbar_edge::raise_topmost(hwnd);
     }
     Ok(())
+}
+
+fn log_stage_pixel(event: &'static str, hwnd: windows::Win32::Foundation::HWND) {
+    let pixel = win32::island_stage::stage_top_pixel(hwnd)
+        .map(|p| format!("{:02x}{:02x}{:02x}", p & 0xFF, (p >> 8) & 0xFF, (p >> 16) & 0xFF))
+        .unwrap_or_else(|| "none".to_string());
+    crate::app_log::event(
+        crate::app_log::Category::Window,
+        "stage_frame",
+        &[("event", event), ("pixel", &pixel)],
+    );
 }
 
 pub(crate) fn hide_island(app: &AppHandle) {
