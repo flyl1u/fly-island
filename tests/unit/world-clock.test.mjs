@@ -58,7 +58,7 @@ test("city search matches Chinese, English, pinyin, abbreviations, UTC offsets a
   // UTC offset search matches summer EDT (UTC-4) for New York.
   const utcMinus4 = searchTimeZones("UTC-4", "en", { now: summer });
   assert.ok(utcMinus4.some((item) => item.timeZone === "America/New_York"));
-  // Offsets with a leading zero or ":00" find the same zones as the short form.
+  // Offsets with a leading zero or ":00" find the same top results as the short form.
   for (const [padded, short] of [["UTC+08:00", "UTC+8"], ["+08", "UTC+8"], ["GMT-04:00", "UTC-4"], ["UTC+05:30", "UTC+5:30"]]) {
     const expected = searchTimeZones(short, "en", { now: summer });
     assert.ok(expected.length > 0, short);
@@ -70,6 +70,24 @@ test("city search matches Chinese, English, pinyin, abbreviations, UTC offsets a
   assert.ok(defaults.every((item) => item.timeZone !== "America/New_York"));
   assert.equal(cityLabelForTimeZone("Asia/Tokyo", "zh-CN"), "东京");
   assert.equal(cityLabelForTimeZone("Pacific/Chatham", "en"), "Chatham");
+});
+
+test("complete UTC offsets match exactly, including zero and fractional hours", () => {
+  const now = new Date("2026-01-15T12:00:00Z");
+  const search = (query) => searchTimeZones(query, "en", { now, limit: 500 });
+  for (const [query, minutes] of [
+    ["UTC+08:00", 480], ["GMT-04:00", -240], ["+01:00", 60], ["UTC+05:00", 300],
+    ["UTC+00:00", 0], ["GMT-00:00", 0], ["+00", 0], [" gMt+05:45 ", 345], ["-03:30", -210],
+  ]) {
+    const matches = search(query);
+    assert.ok(matches.length > 0, query);
+    assert.ok(matches.every(({ timeZone }) => getUtcOffsetMinutes(now, timeZone) === minutes), query);
+  }
+  // Keep prefix suggestions when the user is still typing the hour.
+  assert.ok(search("UTC+5").some(({ timeZone }) => timeZone === "Asia/Kolkata"));
+  for (const query of ["UTC+08:60", "GMT-99", "+008", "UTC++08", "+08:0", "-03:30x"]) {
+    assert.deepEqual(search(query), [], query);
+  }
 });
 
 test("DST transitions, day offsets (-1 / 0 / +1), fractional offsets, and daytime checks are accurate", () => {

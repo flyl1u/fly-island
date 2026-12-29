@@ -220,13 +220,14 @@ function scoreAliases(aliases: string, needle: string): number {
   return best;
 }
 
-function normalizeOffsetNeedle(raw: string): string | null {
-  const match = /^(?:utc|gmt)?([+-]\d{1,2})(:\d{2})?$/.exec(raw.trim().toLowerCase());
+function normalizeOffsetNeedle(needle: string) {
+  const match = /^(?:utc|gmt)?([+-])(\d{1,2})(?::(\d{2}))?$/.exec(needle);
   if (!match) return null;
-  // Same form as formatUtcOffset: "UTC+08:00" becomes "utc+8", "UTC+05:30" becomes "utc+5:30".
-  const hours = match[1].replace(/^([+-])0(?=\d)/, "$1");
-  const minutes = match[2] && match[2] !== ":00" ? match[2] : "";
-  return `utc${hours}${minutes}`;
+  const minutes = Number(match[3] ?? 0);
+  if (minutes >= 60) return null;
+  const total = (Number(match[2]) * 60 + minutes) * (match[1] === "-" ? -1 : 1);
+  // Keep prefix suggestions for short forms like UTC+1. UTC+01:00 and zero are exact.
+  return { total, prefix: match[3] === undefined && total !== 0 ? formatUtcOffset(total) : null };
 }
 
 /**
@@ -266,9 +267,9 @@ export function searchTimeZones(
       scoreAliases(aliases, needle),
     );
     if (offsetNeedle) {
-      const utc = formatUtcOffset(getUtcOffsetMinutes(now, timeZone)).toLowerCase();
-      if (utc === offsetNeedle) score = Math.max(score, 85);
-      else if (utc.startsWith(offsetNeedle)) score = Math.max(score, 60);
+      const offset = getUtcOffsetMinutes(now, timeZone);
+      if (offset === offsetNeedle.total) score = Math.max(score, 85);
+      else if (offsetNeedle.prefix && formatUtcOffset(offset).startsWith(offsetNeedle.prefix)) score = Math.max(score, 60);
     }
     if (score > 0) consider(score, candidateFromTuple(tuple, locale));
   }
@@ -284,9 +285,9 @@ export function searchTimeZones(
       scoreField(timeZone.replace(/_/g, " "), needle, 90, 65, 38),
     );
     if (offsetNeedle && isValidTimeZone(timeZone)) {
-      const utc = formatUtcOffset(getUtcOffsetMinutes(now, timeZone)).toLowerCase();
-      if (utc === offsetNeedle) score = Math.max(score, 75);
-      else if (utc.startsWith(offsetNeedle)) score = Math.max(score, 50);
+      const offset = getUtcOffsetMinutes(now, timeZone);
+      if (offset === offsetNeedle.total) score = Math.max(score, 75);
+      else if (offsetNeedle.prefix && formatUtcOffset(offset).startsWith(offsetNeedle.prefix)) score = Math.max(score, 50);
     }
     if (score > 0) {
       consider(score, {
