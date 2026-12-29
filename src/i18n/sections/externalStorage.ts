@@ -46,6 +46,9 @@ export type ExternalStorageText = {
   deleted: string;
   ejected: string;
   removeWithWindows: string;
+  localRoot: string;
+  cutInExplorer: string;
+  deleteInExplorer: string;
   error: string;
   /** Appended to a pasted file's stem when "save as a copy" is chosen. */
   copySuffix: string;
@@ -163,6 +166,9 @@ export const zhCN: ExternalStorageText = {
   deleted: "已移到回收站",
   ejected: "已弹出设备",
   removeWithWindows: "无法确认移除会影响哪些分区和挂载点。请使用 Windows 安全删除硬件，暂勿拔出。",
+  localRoot: "本地卷根目录不支持粘贴。请进入子目录或从工具栏打开资源管理器。",
+  cutInExplorer: "仅支持在此面板剪切同卷普通文件。请改用复制，或从工具栏打开资源管理器移动。",
+  deleteInExplorer: "仅支持永久删除单个普通文件。请从工具栏打开资源管理器处理其他项目。",
   error: "操作未完成，请重试。",
   copySuffix: "_副本",
   conflictTitle: "存在同名文件",
@@ -287,6 +293,9 @@ export const en: ExternalStorageText = {
   deleted: "Moved to the Recycle Bin",
   ejected: "Device ejected",
   removeWithWindows: "Removal may affect other partitions or mount points. Use Safely Remove Hardware in Windows. Do not unplug yet.",
+  localRoot: "To paste at a local drive root, open Explorer from the toolbar or choose a subfolder.",
+  cutInExplorer: "Only regular files cut here can move within the same volume. Copy instead or open Explorer from the toolbar to move them.",
+  deleteInExplorer: "Only one regular file can be permanently deleted here. For other items, open Explorer from the toolbar.",
   error: "The action did not complete. Please try again.",
   copySuffix: " - copy",
   conflictTitle: "Name already exists",
@@ -412,6 +421,9 @@ export const es: ExternalStorageText = {
   deleted: "Movido a la papelera",
   ejected: "Dispositivo expulsado",
   removeWithWindows: "La extracción podría afectar a otras particiones o puntos de montaje. Use Quitar hardware de forma segura de Windows. No desconecte el dispositivo todavía.",
+  localRoot: "Para pegar en la raíz local, abra el Explorador desde la barra de herramientas o elija una subcarpeta.",
+  cutInExplorer: "Solo puede mover archivos normales cortados aquí dentro del mismo volumen. Cópielos o abra el Explorador desde la barra de herramientas para moverlos.",
+  deleteInExplorer: "Solo se puede borrar definitivamente un archivo normal a la vez. Para otros elementos, abra el Explorador desde la barra de herramientas.",
   error: "La acción no se completó. Inténtelo de nuevo.",
   copySuffix: " - copia",
   conflictTitle: "El nombre ya existe",
@@ -538,6 +550,9 @@ export const ja: ExternalStorageText = {
   deleted: "ごみ箱へ移動しました",
   ejected: "デバイスを取り出しました",
   removeWithWindows: "他のパーティションやマウント先への影響を確認できません。まだ抜かずに Windows の「ハードウェアの安全な取り外し」を使用してください。",
+  localRoot: "ローカルドライブのルートに貼り付けるには、ツールバーからエクスプローラーを開くか、サブフォルダーを選択してください。",
+  cutInExplorer: "移動できるのはここで切り取った同一ボリュームの通常ファイルのみです。コピーするか、ツールバーからエクスプローラーを開いて移動してください。",
+  deleteInExplorer: "完全に削除できるのは通常ファイル 1 件のみです。その他はツールバーからエクスプローラーを開いてください。",
   error: "操作を完了できませんでした。もう一度お試しください。",
   copySuffix: "_のコピー",
   conflictTitle: "同じ名前のファイルがあります",
@@ -664,6 +679,9 @@ export const ko: ExternalStorageText = {
   deleted: "휴지통으로 이동했습니다",
   ejected: "장치를 제거했습니다",
   removeWithWindows: "다른 파티션과 탑재 지점에 미치는 영향을 확인할 수 없습니다. 아직 분리하지 말고 Windows의 하드웨어 안전하게 제거를 사용하세요.",
+  localRoot: "로컬 드라이브 루트에 붙여넣으려면 도구 모음에서 파일 탐색기를 열거나 하위 폴더를 선택하세요.",
+  cutInExplorer: "여기서 잘라낸 일반 파일만 같은 볼륨 안에서 이동할 수 있습니다. 복사하거나 도구 모음에서 파일 탐색기를 열어 이동하세요.",
+  deleteInExplorer: "일반 파일 하나만 영구 삭제할 수 있습니다. 다른 항목은 도구 모음에서 파일 탐색기를 열어 처리하세요.",
   error: "작업을 완료하지 못했습니다. 다시 시도해 주세요.",
   copySuffix: " - 사본",
   conflictTitle: "같은 이름의 파일이 있습니다",

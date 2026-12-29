@@ -210,8 +210,11 @@ fn check_scope(identity: &EjectIdentity) -> Option<bool> {
 
 pub(crate) fn eject_volume(identity: &EjectIdentity, keep_reader: bool) -> Result<(), String> {
     let letter = identity.letter;
-    if identify(letter, &identity.mount)? != *identity { return Err(CHANGED.into()); }
-    if check_scope(identity) != Some(true) { return Err(SYSTEM_REMOVAL.into()); }
+    if identify(letter, &identity.mount).as_ref().ok() != Some(identity)
+        || check_scope(identity) != Some(true)
+    {
+        return Err(SYSTEM_REMOVAL.into());
+    }
     if keep_reader {
         let handle = open_volume(letter, GENERIC_READ.0 | GENERIC_WRITE.0)?;
         if !identity.matches(&number_of(&handle).ok_or(UNKNOWN)?) { return Err(CHANGED.into()); }
@@ -236,7 +239,7 @@ pub(crate) fn eject_volume(identity: &EjectIdentity, keep_reader: bool) -> Resul
     }
     // No automatic retries, parent USB device requests, forced dismounts or
     // raw sector reads. A veto ends this operation.
-    if locate(&identity.instance)? != identity.node { return Err(CHANGED.into()); }
+    if locate(&identity.instance).ok() != Some(identity.node) { return Err(SYSTEM_REMOVAL.into()); }
     request_eject_once(identity.node)?;
     settle(|| {
         // SAFETY: parameterless query; zero means an unknown result.

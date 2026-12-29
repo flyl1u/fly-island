@@ -22,7 +22,7 @@ import { ExternalStorageToolbar } from "./ExternalStorageToolbar";
 import { PasteConflictDialog } from "./PasteConflictDialog";
 import { useExternalStorage } from "./useExternalStorage";
 import { useFileIcons } from "./useFileIcons";
-import { isRiskyFile, type ExternalEntry } from "./types";
+import { diskErrorText, isRiskyFile, type ExternalEntry } from "./types";
 import { panelBackgroundHandlers } from "./panelBackground";
 import "./ExternalStorageIslandPanel.css";
 import "./ExternalStorageOverlays.css";
@@ -39,7 +39,7 @@ function stemLength(name: string): number {
 export function ExternalStorageIslandPanel() {
   const t = useTranslation().externalStorage;
   const state = useExternalStorage();
-  const errorText = state.error === "DISK_REMOVE_WITH_WINDOWS" ? t.removeWithWindows : state.error;
+  const errorText = diskErrorText(state.error, t);
   const [selected, setSelected] = useState<string[]>([]);
   const anchorRef = useRef<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);

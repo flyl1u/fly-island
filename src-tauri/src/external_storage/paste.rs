@@ -246,9 +246,12 @@ pub(crate) fn paste_into(
 }
 
 fn destination_path(device_id: &str, relative: &str) -> Result<PathBuf, String> {
-    let (_, destination) = resolve(device_id, relative)?;
+    let (device, destination) = resolve(device_id, relative)?;
+    // An explicit external root is a pinned parent only. Do not turn an
+    // alias resolving back to a root into permission to write there.
     if destination.file_name().is_none() {
-        return Err("The volume root cannot be a paste destination".into());
+        if !relative.is_empty() { return Err(CHANGED.into()); }
+        if device.id.starts_with("local-") { return Err("DISK_LOCAL_ROOT".into()); }
     }
     // `resolve` returns a verbatim path; the shell formats and the comparison
     // below both work in drive-letter form.
@@ -367,7 +370,7 @@ fn verify_selection(sources: &[PathBuf], sequence: u32, cut: bool) -> Result<(),
     let slot = SELECTION.lock().map_err(|_| CHANGED)?;
     let Some(selection) = slot.as_ref().filter(|s| s.sequence == sequence) else {
         return if cut {
-            Err("Cannot verify the original cut selection. Use Copy or cut from this panel.".into())
+            Err("DISK_CUT_IN_EXPLORER".into())
         } else { Ok(()) };
     };
     if selection.cut != cut || selection.items.len() != sources.len() { return Err(CHANGED.into()); }
@@ -398,12 +401,18 @@ fn inspect_sources(destination: &Path, sources: Vec<PathBuf>, cut: bool, sequenc
     let count = sources.len();
     let mut items = Vec::with_capacity(count);
     let mut budget = MAX_COPIED;
+    let cut_mount = if cut { Some(source_mount(destination)?) } else { None };
+    let folder = file_stamp(destination).map_err(|error| error.to_string())?;
     for source in sources {
         let path = PathBuf::from(shell_path(&source));
         if !local_path(&path) || path.file_name().is_none() {
             return Err("Invalid clipboard path".into());
         }
         let source = file_stamp(&path).map_err(|error| error.to_string())?;
+        let mount = source_mount(&path)?;
+        if cut && (source.is_dir || source.id.0 != folder.id.0 || cut_mount.as_ref() != Some(&mount)) {
+            return Err("DISK_CUT_IN_EXPLORER".into());
+        }
         let source_key = comparable(&path).ok_or(CHANGED)?;
         // A folder cannot be pasted inside itself.
         if contains(&source_key, &destination_key) {
@@ -428,10 +437,9 @@ fn inspect_sources(destination: &Path, sources: Vec<PathBuf>, cut: bool, sequenc
             Err(error) => return Err(error.to_string()),
         };
         let children = snapshot_tree(&path, source, 0, &mut budget).map_err(|e| e.to_string())?;
-        let mount = source_mount(&path)?;
         items.push(ClipboardItem { path, mount, name, source, target, children });
     }
-    let folder = file_stamp(destination).map_err(|error| error.to_string())?;
+    if file_stamp(destination).ok() != Some(folder) { return Err(CHANGED.into()); }
     Ok(PasteInput { items, count, cut, sequence, folder })
 }
 
@@ -581,7 +589,7 @@ fn transfer(
         // A move is one non-replacing rename by handle. Never retry a denied
         // or cross-volume move by copying and deleting the source by name.
         if original.is_some() || item.source.is_dir || item.source.id.0 != folder.stamp()?.id.0 {
-            return Err(io::Error::other("Use Copy for cross-volume transfers. The source was kept."));
+            return Err(io::Error::other("DISK_CUT_IN_EXPLORER"));
         }
         source.verify(&item.path)?;
         source.rename(folder, leaf(target)?)?;

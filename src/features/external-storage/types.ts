@@ -1,3 +1,15 @@
+import type { ExternalStorageText } from "../../i18n/sections/externalStorage.ts";
+
+export function diskErrorText(error: string | null, t: ExternalStorageText): string | null {
+  switch (error) {
+    case "DISK_REMOVE_WITH_WINDOWS": return t.removeWithWindows;
+    case "DISK_LOCAL_ROOT": return t.localRoot;
+    case "DISK_CUT_IN_EXPLORER": return t.cutInExplorer;
+    case "DISK_DELETE_IN_EXPLORER": return t.deleteInExplorer;
+    default: return error;
+  }
+}
+
 /** Mirrors src-tauri/src/external_storage/devices.rs and entries.rs. */
 export type ExternalDeviceKind = "flash" | "card" | "drive";
 

@@ -321,7 +321,7 @@ pub(crate) fn copy_entries(
 ) -> Result<(), String> {
     let items = selected_many(device_id, relatives, identities)?;
     if cut && items.iter().any(|(_, stamp, _)| stamp.is_dir) {
-        return Err("Use Copy for folders. The source was kept.".into());
+        return Err("DISK_CUT_IN_EXPLORER".into());
     }
     let paths = items.iter().map(|(path, _, _)| path.clone()).collect::<Vec<_>>();
     let stamps = items.iter().map(|(_, stamp, _)| *stamp).collect::<Vec<_>>();
@@ -332,7 +332,7 @@ fn permitted_delete(count: usize, permanent: bool) -> Result<(), String> {
     if !permanent {
         return Err("Recycling cannot be guaranteed here. Use Explorer to review the operation.".into());
     }
-    if count != 1 { return Err("Select one regular file for permanent deletion.".into()); }
+    if count != 1 { return Err("DISK_DELETE_IN_EXPLORER".into()); }
     Ok(())
 }
 
@@ -342,6 +342,7 @@ pub(crate) fn delete_entries(
     permitted_delete(relatives.len(), permanent)?;
     if identities.len() != 1 { return Err(STALE.into()); }
     let (path, stamp, file) = selected(device_id, &relatives[0], &identities[0], true)?;
+    if stamp.is_dir { return Err("DISK_DELETE_IN_EXPLORER".into()); }
     file.delete_file(stamp).map_err(|error| format!("Cannot delete {}: {error}", path.display()))?;
     match fs::symlink_metadata(&path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),

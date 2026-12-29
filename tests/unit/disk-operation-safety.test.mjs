@@ -11,7 +11,9 @@ test("card removal checks the allow request and PnP vetoes cannot force a dismou
   assert.match(eject, /send\(FSCTL_LOCK_VOLUME\)[\s\S]*send\(IOCTL_STORAGE_MEDIA_REMOVAL\)[\s\S]*send\(IOCTL_STORAGE_EJECT_MEDIA\)/);
   assert.ok(eject.includes("Presence::Unknown => return Err"));
   assert.equal(eject.match(/Some\(&mut returned\)/g)?.length, 3);
-  assert.ok(eject.includes("identify(letter, &identity.mount)? != *identity"));
+  const remove = eject.slice(eject.indexOf("pub(crate) fn eject_volume("));
+  const recheck = remove.indexOf("if identify(letter, &identity.mount)");
+  assert.ok(recheck >= 0 && recheck < remove.indexOf("release_card("));
 });
 
 test("paste and rollback never discard an unowned destination or hide the original", () => {

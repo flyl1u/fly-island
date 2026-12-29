@@ -48,7 +48,7 @@ export function ExternalStorageToolbar({ selectedCount, padRight }: Props) {
         <RefreshCw size={13} {...ICON} />
       </button>
       <button type="button" className="ext-storage-icon-button" title={t.paste} aria-label={t.paste}
-        disabled={!state.path || state.clipboard.count === 0 || state.busy || conflict}
+        disabled={state.clipboard.count === 0 || state.busy || conflict}
         onClick={() => void pasteIntoCurrent(t.copySuffix)}>
         <ClipboardPaste size={13} {...ICON} />
       </button>

@@ -5,6 +5,7 @@ import { ExternalConfirmDialog } from "../external-storage";
 import { HardDiskIcon } from "../external-storage/DeviceIcons.tsx";
 import { ExternalStorageIslandPanel } from "../external-storage/ExternalStorageIslandPanel.tsx";
 import { dismissRecovery as closeExternal, refreshDevices } from "../external-storage/store.ts";
+import { diskErrorText } from "../external-storage/types.ts";
 import { useExternalStorage } from "../external-storage/useExternalStorage.ts";
 import { LocalDiskPanel, useLocalDisk, useLocalDiskWatcher } from "../local-disk/index.ts";
 import { dismissRecovery as closeLocal, refreshDrives } from "../local-disk/store.ts";
@@ -104,7 +105,7 @@ export function DiskManagementPanel() {
                 {row.status === "check" && <div>{review.unverified}</div>}
                 {row.backup && <div>{review.backup} · {row.backup}</div>}
                 {row.staging && <div>{review.staging} · {row.staging}</div>}
-                {row.error && <div>{row.error}</div>}
+                {row.error && <div>{diskErrorText(row.error, ext)}</div>}
               </div>
             ))}
             <button type="button" className="ext-storage-button" onClick={external.recovery ? closeExternal : closeLocal}>

@@ -7,7 +7,7 @@ import { DeleteConfirmDialog, type DeleteMode } from "../external-storage/Delete
 import { ExternalConfirmDialog } from "../external-storage/ExternalConfirm.tsx";
 import { ExternalStorageFileList } from "../external-storage/ExternalStorageFileList.tsx";
 import { sameEntries, pendingConflicts, sortEntries } from "../external-storage/state.ts";
-import { isRiskyFile, type ExternalEntry } from "../external-storage/types.ts";
+import { diskErrorText, isRiskyFile, type ExternalEntry } from "../external-storage/types.ts";
 import { panelBackgroundHandlers } from "../external-storage/panelBackground.ts";
 import { useFileIcons } from "../external-storage/useFileIcons.ts";
 import {
@@ -36,6 +36,7 @@ export function LocalDiskPanel() {
   const t = useTranslation().externalStorage;
   const d = useTranslation().diskManagement.local;
   const state = useLocalDisk();
+  const errorText = diskErrorText(state.error, t);
   const [selected, setSelected] = useState<string[]>([]);
   const anchorRef = useRef<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -221,7 +222,7 @@ export function LocalDiskPanel() {
   ) : null;
 
   if (!browsing) {
-    return <><LocalDiskHome />{state.error && <p role="alert" className="ext-storage-error">{state.error}</p>}{toast}</>;
+    return <><LocalDiskHome />{state.error && <p role="alert" className="ext-storage-error">{errorText}</p>}{toast}</>;
   }
 
   const conflict = pendingConflicts(state.pasteConflict) > 0 ? state.pasteConflict : null;
@@ -287,7 +288,7 @@ export function LocalDiskPanel() {
           <Trash2 size={12} {...ICON} />{t.delete}
         </button>
       </div>
-      {state.error && <p className="ext-storage-error">{state.error}</p>}
+      {state.error && <p className="ext-storage-error">{errorText}</p>}
       {conflict && <LocalDiskConflict queue={conflict} />}
       {deleting && (
         <DeleteConfirmDialog
@@ -295,7 +296,7 @@ export function LocalDiskPanel() {
           mode={deleting.mode}
           canPurge={deleting.paths.length === 1 && deleting.snapshot.some((item) =>
             item.path === deleting.paths[0] && !!item.identity && !item.isDir)}
-          note={state.error}
+          note={errorText}
           onMode={(mode) => setDeleting({ ...deleting, mode })}
           onConfirm={() => void confirmDelete()}
           onCancel={() => setDeleting(null)}

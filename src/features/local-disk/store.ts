@@ -184,7 +184,11 @@ export async function copySelection(paths: string[], cut: boolean): Promise<void
 
 export async function pasteIntoCurrent(copySuffix: string): Promise<void> {
   const id = state.browsingId;
-  if (!id || !state.path || state.busy || changing || state.pasting || state.recovery || state.pasteConflict) return;
+  if (!id || state.busy || changing || state.pasting || state.recovery || state.pasteConflict) return;
+  if (!state.path) {
+    update({ ...state, error: "DISK_LOCAL_ROOT", notice: null });
+    return;
+  }
   const token = loadToken;
   const path = state.path;
   pasteSuffix = copySuffix;

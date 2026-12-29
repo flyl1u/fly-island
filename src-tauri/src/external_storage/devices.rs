@@ -149,8 +149,7 @@ pub(crate) fn device_by_id(device_id: &str) -> Result<ExternalDevice, String> {
 pub(crate) fn eject(device_id: &str) -> Result<(), String> {
     static EJECTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = EJECTING.try_lock().map_err(|_| "Removal is already in progress")?;
-    let device = lookup(device_id, true)
-        .ok_or_else(|| "The selected device changed. Do not unplug it.".to_string())?;
+    let device = lookup(device_id, true).ok_or(volume_eject::SYSTEM_REMOVAL)?;
     let identity = device.eject_identity.ok_or(volume_eject::SYSTEM_REMOVAL)?;
     volume_eject::eject_volume(&identity, device.kind == DeviceKind::Card)
 }

@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { diskErrorText } from "../../src/features/external-storage/types.ts";
+import * as labels from "../../src/i18n/sections/externalStorage.ts";
 import * as transitions from "../../src/features/external-storage/state.ts";
 
 // Only the stores' state machines run. No browser, file plugin, clipboard or device APIs.
@@ -37,13 +39,20 @@ function browser(feature, execute, overrides = {}) {
 }
 
 for (const feature of ["local-disk", "external-storage"]) {
-  test(`${feature}: the volume root cannot be a paste destination`, async () => {
+  test(`${feature}: root paste preserves the external workflow and explains the local restriction`, async () => {
     const { store, calls, finish } = browser(feature);
     store.browse("first");
     await store.loadDirectory("");
     finish();
     await store.pasteIntoCurrent("_copy");
-    assert.equal(calls.length, 0);
+    if (feature === "local-disk") {
+      assert.equal(calls.length, 0);
+      assert.equal(store.current().error, "DISK_LOCAL_ROOT");
+    } else {
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0][1], "");
+      assert.equal(calls[0][4], "checked");
+    }
   });
 
   test(`${feature}: navigation invalidates a pending preflight even after returning`, async () => {
@@ -221,3 +230,17 @@ for (const feature of ["local-disk", "external-storage"]) {
     assert.equal(store.current().notice, null);
   });
 }
+
+test("every locale explains limited operations and unverified recovery paths", () => {
+  for (const t of [labels.zhCN, labels.en, labels.es, labels.ja, labels.ko]) {
+    for (const [code, key] of [
+      ["DISK_REMOVE_WITH_WINDOWS", "removeWithWindows"], ["DISK_LOCAL_ROOT", "localRoot"],
+      ["DISK_CUT_IN_EXPLORER", "cutInExplorer"], ["DISK_DELETE_IN_EXPLORER", "deleteInExplorer"],
+    ]) {
+      assert.ok(t[key].length > 10);
+      assert.equal(diskErrorText(code, t), t[key]);
+    }
+    assert.ok(t.recovery.unverified.length > 10);
+    assert.equal(diskErrorText("sample", t), "sample");
+  }
+});
