@@ -363,6 +363,33 @@ fn log_stage_pixel(event: &'static str, hwnd: windows::Win32::Foundation::HWND) 
     );
 }
 
+/// Heal a caption frame that DWM resurrects from its cache after a geometry or
+/// composition change (#252). Geometry-neutral and skipped while the stage is hidden.
+pub(crate) fn start_stage_surface_guard(app: AppHandle, window: WebviewWindow) {
+    thread::spawn(move || {
+        for _ in 0..60 {
+            thread::sleep(Duration::from_millis(400));
+            if !window.is_visible().unwrap_or(false) {
+                continue;
+            }
+            let Ok(hwnd) = window.hwnd() else { continue; };
+            if !win32::island_stage::caption_pixels_present(hwnd) {
+                continue;
+            }
+            let app = app.clone();
+            let window = window.clone();
+            let _ = app.run_on_main_thread(move || {
+                if let Ok(hwnd) = window.hwnd() {
+                    if win32::island_stage::caption_pixels_present(hwnd) {
+                        let ok = win32::island_stage::refresh_stage_surface(hwnd);
+                        log_stage_pixel(if ok { "heal_ok" } else { "heal_failed" }, hwnd);
+                    }
+                }
+            });
+        }
+    });
+}
+
 pub(crate) fn hide_island(app: &AppHandle) {
     POSITION_ANIMATION_GENERATION.fetch_add(1, Ordering::SeqCst);
     if let Ok(window) = main_window(app) {

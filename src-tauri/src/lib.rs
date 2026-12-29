@@ -158,7 +158,8 @@ pub fn run() {
                     eprintln!("failed to size and position island window: {error}");
                 }
                 island::start_monitor_follow_loop(window.clone());
-                island::start_cursor_passthrough_loop(window);
+                island::start_cursor_passthrough_loop(window.clone());
+                island::start_stage_surface_guard(app.handle().clone(), window);
             }
             system::fullscreen::start(app.handle());
             if let Err(error) = plugin_host::init(app.handle()) {

@@ -37,8 +37,12 @@ test("the island stage stays frameless on the owning thread", () => {
     "a DWM restart must erase the restored surface");
   assert.ok(/message == WM_NCPAINT[\s\S]*?return LRESULT\(0\)/.test(stage),
     "WM_NCPAINT must be swallowed at its source so tao's startup caption cannot paint into the layered surface");
+  assert.ok(/message == WM_STYLECHANGED[\s\S]*?refresh_dwm_frame\(window\)/.test(stage),
+    "a style rewrite must rebuild the DWM frame so a cached caption cannot resurface");
   assert.ok(stage.includes("pub(crate) fn stage_top_pixel"),
     "startup diagnostics must sample the composited top band");
+  assert.ok(stage.includes("pub(crate) fn caption_pixels_present"),
+    "the surface guard must detect a resurrected caption frame");
 
   const island = read("../../src-tauri/src/island/mod.rs");
   const enforce = island.indexOf("enforce_frameless(hwnd)");
@@ -48,6 +52,10 @@ test("the island stage stays frameless on the owning thread", () => {
   assert.ok(refresh > show, "the layered surface must be erased after the first show");
   assert.ok(island.includes("deferred_refresh"),
     "a geometry-neutral deferred frame rebuild must cover WebView2's first composition");
+  assert.ok(island.includes("pub(crate) fn start_stage_surface_guard"),
+    "a top-band guard must heal any later DWM caption-frame resurrection");
+  assert.ok(read("../../src-tauri/src/lib.rs").includes("island::start_stage_surface_guard"),
+    "the surface guard must be started at setup");
 
   const config = JSON.parse(read("../../src-tauri/tauri.conf.json"));
   const main = config.app.windows.find((window) => window.label === "main");

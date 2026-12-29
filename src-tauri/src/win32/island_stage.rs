@@ -14,8 +14,8 @@ use windows::Win32::{
         WindowsAndMessaging::{
             FindWindowW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, GWL_STYLE, STYLESTRUCT,
             SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-            WM_DWMCOMPOSITIONCHANGED, WM_NCPAINT, WM_STYLECHANGING, WS_CAPTION, WS_EX_WINDOWEDGE,
-            WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+            WM_DWMCOMPOSITIONCHANGED, WM_NCPAINT, WM_STYLECHANGED, WM_STYLECHANGING, WS_CAPTION,
+            WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
         },
     },
 };
@@ -125,6 +125,32 @@ pub(crate) fn stage_top_pixel(window: HWND) -> Option<u32> {
     }
 }
 
+/// Detect the system title bar that DWM can resurrect from its cached caption frame
+/// even after WM_NCPAINT is suppressed. Two points in the 44px caption band must be
+/// light while a control point below the band is not, so a light wallpaper alone
+/// cannot trigger a false positive.
+pub(crate) fn caption_pixels_present(window: HWND) -> bool {
+    let Some(rect) = super::window::window_rect(window) else {
+        return false;
+    };
+    // SAFETY: value-only screen DC read; the handle is released before returning.
+    unsafe {
+        let dc = GetDC(None);
+        if dc.is_invalid() {
+            return false;
+        }
+        let light = |x, y| {
+            let p = GetPixel(dc, x, y).0;
+            (p & 0xFF) > 0x80 && ((p >> 8) & 0xFF) > 0xC0 && ((p >> 16) & 0xFF) > 0xC0
+        };
+        let hit = light(rect.left + 260, rect.top + 20)
+            && light(rect.left + 520, rect.top + 20)
+            && !light(rect.left + 260, rect.top + 80);
+        let _ = ReleaseDC(None, dc);
+        hit
+    }
+}
+
 unsafe extern "system" fn subclass_proc(
     window: HWND,
     message: u32,
@@ -171,7 +197,14 @@ unsafe extern "system" fn subclass_proc(
         let _ = restore_transparency(window);
     }
     // SAFETY: pass the original arguments on to the remaining subclasses and tao.
-    unsafe { DefSubclassProc(window, message, wparam, lparam) }
+    let result = unsafe { DefSubclassProc(window, message, wparam, lparam) };
+    if message == WM_STYLECHANGED {
+        // tao rewrites the style words during size/passthrough changes. Even when
+        // WM_STYLECHANGING stripped the caption, DWM can keep the previous caption
+        // frame; rebuild it once the style change has completed (#252).
+        let _ = refresh_dwm_frame(window);
+    }
+    result
 }
 
 /// Run once on the thread that owns the main window, before it is shown.
