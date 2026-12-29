@@ -3,7 +3,7 @@
 
 use std::{
     ffi::c_void,
-    mem::size_of,
+    mem::{offset_of, size_of},
     ptr::addr_of_mut,
     time::{Duration, Instant},
 };
@@ -19,7 +19,9 @@ use windows::{
         },
         Foundation::{CloseHandle, ERROR_NO_MEDIA_IN_DRIVE, GENERIC_READ, GENERIC_WRITE, HANDLE},
         Storage::FileSystem::{
-            CreateFileW, GetDriveTypeW, GetLogicalDrives, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE,
+            CreateFileW, GetLogicalDrives, GetVolumePathNamesForVolumeNameW,
+            IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, PARTITION_BASIC_DATA_GUID,
+            FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE,
             OPEN_EXISTING,
         },
         System::{
@@ -27,7 +29,9 @@ use windows::{
             Ioctl::{
                 IOCTL_STORAGE_CHECK_VERIFY2, FSCTL_LOCK_VOLUME, GUID_DEVINTERFACE_DISK,
                 IOCTL_STORAGE_EJECT_MEDIA, IOCTL_STORAGE_GET_DEVICE_NUMBER, IOCTL_STORAGE_MEDIA_REMOVAL,
-                PREVENT_MEDIA_REMOVAL, STORAGE_DEVICE_NUMBER,
+                PREVENT_MEDIA_REMOVAL, STORAGE_DEVICE_NUMBER, IOCTL_DISK_GET_DRIVE_LAYOUT_EX,
+                DISK_EXTENT, VOLUME_DISK_EXTENTS, DRIVE_LAYOUT_INFORMATION_EX, PARTITION_INFORMATION_EX,
+                PARTITION_STYLE_GPT, PARTITION_STYLE_MBR,
             },
         },
     },
@@ -95,31 +99,119 @@ pub(crate) fn identify(letter: char, mount: &str) -> Result<EjectIdentity, Strin
     })
 }
 
-/// PnP operates on the disk. Don't silently remove another mounted partition.
-fn check_siblings(identity: &EjectIdentity) -> Result<(), String> {
-    // SAFETY: no pointer parameters. A zero result means enumeration failed.
-    let mask = unsafe { GetLogicalDrives() };
-    if mask == 0 { return Err(UNKNOWN.into()); }
-    for i in 0..26 {
-        let letter = char::from(b'A' + i);
-        if mask & (1 << i) == 0 || letter == identity.letter { continue; }
-        let root = wide(&format!("{letter}:\\"));
-        // SAFETY: the terminated path remains alive throughout this call.
-        let kind = unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) };
-        if kind < 2 { return Err(UNKNOWN.into()); }
-        if !matches!(kind, 2 | 3) { continue; }
-        let other = device_number(&format!(r"\\.\{letter}:")).ok_or(UNKNOWN)?;
-        if identity.disk == other.DeviceNumber && identity.device_type == other.DeviceType {
-            return Err("This disk has other partitions. Use Windows Safely Remove Hardware.".into());
+pub(crate) const SYSTEM_REMOVAL: &str = "DISK_REMOVE_WITH_WINDOWS";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Partition {
+    number: u32,
+    start: i64,
+    length: i64,
+}
+
+// The device node affects the entire disk. One letter alone says nothing
+// about offline partitions, volumes without a letter, or directory mounts.
+fn isolated_scope(
+    root: &[u16], mounts: Option<&[u16]>, extent: Option<Partition>, layout: Option<&[Partition]>,
+) -> bool {
+    let (Some(paths), Some(selected), Some([only])) = (mounts, extent, layout) else { return false };
+    selected.number != 0 && selected.start > 0 && selected.length > 0 && selected == *only
+        && paths.strip_suffix(&[0]) == Some(root) && root.last() == Some(&0)
+}
+
+fn query<'a>(handle: &DeviceHandle, code: u32, buffer: &'a mut [u8]) -> Option<&'a [u8]> {
+    let mut bytes = 0;
+    // SAFETY: both queries have no input, the output is a bounded byte slice
+    // and no typed reference is taken to an untrusted driver response.
+    unsafe {
+        DeviceIoControl(handle.0, code, None, 0, Some(buffer.as_mut_ptr().cast()),
+            buffer.len() as u32, Some(&mut bytes), None)
+    }.ok()?;
+    buffer.get(..bytes as usize)
+}
+
+fn field<const N: usize>(bytes: &[u8], offset: usize) -> Option<[u8; N]> {
+    bytes.get(offset..offset.checked_add(N)?)?.try_into().ok()
+}
+
+fn selected_extent(bytes: &[u8], disk: u32, number: u32) -> Option<Partition> {
+    if bytes.len() != size_of::<VOLUME_DISK_EXTENTS>()
+        || u32::from_le_bytes(field(bytes, offset_of!(VOLUME_DISK_EXTENTS, NumberOfDiskExtents))?) != 1
+    { return None; }
+    let item = bytes.get(offset_of!(VOLUME_DISK_EXTENTS, Extents)..)?;
+    if u32::from_le_bytes(field(item, offset_of!(DISK_EXTENT, DiskNumber))?) != disk { return None; }
+    Some(Partition {
+        number,
+        start: i64::from_le_bytes(field(item, offset_of!(DISK_EXTENT, StartingOffset))?),
+        length: i64::from_le_bytes(field(item, offset_of!(DISK_EXTENT, ExtentLength))?),
+    })
+}
+
+// Only a basic single-partition disk is supported. MBR reports four entries,
+// including unused slots. A larger, dynamic, raw or incomplete layout is unsafe.
+fn partitions(bytes: &[u8]) -> Option<Vec<Partition>> {
+    use self::{DRIVE_LAYOUT_INFORMATION_EX as Layout, PARTITION_INFORMATION_EX as Entry};
+    let style = i32::from_le_bytes(field(bytes, offset_of!(Layout, PartitionStyle))?);
+    let count = u32::from_le_bytes(field(bytes, offset_of!(Layout, PartitionCount))?) as usize;
+    let mbr = style == PARTITION_STYLE_MBR.0;
+    if !(mbr && count == 4 || style == PARTITION_STYLE_GPT.0 && count == 1) { return None; }
+    let entries = bytes.get(offset_of!(Layout, PartitionEntry)..)?;
+    if entries.len() != count * size_of::<Entry>() { return None; }
+    let mut found = Vec::new();
+    for item in entries.chunks_exact(size_of::<Entry>()) {
+        let part = Partition {
+            number: u32::from_le_bytes(field(item, offset_of!(Entry, PartitionNumber))?),
+            start: i64::from_le_bytes(field(item, offset_of!(Entry, StartingOffset))?),
+            length: i64::from_le_bytes(field(item, offset_of!(Entry, PartitionLength))?),
+        };
+        let data = item.get(offset_of!(Entry, Anonymous)..)?;
+        if mbr && data[0] == 0 && part.number == 0 && part.start == 0 && part.length == 0 { continue; }
+        if i32::from_le_bytes(field(item, offset_of!(Entry, PartitionStyle))?) != style
+            || item[offset_of!(Entry, IsServicePartition)] != 0
+        { return None; }
+        if mbr {
+            if !matches!(data[0], 1 | 4 | 6 | 7 | 11 | 12 | 14) { return None; }
+        } else {
+            let kind = windows::core::GUID::from_values(
+                u32::from_le_bytes(field(data, 0)?), u16::from_le_bytes(field(data, 4)?),
+                u16::from_le_bytes(field(data, 6)?), field(data, 8)?,
+            );
+            if kind != PARTITION_BASIC_DATA_GUID { return None; }
         }
+        found.push(part);
     }
-    Ok(())
+    Some(found)
+}
+
+fn check_scope(identity: &EjectIdentity) -> Option<bool> {
+    let volume = open_volume(identity.letter, 0).ok()?;
+    if !identity.matches(&number_of(&volume)?) { return None; }
+    let mut interfaces = disk_interfaces().ok()?.into_iter().filter(|path| {
+        instance_id(path).is_some_and(|id| id.eq_ignore_ascii_case(&identity.instance))
+    });
+    let disk = open_path(&interfaces.next()?, 0).ok()?;
+    let number = number_of(&disk)?;
+    if interfaces.next().is_some() || number.DeviceType != identity.device_type
+        || number.DeviceNumber != identity.disk { return None; }
+    let mut extents = [0; size_of::<VOLUME_DISK_EXTENTS>()];
+    let extent = selected_extent(query(&volume, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, &mut extents)?,
+        identity.disk, identity.partition);
+    let mut layout = [0; size_of::<DRIVE_LAYOUT_INFORMATION_EX>() + 3 * size_of::<PARTITION_INFORMATION_EX>()];
+    let parts = partitions(query(&disk, IOCTL_DISK_GET_DRIVE_LAYOUT_EX, &mut layout)?);
+    let name = wide(&super::volume::volume_name(identity.letter)?);
+    let mut paths = [0u16; 32];
+    let mut length = 0;
+    // SAFETY: terminated GUID and bounded MULTI_SZ output stay live. Even a
+    // single additional mount or an insufficient buffer must refuse removal.
+    unsafe { GetVolumePathNamesForVolumeNameW(PCWSTR(name.as_ptr()), Some(&mut paths), &mut length) }.ok()?;
+    let root = wide(&format!("{}:\\", identity.letter));
+    Some(isolated_scope(&root, paths.get(..length as usize), extent, parts.as_deref())
+        && super::volume::mount_key(identity.letter).as_deref() == Some(identity.mount.as_str()))
 }
 
 pub(crate) fn eject_volume(identity: &EjectIdentity, keep_reader: bool) -> Result<(), String> {
-    check_siblings(identity)?;
     let letter = identity.letter;
     if identify(letter, &identity.mount)? != *identity { return Err(CHANGED.into()); }
+    if check_scope(identity) != Some(true) { return Err(SYSTEM_REMOVAL.into()); }
     if keep_reader {
         let handle = open_volume(letter, GENERIC_READ.0 | GENERIC_WRITE.0)?;
         if !identity.matches(&number_of(&handle).ok_or(UNKNOWN)?) { return Err(CHANGED.into()); }
@@ -447,6 +539,46 @@ fn request_eject_once(node: u32) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_one_verified_partition_and_mount_can_reach_removal() {
+        let root = [1, 0];
+        let single = [1, 0, 0];
+        let selected = Partition { number: 1, start: 1024, length: 2048 };
+        let hidden = Partition { number: 2, start: 3072, length: 2048 };
+        let one = [selected];
+        let valid = |paths: Option<&[u16]>, layout: Option<&[Partition]>| {
+            isolated_scope(&root, paths, Some(selected), layout)
+        };
+        assert!(valid(Some(&single), Some(&one)));
+        for mounts in [None, Some(&[0, 0][..]), Some(&[1, 0]), Some(&[2, 0, 0]), Some(&[1, 0, 2, 3, 0, 0])] {
+            assert!(!valid(mounts, Some(&one)));
+        }
+        assert!(!valid(Some(&single), None));
+        assert!(!valid(Some(&single), Some(&[])));
+        assert!(!valid(Some(&single), Some(&[hidden])));
+        assert!(!valid(Some(&single), Some(&[selected, hidden])));
+        assert!(!isolated_scope(&root, Some(&single), None, Some(&one)));
+    }
+
+    #[test]
+    fn layout_rejects_truncated_and_dynamic_data_and_exposes_unlettered_partitions() {
+        let offset = offset_of!(DRIVE_LAYOUT_INFORMATION_EX, PartitionEntry);
+        let stride = size_of::<PARTITION_INFORMATION_EX>();
+        let mut layout = vec![0u8; offset + 4 * stride];
+        layout[offset_of!(DRIVE_LAYOUT_INFORMATION_EX, PartitionCount)] = 4;
+        let number = offset + offset_of!(PARTITION_INFORMATION_EX, PartitionNumber);
+        let kind = offset + offset_of!(PARTITION_INFORMATION_EX, Anonymous);
+        layout[number] = 1;
+        layout[kind] = 7;
+        assert_eq!(partitions(&layout).unwrap().len(), 1);
+        assert!(partitions(&layout[..layout.len() - 1]).is_none());
+        layout[number + stride] = 2;
+        layout[kind + stride] = 7;
+        assert_eq!(partitions(&layout).unwrap().len(), 2);
+        layout[kind + stride] = 0x42;
+        assert!(partitions(&layout).is_none());
+    }
 
     #[test]
     fn card_release_stops_at_the_first_refusal() {

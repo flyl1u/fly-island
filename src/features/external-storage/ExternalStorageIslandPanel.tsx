@@ -39,6 +39,7 @@ function stemLength(name: string): number {
 export function ExternalStorageIslandPanel() {
   const t = useTranslation().externalStorage;
   const state = useExternalStorage();
+  const errorText = state.error === "DISK_REMOVE_WITH_WINDOWS" ? t.removeWithWindows : state.error;
   const [selected, setSelected] = useState<string[]>([]);
   const anchorRef = useRef<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -275,7 +276,7 @@ export function ExternalStorageIslandPanel() {
     return (
       <>
         <ExternalStorageHome />
-        {state.error && <p role="alert" className="ext-storage-error">{state.error}</p>}
+        {state.error && <p role="alert" className="ext-storage-error">{errorText}</p>}
         {toast}
       </>
     );
@@ -345,7 +346,7 @@ export function ExternalStorageIslandPanel() {
           <Trash2 size={12} {...ICON} />{t.delete}
         </button>
       </div>
-      {state.error && <p className="ext-storage-error">{state.error}</p>}
+      {state.error && <p className="ext-storage-error">{errorText}</p>}
       {conflict && <PasteConflictDialog queue={conflict} />}
       {deleting && (
         <DeleteConfirmDialog
@@ -353,7 +354,7 @@ export function ExternalStorageIslandPanel() {
           mode={deleting.mode}
           canPurge={deleting.paths.length === 1 && deleting.snapshot.some((item) =>
             item.path === deleting.paths[0] && !!item.identity && !item.isDir)}
-          note={state.error}
+          note={errorText}
           onMode={(mode) => setDeleting({ ...deleting, mode })}
           onConfirm={() => void confirmDelete()}
           onCancel={() => setDeleting(null)}

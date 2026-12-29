@@ -67,3 +67,13 @@ test("recovery paths follow successful renames and uncertain rows warn against c
   assert.ok(paste.includes("verify_copies(&completed,"));
   assert.ok(panel.includes('row.status === "check"') && panel.includes("review.unverified"));
 });
+
+test("removal requires the full partition layout, matching extent and exact mount list before either request", () => {
+  const eject = source("win32/volume_eject");
+  const start = eject.indexOf("pub(crate) fn eject_volume(");
+  const guard = eject.indexOf("check_scope(identity)", start);
+  assert.ok(guard > start && guard < eject.indexOf("release_card(", start) && guard < eject.indexOf("request_eject_once(", start));
+  for (const name of ["IOCTL_DISK_GET_DRIVE_LAYOUT_EX", "IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS",
+    "GetVolumePathNamesForVolumeNameW", "DISK_REMOVE_WITH_WINDOWS"]) assert.ok(eject.includes(name), name);
+  assert.ok(!eject.includes("fn check_siblings("));
+});

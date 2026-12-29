@@ -188,14 +188,20 @@ pub(crate) fn mount_key(letter: char) -> Option<String> {
     if !letter.is_ascii_uppercase() { return None; }
     let generation = &GENERATIONS[(letter as u8 - b'A') as usize];
     let before = generation.load(Ordering::SeqCst);
+    let guid = volume_name(letter)?;
+    if before != generation.load(Ordering::SeqCst) { return None; }
+    Some(format!("{:x}-{before}", Sha256::digest(guid.as_bytes())))
+}
+
+pub(super) fn volume_name(letter: char) -> Option<String> {
+    if !letter.is_ascii_uppercase() { return None; }
     let root = wide(&format!("{letter}:\\"));
     let mut guid = [0u16; 64];
     // SAFETY: the drive root is terminated and the writable slice carries its own size.
     unsafe { GetVolumeNameForVolumeMountPointW(PCWSTR(root.as_ptr()), &mut guid) }.ok()?;
     let end = guid.iter().position(|ch| *ch == 0)?;
-    if end == 0 || before != generation.load(Ordering::SeqCst) { return None; }
-    let guid = String::from_utf16(&guid[..end]).ok()?;
-    Some(format!("{:x}-{before}", Sha256::digest(guid.as_bytes())))
+    if end == 0 { return None; }
+    String::from_utf16(&guid[..end]).ok()
 }
 
 fn read_volume(letter: char) -> Option<VolumeFacts> {

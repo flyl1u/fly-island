@@ -45,6 +45,7 @@ export type ExternalStorageText = {
   renamed: string;
   deleted: string;
   ejected: string;
+  removeWithWindows: string;
   error: string;
   /** Appended to a pasted file's stem when "save as a copy" is chosen. */
   copySuffix: string;
@@ -161,6 +162,7 @@ export const zhCN: ExternalStorageText = {
   renamed: "已重命名",
   deleted: "已移到回收站",
   ejected: "已弹出设备",
+  removeWithWindows: "无法确认移除会影响哪些分区和挂载点。请使用 Windows 安全删除硬件，暂勿拔出。",
   error: "操作未完成，请重试。",
   copySuffix: "_副本",
   conflictTitle: "存在同名文件",
@@ -284,6 +286,7 @@ export const en: ExternalStorageText = {
   renamed: "Renamed",
   deleted: "Moved to the Recycle Bin",
   ejected: "Device ejected",
+  removeWithWindows: "Removal may affect other partitions or mount points. Use Safely Remove Hardware in Windows. Do not unplug yet.",
   error: "The action did not complete. Please try again.",
   copySuffix: " - copy",
   conflictTitle: "Name already exists",
@@ -408,6 +411,7 @@ export const es: ExternalStorageText = {
   renamed: "Renombrado",
   deleted: "Movido a la papelera",
   ejected: "Dispositivo expulsado",
+  removeWithWindows: "La extracción podría afectar a otras particiones o puntos de montaje. Use Quitar hardware de forma segura de Windows. No desconecte el dispositivo todavía.",
   error: "La acción no se completó. Inténtelo de nuevo.",
   copySuffix: " - copia",
   conflictTitle: "El nombre ya existe",
@@ -533,6 +537,7 @@ export const ja: ExternalStorageText = {
   renamed: "名前を変更しました",
   deleted: "ごみ箱へ移動しました",
   ejected: "デバイスを取り出しました",
+  removeWithWindows: "他のパーティションやマウント先への影響を確認できません。まだ抜かずに Windows の「ハードウェアの安全な取り外し」を使用してください。",
   error: "操作を完了できませんでした。もう一度お試しください。",
   copySuffix: "_のコピー",
   conflictTitle: "同じ名前のファイルがあります",
@@ -658,6 +663,7 @@ export const ko: ExternalStorageText = {
   renamed: "이름을 바꿨습니다",
   deleted: "휴지통으로 이동했습니다",
   ejected: "장치를 제거했습니다",
+  removeWithWindows: "다른 파티션과 탑재 지점에 미치는 영향을 확인할 수 없습니다. 아직 분리하지 말고 Windows의 하드웨어 안전하게 제거를 사용하세요.",
   error: "작업을 완료하지 못했습니다. 다시 시도해 주세요.",
   copySuffix: " - 사본",
   conflictTitle: "같은 이름의 파일이 있습니다",
