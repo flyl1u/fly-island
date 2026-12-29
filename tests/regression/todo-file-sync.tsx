@@ -15,6 +15,9 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const original = new Map(Object.entries(localStorage).filter(([key]) => key.startsWith("fly-island-")));
 const RealDate = Date;
 let now = new RealDate().setHours(12, 0, 0, 0);
+const realPerformanceNow = performance.now;
+let elapsed = 0;
+performance.now = () => realPerformanceNow.call(performance) + elapsed;
 class FakeDate extends RealDate {
   constructor(value?: string | number) { super(value ?? now); }
   static now() { return now; }
@@ -42,7 +45,8 @@ localStorage.setItem("fly-island-save-directory", "D:/notes");
 localStorage.setItem("fly-island-last-saved-signature", getTodoSignature(today, initial, ""));
 localStorage.setItem("fly-island-active-todos", '["a"]');
 localStorage.setItem("fly-island-todo-timers", JSON.stringify([{ todoId: "a", endsAt: now + 3600000, durationMinutes: 60, notified: false }]));
-localStorage.setItem("fly-island-scheduled-todos", JSON.stringify([{ id: "later", title: "Future", date: "2099-01-01", createdAt: 9 }]));
+const later = getLocalDateString(new RealDate(now + 5 * 86400000));
+localStorage.setItem("fly-island-scheduled-todos", JSON.stringify([{ id: "later", title: "Future", date: later, createdAt: 9 }]));
 let version = 0;
 let reads = 0;
 let writes = 0;
@@ -135,7 +139,15 @@ try {
 
   await act(async () => saveTodoFileSync(true));
   await stable();
+  now += 31 * 86400000;
+  await tick(30000);
+  await stable();
+  check(model!.notebookProps.currentDate === today && model!.notebookProps.scheduledTodos[0]?.date === later,
+    "A jump in wall time alone does not switch the file or consume a scheduled task");
+  now -= 31 * 86400000;
+  await tick(30000);
   now += 86400000;
+  elapsed += 86400000;
   await tick(30000);
   await stable();
   check(model!.notebookProps.currentDate !== today && paths.some(path => path.endsWith(model!.notebookProps.currentDate)), "Rollover switches the watcher to the new daily filename");
@@ -152,6 +164,7 @@ try {
 } finally {
   document.getElementById("results")!.textContent = messages.join("\n");
   Object.defineProperty(window, "Date", { configurable: true, value: RealDate });
+  performance.now = realPerformanceNow;
   window.setInterval = realInterval;
   window.clearInterval = realClear;
   for (const key of Object.keys(localStorage).filter(key => key.startsWith("fly-island-"))) if (!original.has(key)) localStorage.removeItem(key);

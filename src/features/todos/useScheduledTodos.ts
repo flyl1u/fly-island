@@ -20,7 +20,7 @@ export function useScheduledTodos(
     saveScheduledTodos(scheduledTodos);
   }, [scheduledTodos]);
 
-  useEffect(() => {
+  const promoteDueTodos = useCallback(() => {
     if (currentTodoDate !== getLocalDateString()) {
       return;
     }
@@ -39,6 +39,8 @@ export function useScheduledTodos(
     ]);
   }, [currentTodoDate, scheduledTodos, setTodos]);
 
+  useEffect(promoteDueTodos, [promoteDueTodos]);
+
   const scheduleTodo = useCallback((title: string, date: string, remindAt?: number): ScheduledTodo => {
     const todo = { id: createTodoId(), title, date, createdAt: Date.now(), ...normalizeReminderAt(remindAt) };
     setScheduledTodos((current) => sortScheduledTodos([...current, todo]));
@@ -49,5 +51,5 @@ export function useScheduledTodos(
     setScheduledTodos((current) => current.filter((todo) => todo.id !== id));
   }, []);
 
-  return { scheduledTodos, scheduleTodo, deleteScheduledTodo };
+  return { scheduledTodos, scheduleTodo, deleteScheduledTodo, promoteDueTodos };
 }

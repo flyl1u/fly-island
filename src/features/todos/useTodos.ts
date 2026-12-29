@@ -63,7 +63,7 @@ export function useTodos({
   const [currentTodoDate, setCurrentTodoDate] =
     useState<string>(loadCurrentTodoDate);
   const { archives, upsertArchive, updateArchiveNote } = useTodoArchives();
-  const { scheduledTodos, scheduleTodo, deleteScheduledTodo } =
+  const { scheduledTodos, scheduleTodo, deleteScheduledTodo, promoteDueTodos } =
     useScheduledTodos(currentTodoDate, setTodos);
   // Day the next added todo is for; null is the list's own day.
   const [draftDate, setDraftDate] = useState<string | null>(null);
@@ -151,6 +151,7 @@ export function useTodos({
     fileSyncEnabled,
     upsertArchive,
     onStartDay: startDay,
+    onDateRestored: promoteDueTodos,
   });
 
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { getLocalDateString } from "../../utils/date";
 import { getTodoSignature } from "./markdown";
-import { shouldRollover } from "./rollover.ts";
+import { createRolloverClock, ROLLOVER_POLL_MS } from "./rollover.ts";
 import { clearLastSavedSignature, createTodoId, loadLastSavedSignature, saveLastSavedSignature } from "./storage";
 import type { TodoItem } from "./types";
 
@@ -18,6 +18,8 @@ type TodoRolloverOptions = {
   upsertArchive: (date: string, todoList: TodoItem[], nextDailyNote: string, savedToDisk: boolean) => void;
   /** Resets the day's state to the new date with the carried-over todos. */
   onStartDay: (nextDate: string, carriedTodos: TodoItem[]) => void;
+  /** A list loaded ahead of local time can become current without changing its date. */
+  onDateRestored: () => void;
 };
 
 /**
@@ -36,8 +38,9 @@ export function useTodoRollover({
   saveTodosToDisk,
   upsertArchive,
   onStartDay,
+  onDateRestored,
 }: TodoRolloverOptions) {
-  const didCheckDate = useRef(false);
+  const clock = useRef<ReturnType<typeof createRolloverClock> | null>(null);
 
   const rolloverToToday = useCallback(
     async (nextDate: string) => {
@@ -72,6 +75,8 @@ export function useTodoRollover({
         }
       }
 
+      // A clock correction during the asynchronous save invalidates the proposed day.
+      if (getLocalDateString() !== nextDate) return;
       onStartDay(nextDate, carriedTodos);
 
       if (carriedTodos.length > 0) {
@@ -95,28 +100,16 @@ export function useTodoRollover({
   );
 
   useEffect(() => {
-    if (didCheckDate.current) {
-      return;
-    }
-
-    didCheckDate.current = true;
-    const today = getLocalDateString();
-
-    if (shouldRollover(currentTodoDate, today)) {
-      void rolloverToToday(today);
-    }
-  }, [currentTodoDate, rolloverToToday]);
-
-  useEffect(() => {
+    const firstCheck = clock.current === null;
+    const sample = clock.current ??= createRolloverClock();
     const checkForNewDay = () => {
-      const today = getLocalDateString();
-
-      if (shouldRollover(currentTodoDate, today)) {
-        void rolloverToToday(today);
-      }
+      const { nextDate, restored } = sample(currentTodoDate, Date.now(), performance.now());
+      if (nextDate) void rolloverToToday(nextDate);
+      else if (restored) onDateRestored();
     };
 
-    const interval = window.setInterval(checkForNewDay, 30_000);
+    if (firstCheck) checkForNewDay();
+    const interval = window.setInterval(checkForNewDay, ROLLOVER_POLL_MS);
     return () => window.clearInterval(interval);
-  }, [currentTodoDate, rolloverToToday]);
+  }, [currentTodoDate, onDateRestored, rolloverToToday]);
 }
