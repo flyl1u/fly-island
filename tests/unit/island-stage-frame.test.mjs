@@ -20,6 +20,12 @@ test("the island stage stays frameless on the owning thread", () => {
   const stage = read("../../src-tauri/src/win32/island_stage.rs");
   assert.ok(stage.includes("pub(crate) fn enforce_frameless"), "frameless refresh helper is missing");
   assert.ok(stage.includes("pub(crate) fn refresh_stage_surface"), "surface erase helper is missing");
+  assert.ok(stage.includes("fn refresh_dwm_frame"), "DWM frame rebuild helper is missing");
+  assert.ok(/fn refresh_dwm_frame[\s\S]*?SWP_FRAMECHANGED/.test(stage),
+    "the frame rebuild must use SWP_FRAMECHANGED");
+  assert.ok(/pub\(crate\) fn refresh_stage_surface[\s\S]*?\n\}/.test(stage)
+    && /pub\(crate\) fn refresh_stage_surface[\s\S]*?\n\}/.exec(stage)[0].includes("refresh_dwm_frame(window)"),
+    "refresh_stage_surface must rebuild the DWM frame even when the style is already frameless");
   for (const flag of ["RDW_ERASE", "RDW_ERASENOW", "RDW_FRAME", "RDW_ALLCHILDREN", "InvalidateRect", "UpdateWindow"]) {
     assert.ok(stage.includes(flag), `the erase must use ${flag}`);
   }

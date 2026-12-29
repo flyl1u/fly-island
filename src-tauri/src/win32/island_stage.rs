@@ -38,6 +38,25 @@ fn frameless(style: u32) -> u32 {
     (style & !frame.0) | WS_POPUP.0
 }
 
+/// Force DWM to recompute the non-client frame and rebuild the layered surface.
+/// Geometry-neutral: no move, resize, show or focus change.
+fn refresh_dwm_frame(window: HWND) -> bool {
+    // SAFETY: value-only frame refresh on the owning thread; the stage geometry
+    // and slide state stay untouched.
+    unsafe {
+        SetWindowPos(
+            window,
+            None,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+        )
+        .is_ok()
+    }
+}
+
 /// Strip any caption tao re-added and make DWM re-read the non-client frame.
 /// Idempotent: returns true only when the style actually changed.
 pub(crate) fn enforce_frameless(window: HWND) -> bool {
@@ -46,19 +65,9 @@ pub(crate) fn enforce_frameless(window: HWND) -> bool {
     if target == style {
         return false;
     }
-    // SAFETY: value-only style write on the owning thread; the frame refresh neither
-    // moves, sizes, shows nor focuses the stage.
+    // SAFETY: value-only style write on the owning thread.
     unsafe {
         SetWindowLongPtrW(window, GWL_STYLE, target as isize);
-        let _ = SetWindowPos(
-            window,
-            None,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
-        );
         let _ = RedrawWindow(
             Some(window),
             None,
@@ -66,19 +75,22 @@ pub(crate) fn enforce_frameless(window: HWND) -> bool {
             RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN,
         );
     }
-    true
+    refresh_dwm_frame(window)
 }
 
 /// Erase stale non-client pixels from the transparent stage surface.
 ///
-/// tao creates the window with caption styles and `apply_stage_geometry` moves/resizes it
-/// before `install()` strips them. That first `WM_NCPAINT` paints a system-coloured title
-/// bar into the layered surface; clearing `GWL_STYLE` afterwards only changes the style
-/// bits, so those pixels survive until something repaints the whole surface. On a
-/// transparent stage the empty region never repaints by itself, leaving a light bar at
-/// the top of the island (#252). Idempotent and geometry-neutral.
+/// tao creates the window with caption styles, and `window.show()` presents the
+/// layered surface before those pixels are gone. Even after `GWL_STYLE` drops
+/// the caption, `InvalidateRect` / `RedrawWindow` do not repaint a transparent
+/// layered surface whose non-client region is empty, so the system-coloured
+/// title bar stays composited into it. `SWP_FRAMECHANGED` is what makes DWM
+/// rebuild the frame and drop those pixels (#252). Idempotent and geometry-neutral.
 pub(crate) fn refresh_stage_surface(window: HWND) -> bool {
     enforce_frameless(window);
+    // Must run unconditionally: on the first show the style is already frameless,
+    // so enforce_frameless() alone would skip the frame rebuild.
+    let frame = refresh_dwm_frame(window);
     // SAFETY: value-only redraw of the owning thread's HWND. RDW_ERASENOW forces the
     // erase synchronously; UpdateWindow flushes any queued WM_PAINT. No move, resize,
     // show or focus change, so the stage geometry and slide state stay untouched.
@@ -91,7 +103,7 @@ pub(crate) fn refresh_stage_surface(window: HWND) -> bool {
             RDW_INVALIDATE | RDW_ERASE | RDW_ERASENOW | RDW_FRAME | RDW_ALLCHILDREN,
         );
         let flushed = UpdateWindow(window);
-        invalidated.as_bool() && redraw.as_bool() && flushed.as_bool()
+        frame && invalidated.as_bool() && redraw.as_bool() && flushed.as_bool()
     }
 }
 
@@ -285,6 +297,26 @@ mod tests {
             "the non-client frame must be recalculated"
         );
         assert!(!window::is_visible(hwnd), "erasing must not show the stage");
+        message_window::destroy_window(hwnd).unwrap();
+        message_window::unregister_class(instance, class).unwrap();
+    }
+
+    #[test]
+    fn stage_252_refresh_surface_rebuilds_frame_when_style_is_already_frameless() {
+        let instance = message_window::module_instance().unwrap();
+        let class = "FlyIslandStageFrameRebuildTest";
+        message_window::register_class::<TestStage>(instance, class).unwrap();
+        let hwnd = message_window::create_tool_popup_window(instance, class, "").unwrap();
+        let (style, _) = window::styles(hwnd);
+        assert_eq!(style & WS_CAPTION.0, 0, "install must have stripped the caption");
+        assert!(!enforce_frameless(hwnd), "frameless style is already clean");
+        FRAME_UPDATES.set(0);
+        assert!(refresh_stage_surface(hwnd), "the surface must be rebuilt");
+        assert!(
+            FRAME_UPDATES.get() > 0,
+            "an already-frameless stage still needs SWP_FRAMECHANGED to drop stale caption pixels"
+        );
+        assert!(!window::is_visible(hwnd), "rebuilding must not show the stage");
         message_window::destroy_window(hwnd).unwrap();
         message_window::unregister_class(instance, class).unwrap();
     }
