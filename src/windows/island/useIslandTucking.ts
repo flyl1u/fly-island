@@ -69,7 +69,7 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, onHo
   }, [collapseIsland]);
   useRevealOnMessage(hasMessagePreview, isTucked, revealForMessage);
   const browserDecision = useBrowserAutoTuck(browserState, tuckForBrowser, revealForBrowser);
-  useOutsideClick(browserDecision === "waiting_summon", collapseOnOutsideClick);
+  useOutsideClick(browserDecision === "waiting_summon" && !pickerOpen, collapseOnOutsideClick);
   const tuckState = {
     isTucked, isPeeking, tuckSource, holdReason, browserActive, hasMessagePreview, isPreviewing: navigation.isPreviewing, gameHolds,
   };
