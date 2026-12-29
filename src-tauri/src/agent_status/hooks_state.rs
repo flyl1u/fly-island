@@ -8,8 +8,8 @@ use crate::legacy_migration;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::claude_hooks::{claude_code_installed_entries, ApprovalHook};
-use super::codex_hooks::build_codex_hook_block;
+use super::claude_hooks::{claude_code_installed_entries, managed_hook_count, parse_settings, ApprovalHook};
+use super::codex_hooks::{build_codex_hook_block, may_have_codex_hooks};
 use super::{normalize_windows_line_endings};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -39,20 +39,23 @@ pub(super) fn claude_code_hooks_state(
     status_script_path: &Path,
     approval: Option<&ApprovalHook>,
 ) -> HookInstallState {
-    let Some(config) = settings_json.and_then(|text| serde_json::from_str::<Value>(text).ok())
+    let Some(config) = settings_json.and_then(|text| parse_settings(text).ok())
     else {
         return HookInstallState::NotInstalled;
     };
-    let hooks = &config["hooks"];
-    if !legacy_migration::contains_managed_hook_signature(&hooks.to_string()) {
+    let Some(hooks) = config["hooks"].as_object() else {
+        return HookInstallState::NotInstalled;
+    };
+    let installed = managed_hook_count(hooks, false);
+    if installed == 0 {
         return HookInstallState::NotInstalled;
     }
 
-    let all_current = claude_code_installed_entries(running_script_path, status_script_path, approval)
-        .iter()
+    let expected = claude_code_installed_entries(running_script_path, status_script_path, approval);
+    let all_current = installed == expected.len() && expected.iter()
         .all(|(event_name, expected)| {
-            hooks[*event_name]
-                .as_array()
+            hooks.get(*event_name)
+                .and_then(Value::as_array)
                 .is_some_and(|entries| entries.contains(expected))
         });
     if all_current {
@@ -78,7 +81,8 @@ pub(super) fn codex_hooks_state(
     let config = normalize_windows_line_endings(&legacy_migration::normalize_hook_text(config));
     let holds = |async_start: bool| {
         let expected = build_codex_hook_block(running_script_path, status_script_path, async_start);
-        config.contains(&normalize_windows_line_endings(&expected))
+        let expected = normalize_windows_line_endings(&expected);
+        config.contains(&expected) && !may_have_codex_hooks(&config.replacen(&expected, "", 1))
     };
     let current = match runs_async {
         Some(async_start) => holds(async_start),
@@ -86,7 +90,7 @@ pub(super) fn codex_hooks_state(
     };
     if current {
         HookInstallState::Current
-    } else if legacy_migration::contains_managed_hook_signature(&config) {
+    } else if may_have_codex_hooks(&config) {
         HookInstallState::Outdated
     } else {
         HookInstallState::NotInstalled

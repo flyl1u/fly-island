@@ -12,7 +12,7 @@ use std::{fs, path::Path};
 use serde_json::Value;
 
 use super::{
-    claude_hooks::{remove_managed_claude_code_hooks, value_contains_fly_island_hook_signature},
+    claude_hooks::{ambiguous_hooks, parse_settings, remove_managed_claude_code_hooks, value_contains_fly_island_hook_signature},
     codex_hooks::remove_managed_codex_hook_block,
     reply_marker, write_text_file,
 };
@@ -104,21 +104,17 @@ pub(super) fn remove_codex_hooks(path: &Path) -> Result<(), String> {
 
 pub(super) fn remove_claude_code_hooks(path: &Path) -> Result<(), String> {
     let Some(content) = read_config(path)? else { return Ok(()) };
-    let Ok(mut config) = serde_json::from_str::<Value>(&content) else {
-        return if crate::legacy_migration::contains_managed_hook_signature(&content) {
+    let Ok(mut config) = parse_settings(&content) else {
+        return if crate::legacy_migration::contains_managed_hook_signature(&content.to_ascii_lowercase()) {
             Err(unremoved(path))
         } else {
             Ok(())
         };
     };
-    if config.get("hooks").and_then(Value::as_object).is_some_and(super::claude_hooks::ambiguous_hooks) {
+    if config.get("hooks").is_some_and(|hooks| hooks.as_object().is_none_or(ambiguous_hooks)) {
         return Err(unremoved(path));
     }
-    let changed = without_island_hooks(&mut config);
-    if config.get("hooks").is_some_and(value_contains_fly_island_hook_signature) {
-        return Err(unremoved(path));
-    }
-    if !changed {
+    if !without_island_hooks(&mut config) {
         return Ok(());
     }
     let json = serde_json::to_string_pretty(&config)

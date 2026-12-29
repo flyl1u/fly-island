@@ -118,3 +118,39 @@ fn both_invalid_configs_are_reported_without_exposing_contents() {
     assert!(error.contains("config.toml") && error.contains("settings.json"));
     assert!(!error.contains("private"));
 }
+
+#[test]
+fn startup_does_not_install_hooks_for_user_references_to_old_script_names() {
+    let home = Home::new();
+    let (_, old) = legacy_migration::legacy_hook_parts();
+    let codex = format!("# {old}running.cmd\n[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ncommand='echo {old}status.ps1'\n");
+    let claude = serde_json::json!({"hooks":{"Stop":[{"hooks":[
+        {"command":"node","args":["check.js",format!("{old}status.ps1")]},
+        {"command":"mine","description":format!("{old}running.cmd")}
+    ]}]}}).to_string();
+    fs::write(home.codex(), &codex).unwrap();
+    fs::write(home.claude(), &claude).unwrap();
+    repair_at(&home.0, |_| panic!("references do not opt the user in")).unwrap();
+    assert_eq!(fs::read_to_string(home.codex()).unwrap(), codex);
+    assert_eq!(fs::read_to_string(home.claude()).unwrap(), claude);
+}
+
+#[test]
+fn staging_does_not_truncate_neighbouring_files_or_delete_the_original_on_error() {
+    let home = Home::new();
+    for path in [home.codex(), home.claude()] {
+        fs::write(&path, "original").unwrap();
+        let neighbour = path.with_extension("tmp");
+        fs::write(&neighbour, "private").unwrap();
+        let mut stage = path.as_os_str().to_owned();
+        stage.push(format!(".fly-island-{}.tmp", std::process::id()));
+        fs::write(&stage, "busy").unwrap();
+        super::super::write_text_file(&path, "new").unwrap_err();
+        assert_eq!(fs::read_to_string(&stage).unwrap(), "busy");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "original");
+        fs::remove_file(&stage).unwrap();
+        super::super::write_text_file(&path, "new").unwrap();
+        assert_eq!(fs::read_to_string(&neighbour).unwrap(), "private");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+    }
+}

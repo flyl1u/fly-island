@@ -5,8 +5,8 @@ use crate::legacy_migration;
 use std::{fs, path::Path};
 
 use super::{
-    write_text_file, AGENT_RUNNING_NOTIFICATION_ARG, AGENT_SESSION_SCRIPT_FILE_NAME,
-    FLY_ISLAND_AGENT_HOOK_SIGNATURE,
+    write_text_file, AGENT_RUNNING_NOTIFICATION_ARG, AGENT_RUNNING_SCRIPT_FILE_NAME,
+    AGENT_SESSION_SCRIPT_FILE_NAME, AGENT_STATUS_SCRIPT_FILE_NAME, FLY_ISLAND_AGENT_HOOK_SIGNATURE,
 };
 
 /// Where the approval hook posts (`agent_approval`), and the token it shows.
@@ -50,16 +50,13 @@ pub(super) fn install_claude_code_status_hooks(
     let mut config = if content.trim().is_empty() {
         json!({})
     } else {
-        serde_json::from_str::<Value>(&content).map_err(|error| {
-            format!(
-                "Failed to parse Claude Code settings.json {}: {error}",
-                config_path.display()
-            )
+        parse_settings(&content).map_err(|_| {
+            format!("Cannot safely parse Claude Code settings.json {}.", config_path.display())
         })?
     };
 
     let Some(root) = config.as_object_mut() else {
-        return Err("Claude Code settings.json must contain a JSON object.".to_string());
+        return Err(format!("Claude Code settings.json {} must contain a JSON object.", config_path.display()));
     };
 
     let hooks = root
@@ -86,7 +83,49 @@ pub(super) fn install_claude_code_status_hooks(
 
     let json = serde_json::to_string_pretty(&config)
         .map_err(|error| format!("Failed to serialize Claude Code settings.json: {error}"))?;
-    write_text_file(config_path, &json)
+    if json == content { Ok(()) } else { write_text_file(config_path, &json) }
+}
+
+/// Deserializing straight to Value silently keeps only the last copy of a key.
+/// Check every object, including user settings outside the hook tables.
+pub(super) fn parse_settings(content: &str) -> Result<Value, serde_json::Error> {
+    use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor};
+    struct Checked(Value);
+    impl<'de> Deserialize<'de> for Checked {
+        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            deserializer.deserialize_any(SettingsVisitor).map(Checked)
+        }
+    }
+    struct SettingsVisitor;
+    impl<'de> Visitor<'de> for SettingsVisitor {
+        type Value = Value;
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("JSON with unique object keys")
+        }
+        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
+            let mut fields = Map::new();
+            while let Some(key) = map.next_key::<String>()? {
+                if fields.insert(key, map.next_value::<Checked>()?.0).is_some() {
+                    return Err(A::Error::custom("duplicate setting"));
+                }
+            }
+            Ok(Value::Object(fields))
+        }
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
+            let mut list = Vec::new();
+            while let Some(item) = seq.next_element::<Checked>()? {
+                list.push(item.0);
+            }
+            Ok(Value::Array(list))
+        }
+        fn visit_unit<E>(self) -> Result<Value, E> { Ok(Value::Null) }
+        fn visit_str<E>(self, v: &str) -> Result<Value, E> { Ok(v.into()) }
+        fn visit_bool<E>(self, v: bool) -> Result<Value, E> { Ok(v.into()) }
+        fn visit_i64<E>(self, v: i64) -> Result<Value, E> { Ok(v.into()) }
+        fn visit_u64<E>(self, v: u64) -> Result<Value, E> { Ok(v.into()) }
+        fn visit_f64<E>(self, v: f64) -> Result<Value, E> { Ok(v.into()) }
+    }
+    serde_json::from_str::<Checked>(content).map(|checked| checked.0)
 }
 
 /// Notifications that mean the session waits for the user mid-turn: a tool permission prompt, an
@@ -304,7 +343,7 @@ pub(super) fn remove_managed_claude_code_hooks(mut entry: Value) -> Option<Value
     if hooks.is_empty() {
         return Some(entry);
     }
-    hooks.retain(|hook| !value_contains_fly_island_hook_signature(hook));
+    hooks.retain(|hook| managed_child(hook) != Some(true));
     if hooks.is_empty() {
         None
     } else {
@@ -312,42 +351,134 @@ pub(super) fn remove_managed_claude_code_hooks(mut entry: Value) -> Option<Value
     }
 }
 
-pub(super) fn value_contains_fly_island_hook_signature(value: &Value) -> bool {
-    // Descriptions and unrelated settings may quote a script name without invoking it.
-    match value {
-        Value::String(text) => legacy_migration::contains_managed_hook_signature(text),
-        Value::Array(items) => items.iter().any(value_contains_fly_island_hook_signature),
-        Value::Object(fields) => fields.iter().any(|(key, value)| match key.as_str() {
-            "command" | "args" => legacy_migration::value_contains_managed_hook_signature(value),
-            "headers" => value.as_object().is_some_and(|headers| headers.iter().any(|(name, value)| {
-                legacy_migration::normalize_hook_text(name) == APPROVAL_HOOK_MARKER_HEADER
-                    && legacy_migration::value_contains_managed_hook_signature(value)
-            })),
-            _ if value.is_array() || value.is_object() => value_contains_fly_island_hook_signature(value),
-            _ => false,
-        }),
-        _ => false,
+fn script_name(path: &str) -> Option<String> {
+    let name = Path::new(path).file_name()?.to_str()?;
+    Some(legacy_migration::normalize_hook_text(&name.to_ascii_lowercase()))
+}
+
+fn local_endpoint(url: &str) -> Option<&str> {
+    let (port, path) = url.strip_prefix("http://127.0.0.1:")?.split_once('/')?;
+    port.parse::<u16>().ok()?;
+    match path {
+        "claude/permission-request" => Some("approval"),
+        "claude/ask-user-question" => Some("question"),
+        "claude/activity" => Some("activity"),
+        _ => None,
     }
 }
 
-/// An old hook may share an event with ordinary user hooks. Do not drop extra keys
-/// attached to the managed entry itself when replacing or uninstalling it.
+fn marker_matches(value: &str, kind: &str) -> bool {
+    legacy_migration::normalize_hook_text(&value.trim().to_ascii_lowercase())
+        == format!("{FLY_ISLAND_AGENT_HOOK_SIGNATURE}{kind}")
+}
+
+// Some(false) belongs to the user. None is a possible invocation with custom
+// details: installing beside it could duplicate an approval, removing it loses data.
+fn managed_child(hook: &Value) -> Option<bool> {
+    let fields = hook.as_object()?;
+    let endpoint = hook["url"].as_str().and_then(local_endpoint);
+    let headers = hook["headers"].as_object();
+    let mut markers = headers.into_iter().flatten()
+        .filter(|(name, _)| legacy_migration::is_hook_header(name));
+    let marker = markers.next();
+    let claimed = marker.is_some_and(|(_, value)| value.as_str().is_some_and(|v| {
+        ["approval", "question", "activity"].iter().any(|kind| marker_matches(v, kind))
+    }));
+    if claimed || endpoint.is_some() {
+        let kind = endpoint?;
+        let (_, value) = marker?;
+        if markers.next().is_some() || !marker_matches(value.as_str()?, kind)
+            || hook["type"] != "http" || kind == "activity" || headers?.len() > 2
+            || fields.get("timeout").is_some_and(|v| !v.is_number())
+            || fields.keys().any(|key| !matches!(key.as_str(), "type" | "headers" | "url" | "timeout"))
+            || headers?.iter().any(|(name, value)| {
+                !(legacy_migration::is_hook_header(name)
+                    || (name.eq_ignore_ascii_case("Authorization") && value.as_str().is_some_and(|v| v.starts_with("Bearer "))))
+            })
+        {
+            return None;
+        }
+        return Some(true);
+    }
+    let Some(command) = hook["command"].as_str() else { return Some(false) };
+    let command = legacy_migration::normalize_hook_text(&command.trim().to_ascii_lowercase());
+    let args = hook["args"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let ours = match command.as_str() {
+        AGENT_RUNNING_SCRIPT_FILE_NAME | AGENT_STATUS_SCRIPT_FILE_NAME | AGENT_SESSION_SCRIPT_FILE_NAME => {
+            if fields.contains_key("args") { return None; }
+            true
+        }
+        "cmd.exe" | "powershell.exe" | "curl.exe" => {
+            let args = args.iter().map(Value::as_str).collect::<Option<Vec<_>>>()?;
+            match (command.as_str(), args.as_slice()) {
+                ("cmd.exe", ["/d", "/c", path, "claudeCode"] |
+                    ["/d", "/c", path, "claudeCode", "notification" | "session" | "capture"]) =>
+                    script_name(path).as_deref() == Some(AGENT_RUNNING_SCRIPT_FILE_NAME),
+                ("cmd.exe", ["/d", "/s", "/c", arg]) => {
+                    let path = arg.strip_prefix('"').and_then(|s| s.strip_suffix("\" claudeCode"));
+                    path.and_then(script_name).as_deref() == Some(AGENT_RUNNING_SCRIPT_FILE_NAME)
+                }
+                ("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path, "claudeCode", phase]) =>
+                    matches!((script_name(path).as_deref(), *phase),
+                        (Some(AGENT_STATUS_SCRIPT_FILE_NAME), "completed" | "failed")
+                            | (Some(AGENT_SESSION_SCRIPT_FILE_NAME), "start" | "end")),
+                ("curl.exe", ["-s", "-o", "NUL", "--connect-timeout", "1", "-m", "5",
+                    "-H", auth, "-H", "Content-Type: application/json", "-H", marker, "--data-binary", "@-", url]) => {
+                    let Some((name, value)) = marker.split_once(':') else { return Some(false) };
+                    legacy_migration::is_hook_header(name) && marker_matches(value, "activity")
+                        && auth.starts_with("Authorization: Bearer ") && local_endpoint(url) == Some("activity")
+                }
+                _ => false,
+            }
+        }
+        _ => false,
+    };
+    if !ours {
+        return Some(false);
+    }
+    if fields.get("type").is_some_and(|kind| kind != "command")
+        || fields.get("timeout").is_some_and(|v| !v.is_number())
+        || fields.get("async").is_some_and(|v| !v.is_boolean())
+        || fields.keys().any(|key| !matches!(key.as_str(), "type" | "command" | "args" | "timeout" | "async"))
+    {
+        return None;
+    }
+    Some(true)
+}
+
+pub(super) fn value_contains_fly_island_hook_signature(value: &Value) -> bool {
+    if let Some(children) = value.get("hooks").and_then(Value::as_array) {
+        children.iter().any(|child| managed_child(child) == Some(true))
+    } else {
+        managed_child(value) == Some(true)
+    }
+}
+
+pub(super) fn managed_hook_count(hooks: &Map<String, Value>, legacy_only: bool) -> usize {
+    hooks.values().filter_map(Value::as_array).flatten()
+        .filter_map(|entry| entry.get("hooks")?.as_array()).flatten()
+        .filter(|child| managed_child(child) == Some(true)
+            && (!legacy_only || legacy_migration::contains_legacy_hook_signature(&child.to_string())))
+        .count()
+}
+
 pub(super) fn ambiguous_hooks(hooks: &Map<String, Value>) -> bool {
-    for value in hooks.values().filter(|value| value_contains_fly_island_hook_signature(value)) {
+    for value in hooks.values() {
         let Some(entries) = value.as_array() else { return true };
-        for entry in entries.iter().filter(|entry| value_contains_fly_island_hook_signature(entry)) {
+        for entry in entries {
             let Some(fields) = entry.as_object() else { return true };
             let Some(children) = entry.get("hooks").and_then(Value::as_array) else { return true };
-            if fields.keys().any(|k| !matches!(k.as_str(), "matcher" | "hooks")) {
-                return true;
+            let mut managed = 0;
+            for child in children {
+                let Some(ours) = managed_child(child) else { return true };
+                if ours { managed += 1; }
             }
-            for child in children.iter().filter(|v| value_contains_fly_island_hook_signature(v)) {
-                let Some(fields) = child.as_object() else { return true };
-                if fields.keys().any(|k| !matches!(
-                    k.as_str(), "type" | "command" | "args" | "async" | "timeout" | "headers" | "url"
-                )) {
-                    return true;
-                }
+            // A mixed group keeps its matcher and metadata with the user's remaining hooks.
+            if managed > 0 && managed == children.len() && (fields.keys().any(|k| !matches!(k.as_str(), "matcher" | "hooks"))
+                || fields.get("matcher").is_some_and(|matcher| !matches!(matcher.as_str(),
+                    Some("*" | "AskUserQuestion" | CLAUDE_CODE_WAITING_NOTIFICATIONS))))
+            {
+                return true;
             }
         }
     }

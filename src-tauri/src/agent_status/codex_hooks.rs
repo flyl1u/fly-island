@@ -6,7 +6,8 @@ use crate::legacy_migration;
 
 use super::{
     claude_hooks::APPROVAL_HOOK_TIMEOUT_SECONDS, write_text_file, AGENT_APPROVAL_SCRIPT_FILE_NAME,
-    AGENT_RUNNING_NOTIFICATION_ARG, AGENT_SESSION_SCRIPT_FILE_NAME,
+    AGENT_RUNNING_NOTIFICATION_ARG, AGENT_RUNNING_SCRIPT_FILE_NAME, AGENT_SESSION_SCRIPT_FILE_NAME,
+    AGENT_STATUS_SCRIPT_FILE_NAME,
 };
 
 pub(super) const FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN: &str = "# BEGIN Fly Island Agent Status Hooks";
@@ -191,24 +192,80 @@ pub(super) fn may_have_codex_hooks(content: &str) -> bool {
 }
 
 fn has_managed_command(root: &Table) -> bool {
-    let mut remaining = ManagedCommand(false);
+    has_matching_command(root, false)
+}
+
+pub(super) fn has_legacy_command(content: &str) -> bool {
+    match Document::parse(content) {
+        Ok(doc) => has_matching_command(doc.as_table(), true),
+        Err(_) => may_have_codex_hooks(content),
+    }
+}
+
+fn has_matching_command(root: &Table, legacy_only: bool) -> bool {
+    let mut remaining = ManagedCommand { found: false, legacy_only };
     if let Some(hooks) = root.get("hooks") {
         remaining.visit_item(hooks);
     }
-    remaining.0
+    remaining.found
 }
 
-struct ManagedCommand(bool);
+struct ManagedCommand {
+    found: bool,
+    legacy_only: bool,
+}
 
 impl<'doc> Visit<'doc> for ManagedCommand {
     fn visit_table_like_kv(&mut self, key: &'doc str, item: &'doc Item) {
         if matches!(key, "command" | "command_windows")
-            && item.as_str().is_some_and(legacy_migration::contains_managed_hook_signature)
+            && item.as_str().is_some_and(|command| {
+                (!self.legacy_only || legacy_migration::contains_legacy_hook_signature(command))
+                    && managed_command(command) != Some(false)
+            })
         {
-            self.0 = true;
+            self.found = true;
         }
         self.visit_item(item);
     }
+}
+
+/// Only the invocation forms the installer wrote are safe to remove. A script
+/// mentioned by a user command (for example, echo or an audit tool) is just data.
+/// An edited shell invocation may still run the approval script, so fail closed.
+fn managed_command(command: &str) -> Option<bool> {
+    let command = legacy_migration::normalize_hook_text(&command.trim().to_ascii_lowercase());
+    let scripts = [
+        AGENT_RUNNING_SCRIPT_FILE_NAME, AGENT_STATUS_SCRIPT_FILE_NAME,
+        AGENT_SESSION_SCRIPT_FILE_NAME, AGENT_APPROVAL_SCRIPT_FILE_NAME,
+    ];
+    if scripts.contains(&command.as_str()) {
+        return Some(true);
+    }
+    if !scripts.iter().any(|name| command.contains(name)) {
+        return Some(false);
+    }
+    if let Some(rest) = command.strip_prefix("cmd.exe /d /s /c \"\"") {
+        let (path, args) = rest.split_once('"')?;
+        return (Path::new(path).file_name()? == AGENT_RUNNING_SCRIPT_FILE_NAME
+            && matches!(args, " codex\"" | " codex notification\"" | " codex capture\"" | " codex session\""))
+            .then_some(true);
+    }
+    if let Some(rest) = command.strip_prefix("powershell.exe -noprofile -executionpolicy bypass -file \"") {
+        let (path, args) = rest.split_once('"')?;
+        return matches!(
+            (Path::new(path).file_name()?.to_str()?, args),
+            (AGENT_STATUS_SCRIPT_FILE_NAME, " codex completed" | " codex failed")
+                | (AGENT_SESSION_SCRIPT_FILE_NAME, " codex start" | " codex end")
+                | (AGENT_APPROVAL_SCRIPT_FILE_NAME, " codex permission")
+        ).then_some(true);
+    }
+    let executable = command.split_ascii_whitespace().next()?;
+    if matches!(executable, "cmd.exe" | "cmd" | "powershell.exe" | "powershell" | "pwsh.exe" | "pwsh")
+        || scripts.iter().any(|name| executable.trim_matches('"').ends_with(name))
+    {
+        return None;
+    }
+    Some(false)
 }
 
 #[derive(Default)]
@@ -226,15 +283,24 @@ fn collect_managed_declarations(event: &Table, remove: &mut Vec<Range<usize>>) -
     };
     let mut removed = 0;
     for child in children {
-        let mut commands = ["command", "command_windows"]
-            .into_iter()
-            .filter_map(|key| child.get(key))
-            .map(|item| item.as_str().is_some_and(legacy_migration::contains_managed_hook_signature));
-        if !commands.clone().any(|managed| managed) {
+        let mut managed = 0;
+        let mut present = 0;
+        for command in ["command", "command_windows"].into_iter().filter_map(|key| child.get(key)) {
+            present += 1;
+            if managed_command(command.as_str()?)? {
+                managed += 1;
+            }
+        }
+        if managed == 0 {
             continue;
         }
         // A user command sharing this entry, or an unexpected nested table, is ambiguous.
-        if !commands.all(|managed| managed) {
+        if managed != present
+            || child.get("type").is_some_and(|kind| kind.as_str() != Some("command"))
+            || child.get("statusMessage").is_some_and(|message| {
+                !message.as_str().is_some_and(legacy_migration::is_hook_status_message)
+            })
+        {
             return None;
         }
         remove.push(child.span()?);

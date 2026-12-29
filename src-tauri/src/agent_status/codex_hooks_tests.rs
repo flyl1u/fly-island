@@ -319,3 +319,60 @@ fn a_file_ending_in_only_user_comments_keeps_them_after_uninstall() {
     let removed = remove_managed_codex_hook_block(&format!("{block}\n{tail}")).unwrap();
     assert_eq!(removed.trim(), tail);
 }
+
+#[test]
+fn custom_commands_inside_a_managed_group_survive_reinstall_and_uninstall() {
+    use super::super::uninstall::remove_codex_hooks;
+    let dir = test_directory("custom-commands");
+    let path = dir.join("config.toml");
+    let (running, status) = script_paths();
+    let install = || install_codex_status_hooks(&path, &running, &status, true).unwrap();
+    let read = || fs::read_to_string(&path).unwrap();
+    install();
+    let custom = concat!(
+        "[[hooks.PermissionRequest.hooks]]\n",
+        "type = 'command'\n",
+        "command = 'echo fly-island-agent-approval.ps1'\n",
+        "command_windows = 'node audit.js fly-island-agent-running.cmd'\n",
+        "[[hooks.PermissionRequest.hooks]]\n",
+        "command = 'fly-island-agent-personal.cmd'\n",
+        "[tui]\ntheme = 'keep'\n",
+    );
+    let edited = read().replace(FLY_ISLAND_AGENT_HOOK_BLOCK_END, custom);
+    fs::write(&path, edited).unwrap();
+    install();
+    let repaired = read();
+    assert!(repaired.contains(custom));
+    assert_eq!(repaired.matches(" codex permission").count(), 2, "command and command_windows");
+    assert_eq!(repaired.matches(FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN).count(), 1);
+    install();
+    assert_eq!(read(), repaired);
+    remove_codex_hooks(&path).unwrap();
+    let cleaned = read();
+    assert!(cleaned.contains(custom.trim_end()));
+    assert!(!cleaned.contains(" codex permission"));
+    assert!(!may_have_codex_hooks(&cleaned));
+    remove_codex_hooks(&path).unwrap();
+    assert_eq!(read(), cleaned);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn modified_approval_invocations_cannot_be_deleted_or_duplicated() {
+    let dir = test_directory("edited-invocation");
+    let path = dir.join("config.toml");
+    fs::create_dir_all(&dir).unwrap();
+    let (running, status) = script_paths();
+    let block = build_codex_hook_block(&running, &status, true);
+    for text in [
+        block.replace(" codex permission", " codex permission && echo private"),
+        block.replace("Updating Fly Island agent status", "private"),
+    ] {
+        fs::write(&path, &text).unwrap();
+        let error = install_codex_status_hooks(&path, &running, &status, true).unwrap_err();
+        assert!(error.contains("config.toml") && !error.contains("private"));
+        super::super::uninstall::remove_codex_hooks(&path).unwrap_err();
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}

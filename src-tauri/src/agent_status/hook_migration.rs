@@ -97,16 +97,22 @@ fn repair(app: &AppHandle) -> Result<(), String> {
 
 fn repair_at(home: &Path, scripts: impl FnOnce(bool) -> Result<Scripts, String>) -> Result<(), String> {
     let mut errors = Vec::new();
-    let mut change = |path: &str| match uninstall::read_config(&home.join(path)) {
-        Ok(Some(text)) if legacy_migration::contains_legacy_hook_signature(&text) => Change::Install,
+    let mut change = |path: &str, has_legacy: fn(&str) -> bool| match uninstall::read_config(&home.join(path)) {
+        Ok(Some(text)) if legacy_migration::contains_legacy_hook_signature(&text) && has_legacy(&text) => Change::Install,
         Err(error) => {
             errors.push(error);
             Change::Keep
         }
         _ => Change::Keep,
     };
-    let codex = change(".codex/config.toml");
-    let claude = change(".claude/settings.json");
+    let codex = change(".codex/config.toml", super::codex_hooks::has_legacy_command);
+    let claude = change(".claude/settings.json", |text| {
+        use super::claude_hooks::{ambiguous_hooks, managed_hook_count, parse_settings};
+        let Ok(config) = parse_settings(text) else { return true };
+        config.get("hooks").is_some_and(|hooks| hooks.as_object().is_none_or(|hooks| {
+            ambiguous_hooks(hooks) || managed_hook_count(hooks, true) > 0
+        }))
+    });
     errors.extend(apply(home, codex, claude, || scripts(codex == Change::Install)));
     finish(errors)
 }

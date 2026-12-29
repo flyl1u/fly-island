@@ -30,6 +30,7 @@ const OLD_HOOK_MARKER: &str = "FocuSD Agent Status Hooks";
 const NEW_HOOK_MARKER: &str = "Fly Island Agent Status Hooks";
 const OLD_HOOK_HEADER: &str = "X-FocuSD-Hook";
 const NEW_HOOK_HEADER: &str = "X-Fly-Island-Hook";
+const OLD_AGENT_LABEL: &str = "FocuSD agent";
 const OLD_RULES_FILE: &str = "rules/focusd-island-reply-marker.md";
 const OLD_LOG_FILES: [(&str, &str); 2] = [("focusd-island.log", "fly-island.log"), ("focusd-island.1.log", "fly-island.1.log")];
 const OLD_BACKUP_APP_NAMES: [&str; 2] = ["focusd", "focusd-island"];
@@ -393,18 +394,17 @@ pub(crate) fn normalize_hook_text(text: &str) -> String {
                 .replace(OLD_HOOK_MARKER, NEW_HOOK_MARKER)
                 .replace("focusd-island", "fly-island")
                 .replace("FocuSD Island", "Fly Island")
-                .replace("FocuSD agent", "Fly Island agent")
+                .replace(OLD_AGENT_LABEL, "Fly Island agent")
         })
         .collect()
 }
 
-pub(crate) fn value_contains_managed_hook_signature(value: &Value) -> bool {
-    match value {
-        Value::String(text) => contains_managed_hook_signature(text),
-        Value::Array(values) => values.iter().any(value_contains_managed_hook_signature),
-        Value::Object(values) => values.values().any(value_contains_managed_hook_signature),
-        Value::Null | Value::Bool(_) | Value::Number(_) => false,
-    }
+pub(crate) fn is_hook_header(name: &str) -> bool {
+    name.eq_ignore_ascii_case(NEW_HOOK_HEADER) || name.eq_ignore_ascii_case(OLD_HOOK_HEADER)
+}
+
+pub(crate) fn is_hook_status_message(message: &str) -> bool {
+    message == "Updating Fly Island agent status" || message == format!("Updating {OLD_AGENT_LABEL} status")
 }
 
 fn old_service_name(service: &str) -> Option<String> {

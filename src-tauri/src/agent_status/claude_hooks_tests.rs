@@ -223,3 +223,93 @@ fn an_unknown_event_shape_is_not_replaced_during_repair() {
     assert_eq!(fs::read_to_string(&path).unwrap(), original);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn repair_collapses_case_variants_but_keeps_user_commands_and_independent_hooks() {
+    use super::super::hooks_state::{claude_code_hooks_state, HookInstallState};
+    use super::super::uninstall::remove_claude_code_hooks;
+    let dir = test_directory("approval-case");
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("settings.json");
+    let running = dir.join(AGENT_RUNNING_SCRIPT_FILE_NAME);
+    let status = dir.join(AGENT_STATUS_SCRIPT_FILE_NAME);
+    let approval = ApprovalHook {
+        url: "http://127.0.0.1:49021/claude/permission-request".into(),
+        question_url: Some("http://127.0.0.1:49021/claude/ask-user-question".into()),
+        activity_url: Some("http://127.0.0.1:49021/claude/activity".into()),
+        token: "token".into(),
+    };
+    let install = |endpoint| install_claude_code_status_hooks(&path, &running, &status, endpoint).unwrap();
+    let read = || fs::read_to_string(&path).unwrap();
+    let state = || claude_code_hooks_state(Some(&read()), &running, &status, Some(&approval));
+    let mine = json!([
+        {"type":"command", "command":"echo fly-island-agent-status.ps1"},
+        {"type":"command", "command":"fly-island-agent-personal.cmd"},
+        {"type":"command", "command":"node", "args":["audit.js", "fly-island-agent-running.cmd"]},
+        {"type":"command", "command":"my-hook", "notes":["fly-island-agent-session.ps1"]},
+        {"type":"http", "url":"https://example.org/hook", "headers":{"X-Note":"fly-island-agent-approval"}}
+    ]);
+    let original = json!({"model":"keep", "hooks":{"PermissionRequest":[{"hooks":mine}]}});
+    fs::write(&path, original.to_string()).unwrap();
+    assert_eq!(state(), HookInstallState::NotInstalled);
+    install(Some(&approval));
+    let canonical = read();
+    assert_eq!(state(), HookInstallState::Current);
+    let mut mixed = parse_settings(&canonical).unwrap();
+    for (event, index) in [("PermissionRequest", 2), ("PreToolUse", 1)] {
+        let mut duplicate = mixed["hooks"][event][index]["hooks"][0].clone();
+        let headers = duplicate["headers"].as_object_mut().unwrap();
+        let marker = headers.remove(APPROVAL_HOOK_MARKER_HEADER).unwrap();
+        headers.insert("x-FLY-island-hook".into(), json!(marker.as_str().unwrap().to_ascii_uppercase()));
+        mixed["hooks"][event][0]["hooks"].as_array_mut().unwrap().push(duplicate);
+    }
+    fs::write(&path, mixed.to_string()).unwrap();
+    assert_eq!(state(), HookInstallState::Outdated);
+    for _ in 0..2 {
+        install(Some(&approval));
+        assert_eq!(read(), canonical);
+        let repaired = parse_settings(&read()).unwrap();
+        let groups = repaired["hooks"]["PermissionRequest"].as_array().unwrap();
+        assert_eq!(groups.len(), 3);
+        assert_eq!(groups[0]["hooks"], mine);
+        assert_eq!(groups[2]["hooks"][0]["url"], approval.url);
+    }
+    install(None);
+    assert!(!read().contains("127.0.0.1"));
+    for _ in 0..2 {
+        remove_claude_code_hooks(&path).unwrap();
+        assert_eq!(parse_settings(&read()).unwrap(), original);
+    }
+    install(Some(&approval));
+    assert_eq!(read(), canonical);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn duplicate_json_keys_and_edited_approval_headers_are_never_overwritten() {
+    let dir = test_directory("ambiguous");
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("settings.json");
+    let url = "http://127.0.0.1:40211/claude/permission-request";
+    let endpoint = ApprovalHook { url: url.into(), token: "new".into(), question_url: None, activity_url: None };
+    let mut edited = claude_code_http_hook_entry(url, "private", "approval");
+    edited["hooks"][0]["headers"]["X-Custom"] = json!("private");
+    let mut duplicate = edited.clone();
+    duplicate["hooks"][0]["headers"].as_object_mut().unwrap().remove("X-Custom");
+    duplicate["hooks"][0]["headers"]["x-fly-island-hook"] = json!("fly-island-agent-question");
+    for original in [
+        r#"{"hooks":{"Stop":[{"hooks":[{"command":"fly-island-agent-status.ps1"}]}]},"h\u006foks":{}}"#.to_string(),
+        r#"{"preferences":{"name":"private","name":42},"hooks":{"Stop":[{"hooks":[{"command":"fly-island-agent-status.ps1"}]}]}}"#.to_string(),
+        json!({"hooks":{"PermissionRequest":[edited]}}).to_string(),
+        json!({"hooks":{"PermissionRequest":[duplicate]}}).to_string(),
+        json!({"hooks":{"PermissionRequest":[{"hooks":[{"type":"http","url":url}]}]}}).to_string(),
+    ] {
+        fs::write(&path, &original).unwrap();
+        let error = install_claude_code_status_hooks(&path, Path::new("r.cmd"), Path::new("s.ps1"), Some(&endpoint)).unwrap_err();
+        assert!(error.contains("settings.json") && !error.contains("private"));
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+        super::super::uninstall::remove_claude_code_hooks(&path).unwrap_err();
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}

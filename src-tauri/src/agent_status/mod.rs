@@ -515,14 +515,17 @@ pub(super) fn write_text_file(path: &Path, content: &str) -> Result<(), String> 
             .map_err(|error| format!("Failed to create {}: {error}", parent.display()))?;
     }
 
-    let temporary_path = path.with_extension("tmp");
-    fs::write(&temporary_path, content)
-        .map_err(|error| format!("Failed to write {}: {error}", temporary_path.display()))?;
-    fs::rename(&temporary_path, path)
-        .or_else(|_| {
-            fs::remove_file(path).ok();
-            fs::rename(&temporary_path, path)
-        })
+    // A settings.tmp in the same folder may belong to the user. Never unlink the
+    // original to retry a failed replacement, even when a client has it open.
+    use std::io::Write;
+    let mut temporary = path.as_os_str().to_owned();
+    temporary.push(format!(".fly-island-{}.tmp", std::process::id()));
+    let mut file = fs::File::create_new(&temporary)
+        .map_err(|error| format!("Failed to stage {}: {error}", path.display()))?;
+    let written = file.write_all(content.as_bytes());
+    drop(file);
+    written.and_then(|()| fs::rename(&temporary, path))
+        .inspect_err(|_| { let _ = fs::remove_file(&temporary); })
         .map_err(|error| format!("Failed to replace {}: {error}", path.display()))
 }
 
