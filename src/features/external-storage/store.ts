@@ -32,10 +32,10 @@ function update(next: ExternalState) {
 }
 
 /** Shows a short "copied / cut / renamed" confirmation, then clears it again. */
-function notify(kind: ExternalNotice["kind"], count = 1, skipped = 0): void {
+function notify(kind: ExternalNotice["kind"], count = 1, skipped = 0, partial = 0): void {
   if (noticeTimer) clearTimeout(noticeTimer);
   noticeToken += 1;
-  update({ ...state, error: null, notice: { token: noticeToken, kind, count, skipped } });
+  update({ ...state, error: null, notice: { token: noticeToken, kind, count, skipped, partial } });
   noticeTimer = setTimeout(() => {
     noticeTimer = null;
     update({ ...state, notice: null });
@@ -150,9 +150,9 @@ export async function loadDirectory(path: string): Promise<void> {
   const token = ++loadToken;
   update({ ...state, busy: true, error: null, path });
   try {
-    const entries = await listExternalEntries(id, path);
+    const listing = await listExternalEntries(id, path);
     if (token !== loadToken) return;
-    update({ ...state, entries, busy: false });
+    update({ ...state, entries: listing.entries, listTruncated: listing.truncated, busy: false });
   } catch (error) {
     if (token !== loadToken) return;
     if (state.path) {
@@ -188,6 +188,11 @@ export function snoozeDevice(id: string, minutes: number): void {
 export function browseDevice(id: string): void {
   update(answerYes(state, id));
   void loadDirectory("");
+}
+
+/** Opens a volume's root in Explorer from the landing page's action row. */
+export function openDeviceInExplorer(id: string): void {
+  void openExternalEntry(id, "").catch((error: unknown) => update({ ...state, error: fail(error) }));
 }
 
 export function enterFolder(entry: ExternalEntry): void {
@@ -272,7 +277,7 @@ async function runPaste(
     const outcome = await pasteExternalEntries(id, path, choices, copySuffix);
     await loadDirectory(path);
     await refreshClipboard();
-    notify("paste", outcome.copied + outcome.moved, outcome.skipped);
+    notify("paste", outcome.copied + outcome.moved, outcome.skipped, outcome.partial);
   } catch (error) {
     update({ ...state, busy: false, error: fail(error) });
   }
@@ -335,6 +340,13 @@ export function revealSelection(path: string): void {
   const id = state.browsingId;
   if (!id) return;
   void revealExternalEntry(id, path).catch((error: unknown) => update({ ...state, error: fail(error) }));
+}
+
+/** Opens the directory currently on screen in Explorer. */
+export function openCurrentFolderInExplorer(): void {
+  const id = state.browsingId;
+  if (!id) return;
+  void openExternalEntry(id, state.path).catch((error: unknown) => update({ ...state, error: fail(error) }));
 }
 
 export function dragSelection(paths: string[]): void {

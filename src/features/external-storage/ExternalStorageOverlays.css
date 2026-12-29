@@ -60,23 +60,33 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Landing page: one card per connected volume. */
+/* Landing page: two volume cards per row, shared by local disks and external
+   storage so both sub-features look and behave the same. The grid is the part
+   that gives way when the panel is capped; the hint below never gets clipped. */
 .ext-storage-homes {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-content: start;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+  scrollbar-width: none;
+}
+.ext-storage-homes::-webkit-scrollbar { display: none; }
+/* More than four volumes scroll inside the same two rows; the hint below stays put. */
+.ext-storage-homes--scroll {
+  max-height: 176px;
   scrollbar-width: thin;
 }
+.ext-storage-homes--scroll::-webkit-scrollbar { display: block; width: 6px; }
 
 .ext-storage-home {
   display: flex;
   align-items: center;
-  gap: 6px;
-  /* Keeps the eject button off the selection outline. */
-  padding-right: 7px;
+  min-width: 0;
+  /* No trailing icon button: selecting a card is the only in-card action, and
+     eject lives in the shared action row below the grid. */
   border-radius: var(--corner-lg);
 }
 
@@ -86,9 +96,9 @@
   flex: 1;
   min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 6px;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
   border: 0;
   border-radius: var(--corner-lg);
   background: none;
@@ -102,14 +112,15 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 28px;
-  height: 28px;
+  margin-top: 1px;
+  width: 30px;
+  height: 30px;
   border-radius: var(--corner-md);
   background: color-mix(in srgb, var(--color-accent) 16%, transparent);
   color: var(--text-1);
 }
 
-.ext-storage-home__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ext-storage-home__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .ext-storage-home__body strong {
   font-weight: 500;
   overflow: hidden;
@@ -123,6 +134,23 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Capacity meter and the small detail line under it, shared by both pages. */
+.ext-storage-meter {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.12);
+  overflow: hidden;
+}
+.ext-storage-meter__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+}
+.ext-storage-detail { font-size: 0.82em; }
 
 /* Dialogs. They cover the panel instead of adding rows, so the island height is unchanged. */
 .ext-storage-conflict {
@@ -225,13 +253,12 @@
   border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
 
+.ext-storage-conflict__option--danger { color: var(--color-danger); }
 .ext-storage-conflict__option:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: -2px;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
 }
-
-.ext-storage-conflict__option--danger { color: var(--color-error-text); }
-.ext-storage-conflict__option--danger .ext-storage-conflict__option-icon { background: color-mix(in srgb, var(--color-error-text) 16%, transparent); color: inherit; }
+.ext-storage-conflict__option--danger .ext-storage-conflict__option-icon { background: color-mix(in srgb, var(--color-danger) 18%, transparent); color: inherit; }
 
 .ext-storage-conflict__label { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .ext-storage-conflict__label strong { font-weight: 600; }

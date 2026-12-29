@@ -61,6 +61,12 @@ windows = { version = "0.62", features = ["ApplicationModel", "Data_Xml_Dom", "D
 windows-future = { version = "0.3", features = ["std"] }
 zstd = { version = "0.13", default-features = false }
 
+[features]
+# Required for production builds: without tauri/custom-protocol, Tauri compiles with
+# `cfg(dev)` and loads `devUrl` (http://localhost:1420) instead of bundled assets.
+# Build with `cargo build --release --features custom-protocol` or `pnpm tauri build`.
+custom-protocol = ["tauri/custom-protocol"]
+
 [lints.clippy]
 # Phase 6.3 起为 deny：unsafe 块必须有 SAFETY 注释，生产代码不用 unwrap / expect（测试放行见 clippy.toml）。
 undocumented_unsafe_blocks = "deny"

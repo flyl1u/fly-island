@@ -7,19 +7,19 @@
 //! runs on a blocking thread: a folder listing on a slow card can take seconds,
 //! and blocking the IPC thread with it would freeze the whole window.
 
-mod devices;
-mod entries;
+pub(crate) mod devices;
+pub(crate) mod entries;
 mod icons;
 mod notify;
 mod paste;
 
 use crate::win32;
-use entries::ExternalEntry;
+use entries::ExternalListing;
 use std::{collections::HashMap, sync::mpsc};
 use tauri::{AppHandle, WebviewWindow};
 
 /// Runs `work` on a blocking thread and joins it.
-async fn blocking<T, F>(work: F) -> Result<T, String>
+pub(crate) async fn blocking<T, F>(work: F) -> Result<T, String>
 where
     T: Send + 'static,
     F: FnOnce() -> Result<T, String> + Send + 'static,
@@ -60,7 +60,7 @@ pub(crate) async fn external_storage_eject_device(device_id: String) -> Result<(
 pub(crate) async fn external_storage_list_entries(
     device_id: String,
     path: String,
-) -> Result<Vec<ExternalEntry>, String> {
+) -> Result<ExternalListing, String> {
     blocking(move || entries::list_entries(&device_id, &path)).await
 }
 
@@ -96,6 +96,11 @@ pub(crate) async fn external_storage_delete_entries(
     // shell as an owner window for its own dialog.
     let raw = hwnd.0 as isize;
     blocking(move || {
+        // The shell expects a single-threaded apartment for its file operations.
+        // RPC_E_CHANGED_MODE here means the thread is already in an MTA, where a
+        // recycle delete would fail confusingly later; report it instead.
+        let _apartment = win32::com::SingleThreadedApartment::new()
+            .map_err(|error| format!("COM cannot use a single-threaded apartment: {error}"))?;
         let hwnd = windows::Win32::Foundation::HWND(raw as *mut core::ffi::c_void);
         entries::delete_entries(&device_id, &paths, Some(hwnd), permanent)
     })

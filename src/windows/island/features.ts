@@ -28,6 +28,10 @@ export type PluginPageInfo = {
   editing?: boolean;
   /** Quick Links only: measured height of the open editor, so the island can stretch to fit it. */
   editorHeight?: number;
+  /** Disk Management only: which sub-feature is currently on screen. */
+  diskTab?: "local" | "external";
+  /** Disk Management only: whether the drives beyond the first four are unfolded. */
+  localDiskFold?: boolean;
   /** Something worth a look (a break due, a low battery): a dot on the page's button. */
   attention: boolean;
   /**

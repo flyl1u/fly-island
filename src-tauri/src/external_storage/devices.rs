@@ -125,6 +125,19 @@ fn lookup(device_id: &str) -> Option<ExternalDevice> {
         .find(|item| item.id == device_id)
 }
 
+/// Resolves an external id first, then a local disk id (`local-*`).
+///
+/// Local disks are never listed in `snapshot()` and never ejected, but the
+/// file commands shared with the Disk Management plugin use this lookup so a
+/// local drive can be browsed with the exact same path confinement and
+/// clipboard/recycle-bin behavior.
+pub(crate) fn device_by_id(device_id: &str) -> Result<ExternalDevice, String> {
+    if let Some(device) = lookup(device_id) {
+        return Ok(device);
+    }
+    crate::local_disk::external_device_by_id(device_id)
+}
+
 /// Safe removal for a still-connected volume. A card slot keeps its reader and
 /// only releases the card; anything else leaves the way "Safely Remove Hardware"
 /// makes it leave.
@@ -183,6 +196,7 @@ mod tests {
             letter: 'E',
             label: "CARD".into(),
             serial: 1,
+            file_system: "FAT32".into(),
             total_bytes: 0,
             free_bytes: 0,
             drive_type: 2,

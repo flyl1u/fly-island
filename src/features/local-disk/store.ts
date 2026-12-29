@@ -1,0 +1,306 @@
+/** Shared store for the local disk page and settings: one state, all subscribers. */
+import {
+  copyLocalEntries, deleteLocalEntries, listLocalDrives, listLocalEntries, openLocalDrive,
+  openLocalEntry, pasteLocalEntries, planLocalPaste, readLocalClipboard, renameLocalEntry,
+  revealLocalEntry, startLocalDrag,
+} from "./api.ts";
+import { LOCAL_STORAGE_KEYS, loadPreferences, savePreferences } from "./storage.ts";
+import { sortEntries, type PasteConflictQueue } from "../external-storage/state.ts";
+import type { ConflictAction } from "../external-storage/types.ts";
+import type {
+  ExternalClipboard, ExternalEntry, ExternalNotice, ExternalSortKey,
+  LocalDrive, LocalPreferences, LocalSnapshot, PasteChoices, PastePlan,
+} from "./types.ts";
+
+const NOTICE_MS = 1800;
+
+export type LocalDiskState = {
+  drives: LocalDrive[];
+  browsingId: string | null;
+  /** Path relative to the volume root, with `/` separators. */
+  path: string;
+  entries: ExternalEntry[];
+  listTruncated: boolean;
+  busy: boolean;
+  error: string | null;
+  notice: ExternalNotice | null;
+  clipboard: ExternalClipboard;
+  pasteConflict: PasteConflictQueue | null;
+  preferences: LocalPreferences;
+};
+
+let state: LocalDiskState = {
+  drives: [],
+  browsingId: null,
+  path: "",
+  entries: [],
+  listTruncated: false,
+  busy: false,
+  error: null,
+  notice: null,
+  clipboard: { count: 0, cut: false },
+  pasteConflict: null,
+  preferences: loadPreferences(),
+};
+const listeners = new Set<() => void>();
+let loadToken = 0;
+let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+let noticeToken = 0;
+let pasteToken = 0;
+let pasteSuffix = "_copy";
+
+function update(next: LocalDiskState): void {
+  if (next === state) return;
+  state = next;
+  listeners.forEach((listener) => listener());
+}
+
+function fail(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function notify(kind: ExternalNotice["kind"], count = 1, skipped = 0, partial = 0): void {
+  if (noticeTimer) clearTimeout(noticeTimer);
+  noticeToken += 1;
+  update({ ...state, error: null, notice: { token: noticeToken, kind, count, skipped, partial } });
+  noticeTimer = setTimeout(() => {
+    noticeTimer = null;
+    update({ ...state, notice: null });
+  }, NOTICE_MS);
+}
+
+export function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function getLocalDiskState(): LocalDiskState {
+  return state;
+}
+
+export function getLocalDiskServerState(): LocalDiskState {
+  return state;
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === null || LOCAL_STORAGE_KEYS.includes(event.key)) {
+      const preferences = loadPreferences();
+      if (JSON.stringify(preferences) !== JSON.stringify(state.preferences)) {
+        update({ ...state, preferences });
+      }
+    }
+  });
+}
+
+/** Re-reads the drives without touching the current folder. Used on window focus. */
+export async function refreshDrives(): Promise<void> {
+  try {
+    const snapshot: LocalSnapshot = await listLocalDrives();
+    const present = new Set(snapshot.drives.map((drive) => drive.id));
+    const browsingId = state.browsingId && present.has(state.browsingId) ? state.browsingId : null;
+    update({
+      ...state,
+      drives: snapshot.drives,
+      browsingId,
+      path: browsingId === state.browsingId ? state.path : "",
+      entries: browsingId === state.browsingId ? state.entries : [],
+      pasteConflict: browsingId === state.browsingId ? state.pasteConflict : null,
+    });
+  } catch {
+    // Web preview without a host: keep the last good list.
+  }
+}
+
+export async function refreshClipboard(): Promise<void> {
+  try {
+    const clipboard = await readLocalClipboard();
+    if (clipboard.count === state.clipboard.count && clipboard.cut === state.clipboard.cut) return;
+    update({ ...state, clipboard });
+  } catch {
+    // Keep the last known clipboard.
+  }
+}
+
+export async function loadDirectory(path: string): Promise<void> {
+  const id = state.browsingId;
+  if (!id) return;
+  const token = ++loadToken;
+  update({ ...state, busy: true, error: null, path });
+  try {
+    const listing = await listLocalEntries(id, path);
+    if (token !== loadToken) return;
+    update({ ...state, entries: listing.entries, listTruncated: listing.truncated, busy: false });
+  } catch (error) {
+    if (token !== loadToken) return;
+    if (state.path) {
+      await loadDirectory("");
+      return;
+    }
+    update({ ...state, busy: false, error: fail(error) });
+  }
+}
+
+export function browseDrive(id: string): void {
+  update({ ...state, browsingId: id, path: "", entries: [], listTruncated: false, error: null, pasteConflict: null });
+  void loadDirectory("");
+}
+
+export function goHome(): void {
+  loadToken += 1;
+  update({ ...state, browsingId: null, path: "", entries: [], listTruncated: false, busy: false, error: null, pasteConflict: null });
+}
+
+export function goUp(): void {
+  if (!state.path) {
+    goHome();
+    return;
+  }
+  const index = state.path.lastIndexOf("/");
+  void loadDirectory(index < 0 ? "" : state.path.slice(0, index));
+}
+
+export function enterFolder(entry: ExternalEntry): void {
+  if (entry.isDir) void loadDirectory(entry.path);
+}
+
+export async function copySelection(paths: string[], cut: boolean): Promise<void> {
+  const id = state.browsingId;
+  if (!id || paths.length === 0) return;
+  try {
+    await copyLocalEntries(id, paths, cut);
+    notify(cut ? "cut" : "copy", paths.length);
+    void refreshClipboard();
+  } catch (error) {
+    update({ ...state, error: fail(error) });
+  }
+}
+
+export async function pasteIntoCurrent(copySuffix: string): Promise<void> {
+  const id = state.browsingId;
+  if (!id || state.busy || state.pasteConflict) return;
+  pasteSuffix = copySuffix;
+  update({ ...state, busy: true, error: null });
+  try {
+    const plan: PastePlan = await planLocalPaste(id, state.path, copySuffix);
+    if (plan.conflicts.length > 0) {
+      pasteToken += 1;
+      update({
+        ...state,
+        busy: false,
+        pasteConflict: {
+          token: pasteToken, cut: plan.cut, items: plan.items,
+          entries: plan.conflicts, index: 0, choices: {},
+        },
+      });
+      return;
+    }
+    await runPaste(id, state.path, {}, copySuffix);
+  } catch (error) {
+    update({ ...state, busy: false, error: fail(error) });
+  }
+}
+
+export async function answerPasteConflict(action: ConflictAction, applyAll: boolean): Promise<void> {
+  const queue = state.pasteConflict;
+  if (!queue || queue.index >= queue.entries.length) return;
+  const choices: PasteChoices = { ...queue.choices };
+  const answered = applyAll ? queue.entries.slice(queue.index) : [queue.entries[queue.index]];
+  for (const entry of answered) choices[entry.source] = action;
+  const next: LocalDiskState = {
+    ...state,
+    pasteConflict: { ...queue, choices, index: queue.index + answered.length },
+  };
+  update(next);
+  const done = next.pasteConflict;
+  const id = next.browsingId;
+  if (!id || !done || done.index < done.entries.length) return;
+  await runPaste(id, next.path, done.choices, pasteSuffix);
+}
+
+export function cancelPaste(): void {
+  if (state.pasteConflict) update({ ...state, pasteConflict: null, busy: false });
+}
+
+async function runPaste(
+  id: string, path: string, choices: PasteChoices, copySuffix: string,
+): Promise<void> {
+  update({ ...state, pasteConflict: null, busy: true, error: null });
+  try {
+    const outcome = await pasteLocalEntries(id, path, choices, copySuffix);
+    await loadDirectory(path);
+    await refreshClipboard();
+    notify("paste", outcome.copied + outcome.moved, outcome.skipped, outcome.partial);
+  } catch (error) {
+    update({ ...state, busy: false, error: fail(error) });
+  }
+}
+
+export async function deleteSelection(paths: string[], permanent = false): Promise<boolean> {
+  const id = state.browsingId;
+  if (!id || paths.length === 0) return false;
+  try {
+    await deleteLocalEntries(id, paths, permanent);
+    const gone = new Set(paths);
+    update({ ...state, entries: state.entries.filter((entry) => !gone.has(entry.path)) });
+    await loadDirectory(state.path);
+    notify(permanent ? "purge" : "delete", paths.length);
+    return true;
+  } catch (error) {
+    update({ ...state, error: fail(error), busy: false });
+    return false;
+  }
+}
+
+export async function renameSelection(path: string, newName: string): Promise<boolean> {
+  const id = state.browsingId;
+  if (!id) return false;
+  try {
+    await renameLocalEntry(id, path, newName);
+    await loadDirectory(state.path);
+    notify("rename");
+    return true;
+  } catch (error) {
+    update({ ...state, error: fail(error) });
+    return false;
+  }
+}
+
+export function openSelection(path: string): void {
+  const id = state.browsingId;
+  if (!id) return;
+  void openLocalEntry(id, path).catch((error: unknown) => update({ ...state, error: fail(error) }));
+}
+
+export function revealSelection(path: string): void {
+  const id = state.browsingId;
+  if (!id) return;
+  void revealLocalEntry(id, path).catch((error: unknown) => update({ ...state, error: fail(error) }));
+}
+
+/** Opens the directory currently on screen in Explorer. */
+export function openCurrentFolderInExplorer(): void {
+  const id = state.browsingId;
+  if (!id) return;
+  void openLocalEntry(id, state.path).catch((error: unknown) => update({ ...state, error: fail(error) }));
+}
+
+export function dragSelection(paths: string[]): void {
+  const id = state.browsingId;
+  if (!id || paths.length === 0) return;
+  void startLocalDrag(id, paths).catch((error: unknown) => update({ ...state, error: fail(error) }));
+}
+
+export function showDriveInExplorer(letter: string): void {
+  void openLocalDrive(letter).catch((error: unknown) => update({ ...state, error: fail(error) }));
+}
+
+export function setPreferences(patch: Partial<LocalPreferences>): void {
+  const next = { ...state.preferences, ...patch };
+  update({ ...state, preferences: next });
+  savePreferences(next);
+}
+
+export function sortedEntries(): ExternalEntry[] {
+  return sortEntries(state.entries, state.preferences.sortKey as ExternalSortKey, state.preferences.sortAsc);
+}

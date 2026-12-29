@@ -32,8 +32,11 @@ const OPEN_ATTEMPTS: usize = 10;
 const OPEN_PAUSE: std::time::Duration = std::time::Duration::from_millis(20);
 
 /// An open clipboard. Closed exactly once, on the thread that opened it.
+///
+/// The field is private so only `with_clipboard` can build one: a crate-local
+/// `Clipboard` value would call `CloseClipboard` without ever opening it.
 pub(crate) struct Clipboard {
-    _private: (),
+    _opened: (),
 }
 
 impl Drop for Clipboard {
@@ -55,7 +58,7 @@ pub(crate) fn with_clipboard<T>(
         // SAFETY: opening the clipboard with no owner window; a success is
         // balanced by exactly one `CloseClipboard` in the guard's `Drop`.
         match unsafe { OpenClipboard(None) } {
-            Ok(()) => return read(&Clipboard { _private: () }),
+            Ok(()) => return read(&Clipboard { _opened: () }),
             Err(error) => {
                 last = error.to_string();
                 std::thread::sleep(OPEN_PAUSE);

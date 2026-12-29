@@ -15,8 +15,11 @@ export type ExternalStorageText = {
   back: string;
   refresh: string;
   eject: string;
+  openInExplorer: string;
   ejectConfirm: (name: string) => string;
   empty: string;
+  /** Shown when the host stopped listing after its item cap. */
+  listTruncated: string;
   folder: string;
   file: string;
   copy: string;
@@ -33,6 +36,8 @@ export type ExternalStorageText = {
   pasted: string;
   pasteEmpty: string;
   pasteSkipped: string;
+  /** Appended to the paste toast when a cut left some sources behind. */
+  pastePartial: string;
   renamed: string;
   deleted: string;
   ejected: string;
@@ -67,8 +72,8 @@ export type ExternalStorageText = {
   devices: (count: number) => string;
   backHome: string;
   rootHere: string;
-  homeHint: string;
-  homeEjectHint: string;
+  ejectAction: string;
+  ejectHint: string;
   kindFlash: string;
   kindCard: string;
   kindDrive: string;
@@ -112,7 +117,7 @@ export type ExternalStorageText = {
 };
 
 export const zhCN: ExternalStorageText = {
-  title: "外部存储",
+  title: "磁盘管理",
   detected: "检测到外部存储",
   askRead: "是否读取其中的文件？",
   yes: "是",
@@ -128,8 +133,10 @@ export const zhCN: ExternalStorageText = {
   back: "返回上级",
   refresh: "刷新",
   eject: "弹出设备",
+  openInExplorer: "在资源管理器中打开",
   ejectConfirm: (name) => `弹出“${name}”？弹出后请等待系统提示再拔下设备。`,
   empty: "此文件夹为空",
+  listTruncated: "仅显示前 5000 项，其余未列出",
   folder: "文件夹",
   file: "文件",
   copy: "复制",
@@ -146,6 +153,7 @@ export const zhCN: ExternalStorageText = {
   pasted: "已粘贴",
   pasteEmpty: "没有可粘贴的文件",
   pasteSkipped: "同名项已按选择跳过",
+  pastePartial: "部分源文件未能删除",
   renamed: "已重命名",
   deleted: "已移到回收站",
   ejected: "已弹出设备",
@@ -177,8 +185,8 @@ export const zhCN: ExternalStorageText = {
   devices: (count) => `${count} 个设备`,
   backHome: "返回设备列表",
   rootHere: "已在根目录",
-  homeHint: "双击设备进入；点标题栏的磁盘图标可随时切换，根目录下按返回键也会回到这里。",
-  homeEjectHint: "已选中该设备，点右侧图标可安全弹出。",
+  ejectAction: "弹出",
+  ejectHint: "单击选择，双击进入；弹出前需选中设备。",
   kindFlash: "U 盘",
   kindCard: "闪存卡",
   kindDrive: "移动硬盘",
@@ -219,7 +227,7 @@ export const zhCN: ExternalStorageText = {
 };
 
 export const en: ExternalStorageText = {
-  title: "External storage",
+  title: "Disk Management",
   detected: "External storage detected",
   askRead: "Read the files on it?",
   yes: "Yes",
@@ -235,8 +243,10 @@ export const en: ExternalStorageText = {
   back: "Up one level",
   refresh: "Refresh",
   eject: "Eject device",
+  openInExplorer: "Open in Explorer",
   ejectConfirm: (name) => `Eject “${name}”? Wait for the system's safe-removal message before unplugging.`,
   empty: "This folder is empty",
+  listTruncated: "Showing the first 5000 items only",
   folder: "Folder",
   file: "File",
   copy: "Copy",
@@ -253,6 +263,7 @@ export const en: ExternalStorageText = {
   pasted: "Pasted",
   pasteEmpty: "Nothing to paste",
   pasteSkipped: "Same-named items skipped as chosen",
+  pastePartial: "Some source files could not be removed",
   renamed: "Renamed",
   deleted: "Moved to the Recycle Bin",
   ejected: "Device ejected",
@@ -284,8 +295,8 @@ export const en: ExternalStorageText = {
   devices: (count) => `${count} device${count === 1 ? "" : "s"}`,
   backHome: "Back to the device list",
   rootHere: "Already at the root",
-  homeHint: "Double-click a device to open it; the drive icon in the header switches any time, and Back at a root returns here.",
-  homeEjectHint: "Selected: use the icon on the right to eject safely.",
+  ejectAction: "Eject",
+  ejectHint: "Click to select, double-click to open; select before ejecting.",
   kindFlash: "USB drive",
   kindCard: "Memory card",
   kindDrive: "External drive",
@@ -327,7 +338,7 @@ export const en: ExternalStorageText = {
 
 export const es: ExternalStorageText = {
   ...en,
-  title: "Almacenamiento externo",
+  title: "Gestión de discos",
   detected: "Almacenamiento externo detectado",
   askRead: "¿Leer los archivos?",
   yes: "Sí",
@@ -343,8 +354,10 @@ export const es: ExternalStorageText = {
   back: "Subir un nivel",
   refresh: "Actualizar",
   eject: "Expulsar dispositivo",
+  openInExplorer: "Abrir en el explorador",
   ejectConfirm: (name) => `¿Expulsar «${name}»? Espere el aviso del sistema antes de desconectarlo.`,
   empty: "Esta carpeta está vacía",
+  listTruncated: "Solo se muestran los primeros 5000 elementos",
   folder: "Carpeta",
   file: "Archivo",
   copy: "Copiar",
@@ -361,6 +374,7 @@ export const es: ExternalStorageText = {
   pasted: "Pegado",
   pasteEmpty: "No hay nada que pegar",
   pasteSkipped: "Elementos con el mismo nombre omitidos",
+  pastePartial: "No se pudieron eliminar algunos archivos de origen",
   renamed: "Renombrado",
   deleted: "Movido a la papelera",
   ejected: "Dispositivo expulsado",
@@ -392,8 +406,8 @@ export const es: ExternalStorageText = {
   devices: (count) => `${count} dispositivo${count === 1 ? "" : "s"}`,
   backHome: "Volver a la lista de dispositivos",
   rootHere: "Ya está en la raíz",
-  homeHint: "Haga doble clic en un dispositivo para abrirlo; el icono de la cabecera permite cambiar en cualquier momento.",
-  homeEjectHint: "Seleccionado: use el icono de la derecha para expulsarlo.",
+  ejectAction: "Expulsar",
+  ejectHint: "Clic para seleccionar, doble clic para abrir; seleccione antes de expulsar.",
   kindFlash: "Unidad USB",
   kindCard: "Tarjeta de memoria",
   kindDrive: "Disco externo",
@@ -436,7 +450,7 @@ export const es: ExternalStorageText = {
 
 export const ja: ExternalStorageText = {
   ...en,
-  title: "外部ストレージ",
+  title: "ディスク管理",
   detected: "外部ストレージを検出しました",
   askRead: "ファイルを読み込みますか？",
   yes: "はい",
@@ -452,8 +466,10 @@ export const ja: ExternalStorageText = {
   back: "上位フォルダー",
   refresh: "更新",
   eject: "デバイスを取り出す",
+  openInExplorer: "エクスプローラーで開く",
   ejectConfirm: (name) => `「${name}」を取り出しますか？取り出し完了の通知を待ってから接続を外してください。`,
   empty: "このフォルダーは空です",
+  listTruncated: "最初の5000件のみ表示しています",
   folder: "フォルダー",
   file: "ファイル",
   copy: "コピー",
@@ -470,6 +486,7 @@ export const ja: ExternalStorageText = {
   pasted: "貼り付けました",
   pasteEmpty: "貼り付けるファイルがありません",
   pasteSkipped: "同名の項目は選択どおりスキップしました",
+  pastePartial: "一部の元ファイルを削除できませんでした",
   renamed: "名前を変更しました",
   deleted: "ごみ箱へ移動しました",
   ejected: "デバイスを取り出しました",
@@ -501,8 +518,8 @@ export const ja: ExternalStorageText = {
   devices: (count) => `${count} 台`,
   backHome: "デバイス一覧に戻る",
   rootHere: "すでにルートです",
-  homeHint: "デバイスをダブルクリックで開きます。ヘッダーのドライブアイコンでいつでも切り替えできます。",
-  homeEjectHint: "選択中です。右側のアイコンで安全に取り出せます。",
+  ejectAction: "取り出す",
+  ejectHint: "クリックで選択、ダブルクリックで開く。取り出し前に選択してください。",
   kindFlash: "USB メモリ",
   kindCard: "メモリーカード",
   kindDrive: "外付けドライブ",
@@ -545,7 +562,7 @@ export const ja: ExternalStorageText = {
 
 export const ko: ExternalStorageText = {
   ...en,
-  title: "외부 저장 장치",
+  title: "디스크 관리",
   detected: "외부 저장 장치를 감지했습니다",
   askRead: "파일을 읽을까요?",
   yes: "예",
@@ -561,8 +578,10 @@ export const ko: ExternalStorageText = {
   back: "상위 폴더",
   refresh: "새로고침",
   eject: "장치 안전하게 제거",
+  openInExplorer: "탐색기에서 열기",
   ejectConfirm: (name) => `“${name}”을(를) 제거할까요? 시스템 알림이 뜬 뒤에 케이블을 뽑아 주세요.`,
   empty: "이 폴더는 비어 있습니다",
+  listTruncated: "처음 5000개 항목만 표시합니다",
   folder: "폴더",
   file: "파일",
   copy: "복사",
@@ -579,6 +598,7 @@ export const ko: ExternalStorageText = {
   pasted: "붙여넣었습니다",
   pasteEmpty: "붙여넣을 파일이 없습니다",
   pasteSkipped: "같은 이름 항목은 선택대로 건너뛰었습니다",
+  pastePartial: "일부 원본 파일을 삭제하지 못했습니다",
   renamed: "이름을 바꿨습니다",
   deleted: "휴지통으로 이동했습니다",
   ejected: "장치를 제거했습니다",
@@ -610,8 +630,8 @@ export const ko: ExternalStorageText = {
   devices: (count) => `${count}개 장치`,
   backHome: "장치 목록으로 돌아가기",
   rootHere: "이미 루트입니다",
-  homeHint: "장치를 두 번 클릭하면 열립니다. 머리글의 드라이브 아이콘으로 언제든 전환할 수 있습니다.",
-  homeEjectHint: "선택됨: 오른쪽 아이콘으로 안전하게 제거할 수 있습니다.",
+  ejectAction: "꺼내기",
+  ejectHint: "클릭해 선택, 두 번 클릭해 열기; 꺼내기 전에 선택하세요.",
   kindFlash: "USB 드라이브",
   kindCard: "메모리 카드",
   kindDrive: "외장 드라이브",

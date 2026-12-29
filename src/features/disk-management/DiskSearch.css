@@ -1,0 +1,192 @@
+/* Everything-backed search box, parked at the right of the tab row. Its result
+   panel anchors to the tab row instead, so it spans the whole plugin width.
+   Shrinkable: at high DPI / large font scale the two tabs plus a fixed 230px box
+   would otherwise push the box and the refresh button past the island edge. */
+.disk-mgmt-search {
+  position: static;
+  flex: 0 1 230px;
+  min-width: 96px;
+  max-width: 230px;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.disk-mgmt-search__field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid rgba(var(--ink-rgb), 0.1);
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.04);
+  color: var(--text-3);
+  transition: border-color 120ms ease, color 120ms ease;
+}
+.disk-mgmt-search__field:focus-within {
+  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  color: var(--text-1);
+}
+.disk-mgmt-search__field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  font-size: calc(11px * var(--island-font-scale, 1));
+}
+.disk-mgmt-search__field input::placeholder { color: var(--text-3); }
+.disk-mgmt-search__clear,
+.disk-mgmt-search__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.disk-mgmt-search__close { width: 20px; height: 20px; border-radius: 6px; }
+.disk-mgmt-search__clear:hover,
+.disk-mgmt-search__close:hover { color: var(--text-1); background: rgba(var(--ink-rgb), 0.1); }
+
+/* Anchored to .disk-mgmt-tabs (position: relative): full-width floating result
+   view over the sub-feature panel, never part of the island's height. */
+.disk-mgmt-search__results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 10px;
+  right: 10px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid rgba(var(--ink-rgb), 0.12);
+  border-radius: var(--corner-lg);
+  background: rgba(var(--panel-deep-rgb), 0.98);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.3);
+  /* Chromium's default light scrollbar renders as a white strip on the dark
+     panel. Keep it thin, dark and track-less so it blends into the surface. */
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--ink-rgb), 0.24) transparent;
+}
+.disk-mgmt-search__results::-webkit-scrollbar { width: 6px; }
+.disk-mgmt-search__results::-webkit-scrollbar-track { background: transparent; }
+.disk-mgmt-search__results::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.24);
+}
+.disk-mgmt-search__results::-webkit-scrollbar-thumb:hover { background: rgba(var(--ink-rgb), 0.38); }
+
+.disk-mgmt-search__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 6px 7px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid rgba(var(--ink-rgb), 0.08);
+}
+.disk-mgmt-search__head strong {
+  color: var(--text-1);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  font-weight: 600;
+}
+.disk-mgmt-search__hint,
+.disk-mgmt-search__status {
+  color: var(--text-3);
+  font-size: calc(10px * var(--island-font-scale, 1));
+  white-space: nowrap;
+}
+.disk-mgmt-search__status { margin-left: auto; font-variant-numeric: tabular-nums; }
+.disk-mgmt-search__status--error { color: var(--text-1); font-weight: 600; }
+
+/* Column header and hit rows share the same flex column widths. */
+.disk-mgmt-search__columns,
+.disk-mgmt-search__hit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+}
+.disk-mgmt-search__columns {
+  color: var(--text-3);
+  font-size: calc(10px * var(--island-font-scale, 1));
+  padding-top: 1px;
+  padding-bottom: 4px;
+}
+.disk-mgmt-search__icon,
+.disk-mgmt-search__columns-icon { display: inline-flex; flex: none; width: 16px; color: var(--text-3); }
+.disk-mgmt-search__body,
+.disk-mgmt-search__columns-name { flex: 1 1 auto; min-width: 0; }
+.disk-mgmt-search__meta {
+  flex: none;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+  font-size: calc(10px * var(--island-font-scale, 1));
+}
+.disk-mgmt-search__modified { width: 120px; }
+.disk-mgmt-search__size { width: 76px; }
+.disk-mgmt-search__reveal,
+.disk-mgmt-search__columns-action { flex: none; width: 22px; height: 22px; }
+
+.disk-mgmt-search__hit { border-radius: 6px; cursor: default; }
+.disk-mgmt-search__hit:hover { background: rgba(var(--ink-rgb), 0.08); }
+.disk-mgmt-search__hit--picked {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+.disk-mgmt-search__body { display: flex; flex-direction: column; gap: 1px; }
+.disk-mgmt-search__body strong,
+.disk-mgmt-search__body > span {
+  overflow-wrap: anywhere;
+}
+/* Long file names wrap and show in full; only the secondary path is clipped. */
+.disk-mgmt-search__body strong {
+  color: var(--text-1);
+  font-size: calc(11px * var(--island-font-scale, 1));
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: normal;
+}
+.disk-mgmt-search__body > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: calc(10px * var(--island-font-scale, 1));
+}
+.disk-mgmt-search__reveal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.disk-mgmt-search__reveal:hover { color: var(--text-1); background: rgba(var(--ink-rgb), 0.12); }
+.disk-mgmt-search__reveal:focus-visible,
+.disk-mgmt-search__clear:focus-visible,
+.disk-mgmt-search__close:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+@media (max-width: 720px) {
+  .disk-mgmt-search__modified { width: 100px; }
+  .disk-mgmt-search__size { width: 62px; }
+}

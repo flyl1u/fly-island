@@ -58,8 +58,8 @@
 .ext-storage-hint,
 .ext-storage-error { margin: 0; line-height: 1.4; }
 .ext-storage-hint,
-.ext-storage-error { color: var(--text-3); font-size: 0.9em; }
-.ext-storage-error { color: var(--color-error-text); }
+.ext-storage-error { color: var(--text-3); font-size: 0.9em; flex: none; }
+.ext-storage-error { color: var(--color-danger); }
 
 .ext-storage-actions {
   display: flex;
@@ -72,6 +72,14 @@
   border-top: 1px solid rgba(var(--ink-rgb), 0.08);
   padding-top: 8px;
   margin-top: auto;
+}
+
+/* Both landing pages put their action row at the bottom of the panel. */
+.ext-storage-actions--home {
+  flex: none;
+  margin-top: auto;
+  border-top: 1px solid rgba(var(--ink-rgb), 0.08);
+  padding-top: 8px;
 }
 
 .ext-storage-button,
@@ -118,7 +126,7 @@
   color: var(--text-1);
 }
 
-.ext-storage-button--danger { color: var(--color-error-text); }
+.ext-storage-button--danger { color: var(--color-danger); }
 .ext-storage-icon-button { width: 24px; height: 24px; padding: 0; }
 .ext-storage-count { margin-left: auto; }
 
@@ -336,6 +344,14 @@
 }
 
 .ext-storage-toast__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ext-storage-truncated {
+  flex: none;
+  margin: 0;
+  padding: 0 10px 6px;
+  color: var(--text-3);
+  font-size: calc(10px * var(--island-font-scale, 1));
+}
 
 @keyframes ext-storage-toast-in {
   from { opacity: 0; transform: translate(-50%, 8px) scale(0.94); }

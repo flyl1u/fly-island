@@ -40,8 +40,8 @@ import type { useMessageView } from "./useMessageView";
 const DeviceDashboard = lazy(() => import("../../features/device-battery/DeviceDashboard").then(({ DeviceDashboard }) => ({ default: DeviceDashboard })));
 const WirelessBatteryDashboard = lazy(() => import("../../features/device-battery/WirelessBatteryDashboard").then(({ WirelessBatteryDashboard }) => ({ default: WirelessBatteryDashboard })));
 const EyeCareIslandPanel = lazy(() => import("../../features/eye-care/EyeCareIslandPanel").then(({ EyeCareIslandPanel }) => ({ default: EyeCareIslandPanel })));
-const ExternalStorageIslandPanel = lazy(() => import("../../features/external-storage/ExternalStorageIslandPanel").then(({ ExternalStorageIslandPanel }) => ({ default: ExternalStorageIslandPanel })));
 const QuickLinksIslandPanel = lazy(() => import("../../features/quick-links/QuickLinksIslandPanel.tsx").then(({ QuickLinksIslandPanel }) => ({ default: QuickLinksIslandPanel })));
+const DiskManagementPanel = lazy(() => import("../../features/disk-management/DiskManagementPanel").then(({ DiskManagementPanel }) => ({ default: DiskManagementPanel })));
 const OffWorkCountdownPanel = lazy(() => import("../../features/off-work-countdown/OffWorkCountdownPanel").then(({ OffWorkCountdownPanel }) => ({ default: OffWorkCountdownPanel })));
 const PluginPanel = lazy(() => import("../../features/plugins/PluginPanel").then(({ PluginPanel }) => ({ default: PluginPanel })));
 
@@ -206,7 +206,7 @@ export function IslandPages({
         : page === "plugin:eye-care"
           ? isPageEnabled(page, features) && <EyeCareIslandPanel isOpen={mode === "expanded"} />
           : page === "plugin:externalStorage"
-            ? isPageEnabled(page, features) && <ExternalStorageIslandPanel />
+            ? isPageEnabled(page, features) && <DiskManagementPanel />
             : page === "plugin:quickLinks"
               ? mode === "expanded" && isPageEnabled(page, features) && <QuickLinksIslandPanel />
               : isPluginPage(page) && <PluginPanel key={page} pluginId={pluginIdOfPage(page)} />}

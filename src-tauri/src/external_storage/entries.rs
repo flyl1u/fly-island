@@ -9,7 +9,7 @@
 //! * the last path segment is joined, not canonicalised, so a symlink or junction
 //!   is renamed or removed as a link instead of its target being touched.
 
-use super::devices::{snapshot, ExternalDevice};
+use super::devices::{self, ExternalDevice};
 use crate::win32::{file_op, ole::shell_path};
 use serde::Serialize;
 use std::{
@@ -105,19 +105,22 @@ fn canonical_root(device: &ExternalDevice) -> Result<PathBuf, String> {
 }
 
 fn device_by_id(device_id: &str) -> Result<ExternalDevice, String> {
-    snapshot()
-        .devices
-        .into_iter()
-        .find(|device| device.id == device_id)
-        .ok_or_else(|| "The external storage is no longer connected".to_string())
+    devices::device_by_id(device_id)
 }
 
-/// Splits `relative` into a canonical parent inside `root` and a bare name.
+/// Splits `relative` into a canonical parent inside the volume and a bare name.
 ///
 /// This is the form destructive operations use: `canonicalize` runs on the parent
 /// only, so the final component is whatever the volume actually holds — a link
 /// stays a link.
-fn locate_under(root: &Path, relative: &str) -> Result<Located, String> {
+fn locate(device_id: &str, relative: &str) -> Result<Located, String> {
+    let device = device_by_id(device_id)?;
+    let root = canonical_root(&device)?;
+    locate_within(&root, relative)
+}
+
+/// Same as `locate`, for callers that already resolved the volume once.
+fn locate_within(root: &Path, relative: &str) -> Result<Located, String> {
     let relative = normalize_relative(relative)?;
     let Some(name) = relative.file_name().map(|name| name.to_os_string()) else {
         return Err("The root folder cannot be changed".into());
@@ -131,12 +134,6 @@ fn locate_under(root: &Path, relative: &str) -> Result<Located, String> {
         return Err("Paths outside the external storage are not allowed".into());
     }
     Ok(Located { parent, name })
-}
-
-fn locate(device_id: &str, relative: &str) -> Result<Located, String> {
-    let device = device_by_id(device_id)?;
-    let root = canonical_root(&device)?;
-    locate_under(&root, relative)
 }
 
 /// Resolves a relative path to a canonical path inside the still-connected volume.
@@ -195,7 +192,15 @@ fn is_hidden_or_system(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-pub(crate) fn list_entries(device_id: &str, relative: &str) -> Result<Vec<ExternalEntry>, String> {
+/// A directory listing and whether the 5000-item cap hid anything.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalListing {
+    pub entries: Vec<ExternalEntry>,
+    pub truncated: bool,
+}
+
+pub(crate) fn list_entries(device_id: &str, relative: &str) -> Result<ExternalListing, String> {
     let (device, directory) = resolve(device_id, relative)?;
     // Entry paths are relative to the volume, not to the folder being listed:
     // the webview hands them straight back to the next command, which resolves
@@ -205,8 +210,9 @@ pub(crate) fn list_entries(device_id: &str, relative: &str) -> Result<Vec<Extern
         return Err("This is not a folder".into());
     }
     let mut entries = Vec::new();
+    let mut truncated = false;
     let listing = fs::read_dir(&directory).map_err(|error| format!("Cannot read the folder: {error}"))?;
-    for item in listing.take(MAX_ENTRIES) {
+    for item in listing {
         let item = match item {
             Ok(item) => item,
             Err(_) => continue,
@@ -220,6 +226,12 @@ pub(crate) fn list_entries(device_id: &str, relative: &str) -> Result<Vec<Extern
         // something the island should offer to rename or delete.
         if is_hidden_or_system(&item.path()) {
             continue;
+        }
+        // Count only what the user can actually see: taking the first 5000 raw
+        // entries could show far fewer when most of them are hidden.
+        if entries.len() == MAX_ENTRIES {
+            truncated = true;
+            break;
         }
         let modified = metadata
             .modified()
@@ -243,7 +255,7 @@ pub(crate) fn list_entries(device_id: &str, relative: &str) -> Result<Vec<Extern
                 .then_with(|| left.name.cmp(&right.name))
         })
     });
-    Ok(entries)
+    Ok(ExternalListing { entries, truncated })
 }
 
 pub(crate) fn rename_entry(device_id: &str, relative: &str, new_name: &str) -> Result<(), String> {
@@ -308,11 +320,13 @@ pub(crate) fn delete_entries(
     hwnd: Option<windows::Win32::Foundation::HWND>,
     permanent: bool,
 ) -> Result<(), String> {
+    // Resolving the volume once matters here: a batch of 2000 files would
+    // otherwise enumerate every attached volume 2000 times.
     let device = device_by_id(device_id)?;
     let root = canonical_root(&device)?;
     let mut targets = Vec::with_capacity(relatives.len());
     for relative in relatives {
-        let located = locate_under(&root, relative)?;
+        let located = locate_within(&root, relative)?;
         let target = located.target();
         if fs::symlink_metadata(&target).is_err() {
             // Already gone (another window removed it): treat as done.
@@ -336,12 +350,7 @@ fn delete_paths(
             remove_direct(path).map_err(|error| format!("Cannot delete {}: {error}", path.display()))
         });
     }
-    file_op::delete_to_recycle_bin(paths, hwnd).map_err(|error| {
-        format!(
-            "{} — this drive may have no Recycle Bin, so use permanent delete instead",
-            error.message()
-        )
-    })
+    file_op::delete_to_recycle_bin(paths, hwnd).map_err(|error| error.message().to_string())
 }
 
 /// Deletes one file or folder without the shell, clearing the read-only bit first

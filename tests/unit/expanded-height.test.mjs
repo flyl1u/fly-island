@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { estimateAgentListHeight, measureVisibleAgentListHeight } from "../../src/features/agent-status/listHeight.ts";
 import { getExpandedIslandHeight, getForecastExpandedHeight } from "../../src/windows/island/expandedHeight.ts";
@@ -253,4 +254,91 @@ test("quick links editing page fits the measured editor height within the panel 
     getExpandedIslandHeight(baseExpandedInput({ page: "plugin:quickLinks", pluginPanel: { editing: false, rows: 1 }, maxPanelHeight: 260 })),
     260,
   );
+});
+
+test("local disk grid grows by two-column rows and folds drives beyond four", () => {
+  const local = (rows, overrides = {}) => getExpandedIslandHeight(baseExpandedInput({
+    page: "plugin:externalStorage",
+    pluginPanel: { rows, home: true, diskTab: "local", ...overrides },
+    maxPanelHeight: 900,
+  }));
+  const two = local(2);
+  const four = local(4);
+  // Two drives per row: the second row adds one card plus its grid gap.
+  assert.equal(four - two, 84);
+  assert.equal(local(3), four);
+  // Up to four drives stay on two rows; the fifth is folded behind a toggle.
+  assert.equal(local(5) - four, 32);
+  assert.equal(local(6), local(5));
+  // Unfolding two extra drives adds one row and the gap before the folded grid, capped at 560.
+  assert.equal(local(6, { localDiskFold: true }), Math.min(560, local(6) + 84 + 8));
+});
+
+test("local disk landing page keeps enough height for the bottom hint at every font scale", () => {
+  const landing = (fontScale) => getExpandedIslandHeight(baseExpandedInput({
+    page: "plugin:externalStorage",
+    pluginPanel: { rows: 4, home: true, diskTab: "local" },
+    maxPanelHeight: 900,
+    fontScale,
+  }));
+  // Measured against the real stylesheets with no header row (the tab above owns
+  // the name and count): 261px at 100%, 273px at 110%, 288px at 120%.
+  // The island's chrome (86) and tabs (34) sit above it, so the formula must
+  // clear that total or overflow:hidden clips the hint.
+  for (const [scale, natural] of [[1, 261], [1.1, 273], [1.2, 288]]) {
+    assert.ok(landing(scale) - 86 - 34 >= natural + 20,
+      `scale ${scale}: ${landing(scale)}px island does not fit ${natural}px of content`);
+  }
+  const external = getExpandedIslandHeight(baseExpandedInput({
+    page: "plugin:externalStorage",
+    pluginPanel: { rows: 4, home: true, diskTab: "external" },
+    maxPanelHeight: 900,
+  }));
+  // Both landing pages now share the same two-column card grid and action row,
+  // so the formulas are within a hint line of each other. Dropping the local
+  // fields would still fall back to the external formula and clip the hint.
+  assert.ok(Math.abs(landing(1) - external) <= 20);
+  assert.ok(landing(1.2) > landing(1));
+});
+
+test("both disk landing pages share the tab-owned header and two-column grid", () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  for (const path of ["../../src/features/local-disk/LocalDiskHome.tsx",
+    "../../src/features/external-storage/ExternalStorageHome.tsx"]) {
+    const source = read(path);
+    // A header row would repeat the tab label and steal a line from the grid.
+    assert.ok(!source.includes("ext-storage-panel__head"), `${path} still has a header row`);
+    assert.ok(source.includes("ext-storage-homes"), `${path} lost the shared grid`);
+    assert.ok(source.includes("ext-storage-meter"), `${path} lost the capacity meter`);
+    assert.ok(source.includes("ext-storage-actions--home"), `${path} lost the shared action row`);
+  }
+  const shared = read("../../src/features/external-storage/ExternalStorageOverlays.css");
+  assert.ok(shared.includes("grid-template-columns: repeat(2, minmax(0, 1fr))"));
+  // One short hint for both pages; the old long home hint must not come back.
+  const copy = read("../../src/i18n/sections/externalStorage.ts");
+  assert.ok(!copy.includes("homeHint:"));
+  // Eject is a named button in the action row, not a trailing icon on the card.
+  const externalHome = read("../../src/features/external-storage/ExternalStorageHome.tsx");
+  assert.ok(externalHome.includes("t.ejectAction"), "eject button lost its label");
+  assert.ok(!externalHome.includes("ext-storage-icon-button"), "card still reserves space for an eject icon");
+  assert.ok(!copy.includes("homeEjectHint") && !copy.includes("点右侧图标"), "stale eject hint is back");
+  assert.ok(copy.includes('ejectAction: "弹出"') && copy.includes("ejectHint:"), "missing short eject copy");
+  const diskCopy = read("../../src/i18n/sections/diskManagement.ts");
+  assert.ok(diskCopy.includes('hint: "单击选择，双击进入。"'));
+  const tabs = read("../../src/features/disk-management/DiskManagementPanel.tsx");
+  for (const field of ["disk-mgmt-tab__count", "disk-mgmt-tab-action", "refreshDrives", "refreshDevices"]) {
+    assert.ok(tabs.includes(field), `tab row is missing ${field}`);
+  }
+});
+
+test("IslandApp forwards the Disk Management fields the height branch needs", () => {
+  // The height formula is only reached when these survive the pluginPanel hand-off.
+  // Dropping them silently sizes the local grid with the external-storage formula
+  // and clips the landing page's hint line (fixed-height panel, overflow: hidden).
+  const source = readFileSync(new URL("../../src/windows/island/IslandApp.tsx", import.meta.url), "utf8");
+  const block = source.slice(source.indexOf("pluginPanel: pluginPage"), source.indexOf("showBatteryHistory:"));
+  for (const field of ["icons: pluginPage.icons", "diskTab: pluginPage.diskTab",
+    "localDiskFold: pluginPage.localDiskFold", "fontScale: settings.islandFontPercent / 100"]) {
+    assert.ok(block.includes(field) || source.includes(field), `missing ${field} in IslandApp height input`);
+  }
 });

@@ -1,5 +1,6 @@
 import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
+import * as diskManagement from "../sections/diskManagement.ts";
 import * as worldClock from "../sections/worldClock.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
 import type { Translations } from "../types";
@@ -955,6 +956,7 @@ const ja: Translations = {
   },
   worldClock: worldClock.ja,
   externalStorage: externalStorage.ja,
+  diskManagement: diskManagement.ja,
   quickLinks: {
     panelTitle: "クイックリンク",
     count: (count) => `${count} 件`,
@@ -1551,7 +1553,7 @@ const ja: Translations = {
           plugin_install_cancelled: "インストールがキャンセルされました。",
         },
         items: {
-          "externalStorage": { name: "外部ストレージ", description: "USB メモリや外付けディスクの読み取り前に確認し、島上でファイルを閲覧・管理してエクスプローラーやチャットへドラッグできます。" },
+          "externalStorage": { name: "ディスク管理", description: "島上でローカルディスクの容量とファイルを確認できます。外部ストレージ機能では USB メモリや外付けディスクの読み取り前に確認し、ファイルを閲覧・管理してエクスプローラーやチャットへドラッグできます。" },
           quickLinks: {
             name: "クイックリンク",
             description: "よく使うサイトを島に置き、タップすると既定のブラウザーで開きます。設定で追加・削除できます。",

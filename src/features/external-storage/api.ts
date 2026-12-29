@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
-  ExternalClipboard, ExternalEntry, ExternalSnapshot, PasteChoices, PasteOutcome, PastePlan,
+  ExternalClipboard, ExternalListing, ExternalSnapshot, PasteChoices, PasteOutcome, PastePlan,
 } from "./types";
 
 /** Matches notify::CHANGED_EVENT in src-tauri/src/external_storage/notify.rs. */
@@ -24,7 +24,7 @@ export function ejectExternalDevice(deviceId: string) {
 }
 
 export function listExternalEntries(deviceId: string, path: string) {
-  return invoke<ExternalEntry[]>("external_storage_list_entries", { deviceId, path });
+  return invoke<ExternalListing>("external_storage_list_entries", { deviceId, path });
 }
 
 export function renameExternalEntry(deviceId: string, path: string, newName: string) {

@@ -41,6 +41,8 @@ pub(crate) struct VolumeFacts {
     pub letter: char,
     pub label: String,
     pub serial: u32,
+    /// File system name reported by `GetVolumeInformationW`, e.g. `NTFS`.
+    pub file_system: String,
     pub total_bytes: u64,
     pub free_bytes: u64,
     /// One of the `DRIVE_*` values from `GetDriveTypeW`.
@@ -179,9 +181,10 @@ fn read_volume(letter: char) -> Option<VolumeFacts> {
     let probe = open_device(letter).and_then(|handle| descriptor(&handle));
 
     let mut name = [0u16; MAX_LABEL_UNITS];
+    let mut file_system = [0u16; MAX_LABEL_UNITS];
     let mut serial = 0u32;
-    // SAFETY: `name` and `serial` are locals sized as the API expects; the
-    // optional outputs are not requested.
+    // SAFETY: `name`, `file_system` and `serial` are locals sized as the API
+    // expects; the optional outputs are not requested.
     let named = unsafe {
         GetVolumeInformationW(
             PCWSTR(root.as_ptr()),
@@ -189,19 +192,16 @@ fn read_volume(letter: char) -> Option<VolumeFacts> {
             Some(&mut serial),
             None,
             None,
-            None,
+            Some(&mut file_system),
         )
     }
     .is_ok();
-    let label = if named {
-        let len = name
-            .iter()
-            .position(|unit| *unit == 0)
-            .unwrap_or(name.len());
-        String::from_utf16_lossy(&name[..len])
-    } else {
-        String::new()
+    let wide_string = |buffer: &[u16]| {
+        let len = buffer.iter().position(|unit| *unit == 0).unwrap_or(buffer.len());
+        String::from_utf16_lossy(&buffer[..len])
     };
+    let label = if named { wide_string(&name) } else { String::new() };
+    let file_system = if named { wide_string(&file_system) } else { String::new() };
 
     let mut free = 0u64;
     let mut total = 0u64;
@@ -224,6 +224,7 @@ fn read_volume(letter: char) -> Option<VolumeFacts> {
         letter,
         label,
         serial,
+        file_system,
         total_bytes: total,
         free_bytes: free,
         drive_type,

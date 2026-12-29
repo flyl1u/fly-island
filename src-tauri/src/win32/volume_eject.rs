@@ -104,35 +104,36 @@ pub(crate) fn eject_volume(letter: char, keep_reader: bool) -> Result<(), String
     }
     let candidates = removal_candidates(letter);
     let mut refusals = Vec::new();
-    if let Ok(nodes) = &candidates {
-        // Politeness first: if the device simply leaves, nothing is forced and the
-        // mount manager cleans the drive letter up itself.
-        if request_eject_from(nodes, 1, &mut refusals) {
-            return settle(letter).ok_or_else(|| "The device did not leave".to_string());
+    let mut nodes = Vec::new();
+    match &candidates {
+        Ok(found) => {
+            nodes.clone_from(found);
+            // Politeness first: if the device simply leaves, nothing is forced and
+            // the mount manager cleans the drive letter up itself.
+            if request_eject_from(&nodes, 1, &mut refusals) {
+                return settle(letter).ok_or_else(|| "The device did not leave".to_string());
+            }
         }
-    } else if let Err(reason) = &candidates {
-        refusals.push(reason.clone());
+        Err(reason) => refusals.push(reason.clone()),
     }
-    // Refused: try locking the volume first. If another program still holds a file,
-    // locking fails — do NOT force-dismount over live writers, and report the refusal
-    // (including any veto process name) just like Windows "Safely Remove Hardware".
-    if let Err(lock_error) = lock_and_dismount(letter) {
-        if !refusals.contains(&lock_error) {
-            refusals.push(lock_error);
-        }
-        return Err(refusals.join(" — "));
-    }
-    let mut removed = false;
-    if let Ok(nodes) = &candidates {
-        removed = request_eject_from(nodes, EJECT_ATTEMPTS, &mut refusals);
-    }
-    if !removed {
-        // Last resort, for a stack nothing above matched and for drives that only
-        // let go of their media. It silently does nothing on some sticks, which
-        // `settle` is there to catch instead of reporting a phantom success.
-        if let Err(reason) = media_eject(letter) {
+    // Refused while there is a device to ask. The refusal names the program
+    // holding a file — the same reason the tray icon gives. Only a volume that
+    // can be locked may be dismounted: otherwise a live writer's handle would
+    // be invalidated, so stop here and tell the user instead.
+    if !nodes.is_empty() {
+        if let Err(reason) = release_volume(letter) {
             refusals.push(reason);
+            return Err(refusals.join(" — "));
         }
+        if request_eject_from(&nodes, EJECT_ATTEMPTS, &mut refusals) && settle(letter).is_some() {
+            return Ok(());
+        }
+    }
+    // No removable node matched: last resort for drives that only let go of
+    // their media. It silently does nothing on some sticks, which `settle` is
+    // there to catch instead of reporting a phantom success.
+    if let Err(reason) = media_eject(letter) {
+        refusals.push(reason);
     }
     if settle(letter).is_some() {
         return Ok(());
@@ -212,16 +213,17 @@ fn control_media(handle: &DeviceHandle, allow_out: &PREVENT_MEDIA_REMOVAL) -> wi
     }
 }
 
-/// Locks the volume and, only if the lock succeeds (proving no open handles remain),
-/// dismounts it so PnP may remove the device.
-fn lock_and_dismount(letter: char) -> Result<(), String> {
+/// Releases a volume so PnP can remove its device. The lock is mandatory: if
+/// another program still has a file open, dismounting anyway would invalidate
+/// its handle. The tray icon stops at the same point and names that program.
+fn release_volume(letter: char) -> Result<(), String> {
     let handle = open_volume(letter, GENERIC_READ.0 | GENERIC_WRITE.0)?;
     let allow_out = PREVENT_MEDIA_REMOVAL {
         PreventMediaRemoval: false,
     };
     let _ = control_media(&handle, &allow_out);
     control(&handle, FSCTL_LOCK_VOLUME)
-        .map_err(|error| format!("The device is currently in use: {error}"))?;
+        .map_err(|error| format!("The volume is in use and could not be locked: {error}"))?;
     control(&handle, FSCTL_DISMOUNT_VOLUME)
         .map_err(|error| format!("The volume could not be released: {error}"))
 }
@@ -233,8 +235,7 @@ fn media_eject(letter: char) -> Result<(), String> {
         PreventMediaRemoval: false,
     };
     let _ = control_media(&handle, &allow_out);
-    control(&handle, FSCTL_LOCK_VOLUME)
-        .map_err(|error| format!("The device is currently in use: {error}"))?;
+    let _ = control(&handle, FSCTL_LOCK_VOLUME);
     control(&handle, IOCTL_STORAGE_EJECT_MEDIA)
         .map_err(|error| format!("The device could not be ejected: {error}"))
 }
@@ -331,11 +332,19 @@ fn instance_id(interface: &str) -> Option<String> {
     Some(path.replace('#', "\\"))
 }
 
-/// Whether an instance ID names storage a user may remove, as opposed to the
-/// fixed disk the system itself runs from.
+/// Whether an instance ID names storage a user may unplug, judged from its
+/// enumerator alone.
 fn is_storage(id: &str) -> bool {
     let upper = id.to_uppercase();
     upper.starts_with("USBSTOR\\") || upper.starts_with("SD\\") || upper.starts_with("MMC\\")
+}
+
+/// UASP enclosures (Samsung T7, most NVMe cases) enumerate as `SCSI\Disk&…`,
+/// while the system disk does too. What separates them is the USB device in
+/// their parent chain, not the enumerator string.
+fn is_usb_attached_disk(id: &str, ancestors: &[String]) -> bool {
+    id.to_uppercase().starts_with("SCSI\\DISK")
+        && ancestors.iter().any(|ancestor| is_usb_device(ancestor))
 }
 
 /// Whether an instance ID names a hub rather than the device behind it.
@@ -349,67 +358,67 @@ fn is_usb_device(id: &str) -> bool {
     id.to_uppercase().starts_with("USB\\VID_") && !is_hub(id)
 }
 
-/// Maximum parent hops when climbing from a disk devnode to its USB device.
-const MAX_ANCESTOR_HOPS: usize = 8;
-
-/// Walks up the devnode parent chain looking for a removable `USB\VID_…` device
-/// (never a hub). This covers both `USBSTOR\…` sticks and UASP drives whose disk
-/// node enumerates as `SCSI\Disk&Ven_…` under a USB bridge.
-fn usb_device_ancestor(node: u32) -> Option<u32> {
-    let mut current = node;
-    for _ in 0..MAX_ANCESTOR_HOPS {
-        let mut parent = 0u32;
-        // SAFETY: `parent` is a single out-parameter owned by this frame.
-        if unsafe { CM_Get_Parent(&mut parent, current, 0) } != CR_SUCCESS || parent == current {
-            return None;
-        }
-        let id = device_id(parent);
-        if is_usb_device(&id) {
-            return Some(parent);
-        }
-        if id.is_empty() || is_hub(&id) || id.to_uppercase().starts_with("HTREE\\") {
-            return None;
-        }
-        current = parent;
-    }
-    None
-}
-
 /// Devnodes to ask, nearest first: the disk, then the USB device carrying it.
 ///
-/// A stick or UASP drive may refuse to eject the disk node — its driver answers
+/// A stick may refuse to eject the disk node — its driver answers
 /// `PNP_VetoIllegalDeviceRequest` — while accepting the same request for the USB
 /// device above it, which is what "safely remove" ends up removing.
 fn removal_candidates(letter: char) -> Result<Vec<u32>, String> {
-    let (disk, usb_ancestor) = storage_node(letter)?;
+    let disk = storage_node(letter)?;
     let mut nodes = vec![disk];
-    if let Some(parent) = usb_ancestor {
-        nodes.push(parent);
+    // The USB device is not always the direct parent: a UASP bridge puts a SCSI
+    // enumerator in between. Take the first USB device anywhere above the disk.
+    if let Some(parent) = parent_chain(disk).iter().find(|id| is_usb_device(id)) {
+        if let Ok(node) = locate(parent) {
+            nodes.push(node);
+        }
     }
     Ok(nodes)
 }
 
-/// The storage devnode (and optional USB device ancestor) that exposes `letter`.
+/// Instance IDs of the devices above `node`, nearest first.
+fn parent_chain(node: u32) -> Vec<String> {
+    let mut chain = Vec::new();
+    let mut current = node;
+    for _ in 0..8 {
+        let mut parent = 0u32;
+        // SAFETY: `parent` is a single out-parameter owned by this frame, and
+        // `current` is a devnode handle returned by Windows.
+        if unsafe { CM_Get_Parent(&mut parent, current, 0) } != CR_SUCCESS {
+            break;
+        }
+        let id = device_id(parent);
+        if id.is_empty() {
+            break;
+        }
+        chain.push(id);
+        current = parent;
+    }
+    chain
+}
+
+/// The storage devnode that exposes the volume mounted at `letter`.
 ///
 /// A disk can carry several partitions, and a partition's volume reports the same
-/// device number as the disk it lives on, so matching by device number pairs both
-/// classic `USBSTOR`/`SD`/`MMC` disks and UASP `SCSI\Disk&Ven_…` external SSDs.
-fn storage_node(letter: char) -> Result<(u32, Option<u32>), String> {
+/// device number as the disk it lives on, so the first match is the disk itself.
+fn storage_node(letter: char) -> Result<u32, String> {
     let target = device_number(&format!(r"\\.\{letter}:"))
         .ok_or_else(|| "This volume does not report its disk".to_string())?;
     for interface in disk_interfaces()? {
         let Some(id) = instance_id(&interface) else {
             continue;
         };
+        let Some(node) = locate(&id).ok() else {
+            continue;
+        };
+        if !is_storage(&id) && !is_usb_attached_disk(&id, &parent_chain(node)) {
+            continue;
+        }
         let disk = device_number(&interface);
         if disk.is_none_or(|disk| disk.DeviceNumber != target.DeviceNumber) {
             continue;
         }
-        let node = locate(&id)?;
-        let usb = usb_device_ancestor(node);
-        if is_storage(&id) || usb.is_some() {
-            return Ok((node, usb));
-        }
+        return Ok(node);
     }
     Err("This volume is not exposed by a removable device".to_string())
 }
@@ -511,7 +520,8 @@ mod tests {
         assert_eq!(instance_id(r"\\?\"), None);
     }
 
-    /// Only storage enumerators a user may unplug count; the system disk does not.
+    /// Only storage enumerators a user may unplug count; the system disk does not
+    /// on its enumerator alone.
     #[test]
     fn only_removable_enumerators_are_storage() {
         assert!(is_storage(r"USBSTOR\disk&ven_kingston\0123"));
@@ -521,7 +531,45 @@ mod tests {
         assert!(!is_storage(r"USB\ROOT_HUB30\4&2b1c3d4e&0&0"));
     }
 
+    /// A UASP enclosure reports itself as SCSI, but a USB device above it makes
+    /// it removable. The internal disk, whose ancestors are not USB, does not.
+    #[test]
+    fn scsi_disks_behind_usb_are_removable() {
+        let enclosure = r"SCSI\Disk&Ven_Samsung&Prod_Portable_SSD\5&1a2b";
+        let usb = r"USB\VID_04E8&PID_60A1\1234";
+        let internal = r"SCSI\Disk&Ven_Samsung&Prod_990_PRO\4&1a2b";
+        assert!(is_usb_attached_disk(enclosure, &[usb.to_string()]));
+        // The USB device is not always the direct parent.
+        assert!(is_usb_attached_disk(
+            enclosure,
+            &[r"USB\ROOT_HUB30\4&88&0".to_string(), usb.to_string()],
+        ));
+        assert!(!is_usb_attached_disk(enclosure, &[]));
+        assert!(!is_usb_attached_disk(
+            internal,
+            &[r"PCIROOT(0)#PCI(0103)#ATA(00)".to_string()],
+        ));
+        assert!(!is_usb_attached_disk(
+            enclosure,
+            &[r"USB\VID_05E3&PID_0610&CLASS_09\6&1a2b".to_string()],
+        ));
+    }
+
     /// The USB device above a stick may be removed; the hub hosting it may not.
+    /// Manual probe: eject a real stick once and report how it ended.
+    #[test]
+    #[ignore = "ejects a real volume"]
+    fn probe_eject_once() {
+        let letter = std::env::var("FLY_PROBE_LETTER")
+            .unwrap_or_else(|_| "F".into())
+            .chars()
+            .next()
+            .expect("a drive letter");
+        let started = std::time::Instant::now();
+        println!("eject={:?} after {:?}", eject_volume(letter, false), started.elapsed());
+        println!("still present={}", present(letter));
+    }
+
     #[test]
     fn usb_devices_are_told_apart_from_hubs() {
         assert!(is_usb_device(r"USB\VID_0781&PID_5588\11311678EC53"));

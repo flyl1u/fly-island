@@ -25,6 +25,12 @@ export type ExternalEntry = {
   modified: number;
 };
 
+/** Mirrors entries::ExternalListing: the cap is visible instead of silent. */
+export type ExternalListing = {
+  entries: ExternalEntry[];
+  truncated: boolean;
+};
+
 /** How the file list is drawn. */
 export type ExternalView = "list" | "icons";
 
@@ -54,6 +60,8 @@ export type ExternalNotice = {
   count: number;
   /** Entries left alone, e.g. same-named items the user chose to skip. */
   skipped: number;
+  /** Copies that landed but whose cut source could not be deleted. */
+  partial: number;
 };
 
 /** What the Windows clipboard currently offers, mirrored from paste.rs. */
@@ -68,6 +76,8 @@ export type PasteOutcome = {
   copied: number;
   moved: number;
   skipped: number;
+  /** Copies that landed but whose cut source could not be deleted. */
+  partial: number;
 };
 
 /** One name clash, mirrored from paste::PasteConflict. */
@@ -129,8 +139,8 @@ export function formatExternalSize(bytes: number, locale: string): string {
 }
 
 /**
- * What the island calls a volume: its own label, else the type name. A bare
- * drive letter is never a title — it already sits in the detail line.
+ * What the island calls a volume: its own label, else the type name. The drive
+ * letter is appended on the landing cards, next to this title.
  */
 export function deviceTitle(
   device: Pick<ExternalDevice, "label" | "kind" | "letter">,
@@ -144,9 +154,9 @@ export function deviceTitle(
  * vector, so opening one asks first.
  */
 const RISKY_EXTENSIONS = [
-  ".exe", ".msi", ".bat", ".cmd", ".com", ".ps1", ".psm1", ".vbs", ".vbe",
-  ".js", ".jse", ".wsf", ".scr", ".lnk", ".url", ".jar", ".reg", ".hta",
-  ".cpl", ".pif", ".scf", ".msc", ".chm", ".appx", ".msix", ".application",
+  ".exe", ".msi", ".bat", ".cmd", ".com", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse",
+  ".wsf", ".scr", ".lnk", ".url", ".cpl", ".pif", ".scf", ".msc", ".mmc", ".chm", ".jar",
+  ".reg", ".hta", ".appx", ".msix", ".application",
 ];
 
 export function isRiskyFile(name: string): boolean {

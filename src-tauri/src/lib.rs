@@ -15,6 +15,8 @@ mod legacy_migration;
 mod plugin_host;
 mod eye_care;
 mod external_storage;
+mod local_disk;
+mod everything;
 mod device_battery;
 mod release_flags;
 mod messenger_activation;
@@ -59,6 +61,9 @@ pub fn run() {
     }
     media_plugins::handle_startup();
     agent_status::uninstall::handle_startup();
+    // tao 0.37 creates every window with WS_CAPTION first; strip the main stage's
+    // caption in HCBT_CREATEWND so DWM never caches a titled frame (#252).
+    win32::island_stage::install_creation_guard();
     let mut context = tauri::generate_context!();
     if let Some(identifier) = verification_identifier {
         context.config_mut().identifier = identifier;
@@ -131,6 +136,23 @@ pub fn run() {
             if let Ok(window) = island::main_window(app.handle()) {
                 island::start_taskbar_tracking(window.clone());
                 island::start_gpu_adapter_watch(window.clone());
+                // apply_stage_geometry moves/resizes the still-hidden window, which
+                // sends WM_NCPAINT. Do that only after the caption is gone, otherwise
+                // those first non-client pixels stay in the layered surface (#252).
+                // SetWindowSubclass refuses any thread but the one owning the HWND,
+                // so queue the native frame fix on the main thread like composition.rs.
+                let stage = window.clone();
+                let (tx, rx) = std::sync::mpsc::sync_channel(1);
+                let on_main = stage.clone();
+                let queued = stage.run_on_main_thread(move || {
+                    let _ = tx.send(on_main.hwnd().is_ok_and(win32::island_stage::install));
+                });
+                let protected = queued.is_ok()
+                    && rx.recv_timeout(std::time::Duration::from_secs(1)).unwrap_or(false);
+                if !protected {
+                    app_log::event(app_log::Category::Window, "stage_frame", &[("reason", "install_failed")]);
+                    eprintln!("failed to protect the island window's native frame or Alt+Tab state");
+                }
                 if let Err(error) = island::apply_stage_geometry(
                     &window,
                     island::IslandWindowState::default(),
@@ -138,11 +160,9 @@ pub fn run() {
                 ) {
                     eprintln!("failed to size and position island window: {error}");
                 }
-                if !window.hwnd().is_ok_and(win32::island_stage::install) {
-                    eprintln!("failed to protect the island window's native frame or Alt+Tab state");
-                }
                 island::start_monitor_follow_loop(window.clone());
-                island::start_cursor_passthrough_loop(window);
+                island::start_cursor_passthrough_loop(window.clone());
+                island::start_stage_surface_guard(app.handle().clone(), window);
             }
             system::fullscreen::start(app.handle());
             if let Err(error) = plugin_host::init(app.handle()) {
@@ -173,6 +193,7 @@ pub fn run() {
             plugin_host;
             eye_care;
             external_storage;
+            local_disk;
             device_battery;
             lyrics;
             clipboard_history;
@@ -187,6 +208,7 @@ pub fn run() {
             ; holidays
             ; notification_capture
             ; window_topmost
+            ; everything
         ))
         .build(context)
         .map(|app| {

@@ -1,6 +1,6 @@
 import { Bell, Clipboard, CloudSun, FolderInput, Globe, History, Languages, LayoutGrid, ListChecks, Music2, Puzzle, Timer, type LucideIcon } from "lucide-react";
 import { NotebookBatteryIcon } from "../battery/NotebookBatteryIcon";
-import { HardDiskIcon } from "../external-storage/DeviceIcons";
+import { DiskManagementIcon } from "../disk-management/DiskManagementIcon.tsx";
 import { QuickLinksPageDotIcon } from "../quick-links/QuickLinksPageIcon.tsx";
 import { PLUGIN_PANEL_ICONS } from "../plugins/panel";
 import type { LocaleCode, Translations } from "../../i18n";
@@ -36,8 +36,10 @@ export function barPageVisual(page: PageDot, plugins: readonly PluginVisual[], t
     const label = plugin
       ? (locale === "zh-CN" ? plugin.name["zh-CN"] : (plugin.name[locale] ?? plugin.name.en))
       : page.slice("plugin:".length);
+    // The island's page button uses the same "local drive + USB stick" mark as
+    // the plugin's card and settings entry, not the old removable-drive icon.
     const Icon = page === "plugin:externalStorage"
-      ? HardDiskIcon
+      ? DiskManagementIcon
       : page === "plugin:quickLinks"
         ? QuickLinksPageDotIcon
         : (plugin ? PLUGIN_PANEL_ICONS[plugin.icon] : Puzzle);
