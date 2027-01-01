@@ -1,15 +1,15 @@
 import type { Annotation, Point } from "./annotations";
 
-export type BlurEffect = "mosaic" | "gaussian";
+export type BlurEffect = "mosaic" | "gaussian" | "solid";
 export type BlurMode = "rectangle" | "brush";
-export type BlurAnnotation = { kind: BlurEffect; size: number } &
+export type BlurAnnotation = { kind: BlurEffect; size: number; color?: string } &
   ({ from: Point; to: Point } | { points: Point[]; brushWidth: number });
 
 export const MAX_BLUR_SIZE = 40;
-export const DEFAULT_BLUR_SIZE: Record<BlurEffect, number> = { mosaic: 12, gaussian: 12 };
+export const DEFAULT_BLUR_SIZE: Record<BlurEffect, number> = { mosaic: 12, gaussian: 12, solid: 12 };
 
-export function isBlur(item: Annotation): item is BlurAnnotation {
-  return item.kind === "mosaic" || item.kind === "gaussian";
+export function isBlur(item: Annotation | null | undefined): item is BlurAnnotation {
+  return item?.kind === "mosaic" || item?.kind === "gaussian" || item?.kind === "solid";
 }
 
 export function blurBounds(item: BlurAnnotation) {

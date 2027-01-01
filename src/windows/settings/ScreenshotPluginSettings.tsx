@@ -8,7 +8,8 @@ import { ShortcutRecordButton } from "../../components/controls/ShortcutRecordBu
 import { ShortcutResetButton } from "../../components/controls/ShortcutResetButton";
 import { useNativePluginStates, setNativePluginEnabled } from "../../features/plugins/native";
 import { configureScreenshotPlugin, screenshotCapabilities, startCaptureTask } from "../../features/screenshot/api";
-import { DEFAULT_SCREENSHOT_SETTINGS, type ScreenshotSettings } from "../../features/screenshot/storage";
+import { DEFAULT_SCREENSHOT_SETTINGS, CAPTURE_DELAYS, type CaptureDelay, type ScreenshotSettings } from "../../features/screenshot/storage";
+import { SettingsSelect } from "../../components/settings/SettingsSelect";
 import { useScreenshotSettings, updateScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
 import { buildShortcutFromEvent } from "../../features/clipboard/shortcut";
 import { useClipboardSettings } from "../../features/clipboard/useClipboardSettings";
@@ -133,8 +134,13 @@ export function ScreenshotPluginSettings({ settings, onBack, issue: suppliedIssu
     <ScreenshotActionShortcuts onError={setError} />
     <SettingsGroup title={t.tools}>
       <ScreenshotOcrResourcesRow />
-      {(["showMagnifier", "windowSnapping", "showHints"] as const).map((key, index) => <SettingsToggleRow key={key}
-        title={[t.magnifier, t.snapping, t.hints][index]} checked={config[key]} onChange={(value) => { try { save({ [key]: value }); setError(""); } catch (cause) { setError(String(cause)); } }} />)}
+      {(["showMagnifier", "windowSnapping", "showHints", "showCrosshair"] as const).map((key, index) => <SettingsToggleRow key={key}
+        title={[t.magnifier, t.snapping, t.hints, t.crosshair][index]} checked={config[key]} onChange={(value) => { try { save({ [key]: value }); setError(""); } catch (cause) { setError(String(cause)); } }} />)}
+      <SettingsRow title={t.captureDelay} description={t.captureDelayHint} control={
+        <SettingsSelect ariaLabel={t.captureDelay} value={String(config.captureDelaySeconds)}
+          options={CAPTURE_DELAYS.map((seconds) => ({ value: String(seconds), label: seconds === 0 ? t.delayOff : t.delaySeconds(seconds) }))}
+          onChange={(value) => { try { save({ captureDelaySeconds: Number(value) as CaptureDelay }); setError(""); } catch (cause) { setError(String(cause)); } }} />
+      } />
     </SettingsGroup>
     <SettingsGroup title={t.extensions}>
       <SettingsToggleRow title={t.longCapture} description={all.screenshot.scroll.ready} checked={config.scrollEnabled}

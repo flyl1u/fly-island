@@ -23,6 +23,8 @@ pub(crate) struct ArmPayload {
     pub(crate) cursor: [i32; 2],
     /// 冻结时刻可见窗口的矩形（屏幕物理像素，最上层在前），用于鼠标吸附。
     pub(crate) windows: Vec<[i32; 4]>,
+    /// 与 `windows` 一一对应的可见子控件矩形（各自按面积从小到大排序，供 Tab 逐级切换）。
+    pub(crate) children: Vec<Vec<[i32; 4]>>,
 }
 
 struct Frozen { id: u64, width: u32, height: u32, rgba: Vec<u8> }
@@ -32,10 +34,23 @@ static FRAME: Mutex<Option<Frozen>> = Mutex::new(None);
 /// 抓下 `monitor` 并保存，返回尚未填 `scale` 的元数据。
 pub(crate) fn freeze(id: u64, monitor: ScreenRect) -> Result<ArmPayload, String> {
     let (width, height, rgba) = super::capture::capture_screen(monitor)?;
-    let windows = crate::win32::window_rects::visible_window_rects(None)
-        .into_iter()
-        .map(|rect| [rect.left, rect.top, rect.right, rect.bottom])
-        .collect();
+    let entries = crate::win32::window_rects::visible_window_entries(None);
+    let windows: Vec<[i32; 4]> = entries.iter()
+        .map(|(_, rect)| [rect.left, rect.top, rect.right, rect.bottom]).collect();
+    let children: Vec<Vec<[i32; 4]>> = entries.iter().take(48).map(|(hwnd, top)| {
+        let mut list: Vec<_> = crate::win32::window_rects::child_window_rects(*hwnd).into_iter()
+            .filter(|rect| {
+                let w = rect.right - rect.left;
+                let h = rect.bottom - rect.top;
+                rect.left >= top.left && rect.top >= top.top && rect.right <= top.right && rect.bottom <= top.bottom
+                    && !(w >= (top.right - top.left) - 8 && h >= (top.bottom - top.top) - 8)
+            })
+            .map(|rect| [rect.left, rect.top, rect.right, rect.bottom])
+            .collect();
+        list.sort_by_key(|rect| i64::from(rect[2] - rect[0]) * i64::from(rect[3] - rect[1]));
+        list.truncate(80);
+        list
+    }).collect();
     let cursor = crate::win32::window::cursor_position().map_or([monitor.0, monitor.1], |point| [
         point.x.clamp(monitor.0, monitor.2 - 1), point.y.clamp(monitor.1, monitor.3 - 1),
     ]);
@@ -43,7 +58,7 @@ pub(crate) fn freeze(id: u64, monitor: ScreenRect) -> Result<ArmPayload, String>
     if slot.as_ref().is_none_or(|frame| frame.id < id) {
         *slot = Some(Frozen { id, width, height, rgba });
     }
-    Ok(ArmPayload { id, recording: false, x: monitor.0, y: monitor.1, width, height, scale: 1.0, cursor, windows })
+    Ok(ArmPayload { id, recording: false, x: monitor.0, y: monitor.1, width, height, scale: 1.0, cursor, windows, children })
 }
 
 /// 取走 `id` 这一帧，编码成 `[宽 u32 LE][高 u32 LE][RGBA...]`。

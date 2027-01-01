@@ -18,6 +18,7 @@ localStorage.removeItem(SCREENSHOT_SETTINGS_KEY);
 mockWindows("screenshot");
 const t = TRANSLATIONS["zh-CN"].screenshot;
 const monitorOrigin = { x: -innerWidth, y: -100 };
+let keepCopyOpen = true;
 let dismissed = 0, activated = 0, copiedText = "", copiedImage = 0;
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
@@ -25,7 +26,7 @@ mockIPC((command, payload) => {
   if (command === "screenshot_activate") { activated++; return null; }
   if (command === "screenshot_dismiss") { dismissed++; return null; }
   if (command === "screenshot_copy_text") { copiedText = String(args.text); return null; }
-  if (command === "screenshot_copy_png") { copiedImage++; return Promise.reject("keep open"); }
+  if (command === "screenshot_copy_png") { copiedImage++; return keepCopyOpen ? Promise.reject("keep open") : null; }
   if (command === "screenshot_fonts") return ["Segoe UI"];
   if (command === "plugin:window|current_monitor") return { name: "Secondary", scaleFactor: 1,
     position: monitorOrigin, size: { width: innerWidth, height: innerHeight },
@@ -96,7 +97,7 @@ check(handle.getBoundingClientRect().width === 16 && getComputedStyle(handle, ":
 check(bar().getBoundingClientRect().top === 306 && bar().getBoundingClientRect().left === 0 && visible(bar().getBoundingClientRect()),
   "narrow drag places the toolbar 6px below and clamps it to the left screen edge");
 const toolButtons = [...bar().querySelectorAll<HTMLButtonElement>("button")];
-const toolLabels = [t.shapeRect, t.shapeEllipse, t.toolArrow, t.toolPen, t.toolNumber, t.toolBlur, t.toolText,
+const toolLabels = [t.shapeRect, t.shapeEllipse, t.toolArrow, t.toolLine, t.toolPolyline, t.toolPen, t.toolNumber, t.toolBlur, t.toolText,
   t.translate, t.extractText, t.scroll.arm, t.plugin.recording, t.undo, t.save, t.pinToDesktop, t.cancel, t.complete];
 check(toolButtons.map((item) => item.getAttribute("aria-label")).join("|") === toolLabels.join("|")
   && bar().querySelectorAll(".screenshot-tool-separator").length === 3, "single row has the specified tool order and three separators");
@@ -183,7 +184,7 @@ check(geometry() === `200px 0px ${innerWidth - 200}px ${innerHeight}px`, "a full
 await arm([150, 120]);
 await pointer(overlay, "pointerdown", 150, 120);
 await pointer(overlay, "pointerup", 150, 120);
-check(bar().getBoundingClientRect().right === 742 && bar().getBoundingClientRect().bottom === 372 && visible(bar().getBoundingClientRect()),
+check(bar().getBoundingClientRect().right === 750 && bar().getBoundingClientRect().bottom === 430 && visible(bar().getBoundingClientRect()),
   "a clicked window keeps the toolbar inside, even with ample room below");
 await arm([20, 20]);
 await drag(overlay, innerWidth - 180, 0, innerWidth, 100);
@@ -203,6 +204,35 @@ await arm([20, 20]);
 await drag(overlay, 0, 0, innerWidth, innerHeight);
 check(bar().getBoundingClientRect().right === innerWidth - 8 && bar().getBoundingClientRect().bottom === innerHeight - 8,
   "a full-screen drag falls back inside when neither outside position fits");
+
+// Phase 1: crosshair guide, aspect preset, Tab candidate cycling and repeat last region.
+await arm([20, 20]);
+await pointer(overlay, "pointermove", 320, 240);
+check(document.querySelector<HTMLElement>('[data-testid="screenshot-crosshair"] [data-crosshair="v"]')?.style.transform.includes("320px"),
+  "crosshair guide is shown before selection and follows the pointer");
+const presetButton = (text: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>(".screenshot-preset")].find((node) => node.textContent === text)!;
+await act(async () => presetButton("1:1").click());
+await drag(overlay, 200, 200, 400, 260);
+const square = selection()!;
+check(square.style.width === square.style.height && Math.abs(parseFloat(square.style.width) - 200) <= 2,
+  "1:1 aspect preset locks dragged selection proportions");
+await key("Escape");
+await arm([150, 120]);
+check(document.querySelector<HTMLElement>(".screenshot-hover")?.style.width === "650px", "window hover starts on the window candidate");
+await key("Tab");
+check(document.querySelector<HTMLElement>(".screenshot-hover")?.style.width === `${innerWidth}px`, "Tab cycles to the next hover candidate");
+await key("Tab", { shiftKey: true });
+check(document.querySelector<HTMLElement>(".screenshot-hover")?.style.width === "650px", "Shift+Tab cycles back to the window candidate");
+await act(async () => presetButton(t.ratioFree).click());
+await drag(overlay, 180, 140, 360, 280);
+keepCopyOpen = false;
+await key("c", { ctrlKey: true });
+await frame();
+await arm([20, 20]);
+await act(async () => presetButton(t.repeatLast).click());
+check(geometry() === "180px 140px 180px 140px", "repeat last restores the most recently completed selection");
+await key("Escape");
 
 document.getElementById("results")!.textContent = messages.join("\n");
 document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

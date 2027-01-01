@@ -1,9 +1,10 @@
 // 截图覆盖层的指针交互：拉选区、拖控制点、在标注层上画/选/拖/缩放。
 // 状态全部来自 useScreenshotEditor，这里只有「指针进来之后做什么」。
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { fitScreenSelection } from "../../features/screenshot/geometry";
+import { aspectValue, fitAspectInside, rectWithAspect } from "../../features/screenshot/aspectRatio";
 import { ensureMinimum, moveSelection, rectFromPoints, resizeSelection } from "../../features/screenshot/selection";
-import { nextNumberValue, type Point } from "../../features/screenshot/annotations";
+import { nextNumberValue, hitText, type Point } from "../../features/screenshot/annotations";
 import { isBlur, MAX_BLUR_SIZE } from "../../features/screenshot/blurGeometry";
 import { hitAnnotation, moveAnnotation, resizeAnnotation, wheelAnnotation } from "../../features/screenshot/annotationEditing";
 import type { ScreenRect } from "../../features/screenshot/api";
@@ -23,14 +24,26 @@ export function windowAt(windowRects: ScreenRect[], point: Point): number {
   return windowRects.findIndex((item) => contains(item, point.x, point.y));
 }
 
-export function useScreenshotGestures(editor: EditorState, point?: (event: { clientX: number; clientY: number }) => Point) {
+export type GestureHooks = {
+  onHoverPoint?: (point: Point) => void;
+  copy?: () => void;
+  onPickCover?: (point: Point) => boolean;
+  allWindows?: () => ScreenRect[];
+};
+
+export function useScreenshotGestures(editor: EditorState, point?: (event: { clientX: number; clientY: number }) => Point, hooks?: GestureHooks) {
   const canvasPoint = point ?? local;
   const screenPoint = point ?? ((event) => ({ x: event.clientX, y: event.clientY }));
   const [canvasCursor, setCanvasCursor] = useState("crosshair");
+  const blankBefore = useRef<{ items: EditorState["items"]; tool: EditorState["tool"] } | null>(null);
   const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
   const usingBlurBrush = editor.tool === "blur" && editor.blur.mode === "brush";
 
   const onOverlayDown = (event: React.PointerEvent<HTMLElement>, windowRects: ScreenRect[]) => {
+    if (hooks?.onPickCover?.({ x: event.clientX, y: event.clientY })) {
+      event.stopPropagation();
+      return;
+    }
     const target = event.target as HTMLElement;
     // 点旋转手柄、框体控制点、或文本框内部都不应该提交
     if (target.dataset.rotate || target.dataset.handle || target.dataset.textbox) return;
@@ -41,8 +54,10 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
     }
     if (event.button !== 0 || editor.rect) return;
     const hovered = windowRects[editor.hoverIndex];
+    const all = hooks?.allWindows?.() ?? windowRects;
+    const containing = windowAt(all, { x: event.clientX, y: event.clientY });
     editor.pendingSnap.current = hovered && contains(hovered, event.clientX, event.clientY)
-      ? hovered : windowRects[windowAt(windowRects, { x: event.clientX, y: event.clientY })] ?? null;
+      ? hovered : all[containing] ?? null;
     editor.setSelectionSource("snap");
     editor.drag.current = { mode: "create", from: { x: event.clientX, y: event.clientY } };
     editor.setDragging(true);
@@ -53,7 +68,10 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
     const current = editor.drag.current;
     const { width, height } = viewport();
     if (!current) {
-      if (!editor.rect) editor.setHoverIndex(windowAt(windowRects, { x: event.clientX, y: event.clientY }));
+      if (!editor.rect) {
+        if (hooks?.onHoverPoint) hooks.onHoverPoint({ x: event.clientX, y: event.clientY });
+        else editor.setHoverIndex(windowAt(windowRects, { x: event.clientX, y: event.clientY }));
+      }
       return;
     }
     const dx = event.clientX - ("from" in current ? current.from.x : 0);
@@ -63,7 +81,10 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
       if (!current.selection && Math.abs(dx) < MIN_SELECTION && Math.abs(dy) < MIN_SELECTION) return;
       editor.setSelectionSource("drag");
       editor.setHoverIndex(-1);
-      current.selection = rectFromPoints(current.from, { x: event.clientX, y: event.clientY }, width, height);
+      const ratio = aspectValue(editor.aspect);
+      current.selection = ratio
+        ? rectWithAspect(current.from, { x: event.clientX, y: event.clientY }, ratio, width, height)
+        : rectFromPoints(current.from, { x: event.clientX, y: event.clientY }, width, height);
       editor.setRect(current.selection);
     } else if (current.mode === "move") {
       editor.setRect(moveSelection(current.origin, dx, dy, width, height));
@@ -84,8 +105,10 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
       editor.setHoverIndex(-1);
       const value = current.selection;
       const dragged = value && value.width >= MIN_SELECTION && value.height >= MIN_SELECTION;
+      const ratio = aspectValue(editor.aspect);
       editor.setSelectionSource(dragged ? "drag" : "snap");
-      editor.setRect(dragged ? fitScreenSelection(value, width, height) : snap);
+      editor.setRect(dragged ? fitScreenSelection(value, width, height)
+        : snap && ratio ? fitAspectInside(snap, ratio, width, height) : snap);
     } else if (current.mode === "move" || current.mode === "resize") {
       // 缩放时翻转到极限也保留选区，只把它撑回最小尺寸。
       editor.setRect((value) => value ? fitScreenSelection(ensureMinimum(value, MIN_SELECTION, width, height), width, height) : value);
@@ -113,6 +136,11 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
       else editor.startNewText(at);
       return;
     }
+    if (hooks?.onPickCover?.({ x: event.clientX, y: event.clientY })) {
+      event.stopPropagation();
+      return;
+    }
+    blankBefore.current = hit === null ? { items: editor.items, tool: editor.tool } : null;
     if (hit !== null) {
       setCanvasCursor("grabbing");
       editor.setSelected(hit);
@@ -131,6 +159,18 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
       event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
+    if (editor.tool === "polyline") {
+      if (editor.draft?.kind === "polyline") {
+        const last = editor.draft.points[editor.draft.points.length - 1];
+        if (!last || Math.hypot(at.x - last.x, at.y - last.y) >= 5) {
+          editor.setDraft({ ...editor.draft, points: [...editor.draft.points, at] });
+        }
+      } else {
+        editor.setDraft({ kind: "polyline", color: editor.color, width: editor.strokeWidth, dash: editor.dash, points: [at] });
+      }
+      editor.setPolyCursor(at);
+      return;
+    }
     editor.drag.current = { mode: "draw" };
     editor.setDragging(true);
     const style = { color: editor.color, width: editor.strokeWidth, dash: editor.dash };
@@ -143,16 +183,23 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
       editor.drag.current = null;
       editor.setDragging(false);
     } else if (editor.tool === "blur") {
-      const { effect, sizes, mode, brushWidth } = editor.blur;
-      const style = { kind: effect, size: sizes[effect] };
+      const { effect, sizes, mode, brushWidth, solidColor } = editor.blur;
+      const style = { kind: effect, size: sizes[effect], ...(effect === "solid" ? { color: solidColor } : {}) };
       editor.setDraft(mode === "brush" ? { ...style, points: [at], brushWidth } : { ...style, from: at, to: at });
     }
     else if (editor.tool === "arrow") editor.setDraft({ kind: "arrow", ...style, heads: editor.arrowHeads, from: at, to: at });
+    else if (editor.tool === "line") editor.setDraft({ kind: "line", ...style, from: at, to: at });
     else editor.setDraft({ kind: editor.shape, ...style, filled: editor.filled, from: at, to: at });
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const onCanvasMove = (event: React.PointerEvent<HTMLElement>) => {
+    if (editor.tool === "polyline" && editor.draft?.kind === "polyline") {
+      const at = canvasPoint(event);
+      editor.setPolyCursor(at);
+      setCanvasCursor("crosshair");
+      return;
+    }
     const current = editor.drag.current;
     if (!current) {
       setCanvasCursor(editor.tool === "move" || (!usingBlurBrush && hitAnnotation(editor.items, canvasPoint(event)) !== null)
@@ -209,6 +256,39 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
     editor.setDraft(null);
   };
 
+  /** Double-click: finish an in-progress polyline, or complete & copy when on blank space (undoing the click's stray mark). */
+  const onCanvasDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
+    event.stopPropagation();
+    if (editor.editing) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const at = { x: event.clientX - box.left, y: event.clientY - box.top };
+    if (editor.draft?.kind === "polyline") {
+      editor.finishPolyline();
+      blankBefore.current = null;
+      return;
+    }
+    const textIndex = hitText(editor.items, at);
+    if (textIndex !== null) {
+      const target = editor.items[textIndex];
+      if (target.kind === "text") editor.editExistingText(textIndex, target);
+      return;
+    }
+    const hit = hitAnnotation(editor.items, at);
+    const before = blankBefore.current;
+    blankBefore.current = null;
+    const addedOnFirstClick = before !== null && editor.items.length !== before.items.length;
+    if (hit !== null && !addedOnFirstClick) {
+      if (editor.items[hit]?.kind === "number") editor.setEditingNote(hit);
+      return;
+    }
+    if (addedOnFirstClick && before) {
+      editor.setItems(before.items);
+      editor.setSelected(null);
+    }
+    // Copy runs after the next render, once the canvas has redrawn without the rolled-back mark.
+    hooks?.copy?.();
+  };
+
   const startMove = (event: React.PointerEvent<HTMLElement>) => {
     if (event.button !== 0 || !editor.rect) return;
     event.stopPropagation();
@@ -246,7 +326,7 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
       editor.setHoverIndex((value) => (value < 0 ? 0 : (value + step + total) % total));
       return;
     }
-    if (editor.tool === "shape" || editor.tool === "arrow" || editor.tool === "pen") {
+    if (editor.tool === "shape" || editor.tool === "arrow" || editor.tool === "pen" || editor.tool === "line" || editor.tool === "polyline") {
       editor.setStrokeWidth((value) => Math.max(1, Math.min(24, value + step)));
     } else if (editor.tool === "blur") {
       editor.setBlur((value) => {
@@ -297,5 +377,6 @@ export function useScreenshotGestures(editor: EditorState, point?: (event: { cli
     canvasCursor,
     onNodeMove,
     startNode,
+    onCanvasDoubleClick,
   };
 }

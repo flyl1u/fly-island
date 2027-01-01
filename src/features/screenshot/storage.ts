@@ -1,5 +1,7 @@
 import { readJson, writeJson } from "../../lib/storage.ts";
 
+export const CAPTURE_DELAYS = [0, 3, 5, 10] as const;
+export type CaptureDelay = (typeof CAPTURE_DELAYS)[number];
 export const DEFAULT_CAPTURE_ACTIONS = {
   undo: "Ctrl+Z", copy: "Ctrl+C", save: "Ctrl+S", pin: "Ctrl+P", recognize: "Ctrl+O", translate: "Ctrl+Q",
 };
@@ -87,8 +89,11 @@ export type ScreenshotSettings = {
   recordingPreferences: RecordingPreferences;
   actions: typeof DEFAULT_CAPTURE_ACTIONS;
   shortcut: string; shortcutEnabled: boolean; showMagnifier: boolean; windowSnapping: boolean; showHints: boolean;
+  showCrosshair: boolean; captureDelaySeconds: CaptureDelay;
 };
 export const DEFAULT_SCREENSHOT_SETTINGS: ScreenshotSettings = {
+  showCrosshair: true,
+  captureDelaySeconds: 0,
   scrollEnabled: true,
   recordingEnabled: true,
   recordingShortcut: "",
@@ -117,6 +122,9 @@ export function normalizeScreenshotSettings(value: unknown): ScreenshotSettings 
     showMagnifier: typeof raw.showMagnifier === "boolean" ? raw.showMagnifier : defaults.showMagnifier,
     windowSnapping: typeof raw.windowSnapping === "boolean" ? raw.windowSnapping : defaults.windowSnapping,
     showHints: typeof raw.showHints === "boolean" ? raw.showHints : defaults.showHints,
+    showCrosshair: typeof raw.showCrosshair === "boolean" ? raw.showCrosshair : defaults.showCrosshair,
+    captureDelaySeconds: (CAPTURE_DELAYS as readonly unknown[]).includes(raw.captureDelaySeconds)
+      ? raw.captureDelaySeconds as CaptureDelay : defaults.captureDelaySeconds,
   };
 }
 export const loadScreenshotSettings = () => normalizeScreenshotSettings(readJson(SCREENSHOT_SETTINGS_KEY));

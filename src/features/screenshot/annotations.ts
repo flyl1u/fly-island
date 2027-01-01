@@ -1,12 +1,14 @@
 import { arrowGeometry, type ArrowHeads } from "./arrowGeometry.ts";
 import { isBlur, type BlurAnnotation } from "./blurGeometry.ts";
 import { drawBlur } from "./drawBlur.ts";
+import { drawNumberBadge, drawStrokeLine } from "./drawShapes.ts";
+export { numberLabelBox, numberLabelFont } from "./drawShapes.ts";
 // 标注的数据结构、绘制与编辑操作。纯逻辑，不含 React，便于单测。
 // 所有坐标都是「选区内的 CSS 像素」，绘制时统一乘 scale（物理像素 / CSS 像素）。
 
 export type Point = { x: number; y: number };
 
-export type Tool = "move" | "shape" | "arrow" | "pen" | "text" | "number" | "blur";
+export type Tool = "move" | "shape" | "arrow" | "line" | "polyline" | "pen" | "text" | "number" | "blur";
 export type Shape = "rect" | "ellipse";
 export type Dash = "solid" | "dashed" | "dotted";
 export type NumberStyle = "arabic" | "alpha" | "roman";
@@ -51,9 +53,11 @@ export type Annotation =
   | { kind: "rect"; color: string; width: number; dash?: Dash; filled?: boolean; from: Point; to: Point }
   | { kind: "ellipse"; color: string; width: number; dash?: Dash; filled?: boolean; from: Point; to: Point }
   | { kind: "arrow"; color: string; width: number; dash?: Dash; heads?: ArrowHeads; from: Point; to: Point }
+  | { kind: "line"; color: string; width: number; dash?: Dash; from: Point; to: Point }
+  | { kind: "polyline"; color: string; width: number; dash?: Dash; points: Point[] }
   | { kind: "pen"; color: string; width: number; dash?: Dash; points: Point[] }
   | { kind: "text"; color: string; size: number; font: string; at: Point; text: string; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; w?: number; h?: number; angle?: number }
-  | { kind: "number"; color: string; size: number; at: Point; value: number; style: NumberStyle }
+  | { kind: "number"; color: string; size: number; at: Point; value: number; style: NumberStyle; label?: string }
   | BlurAnnotation;
 
 /** 多巴胺配色：高饱和、明亮，标注在亮背景上也够显眼。 */
@@ -162,16 +166,11 @@ export function drawAnnotation(
       }
       break;
     }
-    case "pen": {
-      context.lineWidth = item.width * s;
-      applyDash(context, item.dash, item.width * s);
-      context.beginPath();
-      item.points.forEach((point, index) =>
-        index === 0 ? context.moveTo(point.x * s, point.y * s) : context.lineTo(point.x * s, point.y * s),
-      );
-      context.stroke();
+    case "line":
+    case "polyline":
+    case "pen":
+      drawStrokeLine(context, "points" in item ? item.points : [item.from, item.to], item.color, item.width, item.dash, s);
       break;
-    }
     case "text": {
       const fontSize = Math.round(item.size * s);
       context.canvas.style.fontSynthesis = "weight style";
@@ -216,16 +215,7 @@ export function drawAnnotation(
       break;
     }
     case "number": {
-      const radius = (item.size / 2) * s;
-      const center = { x: item.at.x * s + radius, y: item.at.y * s + radius };
-      context.beginPath();
-      context.arc(center.x, center.y, radius, 0, Math.PI * 2);
-      context.fill();
-      context.fillStyle = "#fff";
-      context.font = `bold ${Math.round(radius)}px system-ui, sans-serif`;
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillText(formatNumber(item.value, item.style), center.x, center.y, radius * 1.65);
+      drawNumberBadge(context, item, s);
       break;
     }
   }
@@ -344,11 +334,14 @@ export function measureHeight(value: string, size: number): number {
 
 /** 选中标注的节点位置（相对选区左上角）：箭头两端，序号四角，封闭图形四角及四边中点。 */
 export function nodePoints(item: Annotation): { key: string; point: Point }[] {
-  if (item.kind === "arrow") {
+  if (item.kind === "arrow" || item.kind === "line") {
     return [
       { key: "from", point: item.from },
       { key: "to", point: item.to },
     ];
+  }
+  if (item.kind === "polyline") {
+    return item.points.map((point, index) => ({ key: `p${index}`, point }));
   }
   if (item.kind === "number") {
     const left = item.at.x;

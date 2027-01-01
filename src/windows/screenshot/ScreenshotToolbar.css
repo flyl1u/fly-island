@@ -209,3 +209,12 @@
 @media (prefers-reduced-motion: reduce) {
   .screenshot-tool-spinner { animation: none; }
 }
+
+.screenshot-color-input {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}

@@ -6,6 +6,7 @@ export type ScreenshotPluginText = {
   title: string; back: string; enabled: string; disabledHint: string; shortcut: string; shortcutEnabled: string;
   captureNow: string; captureHint: string; tools: string; magnifier: string; snapping: string; hints: string;
   extensions: string; longCapture: string; recording: string; developing: string; performance: string; saveFailed: string;
+  crosshair: string; captureDelay: string; captureDelayHint: string; delayOff: string; delaySeconds: (seconds: number) => string;
 };
 export const zhCN: ScreenshotPluginText = {
   actions: "截图内操作快捷键", actionsHint: "仅在截图界面生效，例如可将撤销改为 Alt+Z；不占用其他软件的全局快捷键。", actionsConflict: "这个组合已被其他截图操作使用，请换一个。",
@@ -21,6 +22,11 @@ export const zhCN: ScreenshotPluginText = {
   extensions: "扩展功能", longCapture: "长截图", recording: "录屏", developing: "开发中",
   performance: "使用时才创建截图窗口；连续截图短暂复用，空闲 30 秒后释放。文字识别模型按需加载，空闲 60 秒后释放。",
   saveFailed: "未能保存截图设置，请重试。",
+  crosshair: "显示十字辅助线",
+  captureDelay: "延时截图",
+  captureDelayHint: "全局快捷键与「立即截图」倒计时结束后才冻结画面，适合截右键菜单、下拉框等需要提前展开的内容。倒计时中可按 Esc 或点击提示取消。",
+  delayOff: "立即",
+  delaySeconds: (seconds) => `${seconds} 秒`,
 };
 export const en: ScreenshotPluginText = {
   actions: "In-capture shortcuts", actionsHint: "Active only while capturing. For example, use Alt+Z for Undo. These do not reserve system-wide keys.", actionsConflict: "These keys are already used by another capture action. Choose another combination.",
@@ -36,4 +42,9 @@ export const en: ScreenshotPluginText = {
   extensions: "Extensions", longCapture: "Scrolling screenshot", recording: "Screen recording", developing: "In development",
   performance: "Capture windows are created on demand, reused briefly, and released after 30 idle seconds. OCR models load on demand and are released after 60 idle seconds.",
   saveFailed: "Could not save screenshot preferences. Please try again.",
+  crosshair: "Show crosshair guides",
+  captureDelay: "Delayed capture",
+  captureDelayHint: "Counts down before freezing the screen for the global shortcut and Capture now, so right-click menus and drop-downs stay open. Press Esc or click the card to cancel.",
+  delayOff: "Immediate",
+  delaySeconds: (seconds) => `${seconds} s`,
 };

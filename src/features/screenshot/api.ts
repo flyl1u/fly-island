@@ -21,6 +21,8 @@ export type ArmPayload = {
   cursor: [number, number];
   /** 可见窗口 `[左, 上, 右, 下]`，最上层在前。 */
   windows: [number, number, number, number][];
+  /** 与 `windows` 一一对应的可见子窗口矩形，各自按面积从小到大排序（测试 mock 可省略）。 */
+  children?: [number, number, number, number][][];
 };
 
 /** Matches screenshot/runtime.rs CaptureMode and CaptureCapabilities (protocol v1). */
@@ -45,6 +47,11 @@ export type ScreenRect = {
 /** 打开覆盖层（设置页的「立即截图」也用它）。 */
 export async function openScreenshotOverlay(): Promise<void> {
   await invoke("screenshot_open");
+}
+
+/** 设置全局/立即截图的延时秒数（0 表示立即），同步给原生热键线程。 */
+export async function setScreenshotCaptureDelay(seconds: number, label: string): Promise<void> {
+  await invoke("set_screenshot_capture_delay", { seconds, label });
 }
 
 /** 设置截图快捷键；传空字符串表示关闭。返回实际生效的按键描述。 */

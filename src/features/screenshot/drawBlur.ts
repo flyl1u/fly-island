@@ -70,6 +70,13 @@ export function drawBlur(
   scale: number,
   scaleY: number,
 ) {
+  if (item.kind === "solid") {
+    context.save();
+    context.fillStyle = item.color ?? "#000000";
+    context.fill(maskPath(item, blurBounds(item), scale));
+    context.restore();
+    return;
+  }
   const box = blurBounds(item);
   // Coordinates are in source pixels here. Clip before sampling so long documents only process
   // the part of a mark within the current viewport or export strip.

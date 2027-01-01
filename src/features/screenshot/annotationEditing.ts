@@ -1,11 +1,11 @@
 import { arrowHeadContains, type ArrowHeads } from "./arrowGeometry.ts";
-import { hitText, type Annotation, type Dash, type NumberStyle, type Point, type Shape } from "./annotations.ts";
+import { hitText, numberLabelBox, type Annotation, type Dash, type NumberStyle, type Point, type Shape } from "./annotations.ts";
 import { isBlur, MAX_BLUR_SIZE, type BlurEffect } from "./blurGeometry.ts";
 
 export type AnnotationStylePatch = {
   color?: string; width?: number; dash?: Dash; filled?: boolean; shape?: Shape;
   size?: number; numberStyle?: NumberStyle; arrowHeads?: ArrowHeads;
-  blurEffect?: BlurEffect; brushWidth?: number;
+  blurEffect?: BlurEffect; brushWidth?: number; solidColor?: string;
 };
 
 /** Only apply properties supported by the selected annotation; geometry stays unchanged. */
@@ -22,6 +22,7 @@ export function patchAnnotation(item: Annotation, patch: AnnotationStylePatch): 
   }
   if (isBlur(next)) {
     if (patch.blurEffect !== undefined) next.kind = patch.blurEffect;
+    if (patch.solidColor !== undefined) next.color = patch.solidColor;
     if ("brushWidth" in next && patch.brushWidth !== undefined) next.brushWidth = patch.brushWidth;
   }
   if (patch.size !== undefined && "size" in next) {
@@ -35,7 +36,7 @@ export function patchAnnotation(item: Annotation, patch: AnnotationStylePatch): 
 }
 
 export function wheelAnnotation(item: Annotation, deltaY: number): Annotation {
-  if (!deltaY) return item;
+  if (!deltaY || (isBlur(item) && item.kind === "solid")) return item;
   const step = deltaY < 0 ? 1 : -1;
   if ("width" in item) return patchAnnotation(item, { width: item.width + step });
   if ("size" in item) return patchAnnotation(item, { size: item.size + step * 2 });
@@ -65,10 +66,16 @@ export function hitAnnotation(items: Annotation[], point: Point): number | null 
     else if (item.kind === "number") {
       const radius = item.size / 2;
       if (Math.hypot(point.x - item.at.x - radius, point.y - item.at.y - radius) <= radius + near) return index;
+      const label = item.label?.trim();
+      if (label) {
+        const fontSize = Math.max(12, Math.round(item.size * 0.52));
+        const box = numberLabelBox(item, label.length * fontSize * 0.56);
+        if (point.x >= box.x - 4 && point.x <= box.x + box.width + 4 && point.y >= box.y && point.y <= box.y + box.height) return index;
+      }
     } else if ("points" in item) {
       const radius = "brushWidth" in item ? item.brushWidth / 2 : near;
       if (item.points.some((at, i) => segmentDistance(point, at, item.points[Math.max(0, i - 1)]) <= radius)) return index;
-    } else if (item.kind === "arrow") {
+    } else if (item.kind === "arrow" || item.kind === "line") {
       if (segmentDistance(point, item.from, item.to) <= near || arrowHeadContains(item, point)) return index;
     } else {
       const left = Math.min(item.from.x, item.to.x), top = Math.min(item.from.y, item.to.y);
@@ -90,9 +97,14 @@ export function hitAnnotation(items: Annotation[], point: Point): number | null 
 }
 
 export function resizeAnnotation(item: Annotation, handle: string, dx: number, dy: number): Annotation {
-  if (item.kind === "arrow") return handle === "from"
+  if (item.kind === "arrow" || item.kind === "line") return handle === "from"
     ? { ...item, from: { x: item.from.x + dx, y: item.from.y + dy } }
     : { ...item, to: { x: item.to.x + dx, y: item.to.y + dy } };
+  if (item.kind === "polyline" && handle.startsWith("p")) {
+    const index = Number(handle.slice(1));
+    if (!Number.isInteger(index) || !item.points[index]) return item;
+    return { ...item, points: item.points.map((point, i) => i === index ? { x: point.x + dx, y: point.y + dy } : point) };
+  }
   if (item.kind === "number") {
     const sx = handle.includes("e") ? 1 : handle.includes("w") ? -1 : 0;
     const sy = handle.includes("s") ? 1 : handle.includes("n") ? -1 : 0;

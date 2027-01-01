@@ -38,8 +38,8 @@ function SizeSteps({ label, title, current, steps, onChange, showLabel = false }
   </div>;
 }
 
-export function ScreenshotToolbarProperties({ editor, fonts, tool }: {
-  editor: EditorState; fonts: string[]; tool: Exclude<Tool, "move">;
+export function ScreenshotToolbarProperties({ editor, fonts, tool, onPickCoverColor }: {
+  editor: EditorState; fonts: string[]; tool: Exclude<Tool, "move">; onPickCoverColor?: () => void;
 }) {
   const { screenshot: t } = useTranslation();
   const selected = editor.selectedItem;
@@ -56,12 +56,14 @@ export function ScreenshotToolbarProperties({ editor, fonts, tool }: {
   const blurSize = selectedBlur?.size ?? editor.blur.sizes[blurEffect];
   const brushWidth = selectedBlur && "brushWidth" in selectedBlur ? selectedBlur.brushWidth : editor.blur.brushWidth;
   const arrowHeads = selected?.kind === "arrow" ? selected.heads ?? "single" : editor.arrowHeads;
-  const strokeable = tool === "shape" || tool === "arrow" || tool === "pen";
+  const strokeable = tool === "shape" || tool === "arrow" || tool === "pen" || tool === "line" || tool === "polyline";
   const font = textStyle?.font ?? editor.textFont;
 
   const chooseBlurEffect = (effect: BlurEffect) => {
     editor.setBlur((value) => ({ ...value, effect }));
-    if (selectedBlur && selectedBlur.kind !== effect) editor.patchSelected({ blurEffect: effect, size: editor.blur.sizes[effect] });
+    if (selectedBlur && selectedBlur.kind !== effect) {
+      editor.patchSelected({ blurEffect: effect, size: editor.blur.sizes[effect], ...(effect === "solid" ? { solidColor: editor.blur.solidColor } : {}) });
+    }
   };
   const chooseBlurMode = (mode: BlurMode) => {
     editor.setBlur((value) => ({ ...value, mode, effect: blurEffect }));
@@ -122,15 +124,17 @@ export function ScreenshotToolbarProperties({ editor, fonts, tool }: {
               editor.setNumberStyle(style.id);
               editor.patchSelected({ numberStyle: style.id });
             }}>{style.sample}</button>)}
+          {selected?.kind === "number" ? <button type="button" className="screenshot-chip screenshot-chip-label"
+            aria-label={t.numberLabel} onClick={() => editor.setEditingNote(editor.selected)}>{t.numberLabel}</button> : null}
         </div>
       </> : null}
 
       {tool === "blur" ? <>
         <div className="screenshot-property-group">
-          {(["mosaic", "gaussian"] as const).map((effect) => (
+          {(["mosaic", "gaussian", "solid"] as const).map((effect) => (
             <button key={effect} type="button" className={`${propertyClass(effect === blurEffect)} screenshot-chip-label`}
               aria-pressed={effect === blurEffect} onClick={() => chooseBlurEffect(effect)}>
-              {effect === "mosaic" ? t.toolMosaic : t.gaussianBlur}
+              {effect === "mosaic" ? t.toolMosaic : effect === "gaussian" ? t.gaussianBlur : t.solidCover}
             </button>
           ))}
         </div>
@@ -143,13 +147,33 @@ export function ScreenshotToolbarProperties({ editor, fonts, tool }: {
             </button>
           ))}
         </div>
-        <SizeSteps current={blurSize} steps={[4, 12, 24]} label={blurEffect === "mosaic" ? t.grainLabel : t.blurStrength}
-          showLabel onChange={(size) => {
-            editor.setBlur((value) => ({ ...value, sizes: { ...value.sizes, [blurEffect]: size } }));
-            editor.patchSelected({ size });
-          }} />
-        {blurMode === "brush" ? <SizeSteps current={brushWidth} steps={[16, 32, 56]} label={t.brushSize} showLabel
-          onChange={(brushWidth) => { editor.setBlur((value) => ({ ...value, brushWidth })); editor.patchSelected({ brushWidth }); }} /> : null}
+        {blurEffect === "solid" ? (
+          <div className="screenshot-property-group screenshot-colors" aria-label={t.solidColorLabel}>
+            {["#FFFFFF", "#000000", "#FF5E5B", "#FFD93D", "#4D96FF"].map((value) => (
+              <button key={value} type="button" aria-label={`${t.solidColorLabel} ${value}`}
+                aria-pressed={(selectedBlur?.color ?? editor.blur.solidColor) === value}
+                className={`screenshot-color${(selectedBlur?.color ?? editor.blur.solidColor) === value ? " screenshot-color-active" : ""}`}
+                style={{ background: value }} onClick={() => {
+                  editor.setBlur((v) => ({ ...v, solidColor: value })); editor.patchSelected({ solidColor: value });
+                }} />
+            ))}
+            <input type="color" className="screenshot-color-input" value={selectedBlur?.color ?? editor.blur.solidColor}
+              aria-label={t.solidColorLabel} onChange={(event) => {
+                const value = event.target.value.toUpperCase();
+                editor.setBlur((v) => ({ ...v, solidColor: value })); editor.patchSelected({ solidColor: value });
+              }} />
+            {onPickCoverColor ? <button type="button" className="screenshot-chip screenshot-chip-label"
+              onClick={onPickCoverColor}>{t.pickCoverColor}</button> : null}
+          </div>
+        ) : <>
+          <SizeSteps current={blurSize} steps={[4, 12, 24]} label={blurEffect === "mosaic" ? t.grainLabel : t.blurStrength}
+            showLabel onChange={(size) => {
+              editor.setBlur((value) => ({ ...value, sizes: { ...value.sizes, [blurEffect]: size } }));
+              editor.patchSelected({ size });
+            }} />
+          {blurMode === "brush" ? <SizeSteps current={brushWidth} steps={[16, 32, 56]} label={t.brushSize} showLabel
+            onChange={(brushWidth) => { editor.setBlur((value) => ({ ...value, brushWidth })); editor.patchSelected({ brushWidth }); }} /> : null}
+        </>}
       </> : null}
 
       {tool === "text" ? <>
