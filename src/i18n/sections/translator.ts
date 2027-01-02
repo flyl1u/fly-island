@@ -16,6 +16,7 @@ export type TranslatorText = {
     custom: string;
     google: string;
     mymemory: string;
+    microsoft: string;
   };
   keylessHint: string;
   baseUrl: string;
@@ -77,8 +78,9 @@ export const zhCN: TranslatorText = {
     custom: "自定义（OpenAI 兼容）",
     google: "Google 翻译（免密钥）",
     mymemory: "MyMemory（免密钥）",
+    microsoft: "微软翻译（免密钥）",
   },
-  keylessHint: "无需密钥，适合查单词和短句；Google 翻译在部分网络下无法访问，MyMemory 每天有免费额度，长文请用大模型服务",
+  keylessHint: "无需密钥，适合查单词和短句；Google 翻译在部分网络下无法访问，MyMemory 每天有免费额度，微软翻译国内可直连，长文请用大模型服务",
   baseUrl: "接口地址",
   baseUrlHint: "OpenAI 兼容接口的地址，例如 https://example.com/v1；本机服务可用 http://localhost",
   model: "模型",
@@ -138,8 +140,9 @@ export const en: TranslatorText = {
     custom: "Custom (OpenAI-compatible)",
     google: "Google Translate (no key)",
     mymemory: "MyMemory (no key)",
+    microsoft: "Microsoft Translator (no key)",
   },
-  keylessHint: "No key needed; good for words and short sentences. Google Translate is blocked on some networks and MyMemory has a daily free allowance; use a language model for long text",
+  keylessHint: "No key needed; good for words and short sentences. Google Translate is blocked on some networks, MyMemory has a daily free allowance, and Microsoft Translator is reachable in mainland China; use a language model for long text",
   baseUrl: "Base URL",
   baseUrlHint: "Address of an OpenAI-compatible API, such as https://example.com/v1; local services may use http://localhost",
   model: "Model",

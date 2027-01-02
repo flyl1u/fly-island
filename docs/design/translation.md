@@ -14,7 +14,7 @@
 
 ## 服务与隐私
 
-默认 **MyMemory**（免密钥）；Google 翻译同为免密钥服务，两者隐藏模型及密钥行，失败/限流时提示换服务，不保证第三方可达。也可选 DeepSeek、火山方舟、通义千问、Kimi、硅基流动、OpenAI 或自定义 OpenAI 兼容接口。旧配置没有有效 provider 时回退 DeepSeek 以保留老 Key；已保存服务不重置。
+默认 **MyMemory**（免密钥）；Google 翻译与微软翻译同为免密钥服务，三者隐藏模型及密钥行，失败/限流时提示换服务，不保证第三方可达。微软翻译走公开 Edge 接口且国内可直连，简体中文映射为 `zh-Hans`、繁体中文映射为 `zh-Hant`，来源为自动时交给服务端识别。也可选 DeepSeek、火山方舟、通义千问、Kimi、硅基流动、OpenAI 或自定义 OpenAI 兼容接口。旧配置没有有效 provider 时回退 DeepSeek 以保留老 Key；已保存服务不重置。
 
 预设接口由原生端固定，自定义地址须符合安全 URL 限制（本机环回例外）。各服务单独保存 Windows 凭据、模型；DeepSeek 留空使用 `deepseek-flash`。仅用户发起翻译时发送必要文本；文字与真实错误原样显示，不暴露凭据。OCR 翻译共用服务，不新增一套密钥，详 [截图专题](../plugins/screenshot.md)。
 

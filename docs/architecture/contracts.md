@@ -288,6 +288,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
   - 新命令 `get_clipboard_storage_directory()`、`set_clipboard_storage_directory({ directory })`，都返回 `{ directory, defaultDirectory, isDefault }`；空字符串表示移回应用数据目录。剪贴板存储目录选择复用 `pick_folder`。
   - 应用数据目录新增 `clipboard-location.json`（`{ "directory": "<绝对路径>" }`）：存在且可用时剪贴板历史（`clipboard-history.json` 与 `clipboard-images/`）放在该目录；文件缺失、损坏或目录不可用时回到应用数据目录（不删除该文件）。迁移先复制、写指针，全部成功后才删除旧文件。
   - `clipboard-history.json` 的条目新增可选字段 `files: string[]`（资源管理器复制的文件，CF_HDROP）。这类条目 `kind` 仍是 `"text"`、`text` 为每行一个路径，旧版本照常读取并把路径当文本粘贴；没有文件的条目不写这个字段。
+- 翻译服务（2026-12-10）：`fly-island-translation-settings` 的 `provider` 新增 `microsoft`（免密钥，微软翻译公开 Edge 接口；旧版本读到会回退 DeepSeek）。
 
 ## 插件 API v1
 

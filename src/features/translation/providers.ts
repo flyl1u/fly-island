@@ -10,6 +10,7 @@ export const TRANSLATION_PROVIDERS = [
   "custom",
   "google",
   "mymemory",
+  "microsoft",
 ] as const;
 
 export type TranslationProvider = (typeof TRANSLATION_PROVIDERS)[number];
@@ -25,8 +26,8 @@ export const DEFAULT_PROVIDER_MODELS: Partial<Record<TranslationProvider, string
   deepseek: "deepseek-flash",
 };
 
-/** Keyless services (Google Translate, MyMemory): no key, model or base URL to set. */
-const KEYLESS_TRANSLATION_PROVIDERS: ReadonlySet<TranslationProvider> = new Set(["google", "mymemory"]);
+/** Keyless services (Google Translate, MyMemory, Microsoft): no key, model or base URL to set. */
+const KEYLESS_TRANSLATION_PROVIDERS: ReadonlySet<TranslationProvider> = new Set(["google", "mymemory", "microsoft"]);
 
 export function isKeylessTranslationProvider(provider: TranslationProvider) {
   return KEYLESS_TRANSLATION_PROVIDERS.has(provider);

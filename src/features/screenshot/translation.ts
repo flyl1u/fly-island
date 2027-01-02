@@ -53,7 +53,7 @@ function splitText(text: string, limit: number, sizeOf: (character: string) => n
 }
 
 export function createTranslationBatches(lines: readonly string[], provider: TranslationProvider) {
-  const limit = provider === "mymemory" ? 480 : provider === "google" ? 4_000 : 2_400;
+  const limit = provider === "mymemory" ? 480 : provider === "google" || provider === "microsoft" ? 4_000 : 2_400;
   const sizeOf = provider === "mymemory" ? utf8Size : (character: string) => character.length;
   const batches: Piece[][] = [];
   let current: Piece[] = [];

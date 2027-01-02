@@ -11,6 +11,8 @@ pub(super) enum ProviderKind {
     Google,
     /// The MyMemory API, no key, with a daily free allowance.
     MyMemory,
+    /// Microsoft Translator's public Edge endpoint, no key.
+    Microsoft,
 }
 
 pub(super) struct Provider {
@@ -87,6 +89,13 @@ const PROVIDERS: &[Provider] = &[
         id: "mymemory",
         name: "MyMemory",
         kind: ProviderKind::MyMemory,
+        base_url: None,
+        default_model: None,
+    },
+    Provider {
+        id: "microsoft",
+        name: "微软翻译",
+        kind: ProviderKind::Microsoft,
         base_url: None,
         default_model: None,
     },
@@ -222,6 +231,7 @@ mod tests {
     fn keyless_providers_are_found_by_id() {
         assert_eq!(provider("google").kind, ProviderKind::Google);
         assert_eq!(provider("mymemory").kind, ProviderKind::MyMemory);
+        assert_eq!(provider("microsoft").kind, ProviderKind::Microsoft);
         assert_eq!(provider("openai").kind, ProviderKind::Chat);
     }
 

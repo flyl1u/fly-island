@@ -222,6 +222,7 @@ const es: Translations = {
       custom: "Personalizado (compatible con OpenAI)",
       google: "Traductor de Google (sin clave)",
       mymemory: "MiMemoria (sin clave)",
+      microsoft: "Traductor de Microsoft (sin clave)",
     },
     keylessHint: "No se necesita clave; bueno para palabras y oraciones cortas. Google Translate está bloqueado en algunas redes y MyMemory tiene una asignación diaria gratuita; utilizar un modelo de lenguaje para textos largos",
     baseUrl: "URL base",
