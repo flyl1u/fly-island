@@ -1269,6 +1269,8 @@ const es: Translations = {
     pinMenuAlwaysOnTop: "Siempre en la cima",
     pinMenuClose: "Cerrar",
     pinMenuDestroy: "destruir",
+  barcodeResult: "Resultado del código",
+  barcodeCopy: "Copiar texto",
   },
   settings: {
     configTransfer: {

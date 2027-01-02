@@ -1269,6 +1269,8 @@ const ja: Translations = {
     pinMenuAlwaysOnTop: "常にトップにある",
     pinMenuClose: "閉じる",
     pinMenuDestroy: "破壊する",
+  barcodeResult: "コード認識結果",
+  barcodeCopy: "テキストをコピー",
   },
   settings: {
     configTransfer: {

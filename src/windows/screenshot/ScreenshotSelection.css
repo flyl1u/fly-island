@@ -77,3 +77,70 @@
 .screenshot-edge-s { inset: auto 0 calc(var(--screenshot-edge-bottom) - 5px); height: 10px; cursor: ns-resize; }
 .screenshot-edge-w { inset: 0 auto 0 calc(var(--screenshot-edge-left) - 5px); width: 10px; cursor: ew-resize; }
 .screenshot-edge-e { inset: 0 calc(var(--screenshot-edge-right) - 5px) 0 auto; width: 10px; cursor: ew-resize; }
+
+.screenshot-code-dot {
+  position: fixed;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #007fff;
+  box-shadow: 0 1px 4px rgb(0 32 75 / 45%);
+  cursor: pointer;
+  z-index: 7;
+}
+
+.screenshot-code-card {
+  position: fixed;
+  width: 280px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffdf7;
+  border: 1px solid #ffd166;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 22%);
+  color: #3b2f1e;
+  z-index: 8;
+}
+
+.screenshot-code-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #8a6d3b;
+  margin-bottom: 6px;
+}
+
+.screenshot-code-close {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  color: #8a6d3b;
+}
+
+.screenshot-code-text {
+  width: 100%;
+  resize: none;
+  border: 1px solid #f0dcae;
+  border-radius: 6px;
+  background: #fff;
+  padding: 6px;
+  font-size: 13px;
+  color: #3b2f1e;
+  word-break: break-all;
+}
+
+.screenshot-code-copy {
+  margin-top: 8px;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 0;
+  background: #4d96ff;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}

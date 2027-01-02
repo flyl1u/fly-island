@@ -14,6 +14,7 @@ import { RecordingPanel } from "./RecordingPanel";
 import { useScreenRecording } from "./useScreenRecording";
 import { ScreenshotSaveDialog } from "./ScreenshotSaveDialog";
 import { ScreenshotTextEditor } from "./ScreenshotTextEditor";
+import { ScreenshotCodeMarks } from "./ScreenshotCodeMarks";
 import { ScreenshotToolbar } from "./ScreenshotToolbar";
 import { useScreenshotCapture } from "./useScreenshotCapture";
 import { applyTextEdit, useScreenshotEditor, type Handle } from "./useScreenshotEditor";
@@ -316,6 +317,7 @@ export function ScreenshotWindow() {
             : null}
 
           <ScreenshotTextEditor editor={editor} rect={rect} />
+          <ScreenshotCodeMarks rect={rect} scale={capture.scale} scaleY={capture.scaleY} cropPng={capture.cropRaw} />
 
           {/* 拖拽选区/控制点时隐藏工具栏，松手后再显示，避免挡住拖拽。 */}
           {!editor.dragging && !recording.armed ? (

@@ -297,6 +297,6 @@ export function useScreenshotCapture({
   return {
     scale, scaleY, physicalRect, fonts, failure, setFailure, ocrBusy,
     translationActive: translation.active, translationBusy: translation.busy, resetTranslation,
-    copy, save, pin, recognize, translateInline, recognizeAndCopy, close: () => onClose(),
+    cropRaw, copy, save, pin, recognize, translateInline, recognizeAndCopy, close: () => onClose(),
   };
 }

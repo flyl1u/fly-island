@@ -4,6 +4,7 @@
 //! 每个插件只加自己的命令与界面。
 
 mod capture;
+pub(crate) mod barcode;
 pub(crate) mod document_api;
 mod document_export;
 mod document_ocr;
@@ -598,6 +599,7 @@ macro_rules! tauri_commands {
             crate::screenshot::screenshot_pin_reveal,
             crate::screenshot::screenshot_ocr,
             crate::screenshot::screenshot_ocr_lines,
+            crate::screenshot::barcode::screenshot_decode_barcodes,
             crate::screenshot::screenshot_fonts,
             crate::screenshot::screenshot_trace,
             crate::screenshot::screenshot_open,
