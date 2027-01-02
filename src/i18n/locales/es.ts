@@ -1269,6 +1269,7 @@ const es: Translations = {
     pinMenuAlwaysOnTop: "Siempre en la cima",
     pinMenuClose: "Cerrar",
     pinMenuDestroy: "destruir",
+  copyTable: "Copiar tabla",
   },
   settings: {
     configTransfer: {

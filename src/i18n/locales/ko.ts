@@ -1269,6 +1269,7 @@ const ko: Translations = {
     pinMenuAlwaysOnTop: "항상 상위에 위치",
     pinMenuClose: "닫기",
     pinMenuDestroy: "파괴하다",
+  copyTable: "표 복사",
   },
   settings: {
     configTransfer: {

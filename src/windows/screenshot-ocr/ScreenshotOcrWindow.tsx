@@ -205,6 +205,17 @@ export function ScreenshotOcrWindow() {
               >
                 {doc.copied ? t.copied : t.copyOcr}
               </button>
+              {doc.table ? (
+                <button
+                  type="button"
+                  className="shot-ocr-copy-btn shot-ocr-copy-table"
+                  disabled={doc.busy}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => void doc.copyTable()}
+                >
+                  {t.copyTable}
+                </button>
+              ) : null}
             </footer>
           </section>
         </div>

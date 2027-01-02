@@ -113,6 +113,7 @@ export type ScreenshotText = {
   pinMenuAlwaysOnTop: string;
   pinMenuClose: string;
   pinMenuDestroy: string;
+  copyTable: string;
 };
 
 export const zhCN: ScreenshotText = {
@@ -222,6 +223,7 @@ export const zhCN: ScreenshotText = {
   pinMenuAlwaysOnTop: "窗口置顶",
   pinMenuClose: "关闭",
   pinMenuDestroy: "销毁",
+  copyTable: "复制表格",
 };
 
 export const en: ScreenshotText = {
@@ -331,4 +333,5 @@ export const en: ScreenshotText = {
   pinMenuAlwaysOnTop: "Always on top",
   pinMenuClose: "Close",
   pinMenuDestroy: "Destroy",
+  copyTable: "Copy table",
 };
