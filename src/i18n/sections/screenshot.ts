@@ -113,6 +113,9 @@ export type ScreenshotText = {
   pinMenuAlwaysOnTop: string;
   pinMenuClose: string;
   pinMenuDestroy: string;
+  copyToShelf: string;
+  copyToShelfHint: string;
+  shelfFailed: string;
 };
 
 export const zhCN: ScreenshotText = {
@@ -222,6 +225,9 @@ export const zhCN: ScreenshotText = {
   pinMenuAlwaysOnTop: "窗口置顶",
   pinMenuClose: "关闭",
   pinMenuDestroy: "销毁",
+  copyToShelf: "放入收纳盒",
+  copyToShelfHint: "保存到收纳盒，可拖到其他窗口或稍后取用",
+  shelfFailed: "放入收纳盒失败",
 };
 
 export const en: ScreenshotText = {
@@ -331,4 +337,7 @@ export const en: ScreenshotText = {
   pinMenuAlwaysOnTop: "Always on top",
   pinMenuClose: "Close",
   pinMenuDestroy: "Destroy",
+  copyToShelf: "Add to shelf",
+  copyToShelfHint: "Save to the file shelf for dragging or later use",
+  shelfFailed: "Could not add to shelf",
 };

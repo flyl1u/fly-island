@@ -16,6 +16,7 @@ const art = {
   cancel: <path d="m6 6 12 12M18 6 6 18" />,
   done: <path d="m4 12 5 5L20 6" />,
   edit: <path d="M11 5H5v14h14v-6M9 15l1-4 7-7 3 3-7 7-4 1Zm6-9 3 3" />,
+  shelf: <><rect x="3.5" y="4" width="17" height="6" rx="1.5" /><path d="M5 10v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8M10 14h4" /></>,
   copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 5a1 1 0 0 0-1-1H6a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1" /></>,
 };
 

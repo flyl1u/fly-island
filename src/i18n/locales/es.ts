@@ -1144,6 +1144,7 @@ const es: Translations = {
       developing: "En desarrollo",
       performance: "Las ventanas de captura se crean según demanda, se reutilizan brevemente y se liberan después de 30 segundos de inactividad. Los modelos OCR se cargan según demanda y se liberan después de 60 segundos de inactividad.",
       saveFailed: "No se pudieron guardar las preferencias de captura de pantalla. Por favor inténtalo de nuevo.",
+  shelfCopy: "Añadir capturas a la bandeja automáticamente", shelfCopyHint: "Guarda también una copia PNG en la bandeja de archivos al copiar una captura.",
     },
     plainLinesHint: "Línea por línea, con envoltura automática",
     copyBilingual: "Copiar texto bilingüe",
@@ -1269,6 +1270,7 @@ const es: Translations = {
     pinMenuAlwaysOnTop: "Siempre en la cima",
     pinMenuClose: "Cerrar",
     pinMenuDestroy: "destruir",
+  copyToShelf: "Añadir a la bandeja", copyToShelfHint: "Guardar en la bandeja de archivos para arrastrar o usar luego", shelfFailed: "No se pudo añadir a la bandeja",
   },
   settings: {
     configTransfer: {

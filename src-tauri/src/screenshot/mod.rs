@@ -117,6 +117,38 @@ pub async fn screenshot_copy_png(png_base64: String) -> Result<(), String> {
         .map_err(|error| format!("复制任务失败：{error}"))?
 }
 
+/// Writes the PNG into an explicit absolute folder or Downloads, then adds it to the file shelf
+/// and notifies the island. Returns the saved path.
+#[tauri::command]
+pub async fn screenshot_copy_to_shelf(app: tauri::AppHandle, png_base64: String, folder: Option<String>) -> Result<String, String> {
+    use base64::Engine as _;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(png_base64.as_bytes())
+        .map_err(|error| format!("图片数据无法解码：{error}"))?;
+    let custom = folder.map(|value| value.trim().to_string()).filter(|value| {
+        let path = std::path::Path::new(value.as_str());
+        path.is_absolute() && !path.components().any(|part| matches!(part, std::path::Component::ParentDir))
+    });
+    let path = tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
+        let dir = match custom {
+            Some(value) => std::path::PathBuf::from(value),
+            None => crate::win32::known_folder::downloads().ok_or("找不到下载目录")?,
+        };
+        std::fs::create_dir_all(&dir).map_err(|error| format!("无法创建截图目录：{error}"))?;
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|v| v.as_millis()).unwrap_or(0);
+        let mut path = dir.join(format!("shot-{stamp}.png"));
+        let mut suffix = 0u32;
+        while path.exists() {
+            suffix += 1;
+            path = dir.join(format!("shot-{stamp}-{suffix}.png"));
+        }
+        std::fs::write(&path, &bytes).map_err(|error| format!("无法写入截图：{error}"))?;
+        Ok(path.to_string_lossy().into_owned())
+    }).await.map_err(|error| format!("保存任务失败：{error}"))??;
+    crate::file_shelf::add_paths_and_notify(&app, vec![path.clone()])?;
+    Ok(path)
+}
+
 /// 把标注合成后的 PNG（base64）保存到「图片\fly-island」，返回保存路径。
 #[tauri::command]
 pub async fn screenshot_save_png(png_base64: String) -> Result<String, String> {
@@ -583,6 +615,7 @@ macro_rules! tauri_commands {
             crate::screenshot::ocr_resources::screenshot_ocr_installed,
             crate::screenshot::ocr_resources::install_screenshot_ocr,
             crate::screenshot::screenshot_copy_png,
+            crate::screenshot::screenshot_copy_to_shelf,
             crate::screenshot::screenshot_save_png,
             crate::screenshot::screenshot_save_png_to,
             crate::screenshot::screenshot_pin_image,
