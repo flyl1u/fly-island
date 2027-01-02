@@ -1,12 +1,26 @@
 import type { DocumentLine } from "../../features/screenshot/ocrDocument";
+import { hasConfusables } from "../../features/screenshot/confusables";
 
-/** Populate the contentEditable text panel with one plain block per OCR line (no HTML injection). */
+/** Populate the contentEditable text panel with one block per OCR line (no HTML injection). */
 export function populateOcrEditor(editor: HTMLElement, lines: readonly DocumentLine[]): void {
   editor.replaceChildren();
   for (const line of lines) {
     const row = document.createElement("div");
     row.dataset.ocrLine = String(line.id);
-    row.textContent = line.text;
+    let plain = "";
+    const flush = () => { if (plain) { row.append(document.createTextNode(plain)); plain = ""; } };
+    for (const ch of line.text) {
+      if (hasConfusables(ch)) {
+        flush();
+        const span = document.createElement("span");
+        span.className = "shot-ocr-char";
+        span.textContent = ch;
+        row.append(span);
+      } else {
+        plain += ch;
+      }
+    }
+    flush();
     editor.append(row);
   }
 }

@@ -4,6 +4,7 @@ import { Minus, Pin, X } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { fitDisplaySize } from "../../features/screenshot/imageQuality";
 import { ScreenshotTooltips } from "../screenshot/ScreenshotTooltips";
+import { confusablesFor } from "../../features/screenshot/confusables";
 import { populateOcrEditor, readOcrEditorText, readSelectedOcrText } from "./ocrEditorText";
 import { useOcrDocument } from "./useOcrDocument";
 import "./ScreenshotOcrWindow.css";
@@ -15,6 +16,7 @@ export function ScreenshotOcrWindow() {
   const [topmost, setTopmost] = useState(true);
   const [hasText, setHasText] = useState(false);
   const [paneSize, setPaneSize] = useState({ width: 1, height: 1 });
+  const [charMenu, setCharMenu] = useState<{ x: number; y: number; span: HTMLElement; options: string[] } | null>(null);
   const imagePaneRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<HTMLDivElement | null>(null);
   const populated = useRef(false);
@@ -92,6 +94,25 @@ export function ScreenshotOcrWindow() {
     const content = selected || readOcrEditorText(editorRef.current);
     if (content) void doc.copy(content);
   };
+
+  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    const span = (event.target as HTMLElement | null)?.closest<HTMLElement>(".shot-ocr-char");
+    const options = span ? confusablesFor(span.textContent ?? "") : [];
+    if (!span || options.length === 0) return;
+    event.preventDefault();
+    setCharMenu({ x: event.clientX, y: event.clientY, span, options });
+  };
+
+  useEffect(() => {
+    if (!charMenu) return;
+    const close = () => setCharMenu(null);
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [charMenu]);
 
   return (
     <main className="shot-ocr">
@@ -190,6 +211,7 @@ export function ScreenshotOcrWindow() {
                   spellCheck={false}
                   onInput={() => setHasText(readOcrEditorText(editorRef.current).length > 0)}
                   onPaste={handlePaste}
+                  onContextMenu={handleContextMenu}
                   onMouseMove={handleEditorHover}
                   onMouseLeave={() => setHovered(null)}
                 />
@@ -208,6 +230,18 @@ export function ScreenshotOcrWindow() {
             </footer>
           </section>
         </div>
+        {charMenu ? (
+          <div className="shot-ocr-char-menu" role="menu" style={{ left: Math.max(4, charMenu.x), top: Math.max(4, charMenu.y) }}
+            onPointerDown={(event) => event.stopPropagation()}>
+            {charMenu.options.map((option) => (
+              <button key={option} type="button" role="menuitem" onClick={() => {
+                charMenu.span.textContent = option;
+                setCharMenu(null);
+                setHasText(readOcrEditorText(editorRef.current).length > 0);
+              }}>{option}</button>
+            ))}
+          </div>
+        ) : null}
       </ScreenshotTooltips>
     </main>
   );
