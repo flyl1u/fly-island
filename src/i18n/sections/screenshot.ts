@@ -113,6 +113,11 @@ export type ScreenshotText = {
   pinMenuAlwaysOnTop: string;
   pinMenuClose: string;
   pinMenuDestroy: string;
+  pinMenuCopyText: string;
+  pinMenuOpacityDown: string;
+  pinMenuOpacityUp: string;
+  pinHighlight: string;
+  pinOpacity: (percent: number) => string;
 };
 
 export const zhCN: ScreenshotText = {
@@ -222,6 +227,11 @@ export const zhCN: ScreenshotText = {
   pinMenuAlwaysOnTop: "窗口置顶",
   pinMenuClose: "关闭",
   pinMenuDestroy: "销毁",
+  pinMenuCopyText: "复制原文",
+  pinMenuOpacityDown: "降低透明度",
+  pinMenuOpacityUp: "提高透明度",
+  pinHighlight: "划重点",
+  pinOpacity: (percent) => `透明度 ${percent}%`,
 };
 
 export const en: ScreenshotText = {
@@ -331,4 +341,9 @@ export const en: ScreenshotText = {
   pinMenuAlwaysOnTop: "Always on top",
   pinMenuClose: "Close",
   pinMenuDestroy: "Destroy",
+  pinMenuCopyText: "Copy text",
+  pinMenuOpacityDown: "Decrease opacity",
+  pinMenuOpacityUp: "Increase opacity",
+  pinHighlight: "Highlight",
+  pinOpacity: (percent) => `Opacity ${percent}%`,
 };

@@ -1144,6 +1144,10 @@ const ja: Translations = {
       developing: "開発中",
       performance: "キャプチャ ウィンドウはオンデマンドで作成され、短時間再利用され、30 秒のアイドル状態後に解放されます。 OCR モデルはオンデマンドでロードされ、60 秒のアイドル状態後に解放されます。",
       saveFailed: "スクリーンショットの設定を保存できませんでした。もう一度試してください。",
+      pins: "デスクトップピン", pinsHint: "ピンはアプリデータに保存され、次回起動時に復元されます。「閉じる」は非表示のみ、「破壊」でファイルを削除します。",
+      pinsCount: (count) => `${count} 件のピンを保存中`, pinsShowAll: "すべて表示", pinsHideAll: "すべて隠す", pinsCloseAll: "すべて閉じる",
+      hidePinsOnCapture: "キャプチャ時にピンを隠す", hidePinsOnCaptureHint: "画面固定の前にピンを一時的に隠し、キャプチャを隠さないようにします。",
+      pinFromClipboardAction: "クリップボードをデスクトップにピン留め", pinFromClipboardHint: "スクリーンショットを撮らずに、クリップボードの画像・画像パス・文字をそのままデスクトップにピン留めします。",
     },
     plainLinesHint: "行ごとに自動折り返し",
     copyBilingual: "バイリンガルテキストをコピーする",
@@ -1269,6 +1273,11 @@ const ja: Translations = {
     pinMenuAlwaysOnTop: "常にトップにある",
     pinMenuClose: "閉じる",
     pinMenuDestroy: "破壊する",
+  pinMenuCopyText: "テキストをコピー",
+  pinMenuOpacityDown: "不透明度を下げる",
+  pinMenuOpacityUp: "不透明度を上げる",
+  pinHighlight: "ハイライト",
+  pinOpacity: (p) => `不透明度 ${p}%`,
   },
   settings: {
     configTransfer: {

@@ -58,3 +58,26 @@ html, body, #root { margin: 0; width: 100%; height: 100%; background: transparen
   background: rgba(20, 20, 20, .82); color: #fff; font-size: 12px; white-space: nowrap;
   pointer-events: none;
 }
+
+.pin-text-char {
+  position: absolute; top: 0; height: 100%; display: flex; align-items: center; justify-content: center;
+  color: transparent; -webkit-text-fill-color: transparent; white-space: pre; line-height: 1; user-select: text; cursor: text;
+}
+.pin-text-char::selection { background: rgba(77, 150, 255, 0.35); -webkit-text-fill-color: transparent; }
+.pin-text-char--confusable { border-bottom: 1px dotted rgba(224, 122, 95, 0.9); cursor: context-menu; }
+.pin-char-menu {
+  position: fixed; z-index: 21; display: flex; gap: 4px; padding: 4px; border-radius: 8px;
+  background: #fffdf7; border: 1px solid #e7dcc8; box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
+}
+.pin-char-menu button {
+  min-width: 26px; padding: 4px 8px; border: 0; border-radius: 6px; background: #fff3d6; color: #3b2f1e;
+  font-size: 14px; cursor: pointer;
+}
+.pin-char-menu button:hover { background: #ffe8b8; }
+.pin-highlight-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.pin-highlight-layer--active { pointer-events: auto; cursor: crosshair; }
+.pin-text-card {
+  position: absolute; inset: 0; box-sizing: border-box; padding: 10px 12px; overflow: auto;
+  background: #fffdf7; border: 1px solid #ffd166; border-radius: 10px; color: #3b2f1e;
+  font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; user-select: text;
+}

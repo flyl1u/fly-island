@@ -24,6 +24,7 @@ import "../../features/clipboard/ClipboardSettingsSection.css";
 import "./ScreenshotPluginSettings.css";
 import { ScreenshotOcrResourcesRow } from "../../features/screenshot/ScreenshotOcrResourcesRow";
 import { ScreenshotActionShortcuts } from "./ScreenshotActionShortcuts";
+import { ScreenshotPinsSettings } from "./ScreenshotPinsSettings";
 
 export type ScreenshotShortcutIssue = { shortcut: string; reason: string };
 export function ScreenshotPluginSettings({ settings, onBack, issue: suppliedIssue, onIssueResolved = () => {} }: {
@@ -131,6 +132,7 @@ export function ScreenshotPluginSettings({ settings, onBack, issue: suppliedIssu
       </div></div>
     </SettingsGroup>
     <ScreenshotActionShortcuts onError={setError} />
+    <ScreenshotPinsSettings />
     <SettingsGroup title={t.tools}>
       <ScreenshotOcrResourcesRow />
       {(["showMagnifier", "windowSnapping", "showHints"] as const).map((key, index) => <SettingsToggleRow key={key}

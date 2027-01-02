@@ -6,6 +6,10 @@ export type ScreenshotPluginText = {
   title: string; back: string; enabled: string; disabledHint: string; shortcut: string; shortcutEnabled: string;
   captureNow: string; captureHint: string; tools: string; magnifier: string; snapping: string; hints: string;
   extensions: string; longCapture: string; recording: string; developing: string; performance: string; saveFailed: string;
+  pins: string; pinsHint: string; pinsCount: (count: number) => string;
+  pinsShowAll: string; pinsHideAll: string; pinsCloseAll: string;
+  hidePinsOnCapture: string; hidePinsOnCaptureHint: string;
+  pinFromClipboardAction: string; pinFromClipboardHint: string;
 };
 export const zhCN: ScreenshotPluginText = {
   actions: "截图内操作快捷键", actionsHint: "仅在截图界面生效，例如可将撤销改为 Alt+Z；不占用其他软件的全局快捷键。", actionsConflict: "这个组合已被其他截图操作使用，请换一个。",
@@ -21,6 +25,10 @@ export const zhCN: ScreenshotPluginText = {
   extensions: "扩展功能", longCapture: "长截图", recording: "录屏", developing: "开发中",
   performance: "使用时才创建截图窗口；连续截图短暂复用，空闲 30 秒后释放。文字识别模型按需加载，空闲 60 秒后释放。",
   saveFailed: "未能保存截图设置，请重试。",
+  pins: "桌面贴图", pinsHint: "贴图是把画面浮在桌面上对照看的图片卡片（截图工具栏的图钉按钮或 Ctrl+P）。重启后自动恢复；「关闭」只隐藏，「销毁」才删除文件。",
+  pinsCount: (count) => `已保存 ${count} 张贴图`, pinsShowAll: "显示全部", pinsHideAll: "隐藏全部", pinsCloseAll: "关闭全部",
+  hidePinsOnCapture: "截图时隐藏贴图", hidePinsOnCaptureHint: "截图前先隐藏桌面贴图，截完自动恢复，避免贴图遮挡要截的画面。",
+  pinFromClipboardAction: "把剪贴板贴到桌面", pinFromClipboardHint: "直接读取剪贴板里的图片、图片文件路径或文字并贴到桌面，不需要先截图。",
 };
 export const en: ScreenshotPluginText = {
   actions: "In-capture shortcuts", actionsHint: "Active only while capturing. For example, use Alt+Z for Undo. These do not reserve system-wide keys.", actionsConflict: "These keys are already used by another capture action. Choose another combination.",
@@ -36,4 +44,8 @@ export const en: ScreenshotPluginText = {
   extensions: "Extensions", longCapture: "Scrolling screenshot", recording: "Screen recording", developing: "In development",
   performance: "Capture windows are created on demand, reused briefly, and released after 30 idle seconds. OCR models load on demand and are released after 60 idle seconds.",
   saveFailed: "Could not save screenshot preferences. Please try again.",
+  pins: "Desktop pins", pinsHint: "A pin keeps an image floating above your desktop for reference (the pin icon in the screenshot toolbar or Ctrl+P). Close only hides it; Destroy deletes its file.",
+  pinsCount: (count) => `${count} saved pin(s)`, pinsShowAll: "Show all", pinsHideAll: "Hide all", pinsCloseAll: "Close all",
+  hidePinsOnCapture: "Hide pins while capturing", hidePinsOnCaptureHint: "Temporarily hides desktop pins before freezing the screen so they never cover the capture.",
+  pinFromClipboardAction: "Pin clipboard to desktop", pinFromClipboardHint: "Pins the image, image file path or text currently on the clipboard straight to your desktop.",
 };

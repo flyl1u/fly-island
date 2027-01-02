@@ -1144,6 +1144,10 @@ const ko: Translations = {
       developing: "개발 중",
       performance: "캡처 창은 요청 시 생성되고 잠시 재사용되며 유휴 시간 30초 후에 해제됩니다. OCR 모델은 요청 시 로드되며 유휴 시간 60초 후에 해제됩니다.",
       saveFailed: "스크린샷 환경설정을 저장할 수 없습니다. 다시 시도해 주세요.",
+      pins: "데스크톱 고정 이미지", pinsHint: "고정 이미지는 앱 데이터에 저장되고 다음 실행 시 복원됩니다. 「닫기」는 숨기기만 하며 「파괴」하면 파일이 삭제됩니다.",
+      pinsCount: (count) => `저장된 고정 이미지 ${count}개`, pinsShowAll: "모두 표시", pinsHideAll: "모두 숨기기", pinsCloseAll: "모두 닫기",
+      hidePinsOnCapture: "캡처 중 고정 이미지 숨기기", hidePinsOnCaptureHint: "화면을 고정하기 전에 고정 이미지를 숨겨 캡처를 가리지 않게 합니다.",
+      pinFromClipboardAction: "클립보드를 바탕화면에 고정", pinFromClipboardHint: "스크린샷 없이 클립보드의 이미지·이미지 경로·텍스트를 바로 바탕화면에 고정합니다.",
     },
     plainLinesHint: "한 줄씩 자동 줄 바꿈 기능 사용",
     copyBilingual: "이중 언어 텍스트 복사",
@@ -1269,6 +1273,11 @@ const ko: Translations = {
     pinMenuAlwaysOnTop: "항상 상위에 위치",
     pinMenuClose: "닫기",
     pinMenuDestroy: "파괴하다",
+  pinMenuCopyText: "원본 텍스트 복사",
+  pinMenuOpacityDown: "불투명도 낮추기",
+  pinMenuOpacityUp: "불투명도 높이기",
+  pinHighlight: "강조 표시",
+  pinOpacity: (p) => `불투명도 ${p}%`,
   },
   settings: {
     configTransfer: {

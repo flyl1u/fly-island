@@ -7,12 +7,14 @@ import {
   type RecordingPreferences,
   type ScreenshotSettings,
 } from "./storage";
+import { setPinsHideOnCapture } from "./api";
 
 let current: ScreenshotSettings | null = null;
 const listeners = new Set<() => void>();
 const snapshot = () => current ??= loadScreenshotSettings();
 function refresh() {
   const next = loadScreenshotSettings();
+  void setPinsHideOnCapture(next.hidePinsOnCapture).catch(() => undefined);
   if (JSON.stringify(next) === JSON.stringify(current)) return;
   current = next; listeners.forEach((listener) => listener());
 }
