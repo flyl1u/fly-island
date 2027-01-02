@@ -205,3 +205,28 @@
   .shot-ocr-text-scroll { padding: 8px 12px; }
   .shot-ocr-footer { height: 36px; padding: 0 10px; }
 }
+
+.shot-ocr-char { border-bottom: 1px dotted #e07a5f; cursor: context-menu; }
+.shot-ocr-char-menu {
+  position: fixed;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #e7dcc8;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+  z-index: 20;
+}
+.shot-ocr-char-menu button {
+  min-width: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: #fff3d6;
+  color: #3b2f1e;
+  font-size: 14px;
+  cursor: pointer;
+}
+.shot-ocr-char-menu button:hover { background: #ffe8b8; }
+.shot-ocr-footer { gap: 8px; }
