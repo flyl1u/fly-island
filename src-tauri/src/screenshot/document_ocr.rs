@@ -26,7 +26,7 @@ fn recognize_band(band:&image::RgbaImage,dir:Option<&std::path::Path>)->Result<V
     let mut bytes=Vec::new();image::codecs::png::PngEncoder::new_with_quality(&mut bytes,image::codecs::png::CompressionType::Fast,image::codecs::png::FilterType::Adaptive)
         .write_image(band.as_raw(),band.width(),band.height(),image::ExtendedColorType::Rgba8).map_err(|e|e.to_string())?;
     if let Some(dir)=dir{super::ocr_engine::recognize_lines(&bytes,dir)}
-    else{super::ocr::recognize_lines(&bytes).map(|lines|lines.into_iter().map(|line|Line{text:line.text,x:line.x,y:line.y,width:line.width,height:line.height}).collect())}
+    else{super::ocr::recognize_lines(&bytes).map(|lines|lines.into_iter().map(|line|Line{text:line.text,x:line.x,y:line.y,width:line.width,height:line.height,char_xs:line.char_xs}).collect())}
 }
 fn bands(height:u64,mut load:impl FnMut(u64,u64)->Result<image::RgbaImage,String>,mut recognize:impl FnMut(&image::RgbaImage)->Result<Vec<Line>,String>,mut progress:impl FnMut(&[Line],u64,u64))->Result<Vec<Line>,String>{
     let mut result=Vec::new();let mut start=0;
@@ -47,7 +47,7 @@ mod tests{
         let targets=[0i32,1018,1024,2047,2250];let mut completed=Vec::new();
         let lines=super::bands(2300,|top,bottom|Ok(image::RgbaImage::from_pixel(4,(bottom-top) as u32,image::Rgba([top as u8,(top>>8) as u8,0,255]))),|band|{
             let p=band.get_pixel(0,0);let top=i32::from(p[0])+i32::from(p[1])*256;
-            Ok(targets.iter().filter(|&&y|y>=top&&y+10<top+band.height() as i32).map(|&y|super::Line{text:y.to_string(),x:12,y:y-top,width:80,height:10}).collect())
+            Ok(targets.iter().filter(|&&y|y>=top&&y+10<top+band.height() as i32).map(|&y|super::Line{text:y.to_string(),x:12,y:y-top,width:80,height:10,char_xs:Vec::new()}).collect())
         },|_,done,_|completed.push(done)).unwrap();
         assert_eq!(lines.iter().map(|line|line.y).collect::<Vec<_>>(),targets);
         assert!(lines.iter().all(|line|line.x==12&&line.width==80&&line.height==10));

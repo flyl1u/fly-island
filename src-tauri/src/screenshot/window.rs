@@ -106,6 +106,7 @@ pub(super) fn restore_recording_selection(window: &WebviewWindow, [x, y, w, h]: 
 fn open(app: &AppHandle, anchor: Option<windows::Win32::Foundation::HWND>, recording: bool) -> Result<(), String> {
     super::runtime::require_enabled()?;
     let Some(id) = SESSION.open() else { return Ok(()) };
+    super::pin_store::hide_for_capture(app);
     let previous = activation::foreground_id();
     let frozen = crate::win32::window::cursor_monitor_rect()
         .ok_or_else(|| "找不到可用的显示器".to_string())
@@ -113,6 +114,7 @@ fn open(app: &AppHandle, anchor: Option<windows::Win32::Foundation::HWND>, recor
     let mut payload = match frozen {
         Ok(payload) => payload,
         Err(error) => {
+            super::pin_store::restore_after_capture(app);
             if SESSION.begin_close(id) { SESSION.finish_close(id); }
             return Err(error);
         }
@@ -194,6 +196,7 @@ fn hide_overlay(app: &AppHandle, overlay: Option<&WebviewWindow>, id: u64) -> Re
         }
     }
     super::recording::export::discard(app, id);
+    super::pin_store::restore_after_capture(app);
     super::frame::clear();
     if let Ok(mut pending) = PENDING.lock() { *pending = None; }
     super::hotkey::set_escape(false);

@@ -149,6 +149,7 @@ pub(crate) struct OcrLine {
     pub(crate) y: i32,
     pub(crate) width: i32,
     pub(crate) height: i32,
+    pub(crate) char_xs: Vec<f32>,
 }
 
 /// 按行识别，带回每行的位置（划词翻译要把译文画在原文下面）。
@@ -201,24 +202,34 @@ pub(crate) fn recognize_lines(png: &[u8]) -> Result<Vec<OcrLine>, String> {
             let mut top = f32::MAX;
             let mut right = f32::MIN;
             let mut bottom = f32::MIN;
+            let mut raw_chars: Vec<char> = Vec::new();
+            let mut word_centers: Vec<f32> = Vec::new();
             for word in &words {
                 if let Ok(rect) = word.BoundingRect() {
                     left = left.min(rect.X);
                     top = top.min(rect.Y);
                     right = right.max(rect.X + rect.Width);
                     bottom = bottom.max(rect.Y + rect.Height);
+                    if let Ok(wt) = word.Text() {
+                        let ws = wt.to_string_lossy();
+                        word_centers.extend(super::ocr_layout::weighted_char_centers(&ws, rect.X, rect.Width));
+                        raw_chars.extend(ws.chars());
+                    }
                 }
             }
             if left >= right || top >= bottom {
                 continue;
             }
             let scale_back = factor as f32;
+            let char_xs = super::ocr_layout::align_centers_to_text(&raw_chars, &word_centers, &text, left, right - left)
+                .into_iter().map(|x| x / scale_back).collect();
             found.push(OcrLine {
                 text,
                 x: (left / scale_back) as i32,
                 y: (top / scale_back) as i32,
                 width: ((right - left) / scale_back) as i32,
                 height: ((bottom - top) / scale_back) as i32,
+                char_xs,
             });
         }
         let score: i32 = found.iter().map(|line| score(&line.text)).sum();

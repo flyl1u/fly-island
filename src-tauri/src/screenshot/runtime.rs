@@ -51,6 +51,7 @@ pub(crate) async fn configure_screenshot_plugin(app: AppHandle, enabled: bool, s
     ENABLED.store(enabled, Ordering::Release);
     if enabled {
         super::window::prewarm(&app);
+        super::pin_store::restore_pins(&app);
     } else {
         super::recording::set_enabled(false);
         let _ = tauri::async_runtime::spawn_blocking(|| super::hotkey::set_recording_shortcut(String::new())).await;

@@ -1144,6 +1144,10 @@ const es: Translations = {
       developing: "En desarrollo",
       performance: "Las ventanas de captura se crean según demanda, se reutilizan brevemente y se liberan después de 30 segundos de inactividad. Los modelos OCR se cargan según demanda y se liberan después de 60 segundos de inactividad.",
       saveFailed: "No se pudieron guardar las preferencias de captura de pantalla. Por favor inténtalo de nuevo.",
+      pins: "Fijaciones de escritorio", pinsHint: "Las fijaciones se guardan en los datos de la aplicación y se restauran al inicio. Cerrar solo oculta la fijación; Destruir elimina el archivo.",
+      pinsCount: (count) => `${count} fijación(es) guardada(s)`, pinsShowAll: "Mostrar todas", pinsHideAll: "Ocultar todas", pinsCloseAll: "Cerrar todas",
+      hidePinsOnCapture: "Ocultar fijaciones al capturar", hidePinsOnCaptureHint: "Oculta temporalmente las fijaciones antes de congelar la pantalla para que no tapen la captura.",
+      pinFromClipboardAction: "Fijar portapapeles en el escritorio", pinFromClipboardHint: "Fija en el escritorio la imagen, la ruta o el texto del portapapeles sin necesidad de capturar.",
     },
     plainLinesHint: "Línea por línea, con envoltura automática",
     copyBilingual: "Copiar texto bilingüe",
@@ -1269,6 +1273,11 @@ const es: Translations = {
     pinMenuAlwaysOnTop: "Siempre en la cima",
     pinMenuClose: "Cerrar",
     pinMenuDestroy: "destruir",
+  pinMenuCopyText: "Copiar texto",
+  pinMenuOpacityDown: "Reducir opacidad",
+  pinMenuOpacityUp: "Aumentar opacidad",
+  pinHighlight: "Resaltar",
+  pinOpacity: (p) => `Opacidad ${p}%`,
   },
   settings: {
     configTransfer: {

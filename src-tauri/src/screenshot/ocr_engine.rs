@@ -62,6 +62,13 @@ pub(crate) struct Line {
     pub(crate) y: i32,
     pub(crate) width: i32,
     pub(crate) height: i32,
+    pub(crate) char_xs: Vec<f32>,
+}
+
+impl From<super::ocr::OcrLine> for Line {
+    fn from(line: super::ocr::OcrLine) -> Self {
+        Self { text: line.text, x: line.x, y: line.y, width: line.width, height: line.height, char_xs: line.char_xs }
+    }
 }
 
 fn engine(dir: &Path) -> Option<EngineLease> {
@@ -122,14 +129,14 @@ fn recognize_lines_with_batch(png: &[u8], dir: &Path, batch_size: usize) -> Resu
     for group in crops.chunks(batch_size) {
         if can_batch && group.len() > 1 {
             if let Ok(texts) = recognize_crops(&engine, &image, group) {
-                lines.extend(group.iter().zip(texts).filter_map(|(crop, text)| crop.line(text)));
+                lines.extend(group.iter().zip(texts).filter_map(|(crop, (text, peaks))| crop.line(text, peaks)));
                 continue;
             }
             can_batch = false;
         }
         for crop in group {
             if let Ok(mut texts) = recognize_crops(&engine, &image, std::slice::from_ref(crop)) {
-                lines.extend(texts.pop().and_then(|text| crop.line(text)));
+                lines.extend(texts.pop().and_then(|(text, peaks)| crop.line(text, peaks)));
             }
         }
     }
@@ -304,10 +311,14 @@ struct RecognitionCrop {
 }
 
 impl RecognitionCrop {
-    fn line(&self, text: String) -> Option<Line> {
-        let text = super::ocr::normalize_ocr_line(&text);
+    fn line(&self, raw_text: String, peaks: Vec<f32>) -> Option<Line> {
+        let text = super::ocr::normalize_ocr_line(&raw_text);
+        if text.is_empty() { return None; }
         let (left, top, width, height) = self.bounds;
-        (!text.is_empty()).then_some(Line { text, x: left, y: top, width, height })
+        let raw_chars: Vec<char> = raw_text.chars().collect();
+        let pixel_centers: Vec<f32> = peaks.iter().map(|p| left as f32 + p * width as f32).collect();
+        let char_xs = super::ocr_layout::align_centers_to_text(&raw_chars, &pixel_centers, &text, left as f32, width as f32);
+        Some(Line { text, x: left, y: top, width, height, char_xs })
     }
 }
 
@@ -328,7 +339,7 @@ fn recognition_crop(image: &RgbaImage, quad: Quad) -> Option<RecognitionCrop> {
     Some(RecognitionCrop { bounds: (bound_left, bound_top, bound_width, bound_height), crop: (left, top, width, height), target_width })
 }
 
-fn recognize_crops(engine: &Engine, image: &RgbaImage, crops: &[RecognitionCrop]) -> Result<Vec<String>, String> {
+fn recognize_crops(engine: &Engine, image: &RgbaImage, crops: &[RecognitionCrop]) -> Result<Vec<(String, Vec<f32>)>, String> {
     let max_width = crops.iter().map(|crop| crop.target_width).max().unwrap_or(1) as usize;
     let mut input = Array4::<f32>::zeros((crops.len(), 3, REC_HEIGHT as usize, max_width));
     for (index, entry) in crops.iter().enumerate() {
@@ -360,26 +371,33 @@ fn recognize_crops(engine: &Engine, image: &RgbaImage, crops: &[RecognitionCrop]
     }).collect())
 }
 
-fn decode_ctc(logits: ArrayView2<'_, f32>, steps: usize, keys: &[String]) -> String {
+/// Greedy CTC decode plus normalized probability-peak position (0..1) of each emitted character.
+fn decode_ctc(logits: ArrayView2<'_, f32>, steps: usize, keys: &[String]) -> (String, Vec<f32>) {
     let mut text = String::new();
+    let mut peaks = Vec::new();
     let mut last = 0usize;
-    for scores in logits.outer_iter().take(steps) {
+    let mut run_peak: Option<(usize, f32)> = None;
+    let total = steps.max(1) as f32;
+    let close_run = |class: usize, peak: Option<(usize, f32)>, text: &mut String, peaks: &mut Vec<f32>| {
+        if let (Some(k), Some((pt, _))) = (keys.get(class.saturating_sub(1)), peak) {
+            text.push_str(k);
+            peaks.push((pt as f32 + 0.5) / total);
+        }
+    };
+    for (t, scores) in logits.outer_iter().take(steps).enumerate() {
         let mut best = 0usize;
         let mut best_score = f32::MIN;
         for (class, &score) in scores.iter().enumerate() {
-            if score > best_score {
-                best_score = score;
-                best = class;
-            }
+            if score > best_score { best_score = score; best = class; }
         }
-        if best != 0 && best != last {
-            if let Some(character) = keys.get(best - 1) {
-                text.push_str(character);
-            }
+        if best != last {
+            if last != 0 { close_run(last, run_peak.take(), &mut text, &mut peaks); }
+            if best != 0 { run_peak = Some((t, best_score)); }
         }
         last = best;
     }
-    text
+    if last != 0 { close_run(last, run_peak, &mut text, &mut peaks); }
+    (text, peaks)
 }
 
 /// 资源目录：随包安装时由 Tauri 提供，测试时用 `SHOT_OCR_DIR` 覆盖。
