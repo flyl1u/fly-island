@@ -54,31 +54,43 @@ export function FileShelfItem({
 }) {
   const t = useTranslation();
   const [copied, setCopied] = useState(false);
-  const pressRef = useRef<{ x: number; y: number } | null>(null);
+  const stopDragWatch = useRef<(() => void) | null>(null);
   const isAvailable = !item.missing && !item.unreachable;
   const { stem, extension } = splitFileName(item.name, item.isDir);
   const fitted = useFittedStem(stem, extension);
   const iconSize = variant === "tile" ? 12 : 14;
 
+  useEffect(() => () => stopDragWatch.current?.(), []);
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(false), COPIED_FLASH_MS);
     return () => window.clearTimeout(timer);
   }, [copied]);
 
+  // Watch movement on window (capture phase): a mouse leaving the tile still fires pointermove
+  // here, and once OLE takes over the modal drag runs synchronously until release.
   const press = (event: ReactPointerEvent) => {
-    pressRef.current = event.button === 0 && isAvailable ? { x: event.clientX, y: event.clientY } : null;
-  };
-  const move = (event: ReactPointerEvent) => {
-    const start = pressRef.current;
-    if (!start) return;
-    if ((event.buttons & 1) === 0) {
-      pressRef.current = null;
-      return;
-    }
-    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < DRAG_THRESHOLD_PX) return;
-    pressRef.current = null;
-    onDragOut(item.id);
+    stopDragWatch.current?.();
+    if (event.button !== 0 || !isAvailable) return;
+    const startX = event.clientX, startY = event.clientY;
+    const stop = () => {
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", stop, true);
+      window.removeEventListener("pointercancel", stop, true);
+      window.removeEventListener("blur", stop);
+      if (stopDragWatch.current === stop) stopDragWatch.current = null;
+    };
+    const move = (moveEvent: PointerEvent) => {
+      if ((moveEvent.buttons & 1) === 0) { stop(); return; }
+      if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < DRAG_THRESHOLD_PX) return;
+      stop();
+      onDragOut(item.id);
+    };
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", stop, true);
+    window.addEventListener("pointercancel", stop, true);
+    window.addEventListener("blur", stop);
+    stopDragWatch.current = stop;
   };
 
   const status = item.missing ? t.fileShelf.missing : item.unreachable ? t.fileShelf.unreachable : null;
@@ -101,10 +113,6 @@ export function FileShelfItem({
         type="button"
         title={item.path}
         onPointerDown={press}
-        onPointerMove={move}
-        onPointerUp={() => {
-          pressRef.current = null;
-        }}
         onClick={(event) => onSelect(item.id, selectMode(event))}
         onDoubleClick={() => {
           if (isAvailable) onOpen(item.id);
