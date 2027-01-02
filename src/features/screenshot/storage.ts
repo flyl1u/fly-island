@@ -83,6 +83,8 @@ export type ScreenshotSettings = {
   recordingEnabled: boolean;
   recordingShortcut: string;
   recordingFolder: string | null;
+  /** 截图 / 长截图 / 贴图 / 录屏另存为默认落到的文件夹；null 表示用系统默认（下载 / 视频）。 */
+  saveFolder: string | null;
   recordingCopyToShelf: boolean;
   recordingPreferences: RecordingPreferences;
   actions: typeof DEFAULT_CAPTURE_ACTIONS;
@@ -93,6 +95,7 @@ export const DEFAULT_SCREENSHOT_SETTINGS: ScreenshotSettings = {
   recordingEnabled: true,
   recordingShortcut: "",
   recordingFolder: null,
+  saveFolder: null,
   recordingCopyToShelf: true,
   recordingPreferences: { ...DEFAULT_RECORDING_PREFERENCES },
   actions: { ...DEFAULT_CAPTURE_ACTIONS },
@@ -105,6 +108,7 @@ export function normalizeScreenshotSettings(value: unknown): ScreenshotSettings 
   return {
     recordingEnabled: typeof raw.recordingEnabled === "boolean" ? raw.recordingEnabled : defaults.recordingEnabled,
     recordingFolder: typeof raw.recordingFolder === "string" && raw.recordingFolder.length <= 4096 ? raw.recordingFolder : null,
+    saveFolder: typeof raw.saveFolder === "string" && raw.saveFolder.trim() && raw.saveFolder.length <= 4096 ? raw.saveFolder : null,
     recordingShortcut: typeof raw.recordingShortcut === "string" && raw.recordingShortcut.length <= 80 ? raw.recordingShortcut.trim() : "",
     recordingCopyToShelf: typeof raw.recordingCopyToShelf === "boolean" ? raw.recordingCopyToShelf : defaults.recordingCopyToShelf,
     recordingPreferences: normalizeRecordingPreferences(raw.recordingPreferences),

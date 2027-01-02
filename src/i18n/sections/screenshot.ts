@@ -100,6 +100,10 @@ export type ScreenshotText = {
   saveWidth:string;saveHeight:string;saveQuality:string;saveJpegLimit:string;
   saveUseDialog: string;
   saveChooseFolder: string;
+  saveFolderRememberHint: string;
+  saveFolderRemembered: string;
+  saveFolderReset: string;
+  saveFolderRememberFailed: string;
   saveFailed: (message: string) => string;
   saved: (path: string) => string;
   nothingFound: string;
@@ -210,6 +214,10 @@ export const zhCN: ScreenshotText = {
   saveWidth:"图片宽度",saveHeight:"图片高度",saveQuality:"JPEG 质量",saveJpegLimit:"JPEG 宽高最多 65535 像素，请选择 PNG 或缩小尺寸。",
   saveUseDialog: "使用系统保存对话框",
   saveChooseFolder: "选择文件夹",
+  saveFolderRememberHint: "选择后会记住这个文件夹，以后直接保存到这里",
+  saveFolderRemembered: "已记住此位置，下次直接保存到这里；点右侧按钮可恢复为下载文件夹",
+  saveFolderReset: "恢复为下载文件夹",
+  saveFolderRememberFailed: "未能记住保存位置，本次仍按当前文件夹保存",
   saveFailed: (message) => `保存失败：${message}`,
   saved: (path) => `已保存到：${path}`,
   nothingFound: "没有识别到文字",
@@ -319,6 +327,10 @@ export const en: ScreenshotText = {
   saveWidth:"Image width",saveHeight:"Image height",saveQuality:"JPEG quality",saveJpegLimit:"JPEG dimensions are limited to 65535 pixels. Choose PNG or reduce the size.",
   saveUseDialog: "Use system save dialog",
   saveChooseFolder: "Choose folder",
+  saveFolderRememberHint: "The folder you pick is remembered and used for every later save",
+  saveFolderRemembered: "This location is remembered and used for later saves; use the button on the right to go back to Downloads",
+  saveFolderReset: "Go back to Downloads",
+  saveFolderRememberFailed: "Could not remember the save location; this save still uses the current folder",
   saveFailed: (message) => `Save failed: ${message}`,
   saved: (path) => `Saved to: ${path}`,
   nothingFound: "No text was recognized",

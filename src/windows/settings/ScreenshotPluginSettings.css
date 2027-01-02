@@ -6,3 +6,5 @@
   font: inherit; color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 16%, transparent); }
 .screenshot-plugin-alert__actions button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .screenshot-plugin-alert__actions button:disabled { opacity: .5; cursor: default; }
+/* 路径单独占一行：长目录不挤占说明文字，也不挤压右侧按钮。 */
+.screenshot-plugin-folder__path { display: block; overflow-wrap: anywhere; color: var(--color-text); font-size: calc(12px * var(--island-font-scale, 1)); }

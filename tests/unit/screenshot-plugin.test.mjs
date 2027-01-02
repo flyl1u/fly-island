@@ -25,6 +25,24 @@ test("old preferences acquire local actions without changing the installed globa
   assert.equal(settings.actions.copy, "Ctrl+C");
   assert.equal("unused" in settings.actions, false);
 });
+test("the remembered save folder survives reload and falls back to the system default when unusable", () => {
+  assert.equal(DEFAULT_SCREENSHOT_SETTINGS.saveFolder, null, "a fresh install still saves through the system default");
+  assert.equal(normalizeScreenshotSettings({ saveFolder: "D:\\Screenshots" }).saveFolder, "D:\\Screenshots");
+  for (const input of [null, "", "   ", 42, "x".repeat(4097)]) {
+    assert.equal(normalizeScreenshotSettings({ saveFolder: input }).saveFolder, null, `unusable value ${JSON.stringify(input)} resets to the default`);
+  }
+  const previous = globalThis.window;
+  const values = new Map();
+  globalThis.window = { localStorage: { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) } };
+  try {
+    assert.equal(saveScreenshotSettings({ ...DEFAULT_SCREENSHOT_SETTINGS, saveFolder: "D:\\Screenshots" }), true);
+    assert.equal(loadScreenshotSettings().saveFolder, "D:\\Screenshots", "a chosen folder is the default for the next capture");
+    assert.equal(saveScreenshotSettings({ ...loadScreenshotSettings(), saveFolder: null }), true);
+    assert.equal(loadScreenshotSettings().saveFolder, null, "resetting returns to the system default");
+  } finally {
+    if (previous === undefined) delete globalThis.window; else globalThis.window = previous;
+  }
+});
 test("screenshot installation and enable flags are independent of other plugins and preserve preferences", (t) => {
   const values = new Map([[NATIVE_PLUGINS_KEY, '["clockWeather"]']]);
   const previous = globalThis.window;

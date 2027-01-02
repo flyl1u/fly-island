@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
@@ -60,6 +61,10 @@ export function ScreenshotPluginSettings({ settings, onBack, issue: suppliedIssu
     try { await action(); } catch (cause) { setError(String(cause)); } finally { setBusy(false); }
   };
   const save = (patch: Partial<ScreenshotSettings>) => { if (!updateScreenshotSettings(patch)) throw new Error(t.saveFailed); };
+  const pickSaveFolder = () => void perform(async () => {
+    const picked = await openDialog({ title: t.saveFolderChoose, directory: true, multiple: false });
+    if (picked) save({ saveFolder: String(picked) });
+  });
   const apply = (patch: Partial<ScreenshotSettings>) => void perform(async () => {
     const next = { ...config, ...patch };
     if (next.shortcutEnabled && Object.values(next.actions).includes(next.shortcut)) throw new Error(t.actionsConflict);
@@ -131,6 +136,17 @@ export function ScreenshotPluginSettings({ settings, onBack, issue: suppliedIssu
       </div></div>
     </SettingsGroup>
     <ScreenshotActionShortcuts onError={setError} />
+    <SettingsGroup title={t.saving}>
+      <SettingsRow title={t.saveFolder} description={<>
+        <span className="screenshot-plugin-folder__path">{config.saveFolder ?? t.saveFolderDefault}</span>
+        <span>{t.saveFolderHint}</span>
+      </>} control={<>
+        <SettingsLinkButton disabled={busy} onClick={pickSaveFolder}>{t.saveFolderChoose}</SettingsLinkButton>
+        {config.saveFolder ? <SettingsLinkButton disabled={busy} onClick={() => {
+          try { save({ saveFolder: null }); setError(""); } catch (cause) { setError(String(cause)); }
+        }}>{t.saveFolderReset}</SettingsLinkButton> : null}
+      </>} />
+    </SettingsGroup>
     <SettingsGroup title={t.tools}>
       <ScreenshotOcrResourcesRow />
       {(["showMagnifier", "windowSnapping", "showHints"] as const).map((key, index) => <SettingsToggleRow key={key}
