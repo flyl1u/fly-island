@@ -46,7 +46,7 @@ mockIPC((command, payload) => {
       return data.target;
     case "screenshot_recording_copy":
       copies.push(data);
-      return { path: `C:/cache/staged/FlyIsland_test.${data.gif ? "gif" : "mp4"}`, shelved: Boolean(data.addToShelf) };
+      return { path: `C:/cache/staged/FlyIsland_test.${data.gif ? ((data.gif as { format?: string }).format === "apng" ? "apng" : "gif") : "mp4"}`, shelved: Boolean(data.addToShelf) };
     case "open_settings_window":
       openedSettings++;
       return null;
@@ -111,7 +111,8 @@ await send(normal.id, "done", { draft: true, reason: "disk" });
 check(controls.join(",") === "pause,resume,stop" && panel()?.textContent?.includes(t.lowDisk), "pause, resume and stop preserve controls and report a low-disk save");
 await wait();
 const previewVideo = panel()?.querySelector("video");
-check(!!previewVideo && !!button(t.exportGif) && !!button(t.copyMp4) && !!button(t.copyGif) && saves.length === 0,
+check(!!previewVideo && !!button(t.exportGif) && !!button(t.copyMp4) && !!button(t.copyGif)
+  && !!button(t.exportApng) && !!button(t.copyApng) && saves.length === 0,
   "a finished draft previews with copy and save actions without saving anything");
 const resizesBeforeFullscreen = resizes;
 Object.defineProperty(document, "fullscreenElement", { value: previewVideo, configurable: true });
@@ -137,6 +138,10 @@ check(copies.length === 2 && (copies[1]?.gif as { width: number; fps: number })?
   && (copies[1]?.gif as { width: number; fps: number })?.fps === 15 && copies[1]?.addToShelf === false
   && !!panel()?.querySelector("video") && panel()?.textContent?.includes(t.copied),
   "unchecking file shelf copies GIF with chosen width/fps to clipboard only and keeps the editor open");
+await click(t.copyApng);
+const apngPayload = copies[copies.length - 1]?.gif as { width?: number; fps?: number; format?: string } | null;
+check(copies.length === 3 && apngPayload?.width === 640 && apngPayload?.fps === 15 && apngPayload?.format === "apng"
+  && !!panel()?.querySelector("video"), "APNG copy uses the same width/fps limits and asks for the apng format");
 await act(async () => { shelfCheckbox()?.click(); });
 localStorage.setItem("fly-island-settings", JSON.stringify({ shelfEnabled: false }));
 await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key: "fly-island-settings" })); });
@@ -147,7 +152,7 @@ await click(t.shelfDisabledAction);
 check(openedSettings === 1 && localStorage.getItem("fly-island-settings-focus")?.includes('"section":"shelf"'),
   "clicking the inline link jumps to the file shelf settings");
 await click(t.copyMp4);
-check(copies.length === 3 && copies[2]?.addToShelf === false && panel()?.textContent?.includes(t.copied),
+check(copies.length === 4 && copies[3]?.addToShelf === false && panel()?.textContent?.includes(t.copied),
   "copying while file shelf is off still copies to clipboard without forcing shelf on");
 localStorage.setItem("fly-island-settings", JSON.stringify({ shelfEnabled: true }));
 await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key: "fly-island-settings" })); });

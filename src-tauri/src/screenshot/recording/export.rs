@@ -51,7 +51,18 @@ pub(crate) fn screenshot_recording_preview(window: WebviewWindow, id: u64) -> Re
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
-pub(crate) struct Gif { width: u32, fps: u32 }
+pub(crate) struct Gif { width: u32, fps: u32, #[serde(default)] format: Option<AnimationFormat> }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum AnimationFormat { Gif, Apng }
+
+impl Gif {
+    fn extension(self) -> &'static str {
+        match self.format.unwrap_or(AnimationFormat::Gif) { AnimationFormat::Gif => "gif", AnimationFormat::Apng => "apng" }
+    }
+    fn is_apng(self) -> bool { matches!(self.format, Some(AnimationFormat::Apng)) }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Clip { from_ms: u64, to_ms: u64, gif: Option<Gif> }
@@ -105,14 +116,14 @@ fn validate_clip(item: &Finished, clip: Clip) -> Result<(), String> {
     }
     if let Some(gif) = clip.gif {
         if clip.to_ms - clip.from_ms > 15_000 || !matches!(gif.width, 320 | 480 | 640 | 960) || !matches!(gif.fps, 6 | 10 | 15) {
-            return Err("GIF must be a clip up to 15 seconds at a supported size and frame rate.".into());
+            return Err("Animated clips must be up to 15 seconds at a supported size and frame rate.".into());
         }
     }
     Ok(())
 }
 
 fn validate_target(item: &Finished, clip: Clip, target: &Path) -> Result<(), String> {
-    let extension = if clip.gif.is_some() { "gif" } else { "mp4" };
+    let extension = clip.gif.map_or("mp4", Gif::extension);
     if !target.is_absolute() || target.components().any(|part| matches!(part, Component::ParentDir))
         || !target.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
     {
@@ -132,7 +143,7 @@ fn prepare_source(item: &Finished, state: &mut ExportState, clip: Clip) -> Resul
     if clip.gif.is_none() && clip.from_ms == 0 && clip.to_ms.saturating_add(1) >= item.elapsed_ms {
         return Ok(video);
     }
-    let prepared = item.draft.clip(clip.gif.is_some());
+    let prepared = item.draft.clip(clip.gif.map(Gif::extension));
     if state.rendered != Some(clip) {
         if !check_space(item.draft.folder())? { return Err("Trimming needs at least 512 MB of free cache space.".into()); }
         state.rendered = None;
@@ -140,7 +151,11 @@ fn prepare_source(item: &Finished, state: &mut ExportState, clip: Clip) -> Resul
         let file = OpenOptions::new().write(true).create_new(true).open(&prepared)
             .map_err(|error| format!("Cannot create temporary clip: {error}"))?;
         let result = if let Some(gif) = clip.gif {
-            export::gif(&video, file, clip.from_ms, clip.to_ms, gif.width, gif.fps)
+            if gif.is_apng() {
+                export::apng(&video, file, clip.from_ms, clip.to_ms, gif.width, gif.fps)
+            } else {
+                export::gif(&video, file, clip.from_ms, clip.to_ms, gif.width, gif.fps)
+            }
         } else {
             drop(file);
             export::trim(&video, &prepared, clip.from_ms, clip.to_ms)
@@ -164,7 +179,7 @@ fn stage_clip(app: &AppHandle, item: &Finished, clip: Clip) -> Result<PathBuf, S
         }
     }
     let source = prepare_source(item, &mut state, clip)?;
-    let extension = if clip.gif.is_some() { "gif" } else { "mp4" };
+    let extension = clip.gif.map_or("mp4", Gif::extension);
     let staged = cache::stage_file(app, &source, &item.suggested_name, extension)?;
     state.copied = Some((clip, staged.clone()));
     Ok(staged)

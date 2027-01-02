@@ -14,13 +14,14 @@ const en = {
   lowDisk: "Stopped because cache space is low.", timeLimit: "Time limit reached.",
   reveal: "Open folder", close: "Close", ready: "Adjust the selection, then start recording.",
   trimStart: "Start (s)", trimEnd: "End (s)", saveAs: "Save as MP4", discard: "Discard recording", exportGif: "Export GIF",
-  copyMp4: "Copy MP4", copyGif: "Copy GIF", copying: "Copying…",
+  copyMp4: "Copy MP4", copyGif: "Copy GIF", copyApng: "Copy APNG", exportApng: "Export APNG", copying: "Copying…",
   copied: "Copied to clipboard.", copiedWithShelf: "Copied to clipboard and added to File Shelf.",
   copyToShelf: "Add to File Shelf after copying",
   shelfDisabledPrefix: " (currently off, ", shelfDisabledAction: "turn on", shelfDisabledSuffix: ")",
   gifWidth: "GIF width", gifFps: "GIF frame rate", exporting: "Exporting…",
   playbackError: "Preview is unavailable. You can still save the recording.",
   gifLimit: "GIF export supports clips up to 15 seconds.",
+  apngLimit: "APNG export supports clips up to 15 seconds.",
   selectRegion: "Drag to select an area for recording. Ctrl+A selects the entire display.",
 };
 
@@ -40,13 +41,14 @@ const zh: typeof en = {
   lowDisk: "缓存磁盘空间不足，已停止录制。", timeLimit: "达到时长上限，已停止录制。",
   reveal: "打开文件夹", close: "关闭", ready: "可调整选区，确认后开始录制。",
   trimStart: "起点（秒）", trimEnd: "终点（秒）", saveAs: "另存为 MP4", discard: "放弃保存", exportGif: "导出 GIF",
-  copyMp4: "复制 MP4", copyGif: "复制 GIF", copying: "正在复制…",
+  copyMp4: "复制 MP4", copyGif: "复制 GIF", copyApng: "复制 APNG", exportApng: "导出 APNG", copying: "正在复制…",
   copied: "已复制到剪贴板。", copiedWithShelf: "已复制到剪贴板并存入文件中转站。",
   copyToShelf: "复制后存入文件中转站",
   shelfDisabledPrefix: "（目前该功能已关闭，", shelfDisabledAction: "去打开", shelfDisabledSuffix: "）",
   gifWidth: "GIF 宽度", gifFps: "GIF 帧率", exporting: "正在导出…",
   playbackError: "预览无法播放，仍可另存为视频。",
   gifLimit: "最多可将 15 秒片段导出为 GIF。",
+  apngLimit: "最多可将 15 秒片段导出为 APNG。",
   selectRegion: "拖动鼠标选择录屏区域，Ctrl+A 选择整个屏幕。",
 };
 

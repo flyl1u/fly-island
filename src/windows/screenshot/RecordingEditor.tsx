@@ -43,24 +43,24 @@ export function RecordingEditor({ id, t, elapsedMs, defaultFolder, onSave, disca
 
   const busy = feedback.busy !== null;
   const seek = (value: number) => { if (video.current && Number.isFinite(video.current.duration)) video.current.currentTime = value; };
-  const clipRange = (gif: boolean) => {
-    const whole = !gif && (!trim.touched || (trim.start === 0 && trim.end === trim.duration));
+  const clipRange = (animated: boolean, format: "gif" | "apng" = "gif") => {
+    const whole = !animated && (!trim.touched || (trim.start === 0 && trim.end === trim.duration));
     const fromMs = whole ? 0 : Math.round(trim.start * 1000);
     const toMs = whole && elapsedMs ? elapsedMs : Math.round(trim.end * 1000);
-    return { fromMs, toMs, gifOptions: gif ? { width, fps } : null };
+    return { fromMs, toMs, gifOptions: animated ? { width, fps, format } : null };
   };
 
-  const runSave = async (gif: boolean) => {
+  const runSave = async (format: "mp4" | "gif" | "apng") => {
     if (busy || !preview) return;
     setFeedback({ busy: "save", notice: "", error: "" });
-    const extension = gif ? "gif" : "mp4";
+    const extension = format;
     const name = preview.suggestedName + "." + extension;
     try {
       const target = await save({ title: t.saveAs, defaultPath: defaultFolder ? defaultFolder + "/" + name : name,
         filters: [{ name: extension.toUpperCase(), extensions: [extension] }] });
       if (!target) { setFeedback({ busy: null, notice: "", error: "" }); return; }
       video.current?.pause();
-      const { fromMs, toMs, gifOptions } = clipRange(gif);
+      const { fromMs, toMs, gifOptions } = clipRange(format !== "mp4", format === "apng" ? "apng" : "gif");
       const path = await exportRecording(id, fromMs, toMs, gifOptions, target);
       setFeedback({ busy: null, notice: "", error: "" });
       onSave(path);
@@ -69,11 +69,11 @@ export function RecordingEditor({ id, t, elapsedMs, defaultFolder, onSave, disca
     }
   };
 
-  const runCopy = async (gif: boolean) => {
+  const runCopy = async (format: "mp4" | "gif" | "apng") => {
     if (busy || !preview) return;
     setFeedback({ busy: "copy", notice: "", error: "" });
     try {
-      const { fromMs, toMs, gifOptions } = clipRange(gif);
+      const { fromMs, toMs, gifOptions } = clipRange(format !== "mp4", format === "apng" ? "apng" : "gif");
       const result = await copyRecording(id, fromMs, toMs, gifOptions, shelfEnabled && recordingCopyToShelf);
       setFeedback({ busy: null, notice: result.shelved ? t.copiedWithShelf : t.copied, error: "" });
     } catch (error) {
@@ -97,10 +97,12 @@ export function RecordingEditor({ id, t, elapsedMs, defaultFolder, onSave, disca
       <label>{t.gifFps}<select value={fps} onChange={(e) => { updateRecordingPreferences({ gifFps: Number(e.target.value) as RecordingPreferences["gifFps"] }); setFeedback((prev) => prev.notice ? { ...prev, notice: "" } : prev); }}>{RECORDING_GIF_FPS.map((value) => <option key={value}>{value}</option>)}</select></label>
     </div>
     <div className="recording-panel__actions">
-      <button type="button" disabled={busy || !preview || invalidRange} onClick={() => void runCopy(false)}>{t.copyMp4}</button>
-      <button type="button" disabled={busy || !preview || invalidRange} onClick={() => void runSave(false)}>{t.saveAs}</button>
-      <button type="button" disabled={busy || !preview || invalidRange || overGifLimit} title={overGifLimit ? t.gifLimit : undefined} onClick={() => void runCopy(true)}>{t.copyGif}</button>
-      <button type="button" disabled={busy || !preview || invalidRange || overGifLimit} title={overGifLimit ? t.gifLimit : undefined} onClick={() => void runSave(true)}>{t.exportGif}</button>
+      <button type="button" disabled={busy || !preview || invalidRange} onClick={() => void runCopy("mp4")}>{t.copyMp4}</button>
+      <button type="button" disabled={busy || !preview || invalidRange} onClick={() => void runSave("mp4")}>{t.saveAs}</button>
+      <button type="button" disabled={busy || !preview || invalidRange || overGifLimit} title={overGifLimit ? t.gifLimit : undefined} onClick={() => void runCopy("gif")}>{t.copyGif}</button>
+      <button type="button" disabled={busy || !preview || invalidRange || overGifLimit} title={overGifLimit ? t.gifLimit : undefined} onClick={() => void runSave("gif")}>{t.exportGif}</button>
+      <button type="button" disabled={busy || !preview || invalidRange || overGifLimit} title={overGifLimit ? t.apngLimit : undefined} onClick={() => void runCopy("apng")}>{t.copyApng}</button>
+      <button type="button" disabled={busy || !preview || invalidRange || overGifLimit} title={overGifLimit ? t.apngLimit : undefined} onClick={() => void runSave("apng")}>{t.exportApng}</button>
       <button type="button" disabled={busy} onClick={() => { video.current?.pause(); discard(); }}>{t.discard}</button>
     </div>
     <div className="recording-panel__shelf-option">
