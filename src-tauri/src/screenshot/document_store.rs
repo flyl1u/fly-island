@@ -142,7 +142,13 @@ pub(super) fn from_window(window:&tauri::WebviewWindow)->Result<Shared,String>{
     get(id)
 }
 pub(super) fn remove(id:&str){let _=store().lock().map(|mut entries|entries.remove(id));}
+pub(super) fn create_static(app:&AppHandle,frame:&RgbaImage)->Result<Shared,String>{
+    create_with(app,frame,"[]".into(),false)
+}
 pub(super) fn create(app:&AppHandle,frame:&RgbaImage,annotations:String)->Result<Shared,String>{
+    create_with(app,frame,annotations,true)
+}
+fn create_with(app:&AppHandle,frame:&RgbaImage,annotations:String,live:bool)->Result<Shared,String>{
     let mut random=[0;16];getrandom::fill(&mut random).map_err(|e|e.to_string())?;
     let id=format!("{:032x}",u128::from_le_bytes(random));
     let base=app.path().app_cache_dir().map_err(|e|e.to_string())?.join("screenshot-documents");
@@ -151,7 +157,7 @@ pub(super) fn create(app:&AppHandle,frame:&RgbaImage,annotations:String)->Result
     let initial=root.join("capture-1.png");
     let document=Arc::new(Mutex::new(Document{id:id.clone(),root,base,width:frame.width(),frame_height:frame.height(),initial:initial.clone(),
         pieces:vec![Piece{path:initial,y:0,source_y:0,height:frame.height(),id:1,source_height:frame.height()}],top:0,bottom:0,minimum:0,maximum:i64::from(frame.height()),position:0,next:2,
-        live:true,status:String::new(),revision:0,export:None,exported:None,annotations,view:"edit".into(),motion:None,background:Vec::new(),static_finished:false,static_split:None}));
+        live,status:String::new(),revision:0,export:None,exported:None,annotations,view:"edit".into(),motion:None,background:Vec::new(),static_finished:false,static_split:None}));
     {let doc=document.lock().map_err(|e|e.to_string())?;super::document_pixels::save(frame,&doc.initial)?;write_thumbnail(frame,&doc.root.join("preview-1.png"))?;}
     {let doc=document.lock().map_err(|e|e.to_string())?;for name in ["edge-top.png","edge-bottom.png"]{std::fs::copy(&doc.initial,doc.root.join(name)).map_err(|e|e.to_string())?;}}
     store().lock().map_err(|e|e.to_string())?.insert(id,document.clone());Ok(document)

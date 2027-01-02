@@ -239,7 +239,7 @@ fn document_window_size(work_width: f64, work_height: f64) -> (f64, f64) {
     (width, height)
 }
 
-fn open_document(app: &tauri::AppHandle, id: &str, region: ScreenRect) -> Result<(), String> {
+pub(super) fn open_document(app: &tauri::AppHandle, id: &str, region: ScreenRect) -> Result<(), String> {
     let (send, receive) = mpsc::sync_channel(1);
     let handle = app.clone();
     let label = format!("{DOCUMENT_PREFIX}{id}");

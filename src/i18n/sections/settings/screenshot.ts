@@ -6,6 +6,10 @@ export type ScreenshotPluginText = {
   title: string; back: string; enabled: string; disabledHint: string; shortcut: string; shortcutEnabled: string;
   captureNow: string; captureHint: string; tools: string; magnifier: string; snapping: string; hints: string;
   extensions: string; longCapture: string; recording: string; developing: string; performance: string; saveFailed: string;
+  postProcess: string; postProcessHint: string; chooseImages: string;
+  stitchDirection: string; stitchVertical: string; stitchHorizontal: string;
+  stitchGap: string; stitchBorder: string; rotate: string;
+  rotate0: string; rotate90: string; rotate180: string; rotate270: string; mirror: string; fineAngle: string;
 };
 export const zhCN: ScreenshotPluginText = {
   actions: "截图内操作快捷键", actionsHint: "仅在截图界面生效，例如可将撤销改为 Alt+Z；不占用其他软件的全局快捷键。", actionsConflict: "这个组合已被其他截图操作使用，请换一个。",
@@ -21,6 +25,21 @@ export const zhCN: ScreenshotPluginText = {
   extensions: "扩展功能", longCapture: "长截图", recording: "录屏", developing: "开发中",
   performance: "使用时才创建截图窗口；连续截图短暂复用，空闲 30 秒后释放。文字识别模型按需加载，空闲 60 秒后释放。",
   saveFailed: "未能保存截图设置，请重试。",
+  postProcess: "图片后处理",
+  postProcessHint: "导入已有图片进行标注、裁剪、识别；多张时按横向或竖向拼接并自动等宽/等高对齐，可同时旋转 90°、水平镜像和微调角度。结果在长图编辑器中打开。",
+  chooseImages: "选择图片并编辑",
+  stitchDirection: "拼接方向",
+  stitchVertical: "竖向拼接（等宽对齐）",
+  stitchHorizontal: "横向拼接（等高对齐）",
+  stitchGap: "图片间距（像素）",
+  stitchBorder: "外边距（像素）",
+  rotate: "旋转",
+  rotate0: "不旋转",
+  rotate90: "顺时针 90°",
+  rotate180: "180°",
+  rotate270: "顺时针 270°",
+  mirror: "水平镜像",
+  fineAngle: "微调角度（度）",
 };
 export const en: ScreenshotPluginText = {
   actions: "In-capture shortcuts", actionsHint: "Active only while capturing. For example, use Alt+Z for Undo. These do not reserve system-wide keys.", actionsConflict: "These keys are already used by another capture action. Choose another combination.",
@@ -36,4 +55,19 @@ export const en: ScreenshotPluginText = {
   extensions: "Extensions", longCapture: "Scrolling screenshot", recording: "Screen recording", developing: "In development",
   performance: "Capture windows are created on demand, reused briefly, and released after 30 idle seconds. OCR models load on demand and are released after 60 idle seconds.",
   saveFailed: "Could not save screenshot preferences. Please try again.",
+  postProcess: "Image post-processing",
+  postProcessHint: "Import existing images for annotation, cropping and OCR. Multiple images stitch horizontally or vertically with automatic equal-height/width alignment, optional 90° rotation, mirror and fine angle. The result opens in the document editor.",
+  chooseImages: "Choose images and edit",
+  stitchDirection: "Stitch direction",
+  stitchVertical: "Vertical (equal width)",
+  stitchHorizontal: "Horizontal (equal height)",
+  stitchGap: "Gap between images (px)",
+  stitchBorder: "Outer border (px)",
+  rotate: "Rotate",
+  rotate0: "None",
+  rotate90: "90° clockwise",
+  rotate180: "180°",
+  rotate270: "270° clockwise",
+  mirror: "Mirror horizontally",
+  fineAngle: "Fine angle (degrees)",
 };

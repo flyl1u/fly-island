@@ -36,7 +36,7 @@ src-tauri/src/
 ├── wechat_reminders/        # source.rs 统一微信进程解析、窗口选择和任务栏提醒（被示例复用）；可选的 UI Automation 摘要与 Qt 标志恢复
 ├── weather/                 # 时间与天气：离线中国区划、Windows/IP 定位、海外地理编码、Open-Meteo 天气
 ├── translation/             # 快捷翻译：窗口、全局快捷键、凭据与共享 HTTP 客户端（mod.rs）；截图批量协议（batch.rs）
-├── screenshot/              # runtime.rs：可选插件门控与扩展能力；frame.rs：快捷键线程上的 GDI 冻结帧；空闲 OCR 缓存、保存、快捷键（截图期间接管 Esc）、常驻覆盖层与贴图/文字识别窗口生命周期
+├── screenshot/              # runtime.rs：可选插件门控与扩展能力；frame.rs：快捷键线程上的 GDI 冻结帧；postprocess.rs：导入已有图片/横竖拼接/旋转镜像/微调角度生成静态文档；空闲 OCR 缓存、保存、快捷键（截图期间接管 Esc）、常驻覆盖层与贴图/文字识别窗口生命周期
 │                            # scroll_capture / scroll_match / scroll_samples / scroll_static：长截图采集、双向配准与固定栏处理；document_*：分块缓存、条带 OCR、PNG/JPEG 保存
 │                            # recording/：录制会话、私有缓存与另存为、PCM 连续拼接、回放和片段导出；原生 API 放在 win32/recording/
 ├── settings_window/         # 设置窗口：按需创建与显示（mod.rs）；sizing.rs 按屏幕缩放窗口尺寸，剪贴板窗口共用

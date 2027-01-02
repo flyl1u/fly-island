@@ -207,3 +207,17 @@ export type ScreenshotStartFailure = {
 export async function failScreenshot(id: number, title: string, message: string, diagnostic?: ScreenshotStartFailure): Promise<void> {
   await invoke("screenshot_failed", { id, title, message, diagnostic });
 }
+
+export type PostProcessOptions = {
+  paths: string[];
+  direction: "vertical" | "horizontal";
+  gap: number;
+  border: number;
+  rotate: number;
+  mirror: boolean;
+  angle: number;
+};
+/** Imports existing image(s), optionally stitches and transforms them, then opens the document editor. */
+export async function editImages(options: PostProcessOptions): Promise<string> {
+  return invoke<string>("screenshot_edit_images", { options });
+}
