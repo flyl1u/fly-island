@@ -37,6 +37,8 @@
   text-align: inherit;
   outline: none;
   cursor: grab;
+  user-select: none;
+  touch-action: none;
 }
 
 .shelf-item__main:active {
