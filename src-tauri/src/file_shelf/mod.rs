@@ -370,10 +370,31 @@ pub async fn clear_file_shelf() -> Result<FileShelfSnapshot, String> {
     service()?.update(|_| Vec::new())
 }
 
-/// Puts the files on the clipboard the way Explorer's Copy does, ready for Ctrl+V.
+fn is_clipboard_image(path: &str) -> bool {
+    std::path::Path::new(path).extension().and_then(|ext| ext.to_str())
+        .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg" | "bmp" | "webp" | "gif"))
+}
+
+/// Puts files on the clipboard ready for Ctrl+V. A single image is copied as picture data so
+/// chat boxes and editors paste it inline; everything else is copied like Explorer's Copy.
 #[tauri::command]
 pub async fn copy_file_shelf_items(ids: Vec<String>) -> Result<(), String> {
     let paths = service()?.existing_paths(&ids)?;
+    if paths.len() == 1 && is_clipboard_image(&paths[0]) {
+        let path = paths[0].clone();
+        let decoded = tauri::async_runtime::spawn_blocking(move || image::open(path).map(|img| img.to_rgba8()).ok())
+            .await.map_err(|error| format!("Failed to decode image: {error}"))?;
+        if let Some(pixels) = decoded {
+            let (width, height) = pixels.dimensions();
+            let mut clipboard = arboard::Clipboard::new()
+                .map_err(|error| format!("Failed to open the clipboard: {error}"))?;
+            clipboard.set_image(arboard::ImageData {
+                width: width as usize, height: height as usize,
+                bytes: std::borrow::Cow::from(pixels.into_raw()),
+            }).map_err(|error| format!("Failed to copy the image: {error}"))?;
+            return Ok(());
+        }
+    }
     let _clipboard = clipboard_win::Clipboard::new_attempts(10)
         .map_err(|error| format!("Failed to open the clipboard: {error}"))?;
     clipboard_win::raw::set_file_list_with(&paths, clipboard_win::options::DoClear)

@@ -179,3 +179,16 @@ fn saved_items_load_back_unchanged() {
 fn path_keys_ignore_case_and_slash_style() {
     assert_eq!(path_key(r"C:\Users\Me\File.TXT"), path_key("c:/users/me/file.txt"));
 }
+
+#[test]
+fn single_image_copy_recognizes_supported_extensions() {
+    assert!(super::is_clipboard_image(r"C:\shots\photo.PNG"));
+    assert!(super::is_clipboard_image(r"C:\shots\photo.jpg"));
+    assert!(super::is_clipboard_image(r"C:\shots\photo.jpeg"));
+    assert!(super::is_clipboard_image(r"C:\shots\photo.webp"));
+    assert!(super::is_clipboard_image(r"C:\shots\photo.bmp"));
+    assert!(super::is_clipboard_image(r"C:\shots\anim.gif"));
+    assert!(!super::is_clipboard_image(r"C:\shots\notes.txt"));
+    assert!(!super::is_clipboard_image(r"C:\shots\archive.zip"));
+    assert!(!super::is_clipboard_image(r"C:\shots\no-extension"));
+}
