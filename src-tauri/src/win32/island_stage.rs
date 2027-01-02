@@ -14,8 +14,8 @@ use windows::Win32::{
         WindowsAndMessaging::{
             FindWindowW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, GWL_STYLE, STYLESTRUCT,
             SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-            WM_DWMCOMPOSITIONCHANGED, WM_STYLECHANGING, WS_CAPTION, WS_EX_WINDOWEDGE,
-            WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+            WM_DWMCOMPOSITIONCHANGED, WM_NCACTIVATE, WM_STYLECHANGING, WS_CAPTION,
+            WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
         },
     },
 };
@@ -42,7 +42,7 @@ unsafe extern "system" fn subclass_proc(
     window: HWND,
     message: u32,
     wparam: WPARAM,
-    lparam: LPARAM,
+    mut lparam: LPARAM,
     _id: usize,
     _data: usize,
 ) -> LRESULT {
@@ -55,10 +55,15 @@ unsafe extern "system" fn subclass_proc(
         } else if wparam.0 as i32 == GWL_EXSTYLE.0 {
             styles.styleNew &= !WS_EX_WINDOWEDGE.0;
         }
+    } else if message == WM_NCACTIVATE {
+        // Windows can repaint the original caption on activation even after WS_CAPTION
+        // was removed (#281). tao needs the notification for focus tracking. Passing
+        // -1 tells DefWindowProc to skip just the non-client repaint.
+        lparam = LPARAM(-1);
     } else if message == WM_DWMCOMPOSITIONCHANGED {
         let _ = restore_transparency(window);
     }
-    // SAFETY: pass the original arguments on to the remaining subclasses and tao.
+    // SAFETY: forward the received message with the documented WM_NCACTIVATE override.
     unsafe { DefSubclassProc(window, message, wparam, lparam) }
 }
 
@@ -133,13 +138,19 @@ mod tests {
         WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     };
 
-    thread_local! { static FRAME_UPDATES: Cell<u32> = const { Cell::new(0) }; }
+    thread_local! {
+        static FRAME_UPDATES: Cell<u32> = const { Cell::new(0) };
+        static ACTIVATION: Cell<Option<(usize, isize)>> = const { Cell::new(None) };
+    }
     struct TestStage;
 
     impl message_window::WindowMessages for TestStage {
-        fn handle(_: HWND, message: u32, _: WPARAM, _: LPARAM) -> Option<LRESULT> {
+        fn handle(_: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
             if message == WM_NCCALCSIZE {
                 FRAME_UPDATES.set(FRAME_UPDATES.get() + 1);
+            } else if message == WM_NCACTIVATE {
+                ACTIVATION.set(Some((wparam.0, lparam.0)));
+                return Some(LRESULT(1));
             }
             None
         }
@@ -176,6 +187,21 @@ mod tests {
                 assert_eq!(extended & (WS_EX_WINDOWEDGE | WS_EX_APPWINDOW).0, 0);
                 assert_ne!(extended & WS_EX_TOOLWINDOW.0, 0);
                 assert_eq!(extended & hit.0, ex.0 & hit.0);
+            }
+        });
+    }
+
+    #[test]
+    fn stage_281_forwards_activation_but_suppresses_the_caption_repaint() {
+        with_stage("FlyIslandStageActivationTest", |hwnd| {
+            for active in [1, 0, 1, 0] {
+                ACTIVATION.set(None);
+                // SAFETY: Send a synchronous notification to our own hidden test window.
+                let result =
+                    unsafe { SendMessageW(hwnd, WM_NCACTIVATE, Some(WPARAM(active)), None) };
+                assert_eq!(ACTIVATION.get(), Some((active, -1)));
+                assert_eq!(result, LRESULT(1));
+                assert!(!window::is_visible(hwnd));
             }
         });
     }
