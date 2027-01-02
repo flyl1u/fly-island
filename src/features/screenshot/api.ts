@@ -207,3 +207,9 @@ export type ScreenshotStartFailure = {
 export async function failScreenshot(id: number, title: string, message: string, diagnostic?: ScreenshotStartFailure): Promise<void> {
   await invoke("screenshot_failed", { id, title, message, diagnostic });
 }
+
+/** Offline QR/barcode result; positions are in the decoded image's pixel coordinates. */
+export type BarcodeHit = { text: string; format: string; centerX: number; centerY: number; width: number; height: number };
+export async function decodeScreenshotBarcodes(pngBase64: string): Promise<BarcodeHit[]> {
+  return invoke<BarcodeHit[]>("screenshot_decode_barcodes", { pngBase64 });
+}

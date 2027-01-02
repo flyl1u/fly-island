@@ -113,6 +113,8 @@ export type ScreenshotText = {
   pinMenuAlwaysOnTop: string;
   pinMenuClose: string;
   pinMenuDestroy: string;
+  barcodeResult: string;
+  barcodeCopy: string;
 };
 
 export const zhCN: ScreenshotText = {
@@ -222,6 +224,8 @@ export const zhCN: ScreenshotText = {
   pinMenuAlwaysOnTop: "窗口置顶",
   pinMenuClose: "关闭",
   pinMenuDestroy: "销毁",
+  barcodeResult: "识别结果",
+  barcodeCopy: "复制文本",
 };
 
 export const en: ScreenshotText = {
@@ -331,4 +335,6 @@ export const en: ScreenshotText = {
   pinMenuAlwaysOnTop: "Always on top",
   pinMenuClose: "Close",
   pinMenuDestroy: "Destroy",
+  barcodeResult: "Code result",
+  barcodeCopy: "Copy text",
 };
