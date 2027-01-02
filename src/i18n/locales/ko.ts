@@ -1144,6 +1144,7 @@ const ko: Translations = {
       developing: "개발 중",
       performance: "캡처 창은 요청 시 생성되고 잠시 재사용되며 유휴 시간 30초 후에 해제됩니다. OCR 모델은 요청 시 로드되며 유휴 시간 60초 후에 해제됩니다.",
       saveFailed: "스크린샷 환경설정을 저장할 수 없습니다. 다시 시도해 주세요.",
+  shelfCopy: "캡처를 보관함에 자동으로 넣기", shelfCopyHint: "스크린샷을 복사할 때 PNG도 파일 보관함에 저장합니다.",
     },
     plainLinesHint: "한 줄씩 자동 줄 바꿈 기능 사용",
     copyBilingual: "이중 언어 텍스트 복사",
@@ -1269,6 +1270,7 @@ const ko: Translations = {
     pinMenuAlwaysOnTop: "항상 상위에 위치",
     pinMenuClose: "닫기",
     pinMenuDestroy: "파괴하다",
+  copyToShelf: "보관함에 넣기", copyToShelfHint: "파일 보관함에 저장하여 드래그하거나 나중에 사용", shelfFailed: "보관함에 넣지 못했습니다",
   },
   settings: {
     configTransfer: {

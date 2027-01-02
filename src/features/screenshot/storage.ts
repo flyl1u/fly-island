@@ -84,6 +84,7 @@ export type ScreenshotSettings = {
   recordingShortcut: string;
   recordingFolder: string | null;
   recordingCopyToShelf: boolean;
+  screenshotCopyToShelf: boolean;
   recordingPreferences: RecordingPreferences;
   actions: typeof DEFAULT_CAPTURE_ACTIONS;
   shortcut: string; shortcutEnabled: boolean; showMagnifier: boolean; windowSnapping: boolean; showHints: boolean;
@@ -94,6 +95,7 @@ export const DEFAULT_SCREENSHOT_SETTINGS: ScreenshotSettings = {
   recordingShortcut: "",
   recordingFolder: null,
   recordingCopyToShelf: true,
+  screenshotCopyToShelf: false,
   recordingPreferences: { ...DEFAULT_RECORDING_PREFERENCES },
   actions: { ...DEFAULT_CAPTURE_ACTIONS },
   shortcutIssue: null, shortcut: "Alt+A", shortcutEnabled: true, showMagnifier: true, windowSnapping: true, showHints: true,
@@ -107,6 +109,7 @@ export function normalizeScreenshotSettings(value: unknown): ScreenshotSettings 
     recordingFolder: typeof raw.recordingFolder === "string" && raw.recordingFolder.length <= 4096 ? raw.recordingFolder : null,
     recordingShortcut: typeof raw.recordingShortcut === "string" && raw.recordingShortcut.length <= 80 ? raw.recordingShortcut.trim() : "",
     recordingCopyToShelf: typeof raw.recordingCopyToShelf === "boolean" ? raw.recordingCopyToShelf : defaults.recordingCopyToShelf,
+    screenshotCopyToShelf: typeof raw.screenshotCopyToShelf === "boolean" ? raw.screenshotCopyToShelf : defaults.screenshotCopyToShelf,
     recordingPreferences: normalizeRecordingPreferences(raw.recordingPreferences),
     scrollEnabled: typeof raw.scrollEnabled === "boolean" ? raw.scrollEnabled : defaults.scrollEnabled,
     actions: normalizeCaptureActions(raw.actions),

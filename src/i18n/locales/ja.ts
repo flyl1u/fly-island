@@ -1144,6 +1144,7 @@ const ja: Translations = {
       developing: "開発中",
       performance: "キャプチャ ウィンドウはオンデマンドで作成され、短時間再利用され、30 秒のアイドル状態後に解放されます。 OCR モデルはオンデマンドでロードされ、60 秒のアイドル状態後に解放されます。",
       saveFailed: "スクリーンショットの設定を保存できませんでした。もう一度試してください。",
+  shelfCopy: "キャプチャを自動でトレイに追加", shelfCopyHint: "キャプチャをコピーするたびに PNG もファイルトレイに保存します。",
     },
     plainLinesHint: "行ごとに自動折り返し",
     copyBilingual: "バイリンガルテキストをコピーする",
@@ -1269,6 +1270,7 @@ const ja: Translations = {
     pinMenuAlwaysOnTop: "常にトップにある",
     pinMenuClose: "閉じる",
     pinMenuDestroy: "破壊する",
+  copyToShelf: "トレイに追加", copyToShelfHint: "ファイルトレイに保存し、ドラッグや後で使えます", shelfFailed: "トレイへの追加に失敗しました",
   },
   settings: {
     configTransfer: {

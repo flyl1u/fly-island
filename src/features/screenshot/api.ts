@@ -207,3 +207,8 @@ export type ScreenshotStartFailure = {
 export async function failScreenshot(id: number, title: string, message: string, diagnostic?: ScreenshotStartFailure): Promise<void> {
   await invoke("screenshot_failed", { id, title, message, diagnostic });
 }
+
+/** Saves the PNG into the configured save folder (or Downloads) and adds it to the file shelf. */
+export async function copyScreenshotToShelf(pngBase64: string, folder?: string | null): Promise<string> {
+  return invoke<string>("screenshot_copy_to_shelf", { pngBase64, folder: folder ?? null });
+}

@@ -25,6 +25,7 @@ const TOOLS = [
 
 export type ToolbarCapture = Pick<CaptureState, "fonts" | "recognize" | "translateInline" | "ocrBusy" | "pin" |
   "save" | "close" | "copy" | "setFailure"> & {
+  toShelf?: CaptureState["toShelf"];
   translationActive?: boolean;
   translationBusy?: boolean;
 };
@@ -155,6 +156,7 @@ export function ScreenshotToolbar({ editor, capture, scroll, recording, selectio
         <ToolButton icon="undo" label={t.undo} title={t.undoHint.replace("Ctrl+Z", actions.undo)} disabled={!editor.canUndo} onClick={editor.undo} />
         <ToolButton icon="save" label={t.save} title={`${t.save} (${actions.save})`} onClick={capture.save} />
         <ToolButton icon="pin" label={pinLabel} title={`${t.pinHint.replace(/^[^\n]+/, pinLabel)} (${actions.pin})`} onClick={capture.pin} />
+        {capture.toShelf ? <ToolButton icon="shelf" label={t.copyToShelf} title={t.copyToShelfHint} onClick={() => void capture.toShelf?.()} /> : null}
         <Separator />
         <ToolButton icon="cancel" label={t.cancel} title={t.cancelHint} className="screenshot-tool-cancel" onClick={capture.close} />
         <ToolButton icon="done" label={completeLabel} title={`${completeLabel}\n${t.copyHint} / ${actions.copy}`}

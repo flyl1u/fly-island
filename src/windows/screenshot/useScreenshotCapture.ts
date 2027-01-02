@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import {
   activateScreenshot,
   copyScreenshotPng,
+  copyScreenshotToShelf,
   copyScreenshotText,
   dismissScreenshot,
   failScreenshot,
@@ -24,10 +25,10 @@ import { useTranslation } from "../../i18n";
 import { overlayWindows } from "../../features/screenshot/geometry";
 import { cropPhysicalRect } from "../../features/screenshot/imageQuality";
 import { waitForScreenshotViewport } from "../../features/screenshot/displayMetrics";
+import { loadScreenshotSettings } from "../../features/screenshot/storage";
 import { drawAnnotation, measureHeight, measureText, type Point } from "../../features/screenshot/annotations";
 import type { Editing } from "./useScreenshotEditor";
 import { useInlineTranslation } from "./useInlineTranslation";
-import { loadScreenshotSettings } from "../../features/screenshot/storage";
 
 /** 系统字体列表取不到时的兜底。 */
 export const FALLBACK_FONTS = ["Microsoft YaHei", "SimSun", "SimHei", "KaiTi", "Segoe UI", "Consolas"];
@@ -214,6 +215,9 @@ export function useScreenshotCapture({
     busy.current = id;
     try {
       await copyScreenshotPng(png);
+      if (loadScreenshotSettings().screenshotCopyToShelf) {
+        await copyScreenshotToShelf(png).catch(() => undefined);
+      }
       onClose(id);
     } catch (error) {
       if (latest.current === id) setFailure(`${t.screenshot.copyFailed}: ${String(error)}`);
@@ -245,6 +249,22 @@ export function useScreenshotCapture({
       })
       .finally(() => { if (busy.current === id) busy.current = null; });
   }, [compose, onClose, onPinError, rect, t]);
+
+  const toShelf = useCallback(async () => {
+    const id = latest.current;
+    const png = compose();
+    if (!png || busy.current === id) return;
+    busy.current = id;
+    setFailure(null);
+    try {
+      await copyScreenshotToShelf(png);
+      onClose(id);
+    } catch (error) {
+      if (latest.current === id) setFailure(`${t.screenshot.shelfFailed}: ${String(error)}`);
+    } finally {
+      if (busy.current === id) busy.current = null;
+    }
+  }, [compose, onClose, t]);
 
   /** 保存改为交给弹窗：先合成 PNG，让用户选路径/尺寸/格式。 */
   const save = useCallback(() => {
@@ -297,6 +317,6 @@ export function useScreenshotCapture({
   return {
     scale, scaleY, physicalRect, fonts, failure, setFailure, ocrBusy,
     translationActive: translation.active, translationBusy: translation.busy, resetTranslation,
-    copy, save, pin, recognize, translateInline, recognizeAndCopy, close: () => onClose(),
+    copy, save, pin, toShelf, recognize, translateInline, recognizeAndCopy, close: () => onClose(),
   };
 }

@@ -137,6 +137,8 @@ export function ScreenshotPluginSettings({ settings, onBack, issue: suppliedIssu
         title={[t.magnifier, t.snapping, t.hints][index]} checked={config[key]} onChange={(value) => { try { save({ [key]: value }); setError(""); } catch (cause) { setError(String(cause)); } }} />)}
     </SettingsGroup>
     <SettingsGroup title={t.extensions}>
+      <SettingsToggleRow title={t.shelfCopy} description={t.shelfCopyHint} checked={config.screenshotCopyToShelf}
+        onChange={(screenshotCopyToShelf) => { try { save({ screenshotCopyToShelf }); setError(""); } catch (cause) { setError(String(cause)); } }} />
       <SettingsToggleRow title={t.longCapture} description={all.screenshot.scroll.ready} checked={config.scrollEnabled}
         onChange={(scrollEnabled) => { try { save({ scrollEnabled }); setError(""); } catch (cause) { setError(String(cause)); } }} />
       {recordingAvailable && <>
