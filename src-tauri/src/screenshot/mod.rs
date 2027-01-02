@@ -30,6 +30,7 @@ mod ocr_engine;
 pub(crate) mod ocr_resources;
 pub(crate) mod hotkey;
 pub(crate) mod pin;
+pub(crate) mod watermark;
 pub(crate) mod window;
 // Tauri 的 #[command] 宏把辅助符号生成在定义模块（pin）里；注册路径需要这里重导出。
 
@@ -585,6 +586,8 @@ macro_rules! tauri_commands {
             crate::screenshot::screenshot_copy_png,
             crate::screenshot::screenshot_save_png,
             crate::screenshot::screenshot_save_png_to,
+            crate::screenshot::watermark::screenshot_watermark_image,
+            crate::screenshot::watermark::set_screenshot_watermark_enabled,
             crate::screenshot::screenshot_pin_image,
             crate::screenshot::screenshot_pin_close,
             crate::screenshot::screenshot_pin_destroy,

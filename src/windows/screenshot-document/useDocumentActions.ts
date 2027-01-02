@@ -9,6 +9,7 @@ import { positionAnnotations } from "../../features/screenshot/scroll/scaleAnnot
 import { clearDocumentImages, type Region } from "../../features/screenshot/scroll/renderDocument";
 import { translateImageLines } from "../../features/screenshot/translation";
 import { loadSettings, translateText, translateTextBatch, type Direction } from "../../features/translation";
+import { loadScreenshotSettings } from "../../features/screenshot/storage";
 import { applyTextEdit, type EditorState } from "../screenshot/useScreenshotEditor";
 import { FALLBACK_FONTS } from "../screenshot/useScreenshotCapture";
 import type { ToolbarCapture } from "../screenshot/ScreenshotToolbar";
@@ -36,27 +37,28 @@ export function useDocumentActions(editor:EditorState,crop:Region|null){
     void screenshotFonts().then(value=>{if(alive&&value.length)setFonts(value);}).catch(()=>{});
     return()=>{alive=false;cancel();clearDocumentImages();};
   },[setItems,cancel]);
-  const prepare=async()=>{
+  const prepare=async(withWatermark:boolean)=>{
     if(!snapshot)throw new Error(t.imageLoadFailed);
     const items=editor.editing?applyTextEdit(editor.items,editor.editing):editor.items;
-    const key=JSON.stringify([crop,items]);
+    const applyWatermark=withWatermark&&loadScreenshotSettings().watermarkEnabled;
+    const key=JSON.stringify([crop,items,applyWatermark]);
     if(prepared.current!==key){
-      const current=!crop&&!items.length?(prepared.current===null?snapshot.original:await exportDocument("original")):
-        await exportImage(snapshot.original,crop??{x:0,y:0,width:snapshot.original.width,height:snapshot.original.height},items);
+      const current=!applyWatermark&&!crop&&!items.length?(prepared.current===null?snapshot.original:await exportDocument("original")):
+        await exportImage(snapshot.original,crop??{x:0,y:0,width:snapshot.original.width,height:snapshot.original.height},items,applyWatermark);
       if(current)setSnapshot({...snapshot,current});prepared.current=key;
     }
     return key;
   };
   const saveTo=async(path:string,options:ImageSaveOptions)=>{
     if(!snapshot||active.current)throw new Error(t.scroll.busy);active.current=true;setBusy(true);setError(null);
-    try{await prepare();await saveDocumentTo(path,options);}finally{active.current=false;setBusy(false);}
+    try{await prepare(true);await saveDocumentTo(path,options);}finally{active.current=false;setBusy(false);}
   };
   const run=async(action:"save"|"ocr"|"pin"|"copy"|"translate")=>{
     if(action==='save'){if(snapshot&&!active.current)setSaveOpen(true);return;}
     if(!snapshot||active.current)return;active.current=true;setBusy(true);setError(null);const token=++generation.current;
     try{
       setProgress(0);
-      const key=await prepare();
+      const key=await prepare(action==="copy"||action==="pin");
       if(generation.current!==token)return;
       if(action==="copy"){await copyDocument();await getCurrentWindow().close();}
       else if(action==="pin"){await pinDocument();await getCurrentWindow().close();}

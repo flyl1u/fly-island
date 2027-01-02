@@ -26,8 +26,10 @@ import { cropPhysicalRect } from "../../features/screenshot/imageQuality";
 import { waitForScreenshotViewport } from "../../features/screenshot/displayMetrics";
 import { drawAnnotation, measureHeight, measureText, type Point } from "../../features/screenshot/annotations";
 import type { Editing } from "./useScreenshotEditor";
-import { useInlineTranslation } from "./useInlineTranslation";
 import { loadScreenshotSettings } from "../../features/screenshot/storage";
+import { drawWatermark } from "../../features/screenshot/watermark";
+import { preloadWatermarkImage, watermarkImageSync } from "../../features/screenshot/watermarkImage";
+import { useInlineTranslation } from "./useInlineTranslation";
 
 /** 系统字体列表取不到时的兜底。 */
 export const FALLBACK_FONTS = ["Microsoft YaHei", "SimSun", "SimHei", "KaiTi", "Segoe UI", "Consolas"];
@@ -89,6 +91,10 @@ export function useScreenshotCapture({
     // 只处理最新一次；迟到的旧事件直接丢掉。
     if (payload.id <= latest.current) return;
     latest.current = payload.id;
+    const captureSettings = loadScreenshotSettings();
+    if (captureSettings.watermarkEnabled && captureSettings.watermarkType === "image") {
+      void preloadWatermarkImage(captureSettings.watermarkImagePath);
+    }
     const region = { x: payload.x, y: payload.y, width: payload.width, height: payload.height };
     let reason: ScreenshotStartFailure["reason"] = "other";
     let frameSize: { frameWidth: number; frameHeight: number } | undefined;
@@ -202,6 +208,10 @@ export function useScreenshotCapture({
         w: measureText(text, editing.size, editing.font, editing.bold, editing.italic),
         h: measureHeight(text, editing.size) }, scale);
       context.restore();
+    }
+    const settings = loadScreenshotSettings();
+    if (settings.watermarkEnabled) {
+      drawWatermark(context, output.width, output.height, settings, { image: watermarkImageSync(settings) });
     }
     return output.toDataURL("image/png").split(",")[1] ?? null;
   }, [backdropRef, canvasRef, translationCanvasRef, translation.active, rect, editing, scale, scaleY]);
