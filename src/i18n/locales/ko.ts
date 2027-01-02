@@ -1144,6 +1144,8 @@ const ko: Translations = {
       developing: "개발 중",
       performance: "캡처 창은 요청 시 생성되고 잠시 재사용되며 유휴 시간 30초 후에 해제됩니다. OCR 모델은 요청 시 로드되며 유휴 시간 60초 후에 해제됩니다.",
       saveFailed: "스크린샷 환경설정을 저장할 수 없습니다. 다시 시도해 주세요.",
+crosshair: "십자 안내선 표시", captureDelay: "지연 캡처",
+captureDelayHint: "전역 단축키와 「지금 캡처」로 화면을 고정하기 전에 카운트다운합니다. 마우스 오른쪽 메뉴와 드롭다운을 열어 둘 수 있습니다. Esc 키나 카드를 클릭하면 취소됩니다.", delayOff: "즉시", delaySeconds: (s) => `${s}초`,
     },
     plainLinesHint: "한 줄씩 자동 줄 바꿈 기능 사용",
     copyBilingual: "이중 언어 텍스트 복사",
@@ -1269,6 +1271,8 @@ const ko: Translations = {
     pinMenuAlwaysOnTop: "항상 상위에 위치",
     pinMenuClose: "닫기",
     pinMenuDestroy: "파괴하다",
+toolLine: "직선", toolPolyline: "폴리라인", solidCover: "단색", solidColorLabel: "가리기 색상", pickCoverColor: "배경색 추출", solidPickHint: "이미지를 클릭해 가리기 색상을 추출 · Esc 취소", numberLabel: "설명", numberLabelPlaceholder: "짧은 설명 추가", ratioFree: "자유", repeatLast: "마지막 반복", polylineHint: "클릭하여 점 추가 · 더블클릭 또는 Enter로 완료 · Esc 취소",
+delayCountdown: "{n}초 후 캡처 · Esc 또는 클릭하여 취소",
   },
   settings: {
     configTransfer: {

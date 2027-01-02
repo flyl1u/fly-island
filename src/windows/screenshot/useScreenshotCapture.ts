@@ -22,6 +22,8 @@ import {
 } from "../../features/screenshot/api";
 import { useTranslation } from "../../i18n";
 import { overlayWindows } from "../../features/screenshot/geometry";
+import { detectPanelRect, snapCandidates } from "../../features/screenshot/panelRegion";
+import { rememberLastRegion } from "../../features/screenshot/lastRegion";
 import { cropPhysicalRect } from "../../features/screenshot/imageQuality";
 import { waitForScreenshotViewport } from "../../features/screenshot/displayMetrics";
 import { drawAnnotation, measureHeight, measureText, type Point } from "../../features/screenshot/annotations";
@@ -48,6 +50,8 @@ type CaptureOptions = {
   frameRef: RefObject<RawFrame | null>;
   /** 窗口矩形缓存，框选时用来吸附。 */
   windowRects: RefObject<ScreenRect[]>;
+  /** 每个顶层窗口对应的子控件矩形（CSS 像素）。 */
+  childRects?: RefObject<ScreenRect[][]>;
   /** 新的冻结帧画好后清空标注层；`cursor` 是冻结时光标在覆盖层里的位置。 */
   onArm: (cursor: Point, id: number, payload: ArmPayload) => void;
   /** 导出完成或取消后收起覆盖层。 */
@@ -66,6 +70,7 @@ export function useScreenshotCapture({
   backdropRef,
   frameRef,
   windowRects,
+  childRects,
   onArm,
   onClose,
   onSaveRequest,
@@ -83,6 +88,19 @@ export function useScreenshotCapture({
   const latest = useRef(0);
   const monitor = useRef<Point | null>(null);
   const fontJob = useRef<Promise<string[]> | null>(null);
+  const topRects = useRef<ScreenRect[]>([]);
+  const ratioRef = useRef({ x: 1, y: 1 });
+
+  /** Hover candidates under `point`: smallest child control → panel → window → full monitor. */
+  const candidatesAt = useCallback((point: Point): ScreenRect[] => {
+    if (!loadScreenshotSettings().windowSnapping) return [];
+    const tops = topRects.current.slice(0, -1);
+    const topIndex = tops.findIndex((rect) => point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height);
+    const top = topIndex >= 0 ? tops[topIndex] : undefined;
+    const frame = frameRef.current;
+    const panel = frame ? detectPanelRect(frame, point, ratioRef.current.x, ratioRef.current.y, top) : null;
+    return snapCandidates(point, tops, childRects?.current ?? [], panel, { width: window.innerWidth, height: window.innerHeight });
+  }, [childRects, frameRef]);
 
   /** 取走冻结帧画进底图（窗口此时仍隐藏），然后显示并抢到前台。 */
   const arm = useCallback(async (payload: ArmPayload) => {
@@ -115,11 +133,17 @@ export function useScreenshotCapture({
       frameRef.current = frame;
       monitor.current = region;
       const ratio = frame.width / viewport.width, ratioY = frame.height / viewport.height;
-      const physical = loadScreenshotSettings().windowSnapping
-        ? payload.windows.map(([left, top, right, bottom]) => ({ x: left, y: top, width: right - left, height: bottom - top }))
-        : [];
-      windowRects.current = [...overlayWindows(physical, region, ratio, ratioY),
-        { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }];
+      ratioRef.current = { x: ratio, y: ratioY };
+      const physical = payload.windows.map(([left, top, right, bottom]) => ({ x: left, y: top, width: right - left, height: bottom - top }));
+      const fullscreen = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
+      topRects.current = [...overlayWindows(physical, region, ratio, ratioY), fullscreen];
+      if (childRects) {
+        childRects.current = (payload.children ?? []).map((group) => group.map(([left, top, right, bottom]) => ({
+          x: (left - region.x) / ratio, y: (top - region.y) / ratioY,
+          width: (right - left) / ratio, height: (bottom - top) / ratioY,
+        })));
+      }
+      windowRects.current = loadScreenshotSettings().windowSnapping ? topRects.current : [fullscreen];
       // 隐藏的 WebView 可能暂停动画帧：同步提交，不等 requestAnimationFrame 再显示原生窗口。
       flushSync(() => {
         setScale(ratio);
@@ -146,7 +170,7 @@ export function useScreenshotCapture({
       await failScreenshot(payload.id, t.screenshot.captureStartFailed, String(error), diagnostic)
         .catch(() => dismissScreenshot(payload.id).catch(() => {}));
     }
-  }, [backdropRef, frameRef, onArm, resetTranslation, windowRects, t]);
+  }, [backdropRef, childRects, frameRef, onArm, resetTranslation, windowRects, t]);
 
   useEffect(() => {
     let dispose: (() => void) | undefined;
@@ -214,13 +238,14 @@ export function useScreenshotCapture({
     busy.current = id;
     try {
       await copyScreenshotPng(png);
+      if (rect) rememberLastRegion(rect, { width: window.innerWidth, height: window.innerHeight });
       onClose(id);
     } catch (error) {
       if (latest.current === id) setFailure(`${t.screenshot.copyFailed}: ${String(error)}`);
     } finally {
       if (busy.current === id) busy.current = null;
     }
-  }, [compose, onClose, t]);
+  }, [compose, onClose, rect, t]);
 
   /** 贴图：把合成后的 PNG 钉到桌面，成功就收起截图覆盖层；失败把错误亮在覆盖层上，别只进控制台。 */
   const pin = useCallback(() => {
@@ -238,7 +263,10 @@ export function useScreenshotCapture({
     busy.current = id;
     setFailure(null);
     void pinScreenshotPng(png, rect ?? undefined)
-      .then(() => onClose(id))
+      .then(() => {
+        if (rect) rememberLastRegion(rect, { width: window.innerWidth, height: window.innerHeight });
+        onClose(id);
+      })
       .catch((error) => {
         if (latest.current === id) setFailure(`${t.screenshot.pinFailed}: ${String(error)}`);
         onPinError(String(error));
@@ -297,6 +325,6 @@ export function useScreenshotCapture({
   return {
     scale, scaleY, physicalRect, fonts, failure, setFailure, ocrBusy,
     translationActive: translation.active, translationBusy: translation.busy, resetTranslation,
-    copy, save, pin, recognize, translateInline, recognizeAndCopy, close: () => onClose(),
+    copy, save, pin, recognize, translateInline, recognizeAndCopy, candidatesAt, close: () => onClose(),
   };
 }

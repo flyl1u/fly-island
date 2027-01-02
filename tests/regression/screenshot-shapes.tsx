@@ -8,18 +8,22 @@ import { ScreenshotWindow } from "../../src/windows/screenshot/ScreenshotWindow"
 import { armScreenshot, takeFrame } from "./screenshotArm";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+window.addEventListener("error", (event) => {
+  document.getElementById("results")!.textContent = String(event.error?.stack ?? event.message);
+  document.documentElement.dataset.testResult = "failed";
+});
 // Keep annotation pixel samples independent of the computer running this baseline fixture.
 Object.defineProperty(window, "devicePixelRatio", { value: 1, configurable: true });
 const lang = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh-CN";
 localStorage.setItem("fly-island-locale", lang);
 const t = TRANSLATIONS[lang].screenshot;
 mockWindows("screenshot");
-let exported = "";
+let exported = "", exportCalls = 0;
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
   if (command === "screenshot_frame") return takeFrame(payload);
   if (command === "screenshot_fonts") return ["Segoe UI"];
-  if (command === "screenshot_copy_png") { exported = String(args.pngBase64); return Promise.reject("test keeps editor open"); }
+  if (command === "screenshot_copy_png") { exportCalls++; exported = String(args.pngBase64); return Promise.reject("test keeps editor open"); }
   return null;
 }, { shouldMockEvents: true });
 HTMLElement.prototype.setPointerCapture = () => {};
@@ -136,5 +140,70 @@ const copyCanvas = document.createElement("canvas"); copyCanvas.width = image.wi
 const context = copyCanvas.getContext("2d")!; context.drawImage(image, 0, 0);
 check([...context.getImageData(470, 180, 1, 1).data].join(",") === pixel(470, 180).join(","), "export contains filled annotation, not selection handles");
 check([...context.getImageData(290, 317, 1, 1).data].join() === pixel(290, 317).join(), "copy includes the Gaussian brush as shown");
+
+// Phase 1: line endpoints, polyline finish + vertex editing, solid cover and number note.
+const clickLocal = async (x: number, y: number) => {
+  const box = canvas.getBoundingClientRect();
+  await pointer(canvas, "pointerdown", box.left + x, box.top + y);
+  await pointer(canvas, "pointerup", box.left + x, box.top + y);
+};
+await click(t.toolLine);
+const boxLine = canvas.getBoundingClientRect();
+await drag(canvas, boxLine.left + 500, boxLine.top + 350, boxLine.left + 640, boxLine.top + 350);
+await clickLocal(570, 350);
+check(document.querySelectorAll(".screenshot-node").length === 2, "drawn straight line exposes two endpoint handles");
+
+await click(t.toolPolyline);
+await clickLocal(60, 450); await clickLocal(130, 485); await clickLocal(220, 450);
+await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+await clickLocal(95, 467);
+check(document.querySelectorAll(".screenshot-node").length === 3, "Enter finishes polyline and selecting it shows one handle per vertex");
+
+await click(t.toolBlur);
+await effect(t.solidCover);
+await click(`${t.solidColorLabel} #000000`);
+const canvasBox = canvas.getBoundingClientRect();
+await drag(canvas, canvasBox.left + 680, canvasBox.top + 360, canvasBox.left + 800, canvasBox.top + 440);
+check(pixel(740, 400).join(",") === "0,0,0,255", "solid cover paints opaque fill instead of sampling the backdrop");
+
+await click(t.toolNumber);
+await clickLocal(820, 200);
+await clickLocal(834, 214);
+check(document.querySelectorAll(".screenshot-node").length === 4, "new number badge can be selected for adding a note");
+await click(t.numberLabel);
+const noteInput = document.querySelector<HTMLInputElement>(".screenshot-number-note-input");
+check(Boolean(noteInput), "number tool opens the single-line note input for the selected badge");
+if (noteInput) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(noteInput, "步骤说明");
+    noteInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { noteInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  check(!document.querySelector(".screenshot-number-note-input"), "Enter commits the number note and closes its input");
+}
+
+await click("#FF5E5B");
+await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", ctrlKey: true, bubbles: true })));
+const notesCleared = document.querySelectorAll(".screenshot-node").length === 0;
+await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true })));
+await clickLocal(860, 480);
+await act(async () => {
+  const box = canvas.getBoundingClientRect();
+  canvas.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: box.left + 860, clientY: box.top + 480 }));
+  await new Promise((resolve) => setTimeout(resolve, 40));
+});
+check(notesCleared && Boolean(exported), "Ctrl+Delete clears annotations and double-click on blank completes a copy");
+const clearedPng = new Image(); clearedPng.src = `data:image/png;base64,${exported}`;
+await clearedPng.decode();
+const clearedCanvas = document.createElement("canvas"); clearedCanvas.width = clearedPng.width; clearedCanvas.height = clearedPng.height;
+const cctx = clearedCanvas.getContext("2d")!; cctx.drawImage(clearedPng, 0, 0);
+let redPixels = 0;
+const allPixels = cctx.getImageData(0, 0, clearedCanvas.width, clearedCanvas.height).data;
+for (let i = 0; i < allPixels.length; i += 4) if (allPixels[i] === 255 && allPixels[i + 1] === 94 && allPixels[i + 2] === 91) redPixels += 1;
+const spot = cctx.getImageData(Math.min(clearedCanvas.width - 1, 866), Math.min(clearedCanvas.height - 1, 486), 1, 1).data;
+check(redPixels > 0 && !(spot[0] === 255 && spot[1] === 94 && spot[2] === 91),
+  "Ctrl+Z restores cleared notes while double-click rollback removes the new badge before copying");
+
 document.getElementById("results")!.textContent = messages.join("\n");
 document.documentElement.dataset.testResult = messages.some((line) => line.startsWith("FAIL")) ? "failed" : "passed";

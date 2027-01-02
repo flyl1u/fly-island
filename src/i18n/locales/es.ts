@@ -1144,6 +1144,8 @@ const es: Translations = {
       developing: "En desarrollo",
       performance: "Las ventanas de captura se crean según demanda, se reutilizan brevemente y se liberan después de 30 segundos de inactividad. Los modelos OCR se cargan según demanda y se liberan después de 60 segundos de inactividad.",
       saveFailed: "No se pudieron guardar las preferencias de captura de pantalla. Por favor inténtalo de nuevo.",
+crosshair: "Mostrar líneas guía de cruz", captureDelay: "Captura diferida",
+captureDelayHint: "Cuenta atrás antes de congelar la pantalla con el atajo global y «Capturar ahora», para que los menús contextuales y listas sigan abiertos. Pulsa Esc o haz clic en la tarjeta para cancelar.", delayOff: "Inmediata", delaySeconds: (s) => `${s} s`,
     },
     plainLinesHint: "Línea por línea, con envoltura automática",
     copyBilingual: "Copiar texto bilingüe",
@@ -1269,6 +1271,8 @@ const es: Translations = {
     pinMenuAlwaysOnTop: "Siempre en la cima",
     pinMenuClose: "Cerrar",
     pinMenuDestroy: "destruir",
+toolLine: "Línea", toolPolyline: "Polilínea", solidCover: "Sólido", solidColorLabel: "Color de cobertura", pickCoverColor: "Tomar color", solidPickHint: "Haz clic en la imagen para tomar el color de fondo · Esc cancela", numberLabel: "Nota", numberLabelPlaceholder: "Añadir una nota breve", ratioFree: "Libre", repeatLast: "Repetir última", polylineHint: "Haz clic para añadir puntos · Doble clic o Enter para terminar · Esc para cancelar",
+delayCountdown: "Captura en {n} s · Esc o clic para cancelar",
   },
   settings: {
     configTransfer: {

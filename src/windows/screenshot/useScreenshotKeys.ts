@@ -23,9 +23,14 @@ type Options = {
   probe: React.RefObject<ColorProbe>;
   /** 还未选区时 Ctrl+C 复制色值而不是截图。 */
   picking: boolean;
+  pickingCover?: boolean;
+  cancelCoverPick?: () => void;
+  candidateCount?: () => number;
 };
 
 const TEXT_TARGET = 'textarea, input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), [contenteditable=true]';
+
+const commandKey = (event: KeyboardEvent) => event.ctrlKey || event.altKey || event.metaKey;
 
 export function useScreenshotKeys(options: Options) {
   // 监听只装一次，处理时读最新的状态。
@@ -34,8 +39,10 @@ export function useScreenshotKeys(options: Options) {
 
   useEffect(() => {
     const escape = (id?: number) => {
-      const { editor, close, saving, closeSave, sessionId, escapeScroll } = latest.current;
+      const { editor, close, saving, closeSave, sessionId, escapeScroll, pickingCover, cancelCoverPick } = latest.current;
       if (sessionId.current === null || (id != null && id !== sessionId.current)) return;
+      if (pickingCover) { cancelCoverPick?.(); return; }
+      if (editor.draft?.kind === "polyline") { editor.setDraft(null); editor.setPolyCursor(null); return; }
       if (saving) { closeSave(); return; }
       // 编辑时先取消编辑；否则单次 Esc 结束截图。
       if (editor.editing) { editor.setEditing(null); return; }
@@ -43,7 +50,7 @@ export function useScreenshotKeys(options: Options) {
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      const { editor, capture, close, saving, probe, picking, sessionId, actions, scrolling } = latest.current;
+      const { editor, capture, close, saving, probe, picking, sessionId, actions, scrolling, candidateCount } = latest.current;
       const id = sessionId.current;
       if (id === null) return;
       const target = event.target;
@@ -60,6 +67,22 @@ export function useScreenshotKeys(options: Options) {
           event.preventDefault();
           editor.undo();
         }
+        return;
+      }
+      if ((event.key === "Backspace" || event.key === "Delete") && editor.draft?.kind === "polyline" && !commandKey(event)) {
+        event.preventDefault();
+        const points = editor.draft.points.slice(0, -1);
+        if (points.length) editor.setDraft({ ...editor.draft, points }); else editor.setDraft(null);
+        return;
+      }
+      if (event.key === "Tab" && !editor.rect && !editor.editing && candidateCount?.()) {
+        event.preventDefault();
+        const total = candidateCount();
+        editor.setHoverIndex((value) => (value + (event.shiftKey ? -1 : 1) + total) % total);
+        return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && !editor.editing) {
+        if (editor.items.length) { event.preventDefault(); editor.setSelected(null); editor.clearAll(); }
         return;
       }
       if ((event.key === "Delete" || event.key === "Backspace") && !pressed && editor.selected !== null && !editor.editing) {
@@ -112,7 +135,9 @@ export function useScreenshotKeys(options: Options) {
       }
       if (event.key === "Enter" && !editor.editing) {
         event.preventDefault();
-        if (editor.tool === "text" && editor.rect) {
+        if (editor.draft?.kind === "polyline") {
+          editor.finishPolyline();
+        } else if (editor.tool === "text" && editor.rect) {
           editor.startNewText({ x: editor.rect.width / 2 - 30, y: editor.rect.height / 2 - 12 });
         } else {
           void capture.copy();

@@ -134,6 +134,17 @@ const rowSwitch = (title: string) => {
 };
 await click(rowSwitch(p.magnifier));
 check(!loadScreenshotSettings().showMagnifier, "capture assistance preferences are independent and saved");
+await click(rowSwitch(p.crosshair));
+check(!loadScreenshotSettings().showCrosshair, "crosshair guide can be turned off and is saved");
+await click(rowSwitch(p.crosshair));
+const delayRow = [...document.querySelectorAll<HTMLElement>(".settings-row")].find((node) => node.textContent?.includes(p.captureDelay))!;
+await act(async () => { const button = delayRow.querySelector<HTMLButtonElement>("button")!; button.scrollIntoView({ block: "center" }); button.click(); });
+await act(async () => {
+  const option = document.querySelector<HTMLElement>('li[data-value="3"]')!;
+  option.click(); await new Promise((resolve) => setTimeout(resolve, 20));
+});
+check(loadScreenshotSettings().captureDelaySeconds === 3, "delayed capture option saves the chosen delay seconds");
+updateScreenshotSettings({ captureDelaySeconds: 0 });
 await click(rowSwitch(p.shortcutEnabled));
 check(enabled && shortcut === "", "turning off only the hotkey keeps the screenshot plugin enabled");
 await click(textButton(p.captureNow));

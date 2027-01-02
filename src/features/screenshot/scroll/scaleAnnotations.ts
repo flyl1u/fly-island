@@ -3,7 +3,7 @@ import { isBlur } from "../blurGeometry.ts";
 export function scaleAnnotations(items:Annotation[],sx:number,sy:number):Annotation[]{
   const point=(p:Point)=>({x:p.x*sx,y:p.y*sy});
   return items.map(item=>{
-    if(item.kind==="pen")return {...item,points:item.points.map(point),width:item.width*sx};
+    if(item.kind==="pen"||item.kind==="polyline")return {...item,points:item.points.map(point),width:item.width*sx};
     if(item.kind==="text")return {...item,at:point(item.at),size:item.size*sy,w:item.w===undefined?undefined:item.w*sx,h:item.h===undefined?undefined:item.h*sy};
     if(item.kind==="number")return {...item,at:point(item.at),size:item.size*sx};
     if(isBlur(item)){

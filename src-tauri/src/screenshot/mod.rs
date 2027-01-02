@@ -4,6 +4,7 @@
 //! 每个插件只加自己的命令与界面。
 
 mod capture;
+pub(crate) mod countdown;
 pub(crate) mod document_api;
 mod document_export;
 mod document_ocr;
@@ -629,6 +630,7 @@ macro_rules! tauri_commands {
             crate::screenshot::runtime::screenshot_capabilities,
             crate::screenshot::runtime::screenshot_start_task,
             crate::screenshot::window::screenshot_ready,
+            crate::screenshot::countdown::set_screenshot_capture_delay,
         ] $($rest)*)
     };
 }

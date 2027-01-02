@@ -1144,6 +1144,8 @@ const ja: Translations = {
       developing: "開発中",
       performance: "キャプチャ ウィンドウはオンデマンドで作成され、短時間再利用され、30 秒のアイドル状態後に解放されます。 OCR モデルはオンデマンドでロードされ、60 秒のアイドル状態後に解放されます。",
       saveFailed: "スクリーンショットの設定を保存できませんでした。もう一度試してください。",
+crosshair: "十字ガイドを表示", captureDelay: "遅延キャプチャ",
+captureDelayHint: "グローバルショートカットと「今すぐキャプチャ」で画面を固定する前にカウントダウンします。右クリックメニューやドロップダウンを開いたままにできます。Esc またはカードをクリックでキャンセル。", delayOff: "即時", delaySeconds: (s) => `${s} 秒`,
     },
     plainLinesHint: "行ごとに自動折り返し",
     copyBilingual: "バイリンガルテキストをコピーする",
@@ -1269,6 +1271,8 @@ const ja: Translations = {
     pinMenuAlwaysOnTop: "常にトップにある",
     pinMenuClose: "閉じる",
     pinMenuDestroy: "破壊する",
+toolLine: "直線", toolPolyline: "ポリライン", solidCover: "単色", solidColorLabel: "隠す色", pickCoverColor: "背景色を取得", solidPickHint: "画像をクリックして隠す色を取得 · Esc でキャンセル", numberLabel: "説明", numberLabelPlaceholder: "短い説明を追加", ratioFree: "自由", repeatLast: "前回を繰り返す", polylineHint: "クリックで点を追加 · ダブルクリックまたは Enter で完了 · Esc でキャンセル",
+delayCountdown: "{n} 秒後に撮影 · Esc またはクリックでキャンセル",
   },
   settings: {
     configTransfer: {

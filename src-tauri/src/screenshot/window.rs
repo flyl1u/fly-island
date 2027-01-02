@@ -76,10 +76,18 @@ pub(crate) fn prewarm(app: &AppHandle) {
 
 /// 打开覆盖层。截图进行中或正在关闭时再按直接忽略，不排队。
 pub(crate) fn show_overlay(app: &AppHandle) -> Result<(), String> {
+    let delay = super::countdown::delay_seconds();
+    if delay > 0 { return super::countdown::start(app, delay); }
+    open(app, None, false)
+}
+
+pub(super) fn show_overlay_now(app: &AppHandle) -> Result<(), String> {
     open(app, None, false)
 }
 
 pub(super) fn show_from_hotkey(app: &AppHandle, anchor: windows::Win32::Foundation::HWND, recording: bool) -> Result<(), String> {
+    let delay = super::countdown::delay_seconds();
+    if !recording && delay > 0 { return super::countdown::start(app, delay); }
     open(app, Some(anchor), recording)
 }
 
@@ -269,6 +277,7 @@ pub(crate) fn destroyed(app: &AppHandle) {
 }
 
 pub(crate) async fn shutdown(app: &AppHandle) -> Result<(), String> {
+    super::countdown::cancel();
     let handle = app.clone();
     let (sender, receiver) = std::sync::mpsc::channel();
     app.run_on_main_thread(move || {
@@ -383,6 +392,7 @@ pub(super) async fn activate(window: WebviewWindow, id: u64) -> Result<(), Strin
 /// 原生 Esc：交给页面按当前状态处理（先退文字编辑、关保存弹窗……）。
 /// 1 秒内连按两次仍在截图，可能是页面没有响应，原生侧同时强制收起。
 pub(crate) fn escape_pressed(app: &AppHandle) {
+    if super::countdown::cancel() { return; }
     let Some(id) = SESSION.active_id() else { return };
     if super::scroll_capture::cancel(id) { return; }
     let repeated = LAST_ESCAPE.lock().ok().map(|mut last| {

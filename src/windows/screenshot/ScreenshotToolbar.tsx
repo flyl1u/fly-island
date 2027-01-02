@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { GripVertical } from "lucide-react";
 import type { ScreenRect } from "../../features/screenshot/api";
 import type { Shape, Tool } from "../../features/screenshot/annotations";
+import { isBlur } from "../../features/screenshot/blurGeometry";
 import { useScreenshotSettings } from "../../features/screenshot/useScreenshotSettings";
 import { useTranslation } from "../../i18n";
 import { ScreenshotToolbarProperties } from "./ScreenshotToolbarProperties";
@@ -17,6 +18,8 @@ const TOOLS = [
   { tool: "shape", shape: "rect", label: "shapeRect", icon: "rect" },
   { tool: "shape", shape: "ellipse", label: "shapeEllipse", icon: "ellipse" },
   { tool: "arrow", label: "toolArrow", icon: "arrow" },
+  { tool: "line", label: "toolLine", icon: "line" },
+  { tool: "polyline", label: "toolPolyline", icon: "polyline" },
   { tool: "pen", label: "toolPen", icon: "pen" },
   { tool: "number", label: "toolNumber", icon: "number" },
   { tool: "blur", label: "toolBlur", icon: "mosaic" },
@@ -39,6 +42,7 @@ type ToolbarProps = {
   toolbarDrag?: ToolbarDragState;
   onToolChange?: () => void;
   hideToolSelection?: boolean;
+  onPickCoverColor?: () => void;
 };
 
 function ToolButton({ icon, label, title = label, active, loading, disabled, onClick, className = "" }: {
@@ -55,7 +59,7 @@ function Separator() {
   return <span className="screenshot-tool-separator" aria-hidden="true" />;
 }
 
-export function ScreenshotToolbar({ editor, capture, scroll, recording, selection, workArea = null, toolbarDrag, onToolChange, hideToolSelection }: ToolbarProps) {
+export function ScreenshotToolbar({ editor, capture, scroll, recording, selection, workArea = null, toolbarDrag, onToolChange, hideToolSelection, onPickCoverColor }: ToolbarProps) {
   const { screenshot: t } = useTranslation();
   const { actions, scrollEnabled } = useScreenshotSettings();
   const shellRef = useRef<HTMLDivElement>(null);
@@ -63,8 +67,7 @@ export function ScreenshotToolbar({ editor, capture, scroll, recording, selectio
   const selected = editor.selectedItem;
   const selectedShape = selected?.kind === "rect" || selected?.kind === "ellipse" ? selected.kind : null;
   const shape = selectedShape ?? editor.shape;
-  const kind = selected?.kind;
-  const selectedTool = kind === "rect" || kind === "ellipse" ? "shape" : kind === "mosaic" || kind === "gaussian" ? "blur" : kind;
+  const selectedTool: Tool | null = !selected ? null : selected.kind === "rect" || selected.kind === "ellipse" ? "shape" : isBlur(selected) ? "blur" : selected.kind;
   const optionTool = hideToolSelection ? "move" : editor.editing ? "text" : selectedTool ?? editor.tool;
   const showScroll = !!scroll && scrollEnabled;
   const { selectionSource } = editor;
@@ -161,7 +164,7 @@ export function ScreenshotToolbar({ editor, capture, scroll, recording, selectio
           className="screenshot-tool-primary" onClick={() => void capture.copy()} />
       </div>
 
-      {optionTool !== "move" && <ScreenshotToolbarProperties editor={editor} fonts={capture.fonts} tool={optionTool} />}
+      {optionTool !== "move" && <ScreenshotToolbarProperties editor={editor} fonts={capture.fonts} tool={optionTool} onPickCoverColor={onPickCoverColor} />}
     </ScreenshotTooltips>
   </div>;
 }

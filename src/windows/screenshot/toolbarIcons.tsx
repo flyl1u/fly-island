@@ -2,6 +2,8 @@ const art = {
   rect: <rect x="4" y="5" width="16" height="14" rx="1" />,
   ellipse: <ellipse cx="12" cy="12" rx="8" ry="7" />,
   arrow: <path d="M5 19 19 5m-7 0h7v7" />,
+  line: <path d="M5 19 19 5" />,
+  polyline: <path d="M4 18 10 6l6 8 4-10" />,
   pen: <path d="m4 20 1-5L16 4a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L9 19l-5 1Zm10-14 4 4" />,
   number: <><circle cx="12" cy="12" r="8.5" /><path d="m10 10 2-2v8m-2 0h4" /></>,
   mosaic: <><rect x="4" y="4" width="16" height="16" rx="1.5" /><path fill="currentColor" stroke="none" d="M7 7h2.5v2.5H7zm5 0h2.5v2.5H12zm-2.5 2.5H12V12H9.5zm5 0H17V12h-2.5zM7 12h2.5v2.5H7zm5 0h2.5v2.5H12zm-2.5 2.5H12V17H9.5zm5 0H17V17h-2.5z" /></>,

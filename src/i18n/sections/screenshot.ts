@@ -113,6 +113,18 @@ export type ScreenshotText = {
   pinMenuAlwaysOnTop: string;
   pinMenuClose: string;
   pinMenuDestroy: string;
+  toolLine: string;
+  toolPolyline: string;
+  solidCover: string;
+  solidColorLabel: string;
+  pickCoverColor: string;
+  solidPickHint: string;
+  numberLabel: string;
+  numberLabelPlaceholder: string;
+  ratioFree: string;
+  repeatLast: string;
+  polylineHint: string;
+  delayCountdown: string;
 };
 
 export const zhCN: ScreenshotText = {
@@ -222,6 +234,18 @@ export const zhCN: ScreenshotText = {
   pinMenuAlwaysOnTop: "窗口置顶",
   pinMenuClose: "关闭",
   pinMenuDestroy: "销毁",
+  toolLine: "直线",
+  toolPolyline: "折线",
+  solidCover: "纯色",
+  solidColorLabel: "遮挡颜色",
+  pickCoverColor: "吸取底色",
+  solidPickHint: "点击画面吸取遮挡颜色 · Esc 取消",
+  numberLabel: "说明",
+  numberLabelPlaceholder: "添加说明文字",
+  ratioFree: "自由",
+  repeatLast: "重复上次",
+  polylineHint: "单击添加折点 · 双击或 Enter 完成 · Esc 取消",
+  delayCountdown: "{n} 秒后截图 · Esc 或点击取消",
 };
 
 export const en: ScreenshotText = {
@@ -331,4 +355,16 @@ export const en: ScreenshotText = {
   pinMenuAlwaysOnTop: "Always on top",
   pinMenuClose: "Close",
   pinMenuDestroy: "Destroy",
+  toolLine: "Line",
+  toolPolyline: "Polyline",
+  solidCover: "Solid",
+  solidColorLabel: "Cover colour",
+  pickCoverColor: "Pick colour",
+  solidPickHint: "Click the image to sample a cover colour · Esc cancels",
+  numberLabel: "Note",
+  numberLabelPlaceholder: "Add a short note",
+  ratioFree: "Free",
+  repeatLast: "Repeat last",
+  polylineHint: "Click to add points · Double-click or Enter to finish · Esc to cancel",
+  delayCountdown: "Capturing in {n}s · Esc or click to cancel",
 };

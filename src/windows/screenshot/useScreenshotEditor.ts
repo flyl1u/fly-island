@@ -1,7 +1,7 @@
 import type { ArrowHeads } from "../../features/screenshot/arrowGeometry";
 // 截图覆盖层的状态：工具样式、选区、标注列表、文字编辑态，以及由此派生的尺寸。
 // 指针交互在 useScreenshotGestures 里，抓屏与导出在 useScreenshotCapture 里。
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type SetStateAction } from "react";
 import {
   COLORS,
   measureHeight,
@@ -13,6 +13,7 @@ import {
   type Shape,
   type Tool,
 } from "../../features/screenshot/annotations";
+import type { AspectPreset } from "../../features/screenshot/aspectRatio";
 import { DEFAULT_BLUR_SIZE, type BlurEffect, type BlurMode } from "../../features/screenshot/blurGeometry";
 import type { ScreenRect } from "../../features/screenshot/api";
 import { FALLBACK_FONTS } from "./useScreenshotCapture";
@@ -21,7 +22,7 @@ import { patchAnnotation, type AnnotationStylePatch } from "../../features/scree
 import { useAnnotationHistory } from "./useAnnotationHistory";
 
 export type TextFormat = { bold: boolean; italic: boolean; underline: boolean; strike: boolean };
-type BlurSettings = { effect: BlurEffect; mode: BlurMode; sizes: Record<BlurEffect, number>; brushWidth: number };
+type BlurSettings = { effect: BlurEffect; mode: BlurMode; sizes: Record<BlurEffect, number>; brushWidth: number; solidColor: string };
 
 export type Editing = {
   index: number | null;
@@ -62,19 +63,24 @@ export function applyTextEdit(list:Annotation[],state:Editing):Annotation[]{
 }
 
 export function useScreenshotEditor() {
-  const [tool, setTool] = useState<Tool>("move");
+  const [tool, setToolState] = useState<Tool>("move");
   const [shape, setShape] = useState<Shape>("rect");
-  const [dash, setDash] = useState<Dash>("solid");
+  const [dash, setDashState] = useState<Dash>("solid");
   const [filled, setFilled] = useState(false);
   const [arrowHeads, setArrowHeads] = useState<ArrowHeads>("single");
-  const [strokeWidth, setStrokeWidth] = useState(3);
+  const [strokeWidth, setStrokeWidthState] = useState(3);
   const [textSize, setTextSize] = useState(20);
   const [textFont, setTextFont] = useState(FALLBACK_FONTS[0]);
   const [textFormat, setTextFormat] = useState<TextFormat>({ bold: false, italic: false, underline: false, strike: false });
   const [numberStyle, setNumberStyle] = useState<NumberStyle>("arabic");
   const [numberSize, setNumberSize] = useState(28);
-  const [blur, setBlur] = useState<BlurSettings>({ effect: "mosaic", mode: "rectangle", sizes: DEFAULT_BLUR_SIZE, brushWidth: 32 });
-  const [color, setColor] = useState(COLORS[0]);
+  const [blur, setBlur] = useState<BlurSettings>({ effect: "mosaic", mode: "rectangle", sizes: { ...DEFAULT_BLUR_SIZE }, brushWidth: 32, solidColor: "#FFFFFF" });
+  const [color, setColorState] = useState(COLORS[0]);
+  const [aspect, setAspect] = useState<AspectPreset>("free");
+  const [polyCursor, setPolyCursor] = useState<Point | null>(null);
+  const [editingNote, setEditingNote] = useState<number | null>(null);
+  // Stroke style is remembered separately per stroke tool during this app run.
+  const strokeStyles = useRef<Record<string, { color: string; width: number; dash: Dash }>>({});
   const [rect, setRect] = useState<ScreenRect | null>(null);
   const [selectionSource, setSelectionSource] = useState<SelectionSource>("snap");
   const history = useAnnotationHistory(applyTextEdit);
@@ -116,11 +122,13 @@ export function useScreenshotEditor() {
 
   /** 新的冻结帧、取消、导出之后都把标注层清干净；工具也回到移动，不记忆上一次选的工具。 */
   const reset = useCallback((cursor: Point | null = null) => {
-    setTool("move");
+    setToolState("move");
     setRect(null);
     setSelectionSource("snap");
     resetHistory();
     setDraft(null);
+    setPolyCursor(null);
+    setEditingNote(null);
     setSelected(null);
     setHoverIndex(-1);
     setStart(cursor);
@@ -131,6 +139,40 @@ export function useScreenshotEditor() {
   }, [resetHistory, setDragging]);
 
   const addItems = useCallback((extra: Annotation[]) => setItems((list) => [...list, ...extra]), [setItems]);
+
+  const setTool: (next: SetStateAction<Tool>) => void = (next) => {
+    const value = typeof next === "function" ? next(tool) : next;
+    strokeStyles.current[tool] = { color, width: strokeWidth, dash };
+    const saved = strokeStyles.current[value];
+    if (saved && value !== "blur") { setColorState(saved.color); setStrokeWidthState(saved.width); setDashState(saved.dash); }
+    setToolState(value);
+  };
+  const setColor = (value: SetStateAction<string>) => {
+    const next = typeof value === "function" ? value(color) : value;
+    strokeStyles.current[tool] = { color: next, width: strokeWidth, dash };
+    setColorState(next);
+  };
+  const setStrokeWidth = (value: SetStateAction<number>) => {
+    const next = typeof value === "function" ? value(strokeWidth) : value;
+    strokeStyles.current[tool] = { color, width: next, dash };
+    setStrokeWidthState(next);
+  };
+  const setDash = (value: SetStateAction<Dash>) => {
+    const next = typeof value === "function" ? value(dash) : value;
+    strokeStyles.current[tool] = { color, width: strokeWidth, dash: next };
+    setDashState(next);
+  };
+
+  const finishPolyline = useCallback(() => {
+    if (!draft || draft.kind !== "polyline") return;
+    if (draft.points.length >= 2) setItems((list) => [...list, draft]);
+    setDraft(null);
+    setPolyCursor(null);
+  }, [draft, setItems]);
+
+  const clearAll = useCallback(() => {
+    beginChange(); setItems(() => []); setEditing(null); endChange();
+  }, [beginChange, setItems, setEditing, endChange]);
 
   const commitText = useCallback((state: Editing) => {
     commitHistoryText(state);
@@ -241,10 +283,18 @@ export function useScreenshotEditor() {
     items,
     setItems,
     clearAnnotations: resetHistory,
+    clearAll,
     undo,
     canUndo: history.canUndo,
     beginChange,
     endChange,
+    finishPolyline,
+    polyCursor,
+    setPolyCursor,
+    editingNote,
+    setEditingNote,
+    aspect,
+    setAspect,
     draft,
     setDraft,
     editing,

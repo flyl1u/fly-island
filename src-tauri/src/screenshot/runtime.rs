@@ -52,6 +52,7 @@ pub(crate) async fn configure_screenshot_plugin(app: AppHandle, enabled: bool, s
     if enabled {
         super::window::prewarm(&app);
     } else {
+        super::countdown::cancel();
         super::recording::set_enabled(false);
         let _ = tauri::async_runtime::spawn_blocking(|| super::hotkey::set_recording_shortcut(String::new())).await;
         super::window::shutdown(&app).await?;

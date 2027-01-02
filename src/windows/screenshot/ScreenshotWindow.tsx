@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { currentMonitor, type Monitor } from "@tauri-apps/api/window";
 import { dismissScreenshot, type ArmPayload, type RawFrame, type ScreenRect } from "../../features/screenshot/api";
-import { isFullScreen } from "../../features/screenshot/selection";
+import { isFullScreen, colorAt, formatColor } from "../../features/screenshot/selection";
 import { cropPhysicalRect } from "../../features/screenshot/imageQuality";
-import { hitAnnotation } from "../../features/screenshot/annotationEditing";
 import { arrowEndpointCursor } from "../../features/screenshot/arrowGeometry";
-import { drawAnnotation, hitText, nodePoints, redraw, type Point } from "../../features/screenshot/annotations";
+import { drawAnnotation, nodePoints, redraw, type Point } from "../../features/screenshot/annotations";
+import { lastRegionFor, rememberLastRegion } from "../../features/screenshot/lastRegion";
+
 import { useLocale, useTranslation } from "../../i18n";
 import { recordingText } from "../../i18n/sections/settings/recording";
 import { RecordingPanel } from "./RecordingPanel";
@@ -25,6 +26,8 @@ import { ScreenshotScrollOverlay } from "./ScreenshotScrollOverlay";
 import { scrollOverlayPlacement } from "./scrollOverlayPlacement";
 import { useScrollCapture } from "./useScrollCapture";
 import { useToolbarDrag } from "./useToolbarDrag";
+import { ScreenshotSelectionBar } from "./ScreenshotSelectionBar";
+import { ScreenshotNoteInput } from "./ScreenshotNoteInput";
 import { clampToViewport, monitorWorkArea } from "./toolbarPlacement";
 import "./ScreenshotWindow.css";
 import "./ScreenshotSelection.css";
@@ -39,16 +42,22 @@ export function ScreenshotWindow() {
   const recordingLive = recording.starting || recording.status !== null;
   const recordingCopy = recordingText(useLocale().locale);
   const editor = useScreenshotEditor();
-  const gestures = useScreenshotGestures(editor);
   const backdropRef = useRef<HTMLCanvasElement | null>(null);
   const translationCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef<RawFrame | null>(null);
   const probe = useRef<ColorProbe>({ text: "" });
   const windowRects = useRef<ScreenRect[]>([]);
+  const childRects = useRef<ScreenRect[][]>([]);
+  const lastHoverKey = useRef("");
+  const savedRectRef = useRef<ScreenRect | null>(null);
+  const [pickingCover, setPickingCover] = useState(false);
+  const [copyTick, setCopyTick] = useState(0);
+  const [hoverCandidates, setHoverCandidates] = useState<ScreenRect[]>([]);
   const failureRef = useRef<HTMLParagraphElement>(null);
   const resetScroll = useRef<() => void>(() => {});
   const resetTranslation = useRef<() => void>(() => {});
+  const hoverPointRef = useRef<(point: Point) => void>(() => {});
 
   const [savePng, setSavePng] = useState<string | null>(null);
   const [monitor, setMonitor] = useState<Monitor | null>(null);
@@ -67,11 +76,11 @@ export function ScreenshotWindow() {
     resetRecording();
     resetTranslation.current();
     setSavePng(null);
+    setPickingCover(false);
     const frame = frameRef.current;
     void dismissScreenshot(id).catch(() => {})
       .finally(() => { if (frameRef.current === frame) frameRef.current = null; });
   }, [resetEditor, resetRecording, resetToolbarDrag]);
-
   // 必须稳定引用：capture 内部的事件订阅 useEffect 依赖 arm，arm 又依赖这些回调。
   const handleArm = useCallback((cursor: Point, id: number, payload: ArmPayload) => {
     sessionId.current = id;
@@ -81,15 +90,19 @@ export function ScreenshotWindow() {
       if (sessionId.current === id) setMonitor(value);
     }).catch(() => {});
     resetEditor(cursor);
+    lastHoverKey.current = "";
+    setHoverCandidates([]);
     resetToolbarDrag();
     resetScroll.current();
     setSavePng(null);
-    setHoverIndex(windowAt(windowRects.current, cursor));
+    setHoverIndex(-1);
+    hoverPointRef.current(cursor);
   }, [resetEditor, resetRecording, resetToolbarDrag, setHoverIndex]);
   const handlePinError = useCallback((message: string) => {
     console.error("贴图失败", message);
   }, []);
-
+  const rectRef = useRef<ScreenRect | null>(null);
+  rectRef.current = editor.rect;
   const capture = useScreenshotCapture({
     rect: editor.rect,
     editing: editor.editing,
@@ -98,14 +111,41 @@ export function ScreenshotWindow() {
     backdropRef,
     frameRef,
     windowRects,
+    childRects,
     onArm: handleArm,
     onClose: close,
-    onSaveRequest: setSavePng,
+    onSaveRequest: (png) => { savedRectRef.current = rectRef.current; setSavePng(png); },
     onPinError: handlePinError,
   });
   resetTranslation.current = capture.resetTranslation;
-
-  const { rect, items, draft, editing, hoverIndex } = editor;
+  const { copy: copyCapture, candidatesAt } = capture;
+  const onHoverPoint = (point: Point) => {
+    const list = candidatesAt(point);
+    const key = list.map((r) => `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)}`).join("|");
+    if (key === lastHoverKey.current) return;
+    lastHoverKey.current = key;
+    setHoverCandidates(list);
+    setHoverIndex(list.length ? 0 : -1);
+  };
+  hoverPointRef.current = onHoverPoint;
+  const gestures = useScreenshotGestures(editor, undefined, {
+    copy: () => setCopyTick((value) => value + 1),
+    allWindows: () => windowRects.current,
+    onHoverPoint,
+    onPickCover: (point) => {
+      if (!pickingCover) return false;
+      const frame = frameRef.current;
+      if (frame) {
+        const rgb = colorAt(frame.data, frame.width, frame.height, point.x * capture.scale, point.y * capture.scaleY);
+        const hex = formatColor(rgb, "hex");
+        editor.setBlur((value) => ({ ...value, solidColor: hex }));
+        editor.patchSelected({ solidColor: hex });
+      }
+      setPickingCover(false);
+      return true;
+    },
+  });
+  const { rect, items, draft, editing, hoverIndex, polyCursor } = editor;
   const workArea = useMemo(() => monitorWorkArea(monitor, capture.scale, capture.scaleY), [monitor, capture.scale, capture.scaleY]);
   const scroll = useScrollCapture(sessionId, capture.physicalRect, capture.scale, capture.scaleY, capture.setFailure, close);
   const scrollLayout = rect && scrollOverlayPlacement(rect, { width: innerWidth, height: innerHeight }, workArea);
@@ -123,6 +163,8 @@ export function ScreenshotWindow() {
   useScreenshotKeys({
     editor, capture, close, sessionId, saving: savePng !== null, closeSave: () => setSavePng(null), probe, picking: !rect,
     actions: preferences.actions, scrolling: scroll.capturing || recordingLive, recordingPrepared: recording.armed,
+    pickingCover, cancelCoverPick: () => setPickingCover(false),
+    candidateCount: () => (preferences.windowSnapping ? hoverCandidates.length : 0),
     escapeScroll: () => {
       if (recordingLive) {
         if (recording.status?.phase === "error") close();
@@ -134,7 +176,10 @@ export function ScreenshotWindow() {
       return true;
     },
   });
-  const hovered = !rect && preferences.windowSnapping ? windowRects.current[hoverIndex] : undefined;
+  const hovered = !rect && preferences.windowSnapping
+    ? (hoverCandidates[hoverIndex] ?? windowRects.current[hoverIndex]) : undefined;
+  const noteEntry = editor.editingNote !== null ? items[editor.editingNote] : null;
+  const noteItem = noteEntry?.kind === "number" ? noteEntry : null;
   const highlight = rect ?? hovered;
   const fullScreen = highlight ? isFullScreen(highlight, innerWidth, innerHeight) : false;
   const shade = `M0 0H${innerWidth}V${innerHeight}H0Z`;
@@ -183,18 +228,24 @@ export function ScreenshotWindow() {
     // 正在编辑的那条不画：文本框已经显示它，否则会出现两行一样的字。
     const visibleItems = editing && editing.index !== null ? items.filter((_, index) => index !== editing.index) : items;
     redraw(context, visibleItems, capture.scale, source, offset, capture.scaleY);
-    if (draft) drawAnnotation(context, draft, capture.scale, source, offset, capture.scaleY);
-  }, [rect, items, draft, capture.scale, capture.scaleY, editing]);
+    const previewDraft = draft?.kind === "polyline" && polyCursor ? { ...draft, points: [...draft.points, polyCursor] } : draft;
+    if (previewDraft) drawAnnotation(context, previewDraft, capture.scale, source, offset, capture.scaleY);
+  }, [rect, items, draft, polyCursor, capture.scale, capture.scaleY, editing]);
+
+  // Runs after the canvas draw effect above so double-click rollback copies clean pixels.
+  useEffect(() => {
+    if (copyTick > 0) void copyCapture();
+  }, [copyTick, copyCapture]);
 
   return (
     <div
       className={`screenshot-overlay${scroll.capturing ? " screenshot-scroll-live" : ""}`}
       tabIndex={-1}
-      onPointerDown={scroll.capturing || recordingLive ? undefined : (event) => gestures.onOverlayDown(event, windowRects.current)}
-      onPointerMove={scroll.capturing || recordingLive ? undefined : (event) => gestures.onOverlayMove(event, windowRects.current)}
+      onPointerDown={scroll.capturing || recordingLive ? undefined : (event) => gestures.onOverlayDown(event, hoverCandidates.length ? hoverCandidates : windowRects.current)}
+      onPointerMove={scroll.capturing || recordingLive ? undefined : (event) => gestures.onOverlayMove(event, hoverCandidates)}
       onPointerUp={scroll.capturing || recordingLive ? undefined : gestures.onOverlayUp}
       onPointerCancel={scroll.capturing || recordingLive ? undefined : gestures.onOverlayUp}
-      onWheel={scroll.capturing || recordingLive ? undefined : (event) => gestures.onWheel(event, windowRects.current)}
+      onWheel={scroll.capturing || recordingLive ? undefined : (event) => gestures.onWheel(event, hoverCandidates.length ? hoverCandidates : windowRects.current)}
       onContextMenu={(event) => {
         event.preventDefault();
         if (scroll.capturing) { scroll.control("cancel"); return; }
@@ -278,18 +329,12 @@ export function ScreenshotWindow() {
             onPointerMove={gestures.onCanvasMove}
             onPointerUp={gestures.onCanvasUp}
             onPointerCancel={gestures.onCanvasUp}
-            onDoubleClick={(event) => {
-              event.stopPropagation();
-              const at = { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY };
-              const hit = hitText(editor.items, at);
-              if (hit !== null) {
-                const target = editor.items[hit];
-                if (target.kind === "text") { editor.editExistingText(hit, target); return; }
-              }
-              if (recording.armed || hitAnnotation(editor.items, at) !== null) return;
-              void capture.copy();
-            }}
+            onDoubleClick={gestures.onCanvasDoubleClick}
           />
+
+          {noteItem ? <ScreenshotNoteInput rect={rect} item={noteItem} onClose={() => editor.setEditingNote(null)}
+            onCommit={(label) => { const index = editor.editingNote; editor.setItems((list) => list.map((entry, position) =>
+              position === index && entry.kind === "number" ? { ...entry, label: label || undefined } : entry)); }} /> : null}
 
           {editor.selected !== null && items[editor.selected] && nodePoints(items[editor.selected]).length > 0
             ? nodePoints(items[editor.selected]).map((node) => (
@@ -319,20 +364,34 @@ export function ScreenshotWindow() {
 
           {/* 拖拽选区/控制点时隐藏工具栏，松手后再显示，避免挡住拖拽。 */}
           {!editor.dragging && !recording.armed ? (
-            <ScreenshotToolbar editor={editor} capture={capture} scroll={startScroll}
-              recording={preferences.recordingEnabled ? () => { editor.setEditing(null); editor.setTool("move"); recording.setArmed(true); } : undefined} selection={rect} workArea={workArea} toolbarDrag={toolbarDrag} />
+            <ScreenshotToolbar editor={editor} capture={capture} scroll={startScroll} selection={rect} workArea={workArea}
+              toolbarDrag={toolbarDrag} onPickCoverColor={() => setPickingCover(true)}
+              recording={preferences.recordingEnabled ? () => { editor.setEditing(null); editor.setTool("move"); recording.setArmed(true); } : undefined} />
           ) : null}
         </>
       ) : (
-        !rect && preferences.showHints && live ? <p className="screenshot-hint">{recording.intent ? recordingCopy.selectRegion : t.hint}</p> : null
+        !rect && preferences.showHints && live ? (
+          <p className="screenshot-hint">{pickingCover ? t.solidPickHint : recording.intent ? recordingCopy.selectRegion : t.hint}</p>
+        ) : null
       )}
+
+      {live && !scroll.capturing && !recordingLive ? (
+        <ScreenshotSelectionBar start={editor.start} aspect={editor.aspect} onAspect={editor.setAspect}
+          crosshair={preferences.showCrosshair && (!rect || adjusting) && !savePng} showBar={!rect && !pickingCover && !recording.armed}
+          canRepeat={Boolean(lastRegionFor({ width: innerWidth, height: innerHeight }))}
+          onRepeat={() => { const saved = lastRegionFor({ width: innerWidth, height: innerHeight });
+            if (saved) { editor.setRect(saved); editor.setSelectionSource("drag"); setHoverIndex(-1); } }} />
+      ) : null}
 
       {recording.armed && rect && !scroll.capturing && <RecordingPanel recording={recording} rect={rect}
         pixels={capture.physicalRect(rect)} draggingSelection={editor.dragging} close={close} />}
       {scroll.capturing && scrollLayout && <ScreenshotScrollOverlay layout={scrollLayout} scroll={scroll} />}
       {savePng ? (
         <ScreenshotSaveDialog png={savePng}
-          onDone={() => { setSavePng(null); close(); }}
+          onDone={() => {
+            if (savedRectRef.current) rememberLastRegion(savedRectRef.current, { width: innerWidth, height: innerHeight });
+            setSavePng(null); close();
+          }}
           onClose={() => setSavePng(null)} />
       ) : null}
     </div>
