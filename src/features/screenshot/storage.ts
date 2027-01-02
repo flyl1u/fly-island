@@ -76,6 +76,10 @@ export function normalizeRecordingPreferences(value: unknown): RecordingPreferen
   };
 }
 
+export const WATERMARK_TYPES = ["time", "text", "image"] as const;
+export type WatermarkType = (typeof WATERMARK_TYPES)[number];
+export const WATERMARK_MODES = ["corner", "tile"] as const;
+export type WatermarkMode = (typeof WATERMARK_MODES)[number];
 export const SCREENSHOT_SETTINGS_KEY = "fly-island-screenshot-settings";
 export type ScreenshotSettings = {
   shortcutIssue: { shortcut: string; reason: string } | null;
@@ -84,6 +88,11 @@ export type ScreenshotSettings = {
   recordingShortcut: string;
   recordingFolder: string | null;
   recordingCopyToShelf: boolean;
+  watermarkEnabled: boolean;
+  watermarkType: WatermarkType;
+  watermarkMode: WatermarkMode;
+  watermarkText: string;
+  watermarkImagePath: string | null;
   recordingPreferences: RecordingPreferences;
   actions: typeof DEFAULT_CAPTURE_ACTIONS;
   shortcut: string; shortcutEnabled: boolean; showMagnifier: boolean; windowSnapping: boolean; showHints: boolean;
@@ -94,6 +103,11 @@ export const DEFAULT_SCREENSHOT_SETTINGS: ScreenshotSettings = {
   recordingShortcut: "",
   recordingFolder: null,
   recordingCopyToShelf: true,
+  watermarkEnabled: false,
+  watermarkType: "time",
+  watermarkMode: "corner",
+  watermarkText: "Fly Island",
+  watermarkImagePath: null,
   recordingPreferences: { ...DEFAULT_RECORDING_PREFERENCES },
   actions: { ...DEFAULT_CAPTURE_ACTIONS },
   shortcutIssue: null, shortcut: "Alt+A", shortcutEnabled: true, showMagnifier: true, windowSnapping: true, showHints: true,
@@ -107,6 +121,13 @@ export function normalizeScreenshotSettings(value: unknown): ScreenshotSettings 
     recordingFolder: typeof raw.recordingFolder === "string" && raw.recordingFolder.length <= 4096 ? raw.recordingFolder : null,
     recordingShortcut: typeof raw.recordingShortcut === "string" && raw.recordingShortcut.length <= 80 ? raw.recordingShortcut.trim() : "",
     recordingCopyToShelf: typeof raw.recordingCopyToShelf === "boolean" ? raw.recordingCopyToShelf : defaults.recordingCopyToShelf,
+    watermarkEnabled: typeof raw.watermarkEnabled === "boolean" ? raw.watermarkEnabled : defaults.watermarkEnabled,
+    watermarkType: pickOption(WATERMARK_TYPES, raw.watermarkType, defaults.watermarkType),
+    watermarkMode: pickOption(WATERMARK_MODES, raw.watermarkMode, defaults.watermarkMode),
+    watermarkText: typeof raw.watermarkText === "string" && raw.watermarkText.trim()
+      ? raw.watermarkText.trim().slice(0, 80) : defaults.watermarkText,
+    watermarkImagePath: typeof raw.watermarkImagePath === "string" && raw.watermarkImagePath.trim() && raw.watermarkImagePath.length <= 4096
+      ? raw.watermarkImagePath : null,
     recordingPreferences: normalizeRecordingPreferences(raw.recordingPreferences),
     scrollEnabled: typeof raw.scrollEnabled === "boolean" ? raw.scrollEnabled : defaults.scrollEnabled,
     actions: normalizeCaptureActions(raw.actions),

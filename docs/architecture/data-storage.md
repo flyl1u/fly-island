@@ -160,3 +160,5 @@ Apple Music 媒体令牌保存在凭据 service `com.flyisland.app.apple-music-l
 无线设备电量 0.2.4 的 speaker-output / headset-output 是清单声明的非秘密 text 偏好，值为 Windows 活动 render 端点 ID，由宿主既有 plugins-state.json 和插件配置备份保存；默认空串，不自动绑定。设备名称只用于显示，不另写文件；音频快照、错误与 COM 接口仅在插件进程内存中，停用后释放。不新增 localStorage key、用户文件或秘密。
 
 无线设备电量 0.2.5 沿用 `%LOCALAPPDATA%/FlyIslandWirelessBattery/alerts.json` 的 SHA-256 字符串集合（最多 4096 项、读取上限 512 KiB）。新事件只在宿主实际展示并回传匹配回执、文件写入成功后加入集合；临时文件仍为 alerts.pending。未展示的待提醒批次只在插件内存中，重启后从当前读数重新发现，不写入已提醒记录。原有文件直接兼容读取并保留历史标记，无格式迁移或新增用户文件。充电或回升至阈值 +5% 清除对应标记。宿主不新增 localStorage 去重副本。
+
+截图设置 ly-island-screenshot-settings 新增可选导出水印字段 watermarkEnabled（默认 false）、watermarkType、watermarkMode、watermarkText、watermarkImagePath；水印只在导出成图时合成，不修改原始截图或识别输入。

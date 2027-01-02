@@ -207,3 +207,12 @@ export type ScreenshotStartFailure = {
 export async function failScreenshot(id: number, title: string, message: string, diagnostic?: ScreenshotStartFailure): Promise<void> {
   await invoke("screenshot_failed", { id, title, message, diagnostic });
 }
+
+/** Loads a local image for the export watermark; returns bounded PNG base64. */
+export async function loadWatermarkImage(path: string): Promise<string> {
+  return invoke<string>("screenshot_watermark_image", { path });
+}
+/** Mirrors the export watermark switch natively so long-screenshot finish routes through the editor. */
+export async function setScreenshotWatermarkEnabled(value: boolean): Promise<void> {
+  await invoke("set_screenshot_watermark_enabled", { value });
+}

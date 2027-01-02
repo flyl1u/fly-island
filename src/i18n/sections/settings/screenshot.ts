@@ -6,6 +6,11 @@ export type ScreenshotPluginText = {
   title: string; back: string; enabled: string; disabledHint: string; shortcut: string; shortcutEnabled: string;
   captureNow: string; captureHint: string; tools: string; magnifier: string; snapping: string; hints: string;
   extensions: string; longCapture: string; recording: string; developing: string; performance: string; saveFailed: string;
+  watermark: string; watermarkToggle: string; watermarkHint: string; watermarkKind: string;
+  watermarkTime: string; watermarkTextKind: string; watermarkImageKind: string;
+  watermarkModeLabel: string; watermarkCorner: string; watermarkTile: string;
+  watermarkTextLabel: string; watermarkTextPlaceholder: string;
+  watermarkImageChoose: string; watermarkImageReset: string; watermarkImageNone: string;
 };
 export const zhCN: ScreenshotPluginText = {
   actions: "截图内操作快捷键", actionsHint: "仅在截图界面生效，例如可将撤销改为 Alt+Z；不占用其他软件的全局快捷键。", actionsConflict: "这个组合已被其他截图操作使用，请换一个。",
@@ -21,6 +26,21 @@ export const zhCN: ScreenshotPluginText = {
   extensions: "扩展功能", longCapture: "长截图", recording: "录屏", developing: "开发中",
   performance: "使用时才创建截图窗口；连续截图短暂复用，空闲 30 秒后释放。文字识别模型按需加载，空闲 60 秒后释放。",
   saveFailed: "未能保存截图设置，请重试。",
+  watermark: "导出水印",
+  watermarkToggle: "启用导出水印",
+  watermarkHint: "水印只在导出图片（复制、保存、贴图、收纳盒）时合并；文字识别和识码始终使用原图，不加水印。",
+  watermarkKind: "水印内容",
+  watermarkTime: "时间",
+  watermarkTextKind: "自定义文字",
+  watermarkImageKind: "图片",
+  watermarkModeLabel: "水印样式",
+  watermarkCorner: "右下角标",
+  watermarkTile: "平铺",
+  watermarkTextLabel: "水印文字",
+  watermarkTextPlaceholder: "例如：内部资料",
+  watermarkImageChoose: "选择水印图片",
+  watermarkImageReset: "清除",
+  watermarkImageNone: "未选择水印图片",
 };
 export const en: ScreenshotPluginText = {
   actions: "In-capture shortcuts", actionsHint: "Active only while capturing. For example, use Alt+Z for Undo. These do not reserve system-wide keys.", actionsConflict: "These keys are already used by another capture action. Choose another combination.",
@@ -36,4 +56,19 @@ export const en: ScreenshotPluginText = {
   extensions: "Extensions", longCapture: "Scrolling screenshot", recording: "Screen recording", developing: "In development",
   performance: "Capture windows are created on demand, reused briefly, and released after 30 idle seconds. OCR models load on demand and are released after 60 idle seconds.",
   saveFailed: "Could not save screenshot preferences. Please try again.",
+  watermark: "Export watermark",
+  watermarkToggle: "Enable export watermark",
+  watermarkHint: "The watermark is merged only into exported images (copy, save, pin, shelf). OCR and barcode decoding always use the original pixels without the watermark.",
+  watermarkKind: "Watermark content",
+  watermarkTime: "Time",
+  watermarkTextKind: "Custom text",
+  watermarkImageKind: "Image",
+  watermarkModeLabel: "Watermark style",
+  watermarkCorner: "Bottom-right corner",
+  watermarkTile: "Tiled",
+  watermarkTextLabel: "Watermark text",
+  watermarkTextPlaceholder: "e.g. Internal use",
+  watermarkImageChoose: "Choose watermark image",
+  watermarkImageReset: "Clear",
+  watermarkImageNone: "No watermark image selected",
 };
