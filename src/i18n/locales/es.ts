@@ -1679,6 +1679,8 @@ const es: Translations = {
       showInBar: "Mostrar traducción en la barra de iconos",
       showInBarDescription: (shortcut) => `Si se desactiva, abre la traducción con ${shortcut}.`,
       barRequired: "El atajo de traducción está desactivado. El botón permanece visible.",
+      pasteOnOpen: "Rellenar desde el portapapeles al abrir",
+      pasteOnOpenHint: "Desactivado, el cuadro queda vacío al abrir la ventana; el texto del portapapeles solo aparece como sugerencia debajo, y Tab o un clic lo rellena.",
     },
     position: {
       title: "Posición",

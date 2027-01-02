@@ -40,6 +40,16 @@ export function TranslationSettingsPage({
       />
       {settings.translationEnabled && <TranslationSettingsSection />}
       {settings.translationEnabled && (
+        <SettingsGroup title={t.settings.translation.serviceTitle}>
+          <SettingsToggleRow
+            title={t.settings.translation.pasteOnOpen}
+            description={t.settings.translation.pasteOnOpenHint}
+            checked={translationSettings.pasteClipboardOnOpen}
+            onChange={(pasteClipboardOnOpen) => setTranslationSettings((current) => ({ ...current, pasteClipboardOnOpen }))}
+          />
+        </SettingsGroup>
+      )}
+      {settings.translationEnabled && (
         <SettingsGroup title={t.settings.categories.shortcuts} footer={t.settings.shortcuts.globalHint}>
           <TranslationShortcutRows settings={translationSettings} onSettingsChange={setTranslationSettings} takenBy={takenBy}
             onShortcutChanged={settings.translationShowInBar ? undefined : () => onPreview("expanded")} />

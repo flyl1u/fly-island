@@ -64,8 +64,10 @@ export function normalizeTranslationSettings(stored: unknown): TranslationSettin
     provider: isTranslationProvider(value.provider) ? value.provider : LEGACY_TRANSLATION_PROVIDER,
     customBaseUrl: typeof value.customBaseUrl === "string" ? value.customBaseUrl : "",
     models: normalizeModels(value.models),
-    // No longer settings: pasting the clipboard on open and translating as you type keep their defaults.
-    pasteClipboardOnOpen: DEFAULT_SETTINGS.pasteClipboardOnOpen,
+    // A switch again. Opening the window always pasted before it existed, so old settings
+    // keep that default on unless the user explicitly saved it off.
+    pasteClipboardOnOpen: value.pasteClipboardOnOpen !== false,
+    // No longer a setting: translating as you type keeps its default of off.
     autoTranslate: DEFAULT_SETTINGS.autoTranslate,
   };
 }

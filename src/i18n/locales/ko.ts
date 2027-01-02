@@ -1679,6 +1679,8 @@ const ko: Translations = {
       showInBar: "아이콘 막대에 번역 버튼 표시",
       showInBarDescription: (shortcut) => `끄면 ${shortcut} 단축키로 번역을 엽니다.`,
       barRequired: "번역 단축키가 비활성화되어 버튼이 항상 표시됩니다.",
+      pasteOnOpen: "열 때 클립보드 내용 채우기",
+      pasteOnOpenHint: "끄면 창을 열었을 때 입력란이 비어 있고, 클립보드 내용은 아래에 안내로만 표시됩니다. Tab 키나 클릭으로 채웁니다.",
     },
     position: {
       title: "위치",

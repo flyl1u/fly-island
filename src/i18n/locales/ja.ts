@@ -1679,6 +1679,8 @@ const ja: Translations = {
       showInBar: "翻訳ボタンをアイコンバーに表示",
       showInBarDescription: (shortcut) => `オフの場合、${shortcut} で翻訳を開きます。`,
       barRequired: "翻訳ショートカットが無効のため、ボタンは常に表示されます。",
+      pasteOnOpen: "開いたときにクリップボードを入力欄へ入れる",
+      pasteOnOpenHint: "オフにすると、ウィンドウを開いたとき入力欄は空のままです。クリップボードの内容は下にヒントとして表示され、Tab かクリックで入力欄に入ります。",
     },
     position: {
       title: "ポジション",

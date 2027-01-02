@@ -47,10 +47,13 @@ test("provider, custom base URL and per-provider models are kept when valid", ()
   assert.deepEqual(normalizeTranslationSettings({ models: "x" }).models, {});
 });
 
-test("clipboard fill stays on and auto-translate off: they are no longer settings", () => {
-  const settings = normalizeTranslationSettings({ pasteClipboardOnOpen: false, autoTranslate: true });
-  assert.equal(settings.pasteClipboardOnOpen, true);
-  assert.equal(settings.autoTranslate, false);
+test("clipboard fill is a switch again, on unless turned off, while auto-translate stays off for good", () => {
+  assert.equal(normalizeTranslationSettings({ pasteClipboardOnOpen: true }).pasteClipboardOnOpen, true);
+  assert.equal(normalizeTranslationSettings({ pasteClipboardOnOpen: false }).pasteClipboardOnOpen, false);
+  // Saved before the switch came back: opening used to always paste, so it stays on.
+  assert.equal(normalizeTranslationSettings({}).pasteClipboardOnOpen, true);
+  assert.equal(normalizeTranslationSettings({ pasteClipboardOnOpen: "yes" }).pasteClipboardOnOpen, true);
+  assert.equal(normalizeTranslationSettings({ autoTranslate: true }).autoTranslate, false);
   assert.equal(normalizeTranslationSettings({ autoTranslate: "yes" }).autoTranslate, false);
 });
 
