@@ -6,7 +6,7 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
-const FILES: [&str; 3] = ["recording.mp4", "clip.mp4", "clip.gif"];
+const FILES: [&str; 4] = ["recording.mp4", "clip.mp4", "clip.gif", "clip.apng"];
 const STAGED_DIR: &str = "staged";
 const MAX_UNSHELVED_STAGED: usize = 8;
 static CLEANUP: Once = Once::new();
@@ -31,7 +31,7 @@ fn plain_file(path: &Path) -> bool {
 
 fn allowed_staged_file(path: &Path) -> bool {
     plain_file(path) && path.extension().and_then(|ext| ext.to_str())
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("mp4") || ext.eq_ignore_ascii_case("gif"))
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("mp4") || ext.eq_ignore_ascii_case("gif") || ext.eq_ignore_ascii_case("apng"))
 }
 
 fn path_key(path: &Path) -> String {
@@ -134,7 +134,7 @@ pub(super) fn stage_file(app: &AppHandle, source: &Path, suggested_name: &str, e
 }
 
 fn stage_file_in(staged_dir: &Path, source: &Path, suggested_name: &str, extension: &str) -> Result<PathBuf, String> {
-    if !matches!(extension, "mp4" | "gif") {
+    if !matches!(extension, "mp4" | "gif" | "apng") {
         return Err("Unsupported staged recording format.".into());
     }
     fs::create_dir_all(staged_dir).map_err(|error| format!("Cannot create staged recording cache: {error}"))?;
@@ -199,7 +199,9 @@ impl Draft {
 
     pub(super) fn folder(&self) -> &Path { &self.folder }
     pub(super) fn video(&self) -> PathBuf { self.folder.join(FILES[0]) }
-    pub(super) fn clip(&self, gif: bool) -> PathBuf { self.folder.join(FILES[if gif { 2 } else { 1 }]) }
+    pub(super) fn clip(&self, animation: Option<&str>) -> PathBuf {
+        self.folder.join(match animation { Some("apng") => FILES[3], Some(_) => FILES[2], None => FILES[1] })
+    }
 }
 
 impl Drop for Draft {

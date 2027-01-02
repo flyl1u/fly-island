@@ -1,5 +1,6 @@
-//! Read completed recordings on demand. GIF decoding buffers only the current frame.
-use std::{fs::File, os::windows::ffi::OsStrExt, path::Path, ptr, slice};
+//! Read completed recordings on demand. GIF / APNG decoding buffers only the current frame.
+use std::{fs::File, io::{Seek, SeekFrom, Write}, os::windows::ffi::OsStrExt, path::Path, ptr, slice};
+use flate2::{write::ZlibEncoder, Compression};
 use image::{codecs::gif::{GifEncoder, Repeat}, Delay, Frame, RgbaImage};
 use windows::{
     core::{Interface, HSTRING, PCWSTR, GUID},
@@ -85,13 +86,17 @@ fn mf<T>(result: windows::core::Result<T>) -> Result<T, String> {
     result.map_err(|error| format!("Could not decode the recorded video: {error}"))
 }
 
-pub(crate) fn gif(input: &Path, out: File, start_ms: u64, end_ms: u64, width: u32, fps: u32) -> Result<(), String> {
+fn decode_frames(
+    input: &Path, start_ms: u64, end_ms: u64, width: u32, fps: u32,
+    mut on_frame: impl FnMut(RgbaImage) -> Result<(), String>,
+) -> Result<(), String> {
     let _apartment = mf(WinRtApartment::multithreaded())?;
     let _foundation = mf(super::encoder::MediaFoundation::start())?;
     let path = super::wide(input);
     const VIDEO: u32 = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
     let start = (start_ms * 10_000) as i64;
     let end = (end_ms * 10_000) as i64;
+    let mut count = 0u32;
     // SAFETY: the reader and output pointers stay alive throughout. Only the selected video
     // stream is read, and all CPU pixel access is bounded by the media buffer's layout.
     unsafe {
@@ -122,10 +127,7 @@ pub(crate) fn gif(input: &Path, out: File, start_ms: u64, end_ms: u64, width: u3
             value.Anonymous.hVal = start;
             mf(reader.SetCurrentPosition(&GUID::zeroed(), &position))?;
         }
-        let mut gif = GifEncoder::new(out);
-        gif.set_repeat(Repeat::Infinite).map_err(|error| error.to_string())?;
         let mut next = start;
-        let mut count = 0;
         let step = 10_000_000 / i64::from(fps);
         loop {
             let mut flags = 0;
@@ -138,14 +140,113 @@ pub(crate) fn gif(input: &Path, out: File, start_ms: u64, end_ms: u64, width: u3
             let buffer = mf(sample.GetBufferByIndex(0))?;
             let image = rgb_image(&buffer, &media_type, src_w, src_h)?;
             let image = image::imageops::resize(&image, width, height, image::imageops::FilterType::Triangle);
-            gif.encode_frame(Frame::from_parts(image, 0, 0, Delay::from_numer_denom_ms(1000, fps)))
-                .map_err(|error| error.to_string())?;
+            on_frame(image)?;
             count += 1;
             next = time + step;
         }
-        if count == 0 { return Err("No video frames were found in the selected clip.".into()); }
     }
+    if count == 0 { return Err("No video frames were found in the selected clip.".into()); }
     Ok(())
+}
+
+pub(crate) fn gif(input: &Path, out: File, start_ms: u64, end_ms: u64, width: u32, fps: u32) -> Result<(), String> {
+    let mut encoder = GifEncoder::new(out);
+    encoder.set_repeat(Repeat::Infinite).map_err(|error| error.to_string())?;
+    decode_frames(input, start_ms, end_ms, width, fps, |image| {
+        encoder.encode_frame(Frame::from_parts(image, 0, 0, Delay::from_numer_denom_ms(1000, fps)))
+            .map_err(|error| error.to_string())
+    })
+}
+
+fn png_chunk(file: &mut File, kind: &[u8; 4], data: &[u8]) -> Result<(), String> {
+    let mut hasher = crc32fast::Hasher::new();
+    hasher.update(kind);
+    hasher.update(data);
+    let crc = hasher.finalize();
+    let mut header = [0u8; 8];
+    header[..4].copy_from_slice(&(data.len() as u32).to_be_bytes());
+    header[4..].copy_from_slice(kind);
+    file.write_all(&header).map_err(|error| error.to_string())?;
+    file.write_all(data).map_err(|error| error.to_string())?;
+    file.write_all(&crc.to_be_bytes()).map_err(|error| error.to_string())
+}
+
+struct ApngWriter { file: File, width: u32, height: u32, fps: u32, frames: u32, sequence: u32, actl_offset: u64 }
+
+impl ApngWriter {
+    fn new(mut file: File, width: u32, height: u32, fps: u32) -> Result<Self, String> {
+        file.write_all(b"\x89PNG\r\n\x1a\n").map_err(|error| error.to_string())?;
+        let mut ihdr = Vec::with_capacity(13);
+        ihdr.extend_from_slice(&width.to_be_bytes());
+        ihdr.extend_from_slice(&height.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+        png_chunk(&mut file, b"IHDR", &ihdr)?;
+        let actl_offset = file.stream_position().map_err(|error| error.to_string())?;
+        png_chunk(&mut file, b"acTL", &[0u8; 8])?;
+        Ok(Self { file, width, height, fps: fps.clamp(1, 1000), frames: 0, sequence: 0, actl_offset })
+    }
+
+    fn frame(&mut self, image: &RgbaImage) -> Result<(), String> {
+        if image.width() != self.width || image.height() != self.height { return Err("APNG frame size changed.".into()); }
+        let mut control = Vec::with_capacity(26);
+        control.extend_from_slice(&self.sequence.to_be_bytes());
+        self.sequence = self.sequence.wrapping_add(1);
+        control.extend_from_slice(&self.width.to_be_bytes());
+        control.extend_from_slice(&self.height.to_be_bytes());
+        control.extend_from_slice(&[0u8; 8]);
+        control.extend_from_slice(&1u16.to_be_bytes());
+        control.extend_from_slice(&(self.fps as u16).to_be_bytes());
+        control.extend_from_slice(&[0, 0]);
+        png_chunk(&mut self.file, b"fcTL", &control)?;
+        let row_len = self.width as usize * 4;
+        let mut raw = Vec::with_capacity(row_len * self.height as usize + self.height as usize);
+        for row in image.as_raw().chunks_exact(row_len) {
+            raw.push(0);
+            raw.extend_from_slice(row);
+        }
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::fast());
+        encoder.write_all(&raw).map_err(|error| error.to_string())?;
+        let compressed = encoder.finish().map_err(|error| error.to_string())?;
+        if self.frames == 0 {
+            png_chunk(&mut self.file, b"IDAT", &compressed)?;
+        } else {
+            let mut data = Vec::with_capacity(4 + compressed.len());
+            data.extend_from_slice(&self.sequence.to_be_bytes());
+            self.sequence = self.sequence.wrapping_add(1);
+            data.extend_from_slice(&compressed);
+            png_chunk(&mut self.file, b"fdAT", &data)?;
+        }
+        self.frames = self.frames.saturating_add(1);
+        Ok(())
+    }
+
+    fn finish(mut self) -> Result<(), String> {
+        if self.frames == 0 { return Err("No video frames were found in the selected clip.".into()); }
+        let end = self.file.stream_position().map_err(|error| error.to_string())?;
+        let mut actl = [0u8; 8];
+        actl[..4].copy_from_slice(&self.frames.to_be_bytes());
+        self.file.seek(SeekFrom::Start(self.actl_offset)).map_err(|error| error.to_string())?;
+        png_chunk(&mut self.file, b"acTL", &actl)?;
+        self.file.seek(SeekFrom::Start(end)).map_err(|error| error.to_string())?;
+        png_chunk(&mut self.file, b"IEND", &[])?;
+        self.file.flush().map_err(|error| error.to_string())
+    }
+}
+
+pub(crate) fn apng(input: &Path, out: File, start_ms: u64, end_ms: u64, width: u32, fps: u32) -> Result<(), String> {
+    let mut output = Some(out);
+    let mut writer: Option<ApngWriter> = None;
+    decode_frames(input, start_ms, end_ms, width, fps, |image| {
+        if writer.is_none() {
+            let file = output.take().ok_or("APNG output is unavailable.")?;
+            writer = Some(ApngWriter::new(file, image.width(), image.height(), fps)?);
+        }
+        match writer.as_mut() {
+            Some(active) => active.frame(&image),
+            None => Err("APNG writer is unavailable.".into()),
+        }
+    })?;
+    writer.ok_or_else(|| "No video frames were found in the selected clip.".to_string())?.finish()
 }
 
 fn rgb_image(buffer: &IMFMediaBuffer, media_type: &IMFMediaType, width: u32, height: u32) -> Result<RgbaImage, String> {
@@ -185,4 +286,29 @@ fn rgb_image(buffer: &IMFMediaBuffer, media_type: &IMFMediaType, width: u32, hei
     }
     for color in result.as_chunks_mut::<4>().0 { color.swap(0, 2); color[3] = 255; }
     RgbaImage::from_raw(width, height, result).ok_or("The decoded video frame is invalid.".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn apng_writer_keeps_declared_frames_and_first_frame_readable() {
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|value| value.as_nanos()).unwrap_or(0);
+        let path = std::env::temp_dir().join(format!("fly-apng-{}-{stamp}.png", std::process::id()));
+        let file = File::create(&path).unwrap();
+        let mut writer = ApngWriter::new(file, 2, 2, 10).unwrap();
+        writer.frame(&RgbaImage::from_pixel(2, 2, image::Rgba([255, 0, 0, 255]))).unwrap();
+        writer.frame(&RgbaImage::from_pixel(2, 2, image::Rgba([0, 0, 255, 255]))).unwrap();
+        writer.finish().unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(&bytes[..8], &b"\x89PNG\r\n\x1a\n"[..]);
+        let actl = bytes.windows(4).position(|window| window == b"acTL").unwrap();
+        assert_eq!(u32::from_be_bytes(bytes[actl + 4..actl + 8].try_into().unwrap()), 2);
+        assert_eq!(bytes.windows(4).filter(|window| *window == b"fcTL").count(), 2);
+        let decoded = image::load_from_memory(&bytes).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (2, 2));
+        assert_eq!(decoded.to_rgba8().get_pixel(0, 0).0, [255, 0, 0, 255]);
+    }
 }
