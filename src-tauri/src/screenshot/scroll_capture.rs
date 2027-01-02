@@ -6,9 +6,19 @@ use tauri::{Emitter, Manager};
 
 const PROGRESS_EVENT: &str = "screenshot-scroll-progress";
 const DOCUMENT_PREFIX: &str = "screenshot-document-";
-const FAST_INTERVAL: Duration = Duration::from_millis(60);
+/// How soon the next frame is taken after one is sampled, while the wheel is turning: twice as
+/// fast as it used to be, because at 60 ms a brisk scroll moved further between two frames than
+/// `scroll_match` can align, and every missed frame also threw away the reference the next one
+/// needed.
+const FAST_INTERVAL: Duration = Duration::from_millis(30);
 const IDLE_INTERVAL: Duration = Duration::from_millis(250);
-const WHEEL_WINDOW: Duration = Duration::from_millis(700);
+/// How long after the last wheel event sampling stays fast. Longer than a frame, so a pause
+/// between two flicks does not drop back to the idle rate in the middle of the same scroll.
+const WHEEL_WINDOW: Duration = Duration::from_millis(1500);
+/// How long to keep listening once the user finishes. Its own number: it is a grace period for
+/// trailing wheel events, not a frame interval, and halving it with FAST_INTERVAL would cut the
+/// last scroll short.
+const FINISH_GRACE: Duration = Duration::from_millis(120);
 
 #[derive(Clone, Copy, PartialEq, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -199,7 +209,7 @@ fn run(
         }
     };
     if action == Action::Cancel { return Ok(action); }
-    let deadline = Instant::now() + FAST_INTERVAL * 2;
+    let deadline = Instant::now() + FINISH_GRACE;
     while let Ok(command) = receive.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
         if matches!(command, Command::Finish(Action::Cancel)) { return Ok(Action::Cancel); }
         if Instant::now() >= deadline { break; }
