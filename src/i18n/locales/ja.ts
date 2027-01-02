@@ -1269,6 +1269,7 @@ const ja: Translations = {
     pinMenuAlwaysOnTop: "常にトップにある",
     pinMenuClose: "閉じる",
     pinMenuDestroy: "破壊する",
+  copyTable: "表をコピー",
   },
   settings: {
     configTransfer: {
